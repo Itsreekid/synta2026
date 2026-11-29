@@ -207,11 +207,17 @@ test("admin avatar management UI, admin guard compatibility and admin login (Chr
         // Edit name, category and future rarity.
         await evaluate(`${card("lune")}.querySelector('.card-actions button').click()`);
         assert.equal(await evaluate("document.getElementById('edit-slug').readOnly"), true, "stable identifier is read-only");
-        await evaluate("document.getElementById('edit-name').value = 'Lune argentée'; document.getElementById('edit-category').value = 'nuit'; document.getElementById('edit-rarity').value = 'rare'");
+        // Ready-made categories with accents, locked « Légendes » defaults, then a brand-new category « Nuit ».
+        assert.deepEqual(await evaluate("[...document.getElementById('edit-category').options].map(o => o.textContent).slice(0, 5)"), ["Normal", "Espace", "Garçons", "Filles", "Légendes 🔒"]);
+        await evaluate("{ const s = document.getElementById('edit-category'); s.value = 'legendes'; s.dispatchEvent(new Event('change')); }");
+        assert.deepEqual(await evaluate("[document.getElementById('edit-availability').value, document.getElementById('edit-rarity').value]"), ["unlockable", "legendary"], "Légendes → À débloquer + Légendaire");
+        await evaluate("{ const s = document.getElementById('edit-category'); s.value = '__new__'; s.dispatchEvent(new Event('change')); }");
+        assert.equal(await evaluate("document.getElementById('edit-category-new').hidden"), false, "new category field shown");
+        await evaluate("document.getElementById('edit-name').value = 'Lune argentée'; document.getElementById('edit-category-new').value = 'Nuit'; document.getElementById('edit-availability').value = 'free'; document.getElementById('edit-rarity').value = 'rare'");
         await shot("edit-375");
         await evaluate("document.getElementById('edit-form').requestSubmit()");
         await until(() => evaluate(`${card("lune")}?.querySelector('.avatar-name').textContent === 'Lune argentée'`), "edited");
-        assert.match(await evaluate(`${card("lune")}.textContent`), /nuit.*Rare/);
+        assert.match(await evaluate(`${card("lune")}.textContent`), /Nuit.*Rare/, "category shown with its label, stored as « nuit »");
         // Category filter (from existing categories) and search.
         await until(() => evaluate("[...document.getElementById('filter-category').options].some(o => o.value === 'nuit')"), "category option");
         await evaluate("{ const s = document.getElementById('filter-category'); s.value = 'nuit'; s.dispatchEvent(new Event('change')); }");

@@ -14,10 +14,11 @@
     const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
     const CATEGORY = /^[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?$/;
     const RARITY = { common: "Commune", rare: "Rare", epic: "Épique", legendary: "Légendaire" };
-    // Categories are free (owner-defined). Typed labels such as « Space Explorers » or « Étudiants » become a stable
-    // identifier (space-explorers, etudiants); students see the humanized identifier.
-    const categoryId = value => String(value || "").normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().trim()
-      .replace(/[\s_]+/g, "-").replace(/[^a-z0-9-]/g, "").replace(/-+/g, "-").replace(/^-|-$/g, "").slice(0, 30).replace(/-$/, "");
+    // Categories (shared with the student picker: /js/avatar-categories.js): suggested Normal, Espace, Garçons, Filles,
+    // Légendes, plus any category the owner creates (« Nouvelle catégorie… »). Stored as stable identifiers.
+    const CATS = window.SyntaAvatarCategories;
+    const categoryId = CATS.id;
+    const NEW_CATEGORY = "__new__";
 
     const $ = id => document.getElementById(id);
     const state = { page: 1, total: 0, avatars: [], categories: [], loading: false, items: [], uploading: false };
@@ -108,10 +109,51 @@
         const select = $("filter-category");
         const current = select.value;
         select.replaceChildren(el("option", { value: "", text: "Toutes" }),
-            ...state.categories.map(c => el("option", { value: c.category, text: `${c.category} (${c.count})` })));
+            ...state.categories.map(c => el("option", { value: c.category, text: `${CATS.label(c.category)} (${c.count})` })));
         select.value = state.categories.some(c => c.category === current) ? current : "";
-        $("category-options").replaceChildren(...state.categories.map(c => el("option", { value: c.category })));
+        for (const field of ["default", "edit"]) fillCategorySelect(field, $(field + "-category").value);
     }
+
+    // Category selector: suggested categories, then those already used, then « Nouvelle catégorie… ».
+    function fillCategorySelect(field, current) {
+        const select = $(field + "-category");
+        const ids = [...CATS.PRESETS.map(p => p.id), ...state.categories.map(c => c.category)];
+        if (current && current !== NEW_CATEGORY) ids.push(current);
+        const unique = [...new Set(ids)];
+        select.replaceChildren(...unique.map(id => el("option", { value: id, text: CATS.label(id) + (CATS.isLocked(id) ? " 🔒" : "") })),
+            el("option", { value: NEW_CATEGORY, text: "➕ Nouvelle catégorie…" }));
+        select.value = current && unique.includes(current) ? current : current === NEW_CATEGORY ? NEW_CATEGORY : "normal";
+        syncCategory(field, false);
+    }
+    function readCategory(field) {
+        const value = $(field + "-category").value;
+        return value === NEW_CATEGORY ? categoryId($(field + "-category-new").value) : value;
+    }
+    // Shows the new-category field and applies the locked-category defaults (Légendes → À débloquer + Légendaire).
+    function syncCategory(field, applyDefaults) {
+        const value = $(field + "-category").value;
+        const input = $(field + "-category-new");
+        input.hidden = value !== NEW_CATEGORY;
+        input.required = value === NEW_CATEGORY;
+        const hint = $(field + "-category").closest(".category-field").querySelector("[data-category-hint]");
+        const locked = CATS.isLocked(value);
+        hint.classList.toggle("is-locked", locked);
+        hint.textContent = locked ? "Avatars légendaires : « À débloquer » et rareté Légendaire — visibles ici, pas encore proposés aux élèves."
+            : value === NEW_CATEGORY ? "Ex. « Animaux », « Super-héros » ; enregistrée sans accents (animaux, super-heros)."
+            : "Normal, Espace, Garçons, Filles, Légendes… ou une nouvelle catégorie.";
+        if (applyDefaults && locked) {
+            $(field + "-availability").value = "unlockable";
+            if ($(field + "-rarity")) $(field + "-rarity").value = "legendary";
+        }
+    }
+    for (const field of ["default", "edit"]) {
+        $(field + "-category").addEventListener("change", () => {
+            syncCategory(field, true);
+            if ($(field + "-category").value === NEW_CATEGORY) $(field + "-category-new").focus();
+        });
+    }
+    fillCategorySelect("default", "normal");
+    fillCategorySelect("edit", "normal");
 
     function renderCatalog() {
         const catalog = $("catalog");
@@ -156,7 +198,7 @@
             el("h2", { class: "avatar-name", text: avatar.name }),
             el("code", { class: "avatar-slug", text: avatar.slug, title: "Identifiant stable" }),
             el("div", { class: "chips" }, status,
-                el("span", { class: "chip" }, icon("fa-tag"), avatar.category),
+                el("span", { class: "chip" }, icon("fa-tag"), CATS.label(avatar.category)),
                 avatar.availability === "unlockable" ? el("span", { class: "chip is-future" }, icon("fa-lock"), "À débloquer") : el("span", { class: "chip" }, "Gratuit"),
                 avatar.rarity ? el("span", { class: "chip is-future", text: RARITY[avatar.rarity] || avatar.rarity }) : null),
             el("p", { class: "usage" + (used ? " is-used" : "") }, icon(used ? "fa-users" : "fa-user-slash"), " ",
@@ -243,7 +285,8 @@
         editing = avatar;
         $("edit-name").value = avatar.name;
         $("edit-slug").value = avatar.slug;
-        $("edit-category").value = avatar.category;
+        fillCategorySelect("edit", avatar.category);
+        $("edit-category-new").value = "";
         $("edit-order").value = String(avatar.display_order);
         $("edit-availability").value = avatar.availability;
         $("edit-rarity").value = avatar.rarity || "";
@@ -253,7 +296,7 @@
     }
     $("edit-form").addEventListener("submit", async event => {
         event.preventDefault();
-        const category = categoryId($("edit-category").value);
+        const category = readCategory("edit");
         const error = $("edit-error");
         if (!CATEGORY.test(category)) { error.textContent = "Catégorie invalide : a-z, chiffres et tirets (30 max)."; error.hidden = false; return; }
         const body = {
@@ -391,7 +434,7 @@
 
     function uploadOne(item) {
         return new Promise(resolve => {
-            const category = categoryId($("default-category").value) || "general";
+            const category = readCategory("default") || "normal";
             if (!SLUG.test(item.slug)) { Object.assign(item, { status: "failed", message: "Identifiant invalide (a-z, 0-9, tirets, 40 max)." }); return resolve(); }
             if (!CATEGORY.test(category)) { Object.assign(item, { status: "failed", message: "Catégorie invalide (a-z, 0-9, tirets)." }); return resolve(); }
             const name = item.name.trim() || nameFromFile(item.file.name);
@@ -413,6 +456,7 @@
             renderUploads();
             xhr.send(JSON.stringify({
                 name, category, availability: $("default-availability").value, isActive: $("default-active").checked,
+                ...(CATS.isLocked(category) ? { rarity: "legendary" } : {}),
                 replace: Boolean(item.replace), data: item.data,
             }));
         });

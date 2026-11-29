@@ -67,6 +67,8 @@
         .admin-avatars .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; font-weight: 600; font-size: .9rem; color: var(--admin-navy); }
         .admin-avatars .field input, .admin-avatars .field select { min-height: 42px; padding: 8px 10px; border: 1px solid #b6cad6; border-radius: 8px; font: inherit; font-weight: 400; background: #fff; color: var(--admin-ink); }
         .admin-avatars .field small { font-weight: 400; color: var(--admin-muted); }
+        .admin-avatars .category-field .category-new { margin-top: 2px; }
+        .admin-avatars .category-field small.is-locked { color: #4b2a8c; font-weight: 600; }
         .admin-avatars .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
         .admin-avatars .check { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--admin-navy); }
         .admin-avatars .check input { width: 20px; height: 20px; }
@@ -152,10 +154,12 @@
             </label>
             <input type="file" id="file-input" class="sr-only" accept="image/png,image/webp,image/jpeg" multiple>
             <div class="upload-defaults">
-                <label class="field">Catégorie pour la sélection
-                    <input type="text" id="default-category" list="category-options" value="general" maxlength="40" autocomplete="off">
-                    <small>Libre (ex. « Space Explorers », « Étudiants ») ; enregistrée comme identifiant : space-explorers, etudiants</small>
-                </label>
+                <div class="field category-field">
+                    <label for="default-category">Catégorie</label>
+                    <select id="default-category" data-category-select></select>
+                    <input type="text" id="default-category-new" class="category-new" maxlength="30" placeholder="Nom de la nouvelle catégorie" aria-label="Nom de la nouvelle catégorie" hidden>
+                    <small data-category-hint>Normal, Espace, Garçons, Filles, Légendes… ou une nouvelle catégorie.</small>
+                </div>
                 <label class="field">Disponibilité
                     <select id="default-availability">
                         <option value="free">Gratuit</option>
@@ -164,7 +168,6 @@
                 </label>
                 <label class="check"><input type="checkbox" id="default-active"> Activer après l’envoi</label>
             </div>
-            <datalist id="category-options"></datalist>
             <ul class="upload-list" id="upload-list" aria-live="polite"></ul>
         </div>
         <div class="dialog-foot">
@@ -185,11 +188,16 @@
                 <div class="form-grid">
                     <label class="field">Nom <input type="text" id="edit-name" required maxlength="60"></label>
                     <label class="field">Identifiant stable <input type="text" id="edit-slug" readonly aria-describedby="slug-help"><small id="slug-help">Ne change jamais : les profils y font référence.</small></label>
-                    <label class="field">Catégorie <input type="text" id="edit-category" list="category-options" maxlength="40" required></label>
+                    <div class="field category-field">
+                        <label for="edit-category">Catégorie</label>
+                        <select id="edit-category" data-category-select></select>
+                        <input type="text" id="edit-category-new" class="category-new" maxlength="30" placeholder="Nom de la nouvelle catégorie" aria-label="Nom de la nouvelle catégorie" hidden>
+                        <small data-category-hint></small>
+                    </div>
                     <label class="field">Ordre d’affichage <input type="number" id="edit-order" step="1" min="-100000" max="100000"></label>
                     <label class="field">Disponibilité
                         <select id="edit-availability"><option value="free">Gratuit</option><option value="unlockable">À débloquer (prochainement)</option></select>
-                        <small>« À débloquer » n’est pas encore sélectionnable par les élèves.</small>
+                        <small>« À débloquer » reste visible ici mais n’est pas proposé aux élèves tant que le déblocage n’existe pas.</small>
                     </label>
                     <label class="field">Rareté (future)
                         <select id="edit-rarity"><option value="">Aucune</option><option value="common">Commune</option><option value="rare">Rare</option><option value="epic">Épique</option><option value="legendary">Légendaire</option></select>
@@ -218,6 +226,7 @@
     </dialog>
 
     <input type="file" id="replace-input" class="sr-only" accept="image/png,image/webp,image/jpeg" aria-label="Nouvelle image">
-    <script src="/admin/js/avatar-admin.js?v=2"></script>
+    <script src="/js/avatar-categories.js?v=1"></script>
+    <script src="/admin/js/avatar-admin.js?v=3"></script>
 </body>
 </html>

@@ -94,7 +94,11 @@
     return crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(account.id)))
       .then(function (digest) { return new Uint8Array(digest)[0] % 8; }, function () { return 0; });
   }
-  function categoryLabel(id) { var text = String(id).replace(/-/g, ' '); return text.charAt(0).toUpperCase() + text.slice(1); }
+  // Shared labels (/js/avatar-categories.js: « garcons » → « Garçons »); humanized fallback if the file is absent.
+  function categoryLabel(id) {
+    if (window.SyntaAvatarCategories) return window.SyntaAvatarCategories.label(id);
+    var text = String(id).replace(/-/g, ' '); return text.charAt(0).toUpperCase() + text.slice(1);
+  }
   function avatarElement(view, size, label) { return window.SyntaAvatar.create(view, { size: size, label: label || '' }); }
 
   // ── Avatar catalog (fetched once per page) ────────────────────────────────

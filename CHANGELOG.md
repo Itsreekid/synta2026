@@ -1,3 +1,7 @@
+### 2026-11-29 — Avatar categories in « Gestion des avatars » (uncommitted, on release/social-ensemble-beta)
+
+Category selector in the upload and edit dialogs: suggested Normal, Espace, Garçons, Filles, Légendes 🔒 plus « Nouvelle catégorie… »; French labels (accents) shared with the student picker (`public/js/avatar-categories.js`). Choosing Légendes sets « À débloquer » and rarity Légendaire (visible in admin, not offered to students until unlocking exists). No schema change. Tests: avatar-admin-browser + social-profile-browser 25/25.
+
 ### 2026-11-29 — Practice Ensemble migration promoted; Coolify checklist (local, uncommitted)
 
 `202611290002_practice_ensemble.sql` moved unchanged (SHA-256 identical to the tested amended file) to `database/migrations/`; it runs after `202611290001` at the next deploy (empty tables). `session-migration-compatibility` and `student-social` updated for the new ordering: 60/60. Retention stays disabled/unimplemented. Step-by-step deployment: `COOLIFY_CHECKLIST.md` (staging domains one level below the apex for Cloudflare Universal SSL). Nothing committed or deployed.
