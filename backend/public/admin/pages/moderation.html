@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modération Camarades - Admin</title>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/admin/admin.css">
+    <link rel="stylesheet" href="/admin/css/catalog-filters.css?v=1">
+    <style>
+        .admin-moderation { font-family: 'Tajawal', sans-serif; }
+        .admin-moderation [hidden] { display: none !important; }
+        .admin-moderation .page-header h1 { margin: 0 0 4px; }
+        .admin-moderation .page-intro { margin: 0 0 16px; color: var(--admin-muted); max-width: 70ch; }
+        .admin-moderation .btn, .admin-moderation .btn-primary, .admin-moderation .btn-ghost, .admin-moderation .btn-danger {
+            display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 8px 14px;
+            border: 1px solid transparent; border-radius: 9px; font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; white-space: nowrap;
+        }
+        .admin-moderation .btn-ghost { background: #fff; border-color: var(--admin-line); color: var(--admin-navy); }
+        .admin-moderation .btn-ghost:hover { background: #f3f8fb; }
+        .admin-moderation .btn-danger { background: #a3261a; border-color: #a3261a; color: #fff; }
+        .admin-moderation .btn-danger:hover { background: #861e14; }
+        .admin-moderation .btn-sm { min-height: 34px; padding: 5px 10px; font-size: .88rem; }
+        .admin-moderation button:disabled { opacity: .55; cursor: not-allowed; }
+        .admin-moderation .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+        .admin-moderation .tab { min-height: 40px; padding: 8px 14px; border: 1px solid var(--admin-line); border-radius: 999px; background: #fff; color: var(--admin-navy); font: inherit; font-weight: 700; cursor: pointer; }
+        .admin-moderation .tab[aria-selected="true"] { background: var(--admin-navy, #013047); border-color: var(--admin-navy, #013047); color: #fff; }
+        .admin-moderation .notice { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--admin-line); background: #fff; margin-bottom: 14px; }
+        .admin-moderation .notice.is-error { border-color: #e7b3ad; background: #fdf3f1; color: #7a1c12; }
+        .admin-moderation .notice.is-success { border-color: #a8d8c4; background: #eff9f4; color: #145b43; }
+        .admin-moderation .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+        @media (min-width: 1100px) { .admin-moderation .layout { grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr); align-items: start; } }
+        .admin-moderation .panel { background: #fff; border: 1px solid var(--admin-line); border-radius: 14px; box-shadow: var(--admin-shadow); padding: 14px; min-width: 0; }
+        .admin-moderation .panel h2 { margin: 0 0 10px; font-size: 1.05rem; color: var(--admin-navy); display: flex; align-items: center; gap: 8px; }
+        .admin-moderation .report-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+        .admin-moderation .report { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--admin-line); border-radius: 12px; background: #fff; min-width: 0; }
+        .admin-moderation .report.is-selected { border-color: #087b9a; box-shadow: 0 0 0 2px #087b9a33; }
+        .admin-moderation .report-head { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; justify-content: space-between; }
+        .admin-moderation .who { display: flex; flex-direction: column; min-width: 0; }
+        .admin-moderation .who strong { color: var(--admin-navy); overflow-wrap: anywhere; }
+        .admin-moderation .who span { color: var(--admin-muted); font-size: .85rem; overflow-wrap: anywhere; }
+        .admin-moderation .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+        .admin-moderation .chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: .76rem; font-weight: 700; background: #e9f2f7; color: var(--admin-navy); }
+        .admin-moderation .chip.is-warn { background: #fff1db; color: #8a4b00; }
+        .admin-moderation .chip.is-danger { background: #fde4e1; color: #8a1f14; }
+        .admin-moderation .chip.is-ok { background: #dff3ea; color: #145b43; }
+        .admin-moderation .details { margin: 0; padding: 8px 10px; border-radius: 8px; background: #f6f9fb; color: var(--admin-ink); white-space: pre-wrap; overflow-wrap: anywhere; font-size: .92rem; }
+        .admin-moderation .meta { margin: 0; color: var(--admin-muted); font-size: .82rem; }
+        .admin-moderation .row-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+        .admin-moderation .state-panel { display: grid; justify-items: center; gap: 8px; padding: 32px 16px; text-align: center; border: 1px dashed #b6cad6; border-radius: 14px; color: var(--admin-muted); }
+        .admin-moderation .state-panel h3 { margin: 0; color: var(--admin-navy); font-size: 1.05rem; }
+        .admin-moderation .state-panel i { font-size: 2rem; color: #8aa3b3; }
+        .admin-moderation .skeleton { height: 110px; border-radius: 12px; background: linear-gradient(90deg, #e3edf2 25%, #f3f8fa 50%, #e3edf2 75%); background-size: 200% 100%; animation: shimmer 1.2s infinite; }
+        @keyframes shimmer { to { background-position: -200% 0; } }
+        @media (prefers-reduced-motion: reduce) { .admin-moderation .skeleton { animation: none; } }
+        .admin-moderation .more { display: flex; justify-content: center; margin-top: 12px; }
+        .admin-moderation dl.facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; margin: 0 0 12px; font-size: .92rem; }
+        .admin-moderation dl.facts dt { color: var(--admin-muted); }
+        .admin-moderation dl.facts dd { margin: 0; color: var(--admin-ink); font-weight: 600; overflow-wrap: anywhere; }
+        .admin-moderation .audit-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: .88rem; }
+        .admin-moderation .audit-list li { padding: 8px 10px; border-radius: 8px; background: #f6f9fb; overflow-wrap: anywhere; }
+        .admin-moderation .audit-list code { font-size: .8rem; color: var(--admin-navy); }
+        .admin-moderation dialog { width: min(520px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); padding: 0; border: 1px solid var(--admin-line); border-radius: 16px; box-shadow: 0 20px 60px #012b4033; color: var(--admin-ink); }
+        .admin-moderation dialog::backdrop { background: #012b4066; }
+        .admin-moderation .dialog-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 14px 18px; background: #f8fcfe; border-bottom: 1px solid var(--admin-line); }
+        .admin-moderation .dialog-head h2 { margin: 0; font-size: 1.1rem; color: var(--admin-navy); }
+        .admin-moderation .dialog-body { padding: 16px 18px; display: grid; gap: 12px; }
+        .admin-moderation .dialog-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--admin-line); }
+        .admin-moderation .field { display: flex; flex-direction: column; gap: 5px; font-weight: 600; font-size: .9rem; color: var(--admin-navy); min-width: 0; }
+        .admin-moderation .field select, .admin-moderation .field textarea, .admin-moderation .field input { min-height: 42px; padding: 8px 10px; border: 1px solid #b6cad6; border-radius: 8px; font: inherit; font-weight: 400; background: #fff; color: var(--admin-ink); }
+        .admin-moderation .field small { font-weight: 400; color: var(--admin-muted); }
+        .admin-moderation .check { display: flex; align-items: flex-start; gap: 8px; font-weight: 600; color: var(--admin-navy); }
+        .admin-moderation .check input { width: 20px; height: 20px; flex: 0 0 auto; }
+        .admin-moderation .icon-close { width: 40px; height: 40px; border: 1px solid var(--admin-line); border-radius: 10px; background: #fff; color: var(--admin-navy); cursor: pointer; }
+        @media (max-width: 600px) {
+            .admin-moderation .row-actions > * { flex: 1 1 100%; }
+            .admin-moderation .dialog-foot > * { flex: 1 1 100%; }
+        }
+    </style>
+</head>
+<body class="admin-page admin-moderation">
+    <header class="page-header">
+        <div>
+            <h1><i class="fas fa-shield-halved" aria-hidden="true"></i> Modération Camarades</h1>
+            <p class="page-intro">Signalements envoyés par les élèves. L’élève signalé ne voit jamais qui l’a signalé. Chaque action est vérifiée côté serveur avec vos droits actuels et enregistrée dans l’historique d’audit.</p>
+        </div>
+    </header>
+
+    <div id="page-notice" role="status" aria-live="polite"></div>
+
+    <div class="tabs" role="tablist" aria-label="Statut des signalements">
+        <button type="button" class="tab" role="tab" data-status="open" aria-selected="true">Ouverts</button>
+        <button type="button" class="tab" role="tab" data-status="reviewing" aria-selected="false">En cours</button>
+        <button type="button" class="tab" role="tab" data-status="actioned" aria-selected="false">Sanctionnés</button>
+        <button type="button" class="tab" role="tab" data-status="dismissed" aria-selected="false">Classés</button>
+    </div>
+    <form class="catalog-filters" id="filters" role="search" aria-label="Filtrer les signalements">
+        <label>Motif
+            <select id="filter-reason">
+                <option value="">Tous les motifs</option>
+                <option value="harassment">Harcèlement</option>
+                <option value="inappropriate_name">Nom inapproprié</option>
+                <option value="inappropriate_avatar">Avatar inapproprié</option>
+                <option value="impersonation">Usurpation</option>
+                <option value="spam">Demandes abusives</option>
+                <option value="other">Autre</option>
+            </select>
+        </label>
+        <button type="button" class="btn btn-ghost" id="refresh"><i class="fas fa-rotate" aria-hidden="true"></i> Actualiser</button>
+    </form>
+
+    <div class="layout">
+        <section class="panel" aria-labelledby="reports-title">
+            <h2 id="reports-title"><i class="fas fa-flag" aria-hidden="true"></i> Signalements</h2>
+            <div id="reports" aria-live="polite"></div>
+            <div class="more"><button type="button" class="btn btn-ghost" id="reports-more" hidden>Charger plus</button></div>
+        </section>
+        <aside class="panel" aria-labelledby="student-title" id="student-panel">
+            <h2 id="student-title"><i class="fas fa-user" aria-hidden="true"></i> Élève</h2>
+            <div id="student-body"><p class="meta">Sélectionnez un signalement pour voir le profil Camarades de l’élève concerné.</p></div>
+        </aside>
+    </div>
+
+    <section class="panel" aria-labelledby="audit-title" style="margin-top:16px">
+        <h2 id="audit-title"><i class="fas fa-clock-rotate-left" aria-hidden="true"></i> Historique d’audit <span class="meta" id="audit-scope"></span></h2>
+        <ul class="audit-list" id="audit"></ul>
+        <div class="more"><button type="button" class="btn btn-ghost" id="audit-more" hidden>Charger plus</button></div>
+    </section>
+
+    <dialog id="action-dialog" aria-labelledby="action-title">
+        <form method="dialog" id="action-form" novalidate>
+            <div class="dialog-head">
+                <h2 id="action-title">Action de modération</h2>
+                <button type="button" class="icon-close" data-close aria-label="Fermer">×</button>
+            </div>
+            <div class="dialog-body">
+                <p class="meta" id="action-target"></p>
+                <label class="field" id="action-choice-field">Action
+                    <select id="action-choice">
+                        <option value="restrict">Restreindre (ne peut plus envoyer ni accepter de demandes)</option>
+                        <option value="hide">Masquer le profil (invisible pour les autres élèves)</option>
+                        <option value="reset_name">Réinitialiser nom, pseudo et avatar</option>
+                        <option value="restore">Lever la restriction / rétablir le profil</option>
+                        <option value="dismiss">Classer le signalement sans suite</option>
+                    </select>
+                </label>
+                <label class="field" id="action-until-field">Durée de la restriction
+                    <select id="action-until">
+                        <option value="1">24 heures</option>
+                        <option value="7" selected>7 jours</option>
+                        <option value="30">30 jours</option>
+                        <option value="">Jusqu’à levée manuelle</option>
+                    </select>
+                </label>
+                <label class="field">Note interne (facultatif, jamais montrée aux élèves)
+                    <textarea id="action-note" rows="3" maxlength="1000"></textarea>
+                </label>
+                <label class="check"><input type="checkbox" id="action-confirm"> <span id="action-confirm-text">Je confirme cette action.</span></label>
+                <p class="notice is-error" id="action-error" role="alert" hidden></p>
+            </div>
+            <div class="dialog-foot">
+                <button type="button" class="btn btn-ghost" data-close>Annuler</button>
+                <button type="submit" class="btn btn-danger" id="action-submit">Appliquer</button>
+            </div>
+        </form>
+    </dialog>
+
+    <script src="/admin/js/moderation-admin.js?v=1"></script>
+</body>
+</html>

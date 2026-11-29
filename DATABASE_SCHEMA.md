@@ -1,3 +1,23 @@
+### Code Pratique Ensemble schema (pending review)
+
+202611290002_practice_ensemble.sql is in database/pending-migrations. It proposes practice_rooms, practice_room_members, practice_room_invitations, practice_personal_copies, ensemble_room_state and ensemble_room_updates. The current room UUID links durable binary state to the room, and the bounded update log cascades from that state. It was applied only in disposable PostgreSQL 18.6 tests. See CODE_PRATIQUE_PHASE4C.md.
+
+### PROMOTED 2026-11-29 — student social schema
+
+`202611280001_admin_audit_log.sql` and `202611280002_student_social_core.sql` are now in `database/migrations/` (unchanged; verified on PostgreSQL 17.6 and 18.6). They are applied automatically by the next deploy. Also promoted locally: `202611290001_username_skeleton_unique.sql` — unique expression index `student_profiles_username_skeleton_key` on the look-alike skeleton of `student_profiles.username` (guarded against existing duplicates; rollback = drop index).
+
+### HELD — verified on PostgreSQL 18.6 (2026-11-29)
+
+`202611280001_admin_audit_log.sql` and `202611280002_student_social_core.sql` unchanged; verified on disposable PostgreSQL 17.6 and 18.6 (runner, ordering, idempotent re-run, existing data). Still not applied to any production database; promotion awaits owner approval.
+
+### HELD (revised 2026-11-28, still not applied anywhere but disposable databases)
+
+`202611280002_student_social_core.sql`: `avatar_catalog.storage_key` is now `social-avatars/<slug>/<sha256>.<ext>` with new `image_sha256` (all-or-nothing image columns); JSON size CHECKs use `octet_length(x::text)` (also in `202611280001_admin_audit_log.sql`). Verified on PostgreSQL 17.6 only; 18.6 pending.
+
+### HELD — student social core and admin audit log, 2026-11-28
+
+Files: `database/pending-migrations/202611280001_admin_audit_log.sql` (admin_audit_log) and `202611280002_student_social_core.sql` (avatar_catalog, student_profiles, student_connections, student_blocks, student_presence, student_reports, rate_limit_counters, nullable notifications.social_actor_id). Additive; no backfill; fails closed without users.deactivated_at. Applied only to a disposable PostgreSQL 17.6 through the real runner (repeat = no-op). NOT promoted; production application requires owner approval. Column-level details: STUDENT_SOCIAL_ARCHITECTURE_PLAN.md §B.3.
+
 ### Free-session activation migrations promoted —26 November2026
 
 Owner authorized deployment. 202611250004_free_session_funnel.sql and202611260005_free_campaign_public_occurrence.sql are in database/migrations unchanged. Ordered runner applies guest-attempt/reservation schema before public-occurrence/section-subset columns. Actual production application must be verified after deployment; no automatic publication or historical reservation movement. Earlier pending/local-only notes are superseded.

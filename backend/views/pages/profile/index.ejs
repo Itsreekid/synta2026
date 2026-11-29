@@ -30,7 +30,7 @@
                              Fields are pre-filled server-side. JS (profile.js) may
                              update them after Supabase client auth resolves, but the
                              form is always immediately usable on page load. -->
-                        <div class="profile-section sa-card sa-card--pad">
+                        <div class="profile-section sa-card sa-card--pad" id="account-settings">
                             <h2 class="sa-card__title tw-mb-5"><i class="fas fa-id-card" aria-hidden="true"></i> Informations personnelles</h2>
                             <div class="profile-form">
                                 <div class="form-group sa-field">
@@ -83,17 +83,28 @@
                                 <button type="button" class="save-btn sa-btn sa-btn--primary tw-w-full sm:tw-w-auto sm:tw-px-6" onclick="saveProfile()">Enregistrer les modifications</button>
                             </div>
                         </div>
+                        <% if (typeof profile !== 'undefined' && profile && profile.social && profile.social.enabled) { %>
+                        <%- include('../../partials/social-profile-section') %>
+                        <% } %>
 
                     </div>
 
                     <div class="profile-sidebar tw-order-first min-[1025px]:tw-order-none">
                         <!-- Profile Picture -->
                         <div class="profile-picture-section sa-card tw-flex tw-justify-center tw-p-6">
+                            <% const socialMe = (typeof profile !== 'undefined' && profile && profile.social) ? profile.social.me : null; %>
+                            <% if (socialMe) { %>
+                            <div class="profile-avatar-slot">
+                                <%- include('../../partials/avatar', { avatar: socialMe.avatar, size: 'lg', label: 'Ton avatar Camarades', self: true, eager: true }) %>
+                                <span id="profile-initial" hidden></span>
+                            </div>
+                            <% } else { %>
                             <div class="profile-picture tw-m-0 tw-flex tw-h-24 tw-w-24 tw-cursor-default tw-items-center tw-justify-center tw-rounded-full tw-bg-brand-500 tw-bg-none tw-text-[2.5rem] tw-font-bold tw-text-white tw-shadow-none hover:tw-transform-none hover:tw-shadow-none" id="profile-picture" aria-hidden="true">
                                 <span id="profile-initial">
                                     <%= (typeof profile !== 'undefined' && profile) ? profile.initial : 'U' %>
                                 </span>
                             </div>
+                            <% } %>
                         </div>
                     </div>
                     </div>
@@ -104,8 +115,11 @@
 
     <!-- Scripts -->
     <script src="/js/authentication.js"></script>
-    <script src="/js/user.js?v=20261127-ui2"></script>
+    <script src="/js/user.js?v=20261129-menu2"></script>
     <script src="/js/profile.js?v=2"></script>
 <script src="/js/email-verification-reminder.js?v=1" defer></script>
+<% if (typeof profile !== 'undefined' && profile && profile.social && profile.social.enabled) { %>
+<script src="/js/social-profile.js?v=3" defer></script>
+<% } %>
 </body>
 </html>

@@ -84,14 +84,58 @@ function syncMobileMenuState() {
 
 
 
-// Toggle profile dropdown
+// Toggle profile dropdown. Only one header menu is open at a time, and the mobile drawer closes first.
 function toggleProfileDropdown() {
     const dropdown = document.getElementById('profileDropdown');
     if (dropdown) {
-        dropdown.classList.toggle('active');
+        const opening = !dropdown.classList.contains('active');
+        if (opening) {
+            document.getElementById('notificationDropdown')?.classList.remove('active');
+            const sidebar = document.getElementById('app-sidebar');
+            if (sidebar && sidebar.classList.contains('active') && typeof closeMobileMenu === 'function') closeMobileMenu();
+        }
+        dropdown.classList.toggle('active', opening);
+        if (opening) requestAnimationFrame(() => dropdown.querySelector('.dropdown-item')?.focus({ preventScroll: true }));
     }
     syncHeaderMenuState();
 }
+
+// Keyboard navigation inside the profile menu (arrows, Home/End; Tab leaves and closes it).
+document.addEventListener('keydown', function (event) {
+    const menu = document.getElementById('profileDropdown');
+    if (!menu || !menu.classList.contains('active') || !menu.contains(document.activeElement)) return;
+    const items = [...menu.querySelectorAll('.dropdown-item')];
+    const index = items.indexOf(document.activeElement);
+    let next = null;
+    if (event.key === 'ArrowDown') next = (index + 1) % items.length;
+    else if (event.key === 'ArrowUp') next = (index - 1 + items.length) % items.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = items.length - 1;
+    else if (event.key === 'Tab') { menu.classList.remove('active'); syncHeaderMenuState(); return; }
+    if (next === null) return;
+    event.preventDefault();
+    items[next].focus();
+});
+
+// The header survives Turbo navigations: close the menu as soon as an entry is chosen (also for same-page anchors).
+document.addEventListener('click', function (event) {
+    const item = event.target.closest && event.target.closest('#profileDropdown a.dropdown-item');
+    if (!item) return;
+    document.getElementById('profileDropdown')?.classList.remove('active');
+    syncHeaderMenuState();
+});
+document.addEventListener('turbo:visit', function () {
+    document.getElementById('profileDropdown')?.classList.remove('active');
+    syncHeaderMenuState();
+});
+// Camarades edits made on the profile page refresh the menu identity without a reload.
+document.addEventListener('synta:social-profile', function (event) {
+    const profile = event.detail;
+    const name = document.querySelector('#profileDropdown [data-menu-name]');
+    if (name && profile && profile.displayName) name.textContent = profile.displayName;
+    const username = document.querySelector('#profileDropdown [data-menu-username]');
+    if (username && profile && profile.username) username.textContent = '@' + profile.username;
+});
 
 // Toggle notifications
 function toggleNotifications() {
@@ -101,6 +145,7 @@ function toggleNotifications() {
 
         // Load events if dropdown is being opened
         if (dropdown.classList.contains('active')) {
+            document.getElementById('profileDropdown')?.classList.remove('active');
             loadUserNotifications();
         }
     }
@@ -120,11 +165,24 @@ async function updateNotificationBadge() {
         
         badge.textContent = unreadCount;
         badge.style.display = unreadCount > 0 ? 'flex' : 'none';
+        updateCamaradesMenuCount(data.notifications);
     } catch (error) {
         console.error('Error fetching unread notifications:', error);
     }
 }
 
+// Pending Camarades requests for the profile menu, from the notifications already fetched for the bell (no extra
+// request). A request notification exists once per pending pair and is deleted on accept/decline/cancel; only those
+// whose sender is still visible (social_actor_id kept by the server) and younger than the 30-day expiry count.
+function updateCamaradesMenuCount(notifications) {
+    const counter = document.getElementById('profileMenuCamaradesCount');
+    if (!counter) return;
+    const cutoff = Date.now() - 30 * 86400000;
+    const pending = notifications.filter(n => n.type === 'social_request' && n.social_actor_id && Date.parse(n.created_at) > cutoff).length;
+    counter.hidden = pending === 0;
+    counter.textContent = pending === 0 ? '' : pending > 9 ? '9+' : String(pending);
+    counter.setAttribute('aria-label', pending + ' demande(s) en attente');
+}
 // Presentation only: old stored messages remain unchanged and render as text.
 function notificationPresentation(notification){
     const title=String(notification.title||'');
@@ -168,6 +226,12 @@ async function loadUserNotifications() {
             element.querySelector('[data-notification-message]').textContent = notificationPresentation(notification).message;
             const date=new Date(notification.created_at);
             element.querySelector('[data-notification-date]').textContent=Number.isFinite(date.getTime())?date.toLocaleString('fr-FR',{timeZone:'Africa/Tunis',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+            // Social notifications from a still-visible classmate show that student's avatar (server-authorized only).
+            if (notification.social_actor && window.SyntaAvatar) {
+                const kind = element.querySelector('.notification-kind');
+                kind.classList.add('notification-kind--avatar');
+                kind.replaceChildren(window.SyntaAvatar.create(notification.social_actor.avatar, { size: 'sm' }));
+            }
             element.addEventListener('click', () => markNotificationRead(notification.id, notification.link));
         }
     } catch (error) {

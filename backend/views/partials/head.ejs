@@ -1,5 +1,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<%# Sidebar preference applied before first paint (no layout jump); see SyntaRail in partials/sidebar.ejs. %>
+<script>try{if(localStorage.getItem('synta:sidebar-collapsed')==='1')document.documentElement.classList.add('sa-rail');}catch(e){}</script>
 <title><%= title %> - Synta Academy</title>
 <% if (typeof turboReload !== 'undefined' && turboReload) { %>
 <%# Page scripts declare top-level let/const and start on DOMContentLoaded, so a Turbo re-render would re-run them and throw. %>
@@ -30,7 +32,7 @@
 <!-- Favicon -->
 <link rel="icon" href="/source/favicon-64.png" type="image/png" sizes="64x64">
 <!-- App Shell CSS -->
-<link rel="stylesheet" href="/css/user.css?v=20261125-live" data-turbo-track="reload">
+<link rel="stylesheet" href="/css/user.css?v=20261129-rail1" data-turbo-track="reload">
 <link rel="stylesheet" href="/css/popups.css?v=20261125-emphasis" data-turbo-track="reload">
 <% if (typeof embed === 'undefined' || !embed) { %>
 <%# Embedded tools (Code Pratique inside a lesson) must not show live-session popups a second time. %>
@@ -38,13 +40,18 @@
 <% } %>
 <!-- Per-page CSS (loaded when a css variable is passed from the view) -->
 <% if (typeof css !== 'undefined' && css) { %>
-<link rel="stylesheet" href="/css/<%= css %>.css<%= css === 'calendar' ? '?v=20261125-premium' : css === 'course-details' ? '?v=20261127-header1' : css === 'dashboard' ? '?v=20261127-thumbs' : css === 'courses' ? '?v=20261127-mobile3' : css === 'paiement' ? '?v=20261127-copy1' : '' %>" data-turbo-track="reload">
+<link rel="stylesheet" href="/css/<%= css %>.css<%= css === 'calendar' ? '?v=20261125-premium' : css === 'course-details' ? '?v=20261129-rail1' : css === 'dashboard' ? '?v=20261127-thumbs' : css === 'courses' ? '?v=20261127-mobile3' : css === 'paiement' ? '?v=20261127-copy1' : '' %>" data-turbo-track="reload">
 <% } %>
 <!-- Extra head content -->
 <%- (typeof extraHead !== 'undefined' && extraHead) ? extraHead : '' %>
 <!-- Student design system (Tailwind + Preline, built by `npm run build:css`). Loaded last so its
      equal-specificity rules win over legacy CSS without !important. -->
 <link rel="stylesheet" href="/css/student-ui.css?v=20261127-ui2" data-turbo-track="reload">
+<% if (typeof profile !== 'undefined' && profile && profile.social && profile.social.enabled) { %>
+<%# Camarades (flagged, per student): shared avatar component. Not loaded at all while the feature is off. %>
+<link rel="stylesheet" href="/css/social.css?v=4" data-turbo-track="reload">
+<script src="/js/avatar.js?v=1" defer></script>
+<% } %>
 
 <!-- =====================================================
      SERVER-INJECTED USER PROFILE

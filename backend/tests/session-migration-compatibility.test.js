@@ -36,7 +36,10 @@ test('session compatibility: historical ledgers, strict shapes, atomic failure a
   // Promoted 2026-11-26 (owner approval) after the ledger snapshot as well.
   const deactivationFile = '202611260003_user_account_deactivation.sql';
   const bugiUsageFile = '202611260004_bugi_daily_usage.sql';
-  const before = new Map([...files].filter(([file]) => ![originalFile, repairFile, customFile, refreshFile, aliasFile, deactivationFile, bugiUsageFile].includes(file)));
+  // Promoted 2026-11-29 (owner approval) after the ledger snapshot; they depend on deactivationFile.
+  // Code Pratique Ensemble promoted after the snapshot as well (owner approval, 2026-11-29).
+  const socialFiles = ['202611280001_admin_audit_log.sql', '202611280002_student_social_core.sql', '202611290001_username_skeleton_unique.sql', '202611290002_practice_ensemble.sql'];
+  const before = new Map([...files].filter(([file]) => ![originalFile, repairFile, customFile, refreshFile, aliasFile, deactivationFile, bugiUsageFile, ...socialFiles].includes(file)));
   const withoutAliases = new Map([...files].filter(([file]) => file !== aliasFile));
   const full = new Map([...releaseFiles, ...held]);
   const publicationFile='202611260005_free_campaign_public_occurrence.sql';
@@ -91,8 +94,8 @@ test('session compatibility: historical ledgers, strict shapes, atomic failure a
       const history = (await db.query('SELECT to_jsonb(ls) row FROM live_sessions ls ORDER BY id')).rows;
       const result = await runMigrations(db, releaseFiles);
       assert.equal(result.code, 0, result.logs.join('\n'));
-      assert.deepEqual(result.logs.filter(line => line.startsWith('[migrate] applied:')), [refreshFile, repairFile, funnelFile, aliasFile, deactivationFile, bugiUsageFile,publicationFile].map(file => '[migrate] applied: ' + file));
-      assert.deepEqual((await db.query('SELECT * FROM schema_migrations WHERE filename<>ALL($1) ORDER BY filename', [[repairFile, refreshFile, aliasFile, deactivationFile, bugiUsageFile,funnelFile,publicationFile]])).rows, ledger);
+      assert.deepEqual(result.logs.filter(line => line.startsWith('[migrate] applied:')), [refreshFile, repairFile, funnelFile, aliasFile, deactivationFile, bugiUsageFile,publicationFile, ...socialFiles].map(file => '[migrate] applied: ' + file));
+      assert.deepEqual((await db.query('SELECT * FROM schema_migrations WHERE filename<>ALL($1) ORDER BY filename', [[repairFile, refreshFile, aliasFile, deactivationFile, bugiUsageFile,funnelFile,publicationFile, ...socialFiles]])).rows, ledger);
       assert.deepEqual((await db.query("SELECT to_jsonb(ls)-'free_reservation_required' row FROM live_sessions ls ORDER BY id")).rows, history);
       assert.equal((await db.query('SELECT bool_and(NOT free_reservation_required) unchanged FROM live_sessions')).rows[0].unchanged,true);
       assert.equal((await db.query('SELECT zoom_meeting_id FROM live_sessions WHERE id=$1', [free])).rows[0].zoom_meeting_id, '444555666');

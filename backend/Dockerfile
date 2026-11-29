@@ -18,7 +18,15 @@ COPY backend/views ./views
 COPY backend/public/js ./public/js
 RUN npm run build:css
 
-# ─── Stage 3: Production image ────────────────────────────────────────────────
+# ─── Stage 3: Code Pratique Ensemble browser bundle (pinned packages; served only where Ensemble is configured) ───
+FROM node:22-alpine AS ensemble
+WORKDIR /collaboration
+COPY collaboration/package.json collaboration/package-lock.json ./
+RUN npm ci
+COPY collaboration/build.mjs collaboration/editor.mjs collaboration/room-editor.mjs collaboration/room-runner.mjs collaboration/checkpoint.mjs ./
+RUN node build.mjs
+
+# ─── Stage 4: Production image ────────────────────────────────────────────────
 FROM node:20-alpine AS runner
 WORKDIR /app
 
@@ -36,6 +44,8 @@ COPY backend/ ./
 COPY database/migrations/ ./database/migrations/
 # Freshly compiled stylesheet always replaces any copy that came with the source tree.
 COPY --from=assets /app/public/css/student-ui.css ./public/css/student-ui.css
+# Only the room editor bundle (no local fixture app, seed data or relay code) — see routes/practice-ensemble-api.js.
+COPY --from=ensemble /collaboration/dist/room-editor-v2.js /collaboration/dist/room-editor-v2.js
 
 USER synta
 

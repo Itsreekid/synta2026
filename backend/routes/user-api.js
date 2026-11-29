@@ -14,6 +14,7 @@ import { insertDepositRequest, precheckDepositLimits, validateDepositInput } fro
 import { requireActiveAccount } from "../services/account-status.js";
 import { authRateLimit } from "../middleware/authRateLimit.js";
 import { deleteFromR2 } from "../utils/r2Utils.js";
+import { listUserNotifications } from "../services/notify.js";
 
 const router = express.Router();
 const activeAccount = requireActiveAccount(pool);
@@ -78,11 +79,10 @@ router.post('/api/user/notifications/:id/acknowledge',authApiMiddleware,async(re
  */
 router.get("/api/user/notifications", authApiMiddleware, async (req, res) => {
   try {
-    const result = await pool.query(
-      `SELECT * FROM notifications WHERE user_id = $1 ORDER BY created_at DESC LIMIT 50`,
-      [req.user.id]
-    );
-    res.json({ notifications: result.rows });
+    // Explicit projection (was SELECT *): own notification fields only; social actors are filtered
+    // through the current visibility rules in services/notify.js.
+    res.set("Cache-Control", "private, no-store");
+    res.json({ notifications: await listUserNotifications(pool, req.user.id) });
   } catch (error) {
     console.error("Error fetching notifications:", error);
     res.status(500).json({ error: "Internal server error" });

@@ -1,3 +1,31 @@
+### Code Pratique Together Phase 4C — local integration
+
+The original Code Pratique template conditionally loads a separate Ensemble bundle. Existing Synta auth, Camarades eligibility and notifications drive a local API and a standalone multi-room relay. Isolation headers are scoped to the Ensemble document. The relay verifies room membership on connect and during use. See CODE_PRATIQUE_PHASE4C.md for contracts and rollout gates.
+
+### Code Pratique Together Phase 4B — local prototype
+
+The standalone development package in `collaboration/` hosts a synthetic student prototype, room-scoped Hocuspocus relay, PostgreSQL checkpointing and a cookie-free Pyodide worker origin. It reuses Synta account guards and Camarades eligibility without wiring new routes into the deployed app. See CODE_PRATIQUE_TOGETHER_PLAN.md for deployment prerequisites and phase boundaries.
+
+### Student profile menu — 2026-11-29, local
+
+`partials/header.ejs` renders the menu server-side from `req.userProfile` (no API call); the shared avatar CSS moved to `user.css` (loaded on every page). `user.js` owns open/close, keyboard navigation, mutual exclusion with the bell and the drawer, and `updateCamaradesMenuCount()` (from the notifications already fetched for the bell). `social-profile.js` handles `#camarades-avatar` / `#camarades-privacy` deep links and emits `synta:social-profile` so the menu identity updates without reload. Future entries (récompenses, rang, succès, XP, sessions collaboratives) are added as new `.profile-menu__section` blocks behind their own flags.
+
+### Camarades page and moderation admin — 2026-11-29, local
+
+`routes/pages.js` serves `/app/camarades` only when `req.userProfile.social.enabled` (otherwise the regular 404); `partials/sidebar.ejs` shows the entry under the same condition. `public/js/camarades.js` drives lists/discovery/actions against `/api/social/*` (server-authoritative, one request per student at a time, resync on refusal) and reuses `SyntaAvatar`. Admin: `public/admin/pages/moderation.html` + `js/moderation-admin.js` use `/api/admin/social/reports|students` and `/api/admin/audit-log`, gated by `createAdminPageGuard` feature gates and `requireAdmin` (current DB role). Username look-alikes: `usernameSkeleton`/`usernameSkeletonSql` in `services/social/name-policy.js` + advisory lock in `profiles.js`.
+
+### Camarades profile UI and shared avatar component — 2026-11-29, local
+
+`attachUserProfile` adds `profile.social` (`{ enabled, me }`) only when SOCIAL_ENABLED, the pilot list, the student role and the schema allow it (failures never block page access). `partials/head.ejs` then loads `/css/social.css` and `/js/avatar.js`; `partials/header.ejs` and the profile page render `partials/avatar.ejs` server-side; `partials/social-profile-section.ejs` + `/js/social-profile.js` drive onboarding/settings against `/api/social/*`. `SyntaAvatar` (create/updateSelf/clearSelf/hydrate) is the only avatar renderer; reuse it for Camarades, Code Pratique rooms, groups and leaderboards. Notifications add `social_actor` (public view) for visible actors only.
+
+### Admin authorization and avatar administration — 2026-11-28, local
+
+`middleware/requireAdmin.js`: `adminDecision()` reads the current account (`requireAuth.currentAccount`) for every admin API and admin page; `createAdminPageGuard({ featureGates })` hides feature pages while their flag is off. Avatar images: `services/social/avatar-storage.js` (R2 default, local test adapter), content-addressed keys, `services/social/avatar-image.js` validation + lossless metadata stripping, slug advisory lock and delete-only-if-unreferenced cleanup in `services/social/avatars.js`. Notifications read through `services/notify.js → listUserNotifications`.
+
+### Student social infrastructure (Phase 1A) — 2026-11-28, local, disabled by default
+
+New route files `routes/social-api.js` (/api/social/*: socialGate → authApiMiddleware → pilot gate → per-user in-memory limits) and `routes/admin-social-api.js` (requireAdmin; avatar catalog, moderation, audit log). Logic lives in `services/social/*`: `policy.js` (all limits and rules), `flags.js` (flags + schema probe), `eligibility.js` (shared SQL fragments, one-query pair context, pure `decide()`), `connections.js` (pair advisory lock → profile share locks → decide → write + notification in one transaction), `safety.js`, `presence.js` (coalesced upsert), `avatars.js` (private R2 objects, signed-URL redirects, injectable storage), `moderation.js`, `maintenance.js` (hourly sweep). `services/notify.js` and `services/audit-log.js` are shared helpers. Durable rate limits use `rate_limit_counters` (atomic upsert inside the action transaction). `/admin/**` static files are now guarded server-side by `requireAdminPage` (BUG-008). Details: STUDENT_SOCIAL_ARCHITECTURE_PLAN.md.
+
 ### Deferred free-session email confirmation —26 November2026, local
 
 POST/api/session/guest/activate is authenticated by the existing short-lived HttpOnly completed guest-attempt capability and its immutable bound registration, not a body userId/registrationId. It reuses the same transactional password/account/reservation handler as the verified path, but writes email_verified=false and normal verification-token fields. Registration-first/attempt-second row-lock ordering matches bind/activation. Authenticated verification/status and verification/reminder endpoints derive identity solely from req.user.id. Existing email helper/verification page are reused; profile adds a non-blocking resend control. No new schema/package/deployment variable.

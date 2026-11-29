@@ -22,7 +22,10 @@ async function versionHomepageAssets(content, publicDir) {
 }
 
 export function setPublicAssetCache(res, filePath) {
-  if (/[\\/]vendor[\\/]videojs[\\/]10\.6\.0[\\/]/.test(filePath)) {
+  if (/[\\/]public[\\/]admin[\\/]/.test(filePath)) {
+    // Admin files are served only after server-side admin verification (requireAdminPage): never shared-cacheable.
+    res.setHeader("Cache-Control", "private, no-store");
+  } else if (/[\\/]vendor[\\/]videojs[\\/]10\.6\.0[\\/]/.test(filePath)) {
     // Pinned, self-hosted library assets change only with the versioned directory.
     res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
   } else if (path.extname(filePath).toLowerCase() === ".html") {

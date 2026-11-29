@@ -38,18 +38,73 @@
 
     <!-- Profile Dropdown -->
     <div class="profile-dropdown">
-        <button type="button" class="profile-picture" onclick="toggleProfileDropdown()" aria-label="Mon compte" aria-haspopup="true" aria-controls="profileDropdown" aria-expanded="false">
+        <% const socialMe = (typeof profile !== 'undefined' && profile && profile.social) ? profile.social.me : null; %>
+        <button type="button" class="profile-picture<%= socialMe ? ' has-avatar' : '' %>" onclick="toggleProfileDropdown()" aria-label="Mon compte" aria-haspopup="true" aria-controls="profileDropdown" aria-expanded="false">
+            <% if (socialMe) { %>
+            <%- include('avatar', { avatar: socialMe.avatar, size: 'sm', label: '', self: true, eager: true }) %>
+            <% } else { %>
             <i class="fas fa-user" aria-hidden="true"></i>
+            <% } %>
         </button>
-        <div class="dropdown-menu" id="profileDropdown">
-            <a class="dropdown-item" href="/app/profile">
-                <i class="fas fa-user" aria-hidden="true"></i>
-                <span>Mon Profil</span>
-            </a>
-            <button type="button" class="dropdown-item" onclick="logout()">
-                <i class="fas fa-sign-out-alt" aria-hidden="true"></i>
-                <span>Déconnexion</span>
-            </button>
+        <%
+          // Profile menu (server-rendered; behaviour in /js/user.js). Social entries exist only while Camarades is
+          // enabled for this student (profile.social: flag + pilot + student role + schema). Future sections
+          // (Mes récompenses, Mon rang, Mes succès, sessions collaboratives, XP) are added as new
+          // <div class="profile-menu__section"> blocks behind their own flags; none is rendered today.
+          const socialOn = Boolean(typeof profile !== 'undefined' && profile && profile.social && profile.social.enabled);
+          const levelLabels = { '1ere': '1ère année', '2eme': '2ème année', '3eme': '3ème année', bac: 'Bac' };
+          const branchLabels = { lettres: 'Lettres', mathematiques: 'Mathématiques', informatique: 'Informatique', sciences: 'Sciences', technique: 'Technique', economie: 'Économie' };
+          const hasProfile = typeof profile !== 'undefined' && profile;
+          // Academic line: year, plus branch when the year has branches (2ème année and later).
+          const menuLevel = hasProfile && levelLabels[profile.user_class]
+            ? [levelLabels[profile.user_class], profile.user_class !== '1ere' ? branchLabels[profile.user_branch] : null].filter(Boolean).join(' · ') : '';
+          const menuName = socialMe ? socialMe.displayName : ((hasProfile && profile.full_name) || 'Mon compte');
+          const menuAvatar = socialMe ? socialMe.avatar : { kind: 'initials', initials: (hasProfile && profile.initial) || '?', tone: 0 };
+          const chevron = '<i class="fas fa-chevron-right profile-menu__chevron" aria-hidden="true"></i>';
+        %>
+        <div class="dropdown-menu profile-menu" id="profileDropdown" role="menu" aria-label="Mon compte">
+            <div class="profile-menu__head">
+                <%- include('avatar', { avatar: menuAvatar, size: 'md', label: '', self: socialOn, eager: true }) %>
+                <div class="profile-menu__identity">
+                    <strong class="profile-menu__name" data-menu-name><%= menuName %></strong>
+                    <% if (socialMe) { %><span class="profile-menu__username" data-menu-username>@<%= socialMe.username %></span><% } %>
+                    <% if (menuLevel) { %><span class="profile-menu__level"><i class="fas fa-graduation-cap" aria-hidden="true"></i><%= menuLevel %></span><% } %>
+                </div>
+            </div>
+
+            <div class="profile-menu__section" role="group" aria-labelledby="profile-menu-space">
+                <p class="profile-menu__title" id="profile-menu-space">Mon espace</p>
+                <a class="dropdown-item" role="menuitem" href="/app/profile">
+                    <span class="profile-menu__icon"><i class="fas fa-user" aria-hidden="true"></i></span><span class="profile-menu__label">Mon profil</span><%- chevron %>
+                </a>
+                <% if (socialOn) { %>
+                <a class="dropdown-item" role="menuitem" href="/app/profile#camarades-avatar" data-menu="avatars">
+                    <span class="profile-menu__icon"><i class="fas fa-user-astronaut" aria-hidden="true"></i></span><span class="profile-menu__label">Mes avatars</span><%- chevron %>
+                </a>
+                <a class="dropdown-item" role="menuitem" href="/app/camarades" data-menu="camarades">
+                    <span class="profile-menu__icon"><i class="fas fa-user-group" aria-hidden="true"></i></span><span class="profile-menu__label">Mes camarades</span>
+                    <span class="profile-menu__count" id="profileMenuCamaradesCount" hidden></span><%- chevron %>
+                </a>
+                <% } %>
+            </div>
+
+            <div class="profile-menu__section" role="group" aria-labelledby="profile-menu-prefs">
+                <p class="profile-menu__title" id="profile-menu-prefs">Préférences</p>
+                <a class="dropdown-item" role="menuitem" href="/app/profile#account-settings">
+                    <span class="profile-menu__icon"><i class="fas fa-gear" aria-hidden="true"></i></span><span class="profile-menu__label">Paramètres</span><%- chevron %>
+                </a>
+                <% if (socialOn) { %>
+                <a class="dropdown-item" role="menuitem" href="/app/profile#camarades-privacy" data-menu="privacy">
+                    <span class="profile-menu__icon"><i class="fas fa-shield-halved" aria-hidden="true"></i></span><span class="profile-menu__label">Confidentialité</span><%- chevron %>
+                </a>
+                <% } %>
+            </div>
+
+            <div class="profile-menu__section profile-menu__section--end">
+                <button type="button" class="dropdown-item profile-menu__logout" role="menuitem" onclick="logout()">
+                    <span class="profile-menu__icon"><i class="fas fa-arrow-right-from-bracket" aria-hidden="true"></i></span><span class="profile-menu__label">Déconnexion</span>
+                </button>
+            </div>
         </div>
     </div>
 </div>

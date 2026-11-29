@@ -21,6 +21,7 @@ import * as learnerProfile from '../utils/learnerProfile.js';
 import * as courseImages from '../utils/courseImages.js';
 import * as onboarding from '../services/learner-onboarding.js';
 import * as depositRequests from '../services/deposit-requests.js';
+import * as notify from '../services/notify.js';
 import { loginUrlFor } from '../utils/returnPath.js';
 import { withTimedOfferBrowser } from './timed-offer-browser.js';
 
@@ -95,6 +96,8 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
     });
     const {accountAllowed,authApiMiddleware,isAccessPayload,verifyToken}=await import('../middleware/requireAuth.js');
     const {requireAdmin}=await import('../middleware/requireAdmin.js');
+    const {isLessonId,lessonThumbnailKey,LESSON_THUMBNAIL_TYPE,LESSON_THUMBNAIL_MAX_BYTES,lessonVideoReadUrl}=await import('../services/lesson-thumbnails.js');
+    const lessonThumbnails={isLessonId,lessonThumbnailKey,LESSON_THUMBNAIL_TYPE,LESSON_THUMBNAIL_MAX_BYTES,lessonVideoReadUrl};
     let zoomCalls=0, zoomDeletes=0,failReschedule=false;
     const storageDeletes=[];
     let failStorageDelete=false;
@@ -123,8 +126,12 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
       // Added with the deposit/deactivation batch (user-api.js); not exercised by this suite.
       'node:crypto':{randomUUID},
       '../services/deposit-requests.js':depositRequests,
+      '../services/notify.js':notify,
       '../services/account-status.js':{requireActiveAccount:()=>(req,res,next)=>next()},
       '../middleware/authRateLimit.js':{authRateLimit:()=>(req,res,next)=>next()},
+      // Added with lesson thumbnails (content.js, 2026-11-27); thumbnails are not exercised by this suite.
+      // Pure helpers are the real ones; the storage probe reports "no thumbnail" instead of calling R2.
+      '../services/lesson-thumbnails.js':{...lessonThumbnails,lessonThumbnailExists:async()=>false},
     };
     dependencies['../utils/r2Utils.js'].deleteFromR2=async()=>{};
     const load=async (file,directory='routes')=>{

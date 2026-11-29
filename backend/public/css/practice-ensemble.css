@@ -1,0 +1,204 @@
+
+#cp-ensemble [hidden],#cp-participants[hidden],#py-visualizer[hidden],#cp-stop-room-run[hidden],#cp-stop-console-run[hidden]{display:none!important}
+.cp-ensemble-modes{display:inline-flex;gap:3px;padding:3px;border:1px solid #dbe5ec;border-radius:12px;background:#edf3f7;white-space:nowrap}
+.cp-ensemble-modes a{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 .7rem;border-radius:8px;color:#416176;text-decoration:none;font-size:.83rem;font-weight:700}
+.cp-ensemble-modes a:hover{background:#e0edf5;color:#11394f}
+.cp-ensemble-modes a[aria-current=page]{background:#fff;color:#103e58;box-shadow:0 1px 4px #0b354827}
+.cp-ensemble-modes a[aria-current=page] i{color:#087d9f}
+.cp-ensemble-controls,.cp-ensemble-controls *{box-sizing:border-box}
+.cp-ensemble-controls{position:relative;flex:none;min-width:0;color:#15394f;font-size:.83rem}
+.cp-session-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 11px;background:#fff;border:1px solid #dce7ef;border-radius:13px;box-shadow:0 3px 10px #07334b08}
+.cp-session-identity,.cp-session-actions,.cp-mini-roster,.cp-dialog-roster,.cp-session-context{display:flex;align-items:center;gap:8px;min-width:0}
+.cp-session-identity{flex:1 0 auto}
+.cp-session-context{flex-wrap:wrap;gap:5px}
+.cp-session-context strong{font-size:.88rem;line-height:1.3}
+.cp-session-icon,.cp-dialog-icon{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:10px;background:#e7f4fa;color:#087598}
+#cp-private-label,.cp-capacity{display:inline-flex;align-items:center;gap:4px;background:#edf5f9;border-radius:999px;padding:.23rem .46rem;color:#315469;font-size:.72rem;font-weight:700;white-space:nowrap}
+.cp-session-actions{flex-wrap:wrap;gap:6px}
+.cp-mini-roster{gap:0;white-space:nowrap}
+.cp-mini-roster>span+span{margin-left:-7px}
+.cp-mini-roster strong{margin-left:7px;font-size:.8rem}
+.cp-mini-roster .sa-avatar{--sa-avatar-size:26px;box-shadow:0 0 0 2px #fff;font-size:.7rem}
+.cp-save-state{display:inline-flex;align-items:center;gap:6px;padding:.35rem .52rem;border-radius:8px;color:#365d72;white-space:nowrap;font-size:.74rem;font-weight:650}
+.cp-save-state::before,.cp-member-meta small::before{display:inline-block;width:7px;height:7px;border-radius:50%;background:#668299;content:"";flex:none}
+.cp-save-state[data-state=saved]{background:#e9f8ed;color:#20613c}
+.cp-save-state[data-state=saved]::before,.cp-member-meta small[data-online=true]::before{background:#30b777}
+.cp-save-state[data-state=loading]{background:#edf5fb;color:#15577a}
+.cp-save-state[data-state=loading]::before{background:#2499c0}
+.cp-save-state[data-state=unsaved],.cp-save-state[data-state=offline]{background:#fff3e6;color:#864519}
+.cp-save-state[data-state=unsaved]::before,.cp-save-state[data-state=offline]::before{background:#e5842e}
+.cp-action,.cp-session-selector select,.cp-action-menu summary{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 .62rem;background:#fff;border:1px solid #d4e2ea;border-radius:9px;color:#154259;font:inherit;font-weight:700;cursor:pointer;white-space:nowrap}
+.cp-action:hover,.cp-action-menu summary:hover{background:#f0f7fb}
+.cp-action-primary,.cp-action-primary:hover{background:#f6851f;color:#102c3e;border-color:#f6851f}
+.cp-action-primary:hover{background:#ff9d43;border-color:#ff9d43}
+.cp-action:disabled{opacity:.55;cursor:default}
+.cp-session-selector{position:relative;display:inline-flex;align-items:center;min-width:0}
+.cp-session-selector select{appearance:none;max-width:175px;padding-right:1.6rem;text-overflow:ellipsis;background:#f8fbfd}
+.cp-session-selector i{position:absolute;right:9px;pointer-events:none;font-size:.68rem;color:#4c6a7a}
+.cp-action-menu{position:relative}
+.cp-action-menu summary{list-style:none;width:36px;padding:0}
+.cp-action-menu summary::-webkit-details-marker{display:none}
+.cp-menu-items{position:absolute;z-index:12;right:0;top:calc(100% + 5px);display:grid;min-width:190px;padding:4px;border:1px solid #d8e5ee;border-radius:10px;background:#fff;box-shadow:0 8px 22px #092f4b24}
+.cp-menu-items button{color:#163c50;background:transparent;border:0;border-radius:6px;min-height:36px;text-align:left;padding:0 9px;white-space:nowrap;font:inherit;cursor:pointer}
+.cp-menu-items button:hover{background:#eff5f9}
+.cp-menu-items .cp-danger{color:#a52c2c}
+.cp-ensemble-modes a:focus-visible,.cp-ensemble-controls :is(button,summary,select):focus-visible,#cp-ensemble-dialog :is(button,input):focus-visible,#cp-participants :is(button,summary):focus-visible,.cp-ensemble-tabs button:focus-visible{outline:2px solid #219ebc;outline-offset:2px}
+#cp-session-feedback{margin:.35rem .4rem 0;color:#2b654a}
+#cp-session-feedback[data-error=true]{color:#a02c2c}
+#cp-ensemble-recovery{display:inline-flex;align-items:center;gap:5px;margin:.35rem .3rem 0;font-size:.76rem;color:#49667a}
+#cp-ensemble-invitation{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:6px;padding:7px 11px;background:#eef8fd;border:1px solid #d6eaf5;border-radius:10px}
+#cp-ensemble-invitation button{min-height:34px;padding:0 .6rem;border:1px solid #c8dce9;border-radius:8px;background:white;color:#14465f;cursor:pointer}
+.cp-sr-only{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+.cp-ensemble-client{min-height:0;flex:1;height:100%}
+.cp-ensemble-client .cm-editor,.cp-ensemble-client .cm-scroller{height:100%;font:600 clamp(17px,1.3vw,20px)/1.65 var(--cp-mono)}
+.cp-ensemble-client .cm-content{padding:14px 0;caret-color:#fb923c}
+.cp-ensemble-client .cm-line{padding:0 10px}
+.cp-ensemble-client .cm-gutters{background:var(--cp-window);border-color:var(--cp-edge);color:var(--cp-muted);font:13px var(--cp-mono)}
+.cp-ensemble-client .cm-activeLineGutter,.cp-ensemble-client .cm-activeLine{background:#ffffff0c}
+.cp-ensemble-client .cm-selectionBackground,.cp-ensemble-client .cm-content ::selection{background:#24536b!important}
+.cp-ensemble-tabs{display:flex;align-items:stretch;gap:4px;min-width:0}
+.cp-ensemble-tabs button,.cp-team-action{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:34px;border:1px solid transparent;border-radius:7px;background:transparent;padding:.25rem .38rem;color:var(--cp-muted);font:inherit;font-size:.73rem;font-weight:700;cursor:pointer;white-space:nowrap}
+.cp-ensemble-tabs button:hover,.cp-team-action:hover{background:#ffffff0d}
+.cp-ensemble-tabs button[aria-selected=true]{color:var(--cp-cyan);background:#0c394d;border-color:#1b4d61}
+.cp-team-action{border-color:var(--cp-edge);color:var(--cp-cyan);margin-top:8px;padding:0 .65rem}
+#cp-participants{padding:.65rem;min-height:0;overflow:auto;color:var(--cp-text);background:var(--cp-window);font-size:.82rem}
+.cp-team-capacity{margin:.1rem 0 .52rem;color:var(--cp-muted);font-size:.76rem}
+.cp-team-list{list-style:none;padding:0;margin:0;display:grid;gap:5px}
+.cp-team-list li,.cp-invite-row{display:flex;align-items:center;gap:8px;min-width:0}
+.cp-team-list li{padding:6px 5px 6px 7px;border:1px solid var(--cp-edge);border-left:2px solid var(--member-color,#4d869d);border-radius:8px;background:var(--cp-chrome)}
+.cp-team-list .sa-avatar{--sa-avatar-size:27px}
+.cp-member-meta{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.3}
+.cp-member-meta small{display:block;margin-top:2px;color:inherit;font-size:.72rem}
+.cp-member-meta small:empty{display:none}
+.cp-team-list small{color:var(--cp-muted);display:flex;align-items:center;gap:4px}
+.cp-team-list summary{width:29px;min-height:32px;background:transparent;border-color:transparent;color:var(--cp-cyan)}
+.cp-team-list summary:hover{background:#ffffff12}
+.cp-team-list .cp-menu-items{min-width:150px}
+#cp-ensemble-dialog{box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(520px,calc(100% - 24px));max-height:min(80vh,660px);padding:0;border:1px solid #d9e7f0;border-radius:17px;color:#173e52;background:#fff;box-shadow:0 18px 60px #06243e47}
+#cp-ensemble-dialog::backdrop{background:#05243aa0}
+#cp-ensemble-dialog header{display:flex;align-items:center;gap:10px;padding:13px 16px;background:#073249;color:#f2fbff}
+#cp-ensemble-dialog header h2{font:inherit;font-size:1.04rem;font-weight:750;flex:1;line-height:1.3;margin:0}
+#cp-ensemble-dialog header .cp-dialog-icon{background:#14516b;color:#85deed}
+#cp-close-dialog{display:grid;place-items:center;min-width:36px;height:36px;border:1px solid #3a6278;border-radius:9px;color:white;background:transparent;cursor:pointer}
+#cp-close-dialog:hover{background:#17475e}
+#cp-ensemble-dialog-body{padding:14px 16px;font-size:.88rem}
+.cp-dialog-intro{margin:0 0 12px;color:#456377}
+.cp-starter-options{padding:0;border:0;margin:0;display:grid;gap:7px}
+.cp-starter-options legend{margin-bottom:6px;font-weight:750}
+.cp-starter-options label{display:flex;align-items:center;gap:10px;border:1px solid #d9e7f0;border-radius:11px;padding:9px 11px;cursor:pointer}
+.cp-starter-options label:has(input:checked){border-color:#4ca9c2;background:#edf8fc}
+.cp-starter-options input{accent-color:#147f9d;margin:0}
+.cp-starter-options label i{color:#1585a2}
+.cp-starter-options label strong,.cp-starter-options label small{display:block}
+.cp-starter-options label small{color:#4c677b;margin-top:2px}
+.cp-dialog-actions{display:flex;justify-content:flex-end;gap:7px;margin-top:12px}
+.cp-dialog-roster{justify-content:space-between;margin-bottom:12px;padding:8px 10px;border-radius:10px;background:#eff7fb}
+#cp-ensemble-dialog input[type=search]{box-sizing:border-box;width:100%;min-height:38px;margin-bottom:8px;padding:6px 10px;border:1px solid #a9bfce;border-radius:8px;color:#173e52;font:inherit}
+.cp-invite-row{min-height:48px;padding:5px;border-bottom:1px solid #e7eef3}
+.cp-invite-row:last-child{border:0}
+.cp-invite-row small::before{display:none}
+.cp-invite-results>.cp-action{margin-top:.45rem}
+.cp-ensemble-active .cp-visualizer .vis-info{min-width:0}
+.cp-ensemble-active .cp-visualizer .vis-var-value{flex-shrink:0;max-width:45%}
+#cp-ensemble-runner{display:none}
+@media(max-width:1024px){.cp-action-copies span{display:none}}
+@media(max-width:700px){
+ .cp-ensemble-modes a{min-height:38px;padding:0 .48rem}
+ .cp-ensemble-modes a i{display:none}
+ .cp-session-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:7px}
+ .cp-session-identity,.cp-session-actions{grid-column:1/-1}
+ .cp-session-actions{width:100%;margin:0}
+ .cp-save-state{justify-self:end}
+ #cp-session-roster[hidden]+.cp-save-state{grid-column:1/-1;justify-self:start}
+ .cp-session-icon{width:29px;height:29px}
+ .cp-session-selector select{max-width:135px}
+ .cp-action,.cp-action-menu summary,.cp-session-selector select{min-height:40px}
+ .cp-action-menu summary{width:38px}
+ .cp-save-state{min-width:0;white-space:normal}
+ .cp-ensemble-client .cm-editor,.cp-ensemble-client .cm-scroller{font-size:15px}
+ .cp-ensemble-active .mobile-workspace-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
+ #cp-ensemble-dialog{margin:auto auto max(8px,env(safe-area-inset-bottom));max-height:min(91vh,620px);max-height:min(91dvh,620px)}
+}
+@media(max-width:420px){
+ .cp-session-selector select{max-width:112px}
+ .cp-session-actions .cp-action{padding-inline:.48rem}
+ .cp-ensemble-available .ide-ribbon .cp-toolbar-group{display:contents}
+ .cp-ensemble-available .ide-ribbon .cp-toolbar{grid-row:1;grid-column:2}
+ .cp-ensemble-available .ide-ribbon .cp-ensemble-modes{grid-row:2;grid-column:1/-1;justify-self:end}
+}
+
+.cp-action-menu:not([open])>.cp-menu-items{display:none}
+@media(max-width:700px){
+ .cp-action-menu[open]>.cp-menu-items{
+  position:fixed;left:8px;right:8px;top:auto;bottom:max(8px,env(safe-area-inset-bottom));
+  z-index:1600;max-height:50vh;overflow:auto;padding:7px;border-radius:13px;
+ }
+ .cp-action-menu[open]>.cp-menu-items button{min-height:42px}
+}
+/* ── Beta polish (2026-11-29): centred modal dialogs + compact mobile Ensemble toolbar ── */
+#cp-ensemble-dialog:not([open]){display:none}
+#cp-ensemble-dialog:modal{position:fixed;inset:0;margin:auto;height:fit-content;max-width:calc(100vw - 24px);translate:none;transform:none;overflow:auto}
+html.cp-dialog-open,html.cp-dialog-open body{overflow:hidden}
+.cp-session-choices{display:grid;gap:6px}
+.cp-session-choices button{min-height:44px;padding:0 12px;border:1px solid #d4e2ea;border-radius:10px;background:#fff;color:#163c50;font:inherit;font-weight:650;text-align:left;cursor:pointer}
+.cp-session-choices button:hover{background:#f0f7fb}
+.cp-session-choices .cp-current-choice{border-color:#8fd1e2;background:#ecf8fb;color:#0e6f86;cursor:default}
+#cp-ensemble-dialog-body>button{display:flex;width:100%;min-height:42px;margin:0 0 6px;padding:0 12px;align-items:center;border:1px solid #d4e2ea;border-radius:10px;background:#fff;color:#163c50;font:inherit;text-align:left;cursor:pointer}
+.cp-menu-items .cp-menu-mobile{display:none}
+@media(max-width:700px){
+ /* One compact header row: brand icon (name kept for assistive tech), Solo/Ensemble, editor tools. */
+ .cp-ensemble-available .ide-ribbon{display:flex!important;align-items:center;gap:8px;padding:8px 10px!important;min-height:0}
+ .cp-ensemble-available .ide-ribbon .cp-brand{flex:none;gap:6px}
+ .cp-ensemble-available .ide-ribbon .cp-brand-icon{width:34px;height:34px;font-size:.8rem}
+ .cp-ensemble-available .ide-ribbon .cp-brand-text p,.cp-ensemble-available .ide-ribbon .cp-mode-tabs{display:none!important}
+ .cp-ensemble-available .ide-ribbon .cp-toolbar-group{display:flex!important;align-items:center;gap:6px;margin-left:auto;min-width:0}
+ .cp-ensemble-available .ide-ribbon .cp-ensemble-modes{grid-row:auto;grid-column:auto;justify-self:auto}
+ .cp-ensemble-available .ide-ribbon .cp-toolbar{grid-row:auto;grid-column:auto;display:flex;gap:4px}
+ .cp-ensemble-available .ide-ribbon .cp-btn-toolbar{width:36px;height:36px;min-height:36px}
+ /* Session bar in a room: one row — team, save icon, invite, ⋯ (switching and copies move into ⋯). */
+ #cp-ensemble.cp-in-room .cp-session-bar{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;padding:6px 8px}
+ #cp-ensemble.cp-in-room .cp-session-identity,#cp-ensemble.cp-in-room .cp-session-selector,#cp-ensemble.cp-in-room #cp-open-copies{display:none!important}
+ #cp-ensemble.cp-in-room .cp-session-roster{flex:0 1 auto;min-width:0;overflow:hidden}
+ #cp-ensemble.cp-in-room .cp-session-actions{width:auto;margin:0 0 0 auto;flex-wrap:nowrap;gap:6px}
+ #cp-ensemble.cp-in-room #cp-invite-session{width:40px;padding:0}
+ #cp-ensemble.cp-in-room #cp-invite-session span{display:none}
+ #cp-ensemble.cp-in-room .cp-menu-items .cp-menu-mobile{display:block}
+ #cp-ensemble.cp-in-room .cp-save-state{position:relative;flex:none;width:30px;height:30px;padding:0;justify-content:center;overflow:hidden;color:transparent;font-size:0;border-radius:50%}
+ #cp-ensemble.cp-in-room .cp-save-state::before{width:10px;height:10px}
+ #cp-ensemble.cp-in-room .cp-save-state[data-state=loading]::before{animation:cp-pulse 1.2s ease-in-out infinite}
+ /* Lobby (no room): selector + create + copies on one row, no repeated title. */
+ #cp-ensemble:not(.cp-in-room) .cp-session-identity{display:none}
+ #cp-ensemble:not(.cp-in-room) .cp-session-bar{grid-template-columns:auto minmax(0,1fr)}
+ #cp-ensemble:not(.cp-in-room) .cp-session-actions{flex-wrap:nowrap}
+ #cp-ensemble:not(.cp-in-room) .cp-session-selector{flex:1 1 auto}
+ #cp-ensemble:not(.cp-in-room) .cp-session-selector select{max-width:none;width:100%}
+ .cp-ensemble-available .mobile-workspace-tabs{padding:3px!important;gap:3px!important}
+ .cp-ensemble-available .mobile-workspace-tabs .mobile-tab-btn{min-height:40px}
+ /* Bugi stays small and over the empty right side of the editor footer (Run/Download are on the left). */
+ #ai-wrapper-global{right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom))}
+ #ai-wrapper-global .ai-fab{width:46px;height:46px}
+}
+@media(max-width:420px){
+ .cp-ensemble-available .ide-ribbon .cp-brand-text{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+ .cp-ensemble-available .ide-ribbon .cp-ensemble-modes a{padding:0 .5rem}
+}
+@keyframes cp-pulse{50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){#cp-ensemble.cp-in-room .cp-save-state[data-state=loading]::before{animation:none}}
+@media(max-width:700px){
+ .cp-ensemble-available .cp-page{gap:6px!important}
+ .cp-ensemble-available .ide-ribbon{padding:5px 8px!important;border-radius:12px}
+ .cp-ensemble-available .ide-ribbon .cp-ensemble-modes a{min-height:34px}
+ .cp-ensemble-available .ide-ribbon .cp-btn-toolbar{width:34px;height:34px;min-height:34px}
+ #cp-ensemble.cp-in-room .cp-session-bar{padding:4px 6px;min-height:0}
+ #cp-ensemble.cp-in-room .cp-action,#cp-ensemble.cp-in-room .cp-action-menu summary{min-height:36px}
+ .cp-ensemble-available .mobile-workspace-tabs .mobile-tab-btn{min-height:36px}
+ .cp-ensemble-active .cp-code-window .cp-panel-header{min-height:0;padding-top:6px!important;padding-bottom:6px!important}
+ .cp-ensemble-active .cp-code-window .cp-editor-footer{padding-top:6px!important;padding-bottom:6px!important}
+}
+/* Desktop in a room: the session selector already names the current session; the title would repeat it. */
+#cp-ensemble.cp-in-room #cp-session-name{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* Short screens (soft keyboard open, landscape phones): keep a usable code area; the page scrolls instead. */
+@media (max-width:900px) and (max-height:520px){
+ .cp-ensemble-available #mode-python>.cp-code-window[data-mobile-pane=editor]{min-height:230px!important;flex-shrink:0!important}
+ .cp-ensemble-available .main-section{overflow-y:auto!important}
+}

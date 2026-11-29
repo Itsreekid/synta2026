@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestion des avatars - Admin</title>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/admin/admin.css">
+    <link rel="stylesheet" href="/admin/css/catalog-filters.css?v=1">
+    <style>
+        .admin-avatars { font-family: 'Tajawal', sans-serif; }
+        .admin-avatars .page-header { display: flex; align-items: flex-start; justify-content: space-between; }
+        .admin-avatars .page-header h1 { margin: 0 0 4px; }
+        .admin-avatars .page-intro { margin: 0; color: var(--admin-muted); max-width: 62ch; }
+        .admin-avatars .btn, .admin-avatars .btn-primary, .admin-avatars .btn-ghost, .admin-avatars .btn-danger {
+            display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 8px 14px;
+            border: 1px solid transparent; border-radius: 9px; font: inherit; font-weight: 600; cursor: pointer; text-decoration: none;
+        }
+        .admin-avatars .btn-ghost { background: #fff; border-color: var(--admin-line); color: var(--admin-navy); }
+        .admin-avatars .btn-ghost:hover { background: #f3f8fb; }
+        .admin-avatars .btn-danger { background: #fff; border-color: #e7b3ad; color: #a3261a; }
+        .admin-avatars .btn-danger:hover { background: #fdf1ef; }
+        .admin-avatars button:disabled { opacity: .55; cursor: not-allowed; }
+        .admin-avatars .btn-sm { min-height: 34px; padding: 5px 10px; font-size: .88rem; }
+        .admin-avatars .result-line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: center; }
+        .admin-avatars .notice { display: flex; gap: 10px; align-items: flex-start; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--admin-line); background: #fff; margin-bottom: 16px; }
+        .admin-avatars .notice.is-error { border-color: #e7b3ad; background: #fdf3f1; color: #7a1c12; }
+        .admin-avatars .notice.is-success { border-color: #a8d8c4; background: #eff9f4; color: #145b43; }
+        .admin-avatars .avatar-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 12px; }
+        .admin-avatars .avatar-card { display: flex; flex-direction: column; min-width: 0; padding: 12px; background: #fff; border: 1px solid var(--admin-line); border-radius: 14px; box-shadow: var(--admin-shadow); }
+        .admin-avatars .avatar-card.is-inactive .avatar-thumb img { filter: grayscale(.85); opacity: .7; }
+        .admin-avatars .avatar-thumb { position: relative; display: grid; place-items: center; aspect-ratio: 1; border-radius: 50%; overflow: hidden; background: #e9f2f7; color: #7d97a8; font-size: 2rem; margin: 4px auto 10px; width: min(100%, 120px); }
+        .admin-avatars .avatar-thumb img { width: 100%; height: 100%; object-fit: cover; }
+        .admin-avatars .avatar-name { margin: 0; font-size: 1rem; font-weight: 700; color: var(--admin-navy); overflow-wrap: anywhere; }
+        .admin-avatars .avatar-slug { display: block; margin: 2px 0 8px; font: .78rem/1.3 ui-monospace, SFMono-Regular, Consolas, monospace; color: var(--admin-muted); overflow-wrap: anywhere; }
+        .admin-avatars .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+        .admin-avatars .chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: .76rem; font-weight: 600; background: #e9f2f7; color: var(--admin-navy); }
+        .admin-avatars .chip.is-active { background: #dff3ea; color: #145b43; }
+        .admin-avatars .chip.is-inactive { background: #eceff1; color: #52606a; }
+        .admin-avatars .chip.is-missing { background: #fff1db; color: #8a4b00; }
+        .admin-avatars .chip.is-future { background: #efe9fb; color: #4b2a8c; }
+        .admin-avatars .usage { margin: 0 0 10px; font-size: .85rem; color: var(--admin-muted); }
+        .admin-avatars .usage.is-used { color: #8a4b00; font-weight: 600; }
+        .admin-avatars .card-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: auto; }
+        .admin-avatars .card-actions button { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        /* Narrow cards stack their actions instead of breaking words. */
+        .admin-avatars .avatar-card { container-type: inline-size; }
+        @container (max-width: 250px) { .admin-avatars .card-actions { grid-template-columns: minmax(0, 1fr); } }
+        .admin-avatars [hidden] { display: none !important; }
+        .admin-avatars .card-actions .wide { grid-column: 1 / -1; }
+        .admin-avatars .state-panel { display: grid; justify-items: center; gap: 10px; padding: 40px 16px; text-align: center; background: #fff; border: 1px dashed #b6cad6; border-radius: 14px; color: var(--admin-muted); }
+        .admin-avatars .state-panel i { font-size: 2.2rem; color: #8aa3b3; }
+        .admin-avatars .state-panel h2 { margin: 0; color: var(--admin-navy); font-size: 1.15rem; }
+        .admin-avatars .skeleton { height: 250px; border-radius: 14px; background: linear-gradient(90deg, #e3edf2 25%, #f3f8fa 50%, #e3edf2 75%); background-size: 200% 100%; animation: shimmer 1.2s infinite; }
+        @keyframes shimmer { to { background-position: -200% 0; } }
+        @media (prefers-reduced-motion: reduce) { .admin-avatars .skeleton { animation: none; } }
+        .admin-avatars .pager { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; margin-top: 18px; }
+        .admin-avatars dialog { width: min(760px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); padding: 0; border: 1px solid var(--admin-line); border-radius: 16px; box-shadow: 0 20px 60px #012b4033; color: var(--admin-ink); }
+        .admin-avatars dialog.is-narrow { width: min(460px, calc(100vw - 16px)); }
+        .admin-avatars dialog::backdrop { background: #012b4066; }
+        .admin-avatars .dialog-head { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 14px 18px; background: #f8fcfe; border-bottom: 1px solid var(--admin-line); }
+        .admin-avatars .dialog-head h2 { margin: 0; font-size: 1.15rem; color: var(--admin-navy); }
+        .admin-avatars .dialog-body { padding: 16px 18px; }
+        .admin-avatars .dialog-foot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 12px 18px; background: #fff; border-top: 1px solid var(--admin-line); }
+        .admin-avatars .icon-close { width: 40px; height: 40px; border: 1px solid var(--admin-line); border-radius: 10px; background: #fff; color: var(--admin-navy); cursor: pointer; }
+        .admin-avatars .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; font-weight: 600; font-size: .9rem; color: var(--admin-navy); }
+        .admin-avatars .field input, .admin-avatars .field select { min-height: 42px; padding: 8px 10px; border: 1px solid #b6cad6; border-radius: 8px; font: inherit; font-weight: 400; background: #fff; color: var(--admin-ink); }
+        .admin-avatars .field small { font-weight: 400; color: var(--admin-muted); }
+        .admin-avatars .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+        .admin-avatars .check { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--admin-navy); }
+        .admin-avatars .check input { width: 20px; height: 20px; }
+        .admin-avatars .dropzone { display: grid; justify-items: center; gap: 6px; padding: 22px 14px; border: 2px dashed #9fb8c7; border-radius: 14px; background: #f8fcfe; text-align: center; cursor: pointer; color: var(--admin-muted); }
+        .admin-avatars .dropzone.is-over { border-color: #087b9a; background: #eaf6fa; }
+        .admin-avatars .dropzone i { font-size: 1.8rem; color: #087b9a; }
+        .admin-avatars .upload-defaults { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: end; margin: 14px 0; }
+        .admin-avatars .upload-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+        .admin-avatars .upload-item { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; padding: 10px; border: 1px solid var(--admin-line); border-radius: 12px; background: #fff; }
+        .admin-avatars .upload-item.is-done { border-color: #a8d8c4; background: #f5fbf8; }
+        .admin-avatars .upload-item.is-failed { border-color: #e7b3ad; background: #fdf6f5; }
+        .admin-avatars .upload-preview { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; background: #e9f2f7; }
+        .admin-avatars .upload-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+        .admin-avatars .upload-meta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: .84rem; color: var(--admin-muted); }
+        .admin-avatars .upload-status { font-weight: 700; }
+        .admin-avatars .upload-status.is-ok { color: #145b43; }
+        .admin-avatars .upload-status.is-error { color: #a3261a; }
+        .admin-avatars progress { width: 100%; height: 6px; grid-column: 1 / -1; accent-color: #087b9a; }
+        .admin-avatars .warning { color: #8a4b00; }
+        .admin-avatars .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+        @media (max-width: 600px) {
+            .admin-avatars .page-header > .btn-primary { width: 100%; }
+            .admin-avatars .form-grid, .admin-avatars .upload-defaults, .admin-avatars .upload-fields { grid-template-columns: minmax(0, 1fr); }
+            .admin-avatars .avatar-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+            .admin-avatars .avatar-card { padding: 9px; }
+            .admin-avatars .card-actions { grid-template-columns: minmax(0, 1fr); }
+            .admin-avatars .dialog-foot > * { flex: 1 1 100%; }
+        }
+    </style>
+</head>
+<body class="admin-page admin-avatars">
+    <header class="page-header">
+        <div>
+            <h1><i class="fas fa-user-astronaut" aria-hidden="true"></i> Gestion des avatars</h1>
+            <p class="page-intro">Avatars officiels proposés aux élèves pour leur profil Camarades. Les élèves ne peuvent pas envoyer leurs propres images&nbsp;: sans avatar, leurs initiales sont affichées.</p>
+        </div>
+        <button type="button" class="btn btn-primary" id="open-upload"><i class="fas fa-cloud-arrow-up" aria-hidden="true"></i> Ajouter des avatars</button>
+    </header>
+
+    <div id="page-notice" role="status" aria-live="polite"></div>
+
+    <form class="catalog-filters" id="filters" role="search" aria-label="Filtrer les avatars">
+        <label>Rechercher
+            <input type="search" id="filter-q" placeholder="Nom ou identifiant" maxlength="60" autocomplete="off">
+        </label>
+        <label>Catégorie
+            <select id="filter-category"><option value="">Toutes</option></select>
+        </label>
+        <label>Statut
+            <select id="filter-status">
+                <option value="all">Tous</option>
+                <option value="active">Actifs</option>
+                <option value="inactive">Inactifs</option>
+                <option value="no_image">Sans image</option>
+                <option value="in_use">Attribués à des élèves</option>
+            </select>
+        </label>
+        <button type="reset" class="btn catalog-reset" id="filter-reset">Réinitialiser</button>
+    </form>
+
+    <div class="result-line">
+        <p class="catalog-result-count" id="result-count" aria-live="polite"></p>
+    </div>
+
+    <section id="catalog" aria-label="Catalogue des avatars" aria-busy="true"></section>
+    <nav class="pager" id="pager" aria-label="Pagination" hidden>
+        <button type="button" class="btn btn-ghost btn-sm" id="page-prev"><i class="fas fa-chevron-left" aria-hidden="true"></i> Précédent</button>
+        <span id="page-label"></span>
+        <button type="button" class="btn btn-ghost btn-sm" id="page-next">Suivant <i class="fas fa-chevron-right" aria-hidden="true"></i></button>
+    </nav>
+
+    <!-- Bulk / single upload -->
+    <dialog id="upload-dialog" aria-labelledby="upload-title">
+        <div class="dialog-head">
+            <h2 id="upload-title">Ajouter des avatars</h2>
+            <button type="button" class="icon-close" data-close aria-label="Fermer"><i class="fas fa-xmark" aria-hidden="true"></i></button>
+        </div>
+        <div class="dialog-body">
+            <label class="dropzone" id="dropzone" for="file-input">
+                <i class="fas fa-images" aria-hidden="true"></i>
+                <strong>Choisir des images</strong>
+                <span>ou les déposer ici · PNG, WebP ou JPEG · carrées, 128 à 1024 px · 512 Ko maximum</span>
+            </label>
+            <input type="file" id="file-input" class="sr-only" accept="image/png,image/webp,image/jpeg" multiple>
+            <div class="upload-defaults">
+                <label class="field">Catégorie pour la sélection
+                    <input type="text" id="default-category" list="category-options" value="general" maxlength="40" autocomplete="off">
+                    <small>Libre (ex. « Space Explorers », « Étudiants ») ; enregistrée comme identifiant : space-explorers, etudiants</small>
+                </label>
+                <label class="field">Disponibilité
+                    <select id="default-availability">
+                        <option value="free">Gratuit</option>
+                        <option value="unlockable">À débloquer (prochainement)</option>
+                    </select>
+                </label>
+                <label class="check"><input type="checkbox" id="default-active"> Activer après l’envoi</label>
+            </div>
+            <datalist id="category-options"></datalist>
+            <ul class="upload-list" id="upload-list" aria-live="polite"></ul>
+        </div>
+        <div class="dialog-foot">
+            <span id="upload-summary" class="upload-meta" style="margin-right:auto"></span>
+            <button type="button" class="btn btn-ghost" data-close>Fermer</button>
+            <button type="button" class="btn btn-primary" id="start-upload" disabled><i class="fas fa-paper-plane" aria-hidden="true"></i> Envoyer</button>
+        </div>
+    </dialog>
+
+    <!-- Edit metadata -->
+    <dialog id="edit-dialog" aria-labelledby="edit-title">
+        <form method="dialog" id="edit-form">
+            <div class="dialog-head">
+                <h2 id="edit-title">Modifier l’avatar</h2>
+                <button type="button" class="icon-close" data-close aria-label="Fermer"><i class="fas fa-xmark" aria-hidden="true"></i></button>
+            </div>
+            <div class="dialog-body">
+                <div class="form-grid">
+                    <label class="field">Nom <input type="text" id="edit-name" required maxlength="60"></label>
+                    <label class="field">Identifiant stable <input type="text" id="edit-slug" readonly aria-describedby="slug-help"><small id="slug-help">Ne change jamais : les profils y font référence.</small></label>
+                    <label class="field">Catégorie <input type="text" id="edit-category" list="category-options" maxlength="40" required></label>
+                    <label class="field">Ordre d’affichage <input type="number" id="edit-order" step="1" min="-100000" max="100000"></label>
+                    <label class="field">Disponibilité
+                        <select id="edit-availability"><option value="free">Gratuit</option><option value="unlockable">À débloquer (prochainement)</option></select>
+                        <small>« À débloquer » n’est pas encore sélectionnable par les élèves.</small>
+                    </label>
+                    <label class="field">Rareté (future)
+                        <select id="edit-rarity"><option value="">Aucune</option><option value="common">Commune</option><option value="rare">Rare</option><option value="epic">Épique</option><option value="legendary">Légendaire</option></select>
+                    </label>
+                </div>
+                <p class="notice is-error" id="edit-error" hidden></p>
+            </div>
+            <div class="dialog-foot">
+                <button type="button" class="btn btn-ghost" data-close>Annuler</button>
+                <button type="submit" class="btn btn-primary" id="edit-save">Enregistrer</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- Confirmations -->
+    <dialog id="confirm-dialog" class="is-narrow" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+        <div class="dialog-head">
+            <h2 id="confirm-title"></h2>
+            <button type="button" class="icon-close" data-close aria-label="Fermer"><i class="fas fa-xmark" aria-hidden="true"></i></button>
+        </div>
+        <div class="dialog-body"><p id="confirm-text" style="margin:0"></p></div>
+        <div class="dialog-foot">
+            <button type="button" class="btn btn-ghost" data-close>Annuler</button>
+            <button type="button" class="btn btn-primary" id="confirm-ok"></button>
+        </div>
+    </dialog>
+
+    <input type="file" id="replace-input" class="sr-only" accept="image/png,image/webp,image/jpeg" aria-label="Nouvelle image">
+    <script src="/admin/js/avatar-admin.js?v=2"></script>
+</body>
+</html>

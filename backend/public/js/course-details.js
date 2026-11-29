@@ -280,30 +280,15 @@ function openReplayFromUrl(replayId, partIndex = 0) {
     if (!courseOverview) syncLessonUrl(null); // the replay could not open (invalid link)
 }
 
-/** The app menu is open by default; cinema mode collapses it to an icon rail (setCourseRail). */
+/**
+ * Cinema mode collapses the app menu to the icon rail temporarily; leaving it restores the student's own
+ * sidebar preference (global SyntaRail, partials/sidebar.ejs). The toggle itself is the global sidebar button.
+ */
 function setCourseRail(on) {
-    document.body.classList.toggle('course-rail', on);
-    document.getElementById('course-rail-toggle')?.dispatchEvent(new Event('course-rail-change'));
+    window.SyntaRail?.cinema(on);
 }
 
-function setupCourseRail() {
-    const button = document.getElementById('course-rail-toggle');
-    if (!button || button.dataset.ready) return;
-    button.dataset.ready = 'true';
-    const sync = () => {
-        const expanded = !document.body.classList.contains('course-rail');
-        const label = expanded ? 'Réduire le menu' : 'Agrandir le menu';
-        button.setAttribute('aria-expanded', String(expanded));
-        button.setAttribute('aria-label', label);
-        button.title = label;
-        button.querySelector('.course-rail-toggle-label').textContent = label;
-        button.querySelector('i').className = 'fas fa-angles-' + (expanded ? 'left' : 'right');
-    };
-    button.addEventListener('click', () => setCourseRail(!document.body.classList.contains('course-rail')));
-    button.addEventListener('course-rail-change', sync);
-    sync();
-}
-
+function setupCourseRail() { /* the global sidebar toggle (SyntaRail) replaces the former page-specific button */ }
 function positionCourseHero() {
     const layout = document.querySelector('.course-layout');
     const hero = layout?.querySelector('.course-hero');

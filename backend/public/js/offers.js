@@ -499,6 +499,9 @@ function initMobileOfferNav(list) {
     const slideTo = target => {
         cancelAnimationFrame(animation);
         clearTimeout(finishTimer);
+        // A settle check left over from the previous slide must not run during this one: it would read
+        // a mid-animation position and move the active offer back one card (rapid arrow taps).
+        clearTimeout(settleTimer);
         const from = list.scrollLeft;
         const to = cards[target].offsetLeft;
         if (reducedMotion.matches || from === to) { finish(to); return; }
@@ -528,6 +531,7 @@ function initMobileOfferNav(list) {
         if (programmatic) return;
         clearTimeout(settleTimer);
         settleTimer = setTimeout(() => {
+            if (programmatic) return; // an arrow slide started meanwhile; it owns the index
             const current = nearest();
             if (current !== index) { index = current; revealTop(); sync(); }
         }, 90);

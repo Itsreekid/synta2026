@@ -7,3 +7,7 @@ backend/.env
 data
 backend/data
 Replays Zoom
+# Never shipped in any image: tests (loopback test credentials), local collaboration build output and QA screenshots.
+backend/tests
+collaboration/dist
+collaboration/node_modules

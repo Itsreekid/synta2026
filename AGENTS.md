@@ -41,6 +41,13 @@
 - Current implementation: basic Python without imports or `match/case` still uses Skulpt. Imports and `match/case` route to a lazily loaded Pyodide sandbox; NumPy packages load from the pinned Pyodide distribution when imported. The sandbox uses the browser's native prompt for `input()`.
 - Current limitation: Pyodide code runs in the sandboxed iframe's main thread, not a Web Worker. Long-running synchronous loops may still affect responsiveness; preserve `input()` while moving computation off the page thread before claiming support for unbounded student code.
 
+## Product Requirement — Future Android App (PWA + Trusted Web Activity)
+
+- Synta Academy will later ship on Google Play by wrapping this web app as an installable PWA inside a Trusted Web Activity (TWA). The frontend will not be rebuilt natively. Full concerns and checklist: `ANDROID_PWA_COMPATIBILITY.md`.
+- **Not yet:** do not create the Android project, Bubblewrap/TWA config, `assetlinks.json`, web manifest, service worker, push or Play Billing code, and do not install Android-specific dependencies until the owner opens that dedicated phase.
+- **Preserve now** in every UI change: Android Chrome support, touch targets ≥ 44px, layouts that survive the virtual keyboard (`visualViewport`, no fixed-height traps), standalone display mode (no reliance on browser chrome or the address bar), Android back via real history entries (Turbo visits, `history.pushState` for sheets/drawers that should close on back), fullscreen video, Python Web Workers + WebAssembly (Pyodide), collaborative WebSockets, stable deep-linkable URLs for every student page, mobile file downloads, and a future push-notification path.
+- **Keep purchasing separable:** wallet top-up, offer purchase and manual payment instructions (`/app/paiement`, `/app/offers` purchase actions, `/api/purchase/*`) must stay in clearly bounded pages/components/routes so a future Android channel can hide or replace them to satisfy Google Play payment policy without touching learning features. Do not scatter purchase CTAs or payment instructions into learning pages (courses, lessons, Code Pratique, calendar).
+
 ---
 
 ## Before Coding — Checklist
@@ -166,7 +173,9 @@ synta academy new/
 │   │   ├── admin-api.js        ← /api/admin/* (all admin operations)
 │   │   ├── session.js          ← /api/session/* (placement quiz)
 │   │   ├── ai-api.js           ← /api/ai/* (debug endpoint JWT protected)
-│   │   └── pages.js            ← HTML page rendering (EJS)
+│   │   ├── social-api.js       ← /api/social/* student « Camarades » (SOCIAL_ENABLED, off by default)
+│   │   ├── admin-social-api.js ← /api/admin/social/* avatars + moderation, /api/admin/audit-log
+│   │   └── pages.js            ← HTML page rendering (EJS); /app/camarades only while Camarades is enabled
 │   ├── middleware/
 │   │   ├── requireAuth.js      ← Cookie JWT middleware (page redirect / API 401)
 │   │   ├── requireAdmin.js     ← Admin role check middleware
@@ -224,6 +233,6 @@ synta academy new/
 | BUG-005 | HIGH | `session_registrations.auth_user_id` never set after account creation |
 | BUG-006 | FIXED 2026-11-26 | Email password reset (`/password-reset`, `services/password-reset.js`); password changes revoke all sessions |
 | BUG-007 | HIGH | `user_weak_topics` table is never populated by any code |
-| BUG-008 | MEDIUM | Admin HTML served as static file with no server-side auth |
+| BUG-008 | FIXED LOCALLY 2026-11-28 | `/admin/**` static files require a server-verified admin session (`requireAdminPage`, current DB role/status); not yet deployed |
 | BUG-009 | MEDIUM | No rate limiting on any endpoint |
 | BUG-010 | MEDIUM | Live session `status` is never updated from `scheduled` |

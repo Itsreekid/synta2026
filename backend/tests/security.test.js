@@ -20,6 +20,7 @@ import * as passwordReset from "../services/password-reset.js";
 import * as emailService from "../services/email.js";
 import * as accountStatus from "../services/account-status.js";
 import * as depositRequests from "../services/deposit-requests.js";
+import * as notify from "../services/notify.js";
 
 const SECRET = "local-test-secret";
 const USER = "10000000-0000-0000-0000-000000000001";
@@ -72,6 +73,8 @@ async function loadRoute(name, doubles, env = {}) {
       requireActiveAccount: () => (req, res, next) => next(), accountDeactivationReady: async () => false,
     },
     "../services/deposit-requests.js": depositRequests,
+    // Explicit notification projection (2026-11-28): real module, database comes from the route double.
+    "../services/notify.js": notify,
     // Lesson thumbnails: real key rules, no R2 access (no thumbnail stored).
     "../services/lesson-thumbnails.js": {
       LESSON_THUMBNAIL_TYPE: "image/jpeg", LESSON_THUMBNAIL_MAX_BYTES: 512 * 1024,

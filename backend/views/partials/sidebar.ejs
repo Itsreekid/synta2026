@@ -44,7 +44,60 @@
             </a>
         </li>
     </ul>
+    <%# Desktop only (≥ 1025 px): expanded menu ↔ icon rail. Preference kept in localStorage by SyntaRail below. %>
+    <button type="button" class="sidebar-rail-toggle" id="sidebar-rail-toggle" aria-controls="app-sidebar" aria-expanded="true" aria-label="Réduire le menu" title="Réduire le menu">
+        <i class="fas fa-angles-left" aria-hidden="true"></i><span class="course-rail-toggle-label">Réduire le menu</span>
+    </button>
 </aside>
+
+<script>
+// SyntaRail — global collapsible sidebar (desktop). The saved preference applies on every page; the lesson
+// cinema mode can collapse the menu temporarily (cinema(true)) and restores the preference on exit or navigation.
+(function () {
+    if (window.SyntaRail) return;
+    var KEY = 'synta:sidebar-collapsed';
+    var root = document.documentElement;
+    var temporary = false;
+    function saved() { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } }
+    function sync() {
+        var button = document.getElementById('sidebar-rail-toggle');
+        if (!button) return;
+        var collapsed = root.classList.contains('sa-rail');
+        var label = collapsed ? 'Agrandir le menu' : 'Réduire le menu';
+        button.setAttribute('aria-expanded', String(!collapsed));
+        button.setAttribute('aria-label', label);
+        button.title = label;
+        button.querySelector('.course-rail-toggle-label').textContent = label;
+        button.querySelector('i').className = 'fas fa-angles-' + (collapsed ? 'right' : 'left');
+    }
+    function apply(collapsed) {
+        var changed = root.classList.contains('sa-rail') !== collapsed;
+        root.classList.toggle('sa-rail', collapsed);
+        sync();
+        // Layout-dependent widgets (CodeMirror 5, lesson player) re-measure once the width transition ends.
+        // CodeMirror 6 follows its own ResizeObserver; nothing is reloaded or reconnected.
+        if (changed) setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 230);
+    }
+    window.SyntaRail = {
+        isCollapsed: function () { return root.classList.contains('sa-rail'); },
+        set: function (collapsed) {
+            temporary = false;
+            try { localStorage.setItem(KEY, collapsed ? '1' : '0'); } catch (e) { /* storage optional */ }
+            apply(collapsed);
+        },
+        cinema: function (on) {
+            if (on) { temporary = true; apply(true); }
+            else if (temporary) { temporary = false; apply(saved()); }
+        },
+    };
+    document.addEventListener('click', function (event) {
+        if (event.target.closest && event.target.closest('#sidebar-rail-toggle')) window.SyntaRail.set(!root.classList.contains('sa-rail'));
+    });
+    // A temporary (cinema) collapse never leaks to the next page.
+    document.addEventListener('turbo:visit', function () { if (temporary) window.SyntaRail.cinema(false); });
+    apply(saved());
+})();
+</script>
 
 <script>
 (function () {

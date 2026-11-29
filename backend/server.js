@@ -33,6 +33,12 @@ import sessionRoutes from "./routes/session.js";
 import adminApiRoutes from "./routes/admin-api.js";
 import aiApiRoutes from "./routes/ai-api.js";
 import zoomWebhookRoutes from "./routes/zoom-webhook.js";
+import socialApiRoutes from "./routes/social-api.js";
+import practiceEnsembleRoutes from "./routes/practice-ensemble-api.js";
+import adminSocialApiRoutes from "./routes/admin-social-api.js";
+import { createAdminPageGuard } from "./middleware/requireAdmin.js";
+import { scheduleSocialMaintenance } from "./services/social/maintenance.js";
+import { socialFlags } from "./services/social/flags.js";
 import { detectLiveFeatures, liveFeatures, recordingImportsEnabled, recordingDiagnostics } from "./services/live-features.js";
 import { recordingWorker } from "./services/recording-worker.js";
 import { sessionRenewalReady } from "./services/sessions.js";
@@ -138,6 +144,16 @@ app.set("views", path.join(__dirname, "views"));
 // Serve all frontend assets from backend/public/
 // =====================================================
 app.use(createHomepageDelivery(path.join(__dirname, "public")));
+// BUG-008: the static admin panel is served only after server-side admin verification.
+// Session renewal runs first so an admin with an expired access token is renewed, not bounced.
+const renewSession = sessionRenewal(pool);
+// Feature pages of the admin panel are additionally hidden (404) while their flag is off.
+app.use("/admin", renewSession, createAdminPageGuard({
+  featureGates: {
+    "/pages/avatars.html": () => socialFlags().avatarAdmin, "/js/avatar-admin.js": () => socialFlags().avatarAdmin,
+    "/pages/moderation.html": () => socialFlags().moderation, "/js/moderation-admin.js": () => socialFlags().moderation,
+  },
+}));
 app.use(express.static(path.join(__dirname, "public"), { setHeaders: setPublicAssetCache }));
 
 // Request logging
@@ -147,7 +163,7 @@ app.use((req, res, next) => {
 });
 
 // Renew expired access tokens from the rotating refresh token before any route checks auth.
-app.use(sessionRenewal(pool));
+app.use(renewSession);
 // Every protected route also rejects deactivated accounts immediately, even with a valid token.
 configureAccountChecks(pool);
 
@@ -177,6 +193,11 @@ app.use("/api/offers", offersRoutes);
 app.use("/api/live", liveRoutes);
 app.use("/api/tracking", trackingRoutes);
 app.use("/api/ai", aiApiRoutes);
+
+// Student social infrastructure (Phase 1A). Every route is a 404 unless its SOCIAL_* flag is on.
+app.use(socialApiRoutes);
+app.use(practiceEnsembleRoutes);
+app.use(adminSocialApiRoutes);
 
 // Admin routes
 app.use(adminApiRoutes);
@@ -252,6 +273,12 @@ detectLiveFeatures(pool).then(features => {
   }
   console.log(JSON.stringify({service:'zoom-recordings',event:'readiness',...recordingDiagnostics(recordingWorker.isRunning())}));
 }).catch(error => console.error("[Live] Feature detection failed:", error.code ?? error.name));
+
+{
+  const flags = socialFlags();
+  console.log(`[social] Camarades API: ${flags.social ? "on" : "off"}${flags.pilotUserIds ? ` (pilot: ${flags.pilotUserIds.size} accounts)` : ""}; avatar admin: ${flags.avatarAdmin ? "on" : "off"}; moderation: ${flags.moderation ? "on" : "off"}`);
+  if (flags.social || flags.avatarAdmin || flags.moderation) scheduleSocialMaintenance(pool);
+}
 
 if (process.env.TIMED_OFFER_REMINDERS_ENABLED === "true") {
   const remind = () => sendOfferExpiryReminders(pool).catch(error =>

@@ -1,0 +1,220 @@
+<%#
+  « Camarades » section of /app/profile. Rendered ONLY while the social feature is enabled for this
+  student (attachUserProfile → profile.social). Behaviour: /js/social-profile.js. Styles: /css/social.css.
+  Activation is optional; cancelling never changes the account. No legal consent is collected here:
+  the rules checkbox is the community-rules acknowledgment already required by the API (rulesVersion);
+  a guardian notice/consent step, once legally reviewed, is added as a gate in SOCIAL_POLICY.activationGates.
+%>
+<section class="profile-section sa-card sa-card--pad social-card" id="camarades-profile" aria-labelledby="camarades-title" aria-busy="true">
+    <div class="social-card__head">
+        <h2 class="sa-card__title" id="camarades-title"><i class="fas fa-user-group" aria-hidden="true"></i> Camarades</h2>
+        <span class="sa-badge sa-badge--teal social-card__badge" data-social-status hidden></span>
+    </div>
+    <p class="social-live tw-sr-only" role="status" aria-live="polite" data-social-live></p>
+
+    <!-- Loading -->
+    <div class="social-view" data-view="loading">
+        <span class="sa-skeleton social-skeleton social-skeleton--title"></span>
+        <span class="sa-skeleton social-skeleton"></span>
+        <span class="sa-skeleton social-skeleton social-skeleton--short"></span>
+    </div>
+
+    <!-- Error -->
+    <div class="social-view" data-view="error" hidden>
+        <div class="sa-alert sa-alert--danger social-alert" role="alert">
+            <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+            <span data-error-message>Impossible de charger Camarades pour le moment.</span>
+        </div>
+        <button type="button" class="sa-btn sa-btn--secondary" data-action="retry">Réessayer</button>
+    </div>
+
+    <!-- Not activated: explanation -->
+    <div class="social-view" data-view="intro" hidden>
+        <p class="social-lead">Retrouve les élèves qui suivent les mêmes cours que toi, avec un profil séparé de ton compte. <strong>C’est facultatif</strong> : tes cours, ton solde et ton compte ne changent pas.</p>
+        <div class="social-visibility">
+            <div class="social-visibility__col">
+                <h3 class="social-subtitle"><i class="fas fa-eye" aria-hidden="true"></i> Ce que tes camarades peuvent voir</h3>
+                <ul class="social-list">
+                    <li>Le nom affiché et le pseudo que tu choisis</li>
+                    <li>Ton avatar (ou tes initiales)</li>
+                    <li>Ton niveau scolaire, et ta branche si tu l’autorises</li>
+                    <li>Ta présence en ligne approximative, seulement si tu l’autorises</li>
+                </ul>
+            </div>
+            <div class="social-visibility__col">
+                <h3 class="social-subtitle"><i class="fas fa-lock" aria-hidden="true"></i> Ce qui reste privé</h3>
+                <ul class="social-list">
+                    <li>Ton nom complet, ton e-mail et ton téléphone</li>
+                    <li>Ton solde, tes paiements et tes offres</li>
+                    <li>Tes résultats, ta progression et tes échanges avec Bugi</li>
+                </ul>
+            </div>
+        </div>
+        <p class="social-note">Seuls les élèves de ton niveau qui partagent un cours payant avec toi peuvent te trouver. Tu peux bloquer un élève ou quitter Camarades à tout moment.</p>
+        <div class="sa-alert sa-alert--warning social-alert" data-blockers hidden>
+            <i class="fas fa-circle-info" aria-hidden="true"></i>
+            <div>
+                <p class="social-alert__title">Camarades n’est pas encore disponible pour ton compte :</p>
+                <ul class="social-list" data-blocker-list></ul>
+            </div>
+        </div>
+        <div class="social-actions">
+            <button type="button" class="sa-btn sa-btn--primary" data-action="start">Activer Camarades</button>
+        </div>
+    </div>
+
+    <!-- Onboarding (3 short steps) -->
+    <form class="social-view social-onboarding" data-view="onboarding" novalidate hidden>
+        <ol class="social-steps" aria-label="Étapes">
+            <li data-step-dot="1" aria-current="step"><span>1</span> Profil</li>
+            <li data-step-dot="2"><span>2</span> Avatar</li>
+            <li data-step-dot="3"><span>3</span> Confidentialité</li>
+        </ol>
+
+        <fieldset class="social-step" data-step="1">
+            <legend class="social-subtitle">Ton profil Camarades</legend>
+            <div class="sa-field">
+                <label class="sa-label" for="social-display-name">Nom affiché</label>
+                <input class="sa-input" id="social-display-name" name="displayName" maxlength="30" autocomplete="off" aria-describedby="social-display-name-hint social-display-name-error">
+                <p class="sa-hint" id="social-display-name-hint">2 à 30 caractères. Exemple : ton prénom et l’initiale de ton nom.</p>
+                <p class="social-field-error" id="social-display-name-error" data-error-for="displayName"></p>
+            </div>
+            <div class="sa-field">
+                <label class="sa-label" for="social-username">Pseudo</label>
+                <div class="social-username">
+                    <span class="social-username__at" aria-hidden="true">@</span>
+                    <input class="sa-input" id="social-username" name="username" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="text" aria-describedby="social-username-hint social-username-status">
+                </div>
+                <p class="sa-hint" id="social-username-hint">3 à 20 caractères : lettres minuscules, chiffres, « . » ou « _ ». Unique.</p>
+                <p class="social-field-status" id="social-username-status" data-username-status aria-live="polite"></p>
+                <div class="social-suggestions" data-suggestions hidden>
+                    <span class="sa-hint">Suggestions :</span>
+                </div>
+            </div>
+        </fieldset>
+
+        <fieldset class="social-step" data-step="2" hidden>
+            <legend class="social-subtitle">Choisis ton avatar</legend>
+            <div data-picker="onboarding"></div>
+        </fieldset>
+
+        <fieldset class="social-step" data-step="3" hidden>
+            <legend class="social-subtitle">Tes préférences</legend>
+            <div data-settings="onboarding"></div>
+            <div class="social-preview-wrap">
+                <p class="social-subtitle social-subtitle--small">Aperçu : ce que voient tes camarades</p>
+                <div data-preview="onboarding"></div>
+            </div>
+            <div class="social-rules">
+                <p class="social-subtitle social-subtitle--small">Règles de Camarades</p>
+                <ul class="social-list">
+                    <li>Respecte les autres élèves : pas d’insultes, de moqueries ni de harcèlement.</li>
+                    <li>Ne te fais pas passer pour un autre élève ou pour l’équipe Synta.</li>
+                    <li>Ne partage pas d’informations personnelles (téléphone, adresse, réseaux sociaux).</li>
+                    <li>Signale un comportement qui te met mal à l’aise ; tu peux aussi bloquer l’élève.</li>
+                </ul>
+                <label class="social-check">
+                    <input type="checkbox" name="acceptRules" data-accept-rules>
+                    <span>J’ai lu les règles de Camarades et je m’engage à les respecter.</span>
+                </label>
+                <p class="social-field-error" data-error-for="acceptRules"></p>
+            </div>
+        </fieldset>
+
+        <p class="social-form-error" data-form-error role="alert" hidden></p>
+        <div class="social-actions social-actions--split">
+            <button type="button" class="sa-btn sa-btn--secondary" data-action="cancel">Annuler</button>
+            <div class="social-actions">
+                <button type="button" class="sa-btn sa-btn--secondary" data-action="back" hidden>Retour</button>
+                <button type="button" class="sa-btn sa-btn--primary" data-action="next">Continuer</button>
+                <button type="submit" class="sa-btn sa-btn--primary" data-action="activate" hidden>Activer mon profil</button>
+            </div>
+        </div>
+    </form>
+
+    <!-- Activated: settings -->
+    <div class="social-view" data-view="profile" hidden>
+        <div class="social-summary">
+            <span data-summary-avatar></span>
+            <div class="social-summary__text">
+                <p class="social-summary__name" data-summary-name></p>
+                <p class="social-summary__username" data-summary-username></p>
+            </div>
+        </div>
+        <div class="sa-alert sa-alert--warning social-alert" data-restricted hidden>
+            <i class="fas fa-circle-info" aria-hidden="true"></i>
+            <span data-restricted-message></span>
+        </div>
+
+        <div class="social-panel">
+            <h3 class="social-subtitle">Identité</h3>
+            <form class="social-inline-form" data-form="displayName" novalidate>
+                <div class="sa-field">
+                    <label class="sa-label" for="social-edit-display-name">Nom affiché</label>
+                    <div class="social-input-row">
+                        <input class="sa-input" id="social-edit-display-name" name="displayName" maxlength="30" autocomplete="off" aria-describedby="social-edit-display-name-error">
+                        <button type="submit" class="sa-btn sa-btn--secondary">Enregistrer</button>
+                    </div>
+                    <p class="social-field-error" id="social-edit-display-name-error" data-error-for="displayName"></p>
+                </div>
+            </form>
+            <form class="social-inline-form" data-form="username" novalidate>
+                <div class="sa-field">
+                    <label class="sa-label" for="social-edit-username">Pseudo</label>
+                    <div class="social-input-row">
+                        <div class="social-username">
+                            <span class="social-username__at" aria-hidden="true">@</span>
+                            <input class="sa-input" id="social-edit-username" name="username" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="social-edit-username-hint social-edit-username-error">
+                        </div>
+                        <button type="submit" class="sa-btn sa-btn--secondary">Enregistrer</button>
+                    </div>
+                    <p class="sa-hint" id="social-edit-username-hint" data-username-hint>Tu peux changer de pseudo une fois tous les 30 jours.</p>
+                    <p class="social-field-error" id="social-edit-username-error" data-error-for="username"></p>
+                </div>
+            </form>
+        </div>
+
+        <div class="social-panel" id="camarades-avatar">
+            <div class="social-panel__head">
+                <h3 class="social-subtitle">Avatar</h3>
+                <button type="button" class="sa-btn sa-btn--secondary sa-btn--sm" data-action="change-avatar">Changer d’avatar</button>
+            </div>
+            <div data-picker="profile" hidden></div>
+        </div>
+
+        <form class="social-panel" id="camarades-privacy" data-form="settings" novalidate>
+            <h3 class="social-subtitle">Confidentialité</h3>
+            <div data-settings="profile"></div>
+            <div class="social-preview-wrap">
+                <p class="social-subtitle social-subtitle--small">Aperçu : ce que voient tes camarades</p>
+                <div data-preview="profile"></div>
+            </div>
+            <div class="social-actions">
+                <button type="submit" class="sa-btn sa-btn--primary">Enregistrer mes préférences</button>
+            </div>
+        </form>
+
+        <div class="social-panel">
+            <h3 class="social-subtitle">Élèves bloqués</h3>
+            <p class="sa-hint">Un élève bloqué ne peut plus te trouver ni t’envoyer de demande. Il n’est pas prévenu.</p>
+            <div data-blocks></div>
+        </div>
+
+        <div class="social-panel social-panel--danger">
+            <h3 class="social-subtitle">Quitter Camarades</h3>
+            <p class="sa-hint">Ton profil Camarades, tes camarades et tes demandes sont supprimés. Les élèves que tu as bloqués restent bloqués. Ton compte Synta et tes cours ne changent pas, et tu pourras réactiver Camarades plus tard.</p>
+            <button type="button" class="sa-btn sa-btn--secondary social-btn-danger" data-action="optout">Quitter Camarades</button>
+        </div>
+    </div>
+
+    <dialog class="social-dialog" data-dialog="optout" aria-labelledby="social-optout-title">
+        <form method="dialog" class="social-dialog__body">
+            <h3 class="sa-card__title" id="social-optout-title">Quitter Camarades ?</h3>
+            <p>Ton profil sera supprimé et tu n’apparaîtras plus chez les autres élèves. Ton compte Synta reste inchangé.</p>
+            <div class="social-actions social-actions--end">
+                <button type="submit" value="cancel" class="sa-btn sa-btn--secondary">Annuler</button>
+                <button type="submit" value="confirm" class="sa-btn sa-btn--primary social-btn-danger-solid">Quitter Camarades</button>
+            </div>
+        </form>
+    </dialog>
+</section>

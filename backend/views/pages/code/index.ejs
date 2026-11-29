@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="fr" dir="ltr">
 <head>
+<% const togetherOn = typeof ensemble !== 'undefined' && ensemble;
+   const togetherAvailable = typeof ensembleAvailable !== 'undefined' && ensembleAvailable; %>
+<% if (togetherAvailable) { %><link rel="stylesheet" href="/css/practice-ensemble.css?v=5"><% } %>
     <%- include('../../partials/head', { title: 'Code Pratique', css: 'dashboard' }) %>
     <!-- CodeMirror for syntax highlighting -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.17/codemirror.min.css" data-turbo-track="reload">
@@ -1190,7 +1193,7 @@
         body.cp-embed #mode-python > [data-mobile-pane="console"] { flex: 1 1 0 !important; min-height: 0 !important; height: auto !important; max-height: none !important; }
     </style>
 </head>
-<body<% if (typeof embed !== 'undefined' && embed) { %> class="cp-embed"<% } %>>
+<body<% if (typeof embed !== 'undefined' && embed) { %> class="cp-embed"<% } else if (togetherAvailable) { %> class="cp-ensemble-available<% if (togetherOn) { %> cp-ensemble-active<% } %>"<% } %>>
 <div id="global-hydration-overlay"><div class="spinner"></div></div>
 <%- include('../../partials/header') %>
 
@@ -1243,9 +1246,15 @@
             </div>
 
             <div class="cp-toolbar-group">
+                <% if (togetherAvailable) { %>
+                <nav class="cp-ensemble-modes" aria-label="Mode de travail" data-turbo="false">
+                    <a href="/app/code-pratique"<% if (!togetherOn) { %> aria-current="page"<% } %>><i class="fas fa-user" aria-hidden="true"></i>Solo</a>
+                    <a href="/app/code-pratique?ensemble=1"<% if (togetherOn) { %> aria-current="page"<% } %>><i class="fas fa-users" aria-hidden="true"></i>Ensemble</a>
+                </nav>
+                <% } %>
                 <div class="cp-toolbar">
                     <button class="cp-btn-toolbar" onclick="clearEditor()" title="Vider l'éditeur" aria-label="Vider l'éditeur"><i class="fas fa-eraser" aria-hidden="true"></i></button>
-                    <button class="cp-btn-toolbar" onclick="copyCode()" title="Copier le code" aria-label="Copier le code"><i class="fas fa-copy" aria-hidden="true"></i></button>
+                    <button class="cp-btn-toolbar" onclick="copyCode()" title="Copier le code dans le presse-papiers" aria-label="Copier le code dans le presse-papiers"><i class="fas fa-clipboard" aria-hidden="true"></i></button>
                 </div>
             </div>
         </div>
@@ -1254,6 +1263,7 @@
             Exercice chargé depuis le cours : <strong id="practice-file-name"></strong>. Modifiez-le puis cliquez sur « Exécuter le code ».
         </div>
 
+        <% if (togetherOn) { %><%- include('../../partials/practice-ensemble-controls') %><% } %>
         <!-- WORKSPACE -->
         <div class="cp-workspace">
             
@@ -1283,6 +1293,7 @@
                     <div class="cp-editor-body" id="py-editor-body">
                         <!-- CodeMirror mounts here -->
                         <textarea id="py-code-raw" style="display:none;"></textarea>
+                        <% if (togetherOn) { %><div id="cp-room-editor" class="cp-ensemble-client"></div><% } %>
                     </div>
                     <!-- Contextual hint -->
                     <div class="cp-hint" id="py-hint"></div>
@@ -1291,6 +1302,7 @@
                             <button class="cp-run-btn" id="run-btn" onclick="runPython()" title="Exécuter le code (Ctrl + Entrée)" aria-label="Exécuter le code">
                                 <i class="fas fa-play" aria-hidden="true"></i><span class="cp-action-label">Exécuter le code</span>
                             </button>
+                            <% if (togetherOn) { %><button class="cp-export-btn" id="cp-stop-room-run" type="button" hidden>Arrêter</button><% } %>
                             <button class="cp-export-btn" onclick="exportPythonCode()" title="Exporter en .py" aria-label="Exporter en .py">
                                 <i class="fas fa-download" aria-hidden="true"></i><span class="cp-action-label">Exporter</span>
                             </button>
@@ -1311,6 +1323,7 @@
                             <span class="cp-panel-filename">Console</span>
                         </div>
                         <div style="display:flex; gap:8px;">
+                            <% if (togetherOn) { %><button class="cp-clear-btn" id="cp-stop-console-run" type="button" aria-label="Arrêter Python" title="Arrêter Python" hidden><i class="fas fa-stop" aria-hidden="true"></i></button><% } %>
                             <button class="cp-ai-btn" type="button" onclick="askAiDebugger()" title="Demander une explication à Bugi" aria-label="Demander une explication à Bugi">
                                 <i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i>
                             </button>
@@ -1333,10 +1346,16 @@
                                 <span class="dot-yellow"></span>
                                 <span class="dot-green"></span>
                             </div>
-                            <span class="cp-panel-filename">Variables</span>
+                            <% if (!togetherOn) { %><span class="cp-panel-filename">Variables</span><% } else { %>
+                            <div class="cp-ensemble-tabs" role="tablist" aria-label="Panneaux Ensemble">
+                                <button id="cp-team-tab" type="button" role="tab" aria-controls="cp-participants" aria-selected="true"><i class="fas fa-users" aria-hidden="true"></i>Équipe</button>
+                                <button id="cp-vars-tab" type="button" role="tab" aria-controls="py-visualizer" aria-selected="false"><i class="fas fa-list-ul" aria-hidden="true"></i>Variables</button>
+                            </div>
+                            <% } %>
                         </div>
                     </div>
-                    <div class="cp-visualizer" id="py-visualizer">
+                    <% if (togetherOn) { %><div id="cp-participants" role="tabpanel" aria-labelledby="cp-team-tab"></div><% } %>
+                    <div class="cp-visualizer" id="py-visualizer"<% if (togetherOn) { %> hidden role="tabpanel" aria-labelledby="cp-vars-tab"<% } %>>
                         <div class="cp-visualizer-empty">
                             <span style="font-size: 32px; opacity: 0.8;">◇</span>
                             <span>Aucune variable.<span class="cp-visualizer-hint">Exécute ton code pour voir les variables apparaître ici.</span></span>
@@ -1449,7 +1468,7 @@
 
 <!-- Scripts -->
 <script src="/js/authentication.js"></script>
-<script src="/js/user.js?v=20261127-ui2"></script>
+<script src="/js/user.js?v=20261129-menu2"></script>
 
 <script>
 
@@ -1808,6 +1827,18 @@ window.addEventListener('DOMContentLoaded', () => {
     }
 });
 
+// Entering the phone layout after load (rotation, resized window) applies the selected tab too; otherwise every
+// pane stays stacked and the editor collapses.
+(function () {
+    const phone = window.matchMedia('(max-width: 700px)');
+    const sync = () => {
+        if (!phone.matches) return;
+        const tab = document.querySelector('.mobile-workspace-tabs .mobile-tab-btn.active:not([hidden])');
+        switchMobilePane(tab?.dataset.pane || 'editor', tab || null);
+    };
+    if (phone.addEventListener) phone.addEventListener('change', sync); else phone.addListener(sync);
+})();
+
 // ----------------------------------------------------------------
 // EXAMPLES DROPDOWN
 // ----------------------------------------------------------------
@@ -1843,14 +1874,22 @@ function loadExample() {
 // ----------------------------------------------------------------
 // TOOLBAR ACTIONS
 // ----------------------------------------------------------------
+function practiceCode() {
+    return document.getElementById('cp-room-editor') ? window.practiceEnsemble?.getCode() ?? '' : pyEditor?.getValue() ?? '';
+}
+
 function clearEditor() {
+    if (document.getElementById('cp-room-editor')) {
+        if (confirm('Vider le document partagé pour tous les participants ?')) window.practiceEnsemble?.replace('');
+        return;
+    }
     if (currentMode === 'python') { pyEditor.setValue(''); }
     else { webHtmlEditor.setValue(''); webCssEditor.setValue(''); webJsEditor.setValue(''); }
 }
 
 function copyCode() {
     let code = '';
-    if (currentMode === 'python') code = pyEditor.getValue();
+    if (currentMode === 'python') code = practiceCode();
     else if (currentWebTab === 'html') code = webHtmlEditor.getValue();
     else if (currentWebTab === 'css')  code = webCssEditor.getValue();
     else code = webJsEditor.getValue();
@@ -1913,8 +1952,8 @@ function showInputModal(prompt) {
 // EXPORT LOGIC
 // ================================================================
 function exportPythonCode() {
-    if (!pyEditor) return;
-    const code = pyEditor.getValue();
+    if (!pyEditor && !window.practiceEnsemble) return;
+    const code = practiceCode();
     const blob = new Blob([code], { type: 'text/x-python;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -1939,6 +1978,11 @@ function showPythonResultOnMobile() {
 let lastPythonRunCode = null;
 
 function runPython() {
+    if (document.getElementById('cp-room-editor')) {
+        lastPythonRunCode = practiceCode();
+        window.practiceEnsemble?.run();
+        return;
+    }
     if (!pyEditor || pythonRunInProgress) return;
     const code = pyEditor.getValue();
     const runBtn = document.getElementById('run-btn');
@@ -2707,7 +2751,10 @@ function renderBugiAnswer(bubble, text) {
         if (snippet.trim() && ['', 'python', 'py', 'python3'].includes(language)) {
             const run = makeBugiCodeAction('fa-play', 'Remplacer le code de l’éditeur et exécuter', () => {
                 if (!pyEditor || pythonRunInProgress) return;
-                pyEditor.setValue(snippet);
+                if (document.getElementById('cp-room-editor')) {
+                    if (!confirm('Remplacer le document partagé par cette suggestion ?')) return;
+                    window.practiceEnsemble?.replace(snippet);
+                } else pyEditor.setValue(snippet);
                 toggleAiDrawer(false);
                 if (window.matchMedia('(max-width: 700px)').matches) switchMobilePane('console');
                 runPython();
@@ -2798,7 +2845,7 @@ async function askAiDebugger() {
     await toggleAiDrawer(true);
     if (bugiRequest || bugiHistoryLoading || bugiHistoryClearing) return;
 
-    const code = pyEditor?.getValue() ?? '';
+    const code = practiceCode();
     if (!code.trim()) {
         document.getElementById('ai-user-input').focus();
         return;
@@ -2952,6 +2999,7 @@ function boot() {
         document.body.appendChild(aiWrapper);
     }
 
+    if (document.getElementById('cp-room-editor')) return;
     pyEditor = null; webHtmlEditor = null; webCssEditor = null; webJsEditor = null;
     initEditors();
     loadPracticeStarterFile();
@@ -3006,5 +3054,6 @@ document.addEventListener('turbo:load', function() {
     }
 });
 </script>
+<% if (togetherOn) { %><script type="module" src="/api/practice-ensemble/editor-v2.js" data-turbo-track="reload"></script><% } %>
 </body>
 </html>

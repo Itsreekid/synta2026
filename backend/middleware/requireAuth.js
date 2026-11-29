@@ -17,6 +17,19 @@ export function configureAccountChecks(db) {
   accountDb = db;
 }
 
+/**
+ * Current account state for authorization decisions that must not trust token claims (admin role).
+ * Returns null when no database is configured (unit tests), { missing: true } for an unknown id,
+ * otherwise { role, email, active }. Throws when the database cannot answer.
+ */
+export async function currentAccount(userId) {
+  if (!accountDb) return null;
+  const result = await accountDb.query(
+    "SELECT role, email, to_jsonb(users)->>'deactivated_at' AS deactivated_at FROM users WHERE id = $1", [userId]);
+  const row = result.rows[0];
+  return row ? { role: row.role, email: row.email, active: !row.deactivated_at } : { missing: true };
+}
+
 /** true = active, false = deactivated. Throws when the database cannot answer. */
 export async function accountAllowed(userId) {
   return accountDb ? isAccountActive(accountDb, userId) : true;

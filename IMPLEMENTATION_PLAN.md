@@ -1,3 +1,43 @@
+### TASK-028 — Android app via PWA + Trusted Web Activity: PLANNED / DEFERRED 2026-11-29
+
+Not started; do not begin until the owner opens this phase. Scope, current-state audit, Google Play payment separation and the device checklist are in ANDROID_PWA_COMPATIBILITY.md. Depends on: Play payment policy/legal review, vendored CDN assets, Code Pratique Web Worker runtime. Until then, AGENTS.md « Future Android App » rules apply to all UI work.
+
+### Code Pratique Together Phase 4C — implemented locally for review
+
+See CODE_PRATIQUE_PHASE4C.md. Next phase is physical browser and staged isolation validation, retention/moderation review and sustained load testing before migration or release approval.
+
+### TASK-027 — Social migrations promoted + Phase 2A/2B/2C Camarades COMPLETED LOCALLY 2026-11-29
+
+See STUDENT_SOCIAL_ARCHITECTURE_PLAN.md §E. Remaining: isolated R2 check (§D.5), staff pilot, legal/safeguarding review, then gradual enablement (§E.8). Next phase proposal: Code Pratique Together (§E.9).
+
+### TASK-026 — PostgreSQL 18.6 validation + Phase 1C student profiles COMPLETED LOCALLY 2026-11-29
+
+See STUDENT_SOCIAL_ARCHITECTURE_PLAN.md §D. Remaining: owner approval to promote the two held migrations (§D.2), isolated R2 check (§D.5), legal review before any production enablement. Next: Phase 2 Camarades page (§D.9).
+
+### TASK-025 — Phase 1A hardening + Phase 1B avatar administration COMPLETED LOCALLY 2026-11-28
+
+See STUDENT_SOCIAL_ARCHITECTURE_PLAN.md §C. Held migrations unchanged in location (revised before any application). Remaining before promotion: PostgreSQL 18.6 disposable run (download permission needed) and owner review. Next phase (§C.8): student profile activation and avatar selection UI.
+
+### TASK-011 — Admin authorization: current-role check added 2026-11-28
+
+`requireAdmin` and `requireAdminPage` verify the current database role/status on every request (demotion/suspension immediate). Verified in Chrome against all admin pages and the real admin login.
+
+### TASK-025 — Student social infrastructure: Phase 1A COMPLETED LOCALLY 2026-11-28
+
+Backend only, disabled by default, held migrations 202611280001/202611280002 (not promoted). Design and remaining phases: STUDENT_SOCIAL_ARCHITECTURE_PLAN.md (§A decisions, §B Phase 1A results and Phase 1B plan). Next: owner review, migration approval, legal review (D-5), Phase 1B frontend.
+
+### TASK-010 — Admin audit logging: foundation IN PROGRESS 2026-11-28
+
+`admin_audit_log` (held migration 202611280001) and `services/audit-log.js` are used by social moderation and avatar administration. Remaining: magic login, password change, payment confirm/reject, enrollment and student deletion writers; retention automation (proposed 3 years).
+
+### TASK-011 — Admin dashboard server-side auth: COMPLETED LOCALLY 2026-11-28
+
+`requireAdminPage` guards every `/admin/**` static file except login.html and admin.css (302 to login for navigations, 401/403 otherwise). Not yet verified against the real admin panel in a browser.
+
+### DOC-001 — Outdated DEPLOYMENT_GUIDE.md: NOT STARTED
+
+DEPLOYMENT_GUIDE.md still describes Supabase + Netlify; actual deployment is Coolify (Docker, `npm run migrate && npm start`). Rewrite separately; no infrastructure change implied.
+
 ### TASK-FREE-FUNNEL — optional email confirmation COMPLETED LOCALLY2026-11-26
 
 Owner-approved direct skip preserves an unverified account, normal password login for free-session signups, secure guest result/reservation ownership and later profile verification.193 complete regressions and18 final affected checks pass. No migration needed; not published/deployed. See latest CURRENT_STATE.md.

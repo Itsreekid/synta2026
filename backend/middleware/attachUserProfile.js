@@ -6,6 +6,26 @@
 // DOM elements server-side.
 // =====================================================
 import pool from "../config/db.js";
+import { socialFlags, socialSchemaReady } from "../services/social/flags.js";
+import { ownAvatarSummary } from "../services/social/profiles.js";
+
+/**
+ * Camarades state for server-rendered pages: null unless the feature is enabled for THIS student
+ * (flag, pilot list, student role, schema ready). { enabled: true, me: { displayName, avatar } | null }.
+ * Never throws: a social failure must not affect page access.
+ */
+async function socialSummary(user) {
+  const flags = socialFlags();
+  if (!flags.social || user.role !== "user") return null;
+  if (flags.pilotUserIds && !flags.pilotUserIds.has(String(user.id).toLowerCase())) return null;
+  try {
+    if (!(await socialSchemaReady(pool))) return null;
+    return { enabled: true, me: await ownAvatarSummary(pool, user.id) };
+  } catch (error) {
+    console.warn("[attachUserProfile] Social summary unavailable:", error.code || error.name);
+    return null;
+  }
+}
 
 function buildProfile(authUser, dbRow) {
   const full_name = dbRow?.name || authUser?.name || "";
@@ -49,6 +69,7 @@ export async function attachUserProfile(req, res, next) {
     }
 
     req.userProfile = buildProfile(req.user, result.rows[0] ?? null);
+    req.userProfile.social = await socialSummary(req.user);
   } catch (err) {
     console.warn("[attachUserProfile] Failed to fetch profile:", err.message);
     req.userProfile = buildProfile(req.user, null);

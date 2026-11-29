@@ -9,16 +9,13 @@
 <link rel="stylesheet" href="/vendor/videojs/10.6.0/global.css">
 </head>
 <body class="">
-    <%# The app menu starts open; course-details.js collapses it to an icon rail only in cinema mode. %>
+    <%# The app menu follows the global sidebar preference; cinema mode collapses it temporarily (course-details.js). %>
     <%- include('../../partials/header') %>
 
     <div class="content-wrapper">
         <%- include('../../partials/sidebar', { active: 'courses' }) %>
 
         <section id="main-section" class="main-section course-details-page">
-            <button type="button" class="course-rail-toggle" id="course-rail-toggle" aria-controls="app-sidebar" aria-expanded="false">
-                <i class="fas fa-angles-right" aria-hidden="true"></i><span class="course-rail-toggle-label">Agrandir le menu</span>
-            </button>
             <div class="course-details-container">
                 <a href="/app/courses" class="back-link">
                     <i class="fas fa-arrow-left" aria-hidden="true"></i> <span>Retour aux cours</span>
@@ -114,12 +111,12 @@
 
     <!-- Include API client + shared shell (mobile menu / notifications / logout) -->
     <script src="/js/authentication.js"></script>
-    <script src="/js/user.js?v=20261127-ui2"></script>
+    <script src="/js/user.js?v=20261129-menu2"></script>
     <script src="/js/api-client.js"></script>
     <script src="/js/course-image.js"></script>
     <script src="/js/learning-player.js?v=4"></script>
     <script src="/js/replay-player.js"></script>
     <script src="/js/course-markdown.js?v=2"></script>
-    <script src="/js/course-details.js?v=31"></script>
+    <script src="/js/course-details.js?v=32"></script>
 </body>
 </html>

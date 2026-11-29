@@ -1444,40 +1444,7 @@ button.lesson-icon.quiz:focus-visible { outline: 2px solid #6d28d9; outline-offs
    Reuses the --cd-* tokens above. Data text is never transformed.
    ===================================================== */
 
-/* ── App menu as an icon rail on this page (desktop); toggle remembered in localStorage ── */
-.sidebar, .main-section { transition: width .2s ease, margin-left .2s ease, transform .3s ease; }
-.course-rail-toggle { display: none; }
-@media (min-width: 1025px) {
-    body.course-rail .sidebar { width: 64px; padding: 1rem 0; overflow: visible; }
-    body.course-rail .main-section { margin-left: 64px; }
-    body.course-rail .logo { justify-content: center; padding: 0 0 1rem; margin-bottom: 1rem; }
-    body.course-rail .logo-text { display: none; }
-    body.course-rail .logo-icon { width: 40px; height: 40px; }
-    body.course-rail .nav-links { padding: 0 .5rem; }
-    body.course-rail .nav-links a { position: relative; justify-content: center; gap: 0; padding: .8rem 0; }
-    body.course-rail .nav-links a:hover { transform: none; }
-    /* The label stays in the accessible name and shows as a tooltip on hover/focus. */
-    body.course-rail .nav-text {
-        position: absolute; left: calc(100% + 12px); top: 50%; transform: translateY(-50%);
-        padding: .35rem .65rem; border-radius: 8px; background: var(--cd-navy); color: #fff;
-        font-size: .8rem; font-weight: 600; white-space: nowrap; pointer-events: none;
-        opacity: 0; transition: opacity .15s ease; z-index: 300;
-    }
-    body.course-rail .nav-links a:hover .nav-text,
-    body.course-rail .nav-links a:focus-visible .nav-text { opacity: 1; }
-
-    .course-rail-toggle {
-        position: fixed; left: 232px; bottom: 18px; z-index: 210;
-        display: inline-grid; place-items: center; width: 34px; height: 34px;
-        border: 1px solid var(--cd-line); border-radius: 50%; background: var(--cd-card);
-        color: var(--cd-body); box-shadow: var(--cd-shadow); cursor: pointer;
-        transition: left .2s ease;
-    }
-    body.course-rail .course-rail-toggle { left: 15px; }
-    .course-rail-toggle:hover { color: var(--cd-orange-dark); border-color: var(--cd-orange-line); }
-    .course-rail-toggle:focus-visible { outline: 3px solid var(--cd-orange-line); outline-offset: 2px; }
-}
-.course-rail-toggle-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* App menu icon rail: now global (user.css, html.sa-rail). Cinema mode collapses it via SyntaRail.cinema(). */
 
 /* ── Layout while a lesson is open ── */
 .course-details-page.is-lesson-player .course-details-container > .back-link { display: none; }
@@ -1872,6 +1839,6 @@ button.lesson-icon.quiz:focus-visible { outline: 2px solid #6d28d9; outline-offs
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .sidebar, .main-section, .course-rail-toggle, .course-outline-track span, body.course-rail .nav-text { transition: none; }
+    .course-outline-track span { transition: none; }
     .course-video-status.is-overlay::before { animation-duration: 2.4s; }
 }

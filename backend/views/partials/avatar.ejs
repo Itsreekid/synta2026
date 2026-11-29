@@ -1,0 +1,15 @@
+<%#
+  Centralized avatar (server render). Same markup as SyntaAvatar.create() in /js/avatar.js.
+  Locals: avatar = { kind: "image"|"initials", url?, initials, tone }, size = "sm"|"md"|"lg",
+          label (accessible name; empty = decorative), self (true = updated live after a change), eager.
+  The initials layer is always present underneath the image, so a missing image falls back without layout shift.
+%>
+<% const px = { sm: 32, md: 48, lg: 96 }[size] || 48;
+   const view = avatar || { kind: 'initials', initials: '?', tone: 0 };
+   const tone = Number.isInteger(view.tone) ? view.tone % 8 : 0; %>
+<span class="sa-avatar sa-avatar--<%= size || 'md' %> sa-avatar--tone-<%= tone %>"<% if (label) { %> role="img" aria-label="<%= label %>"<% } else { %> aria-hidden="true"<% } %><% if (typeof self !== 'undefined' && self) { %> data-avatar-self<% } %>>
+  <span class="sa-avatar__initials" aria-hidden="true"><%= view.initials || '?' %></span>
+  <% if (view.kind === 'image' && typeof view.url === 'string' && view.url.startsWith('/api/social/avatars/')) { %>
+  <img class="sa-avatar__img" src="<%= view.url %>" alt="" width="<%= px %>" height="<%= px %>" decoding="async"<% if (!(typeof eager !== 'undefined' && eager)) { %> loading="lazy"<% } %>>
+  <% } %>
+</span>

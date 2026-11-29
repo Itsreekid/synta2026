@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code Pratique · Ensemble</title>
+<style>
+body{margin:0 auto;max-width:72rem;padding:1rem;color:#013047;background:#f5f8fa;font:1rem system-ui}
+header,section{background:#fff;border:1px solid #cddbe3;border-radius:12px;padding:1rem;margin-bottom:1rem}
+h1{margin:0 0 .75rem}form{display:inline-block}button,select,input{font:inherit;padding:.55rem;margin:.15rem}
+button{border:1px solid #8aa8ba;border-radius:7px;background:white;color:#013047;cursor:pointer}
+#editor{border:1px solid #8aa8ba;min-height:15rem;overflow:auto}.cm-content{min-height:15rem}
+#participants{display:flex;gap:.65rem;flex-wrap:wrap;padding:.5rem 0}.person{padding:.2rem .5rem;border-left:4px solid;border-radius:4px;background:#edf4f8}
+.person .sa-avatar{display:inline-grid;place-items:center;margin-right:.4rem;width:1.5rem;height:1.5rem;border-radius:50%;background:#cfE2ec;font-size:.75rem;font-weight:700}#console{white-space:pre-wrap;overflow-wrap:anywhere;max-height:16rem;overflow:auto}
+iframe{display:none}
+</style>
+<header>
+<h1>Code Pratique · Ensemble</h1>
+<p>Prototype local · comptes de test</p>
+<form method="post" action="/qa-login/1"><button>Élève 1</button></form>
+<form method="post" action="/qa-login/2"><button>Élève 2</button></form>
+<form method="post" action="/qa-login/3"><button>Élève 3</button></form>
+<form method="post" action="/qa-login/4"><button>Élève 4</button></form>
+<form method="post" action="/qa-login/5"><button>Élève 5</button></form>
+</header>
+<section>
+<label for="room">Salle</label><select id="room"><option value="room-a">Salle A</option><option value="room-b">Salle B</option></select>
+<button id="join">Entrer</button><button id="leave" disabled>Quitter</button>
+<label><input type="checkbox" id="recover"> Récupération sur cet appareil</label>
+<p id="status" role="status">Hors salle</p>
+<div id="participants" aria-label="Participants"></div>
+<div id="editor" aria-label="Éditeur Python"></div>
+</section>
+<section>
+<button id="run" disabled>Exécuter Python</button><button id="stop" disabled>Arrêter</button>
+<pre id="console" aria-live="polite"></pre>
+<form id="stdin" hidden><label for="input">Entrée Python</label><input id="input" maxlength="1024" autocomplete="off"><button>Envoyer</button></form>
+</section>
+<script src="/avatar.js"></script>
+<script type="module" src="/editor-v1.js"></script>
+</html>

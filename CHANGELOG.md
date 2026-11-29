@@ -1,3 +1,50 @@
+### 2026-11-29 — Practice Ensemble migration promoted; Coolify checklist (local, uncommitted)
+
+`202611290002_practice_ensemble.sql` moved unchanged (SHA-256 identical to the tested amended file) to `database/migrations/`; it runs after `202611290001` at the next deploy (empty tables). `session-migration-compatibility` and `student-social` updated for the new ordering: 60/60. Retention stays disabled/unimplemented. Step-by-step deployment: `COOLIFY_CHECKLIST.md` (staging domains one level below the apex for Cloudflare Universal SSL). Nothing committed or deployed.
+
+### 2026-11-29 — Ensemble hosted mode, amended practice migration, Coolify configuration (local, uncommitted)
+
+Hosted Ensemble mode (`PRACTICE_ENSEMBLE_MODE=hosted`) beside the unchanged local mode: HTTPS/WSS/separate cookie-free runner origins, relay key ≥ 32 bytes distinct from JWT_SECRET, credentials bound to the hosted audience, allowed only on a restricted staging tier (`SYNTA_DEPLOYMENT=staging` + database name containing "staging" + non-empty pilot list) or after the legal acknowledgment; `SOCIAL_PRODUCTION_ACK` untouched. New `collaboration/relay-server.mjs`, `runner-hosted.mjs`, `Dockerfile.relay`, `Dockerfile.runner`; app Dockerfile builds only the room-editor bundle; `.dockerignore` excludes tests and local build output; `backend/scripts/r2-avatar-smoke.mjs` (staging bucket only). Pending `202611290002_practice_ensemble.sql` amended (guard, IF NOT EXISTS, date checks, cascade indexes) and re-validated on PostgreSQL 18.6 — still pending. Tests: backend regression 298/298; `hosted.test.mjs` 7/7; `phase4c.test.mjs` (local) and `relay.test.mjs` pass. Steps: COOLIFY_DEPLOYMENT.md. Docker images not built locally (no Docker); first container build happens in Coolify.
+### 2026-11-29 — Global collapsible sidebar, Code Pratique final review, practice migration review, Coolify readiness (local, uncommitted)
+
+Global sidebar: desktop (≥ 1025 px) expanded ↔ icon rail on every student page, toggle at the bottom of the menu (`views/partials/sidebar.ejs`, `SyntaRail`), preference in `localStorage` (`synta:sidebar-collapsed`) applied before first paint (`partials/head.ejs`), tooltips, active state kept; CodeMirror 5 re-measures via a resize event, CodeMirror 6 follows its ResizeObserver (no reconnect); lesson cinema mode collapses temporarily and restores the preference (`course-details.js` → `SyntaRail.cinema`); tablet rail and mobile drawer unchanged. Code Pratique: desktop session name no longer duplicated in a room; short-screen/landscape editor minimum height. Pending `202611290002_practice_ensemble.sql` reviewed on PostgreSQL 18.6: valid, runner-idempotent; promote only after the small amendment listed in COOLIFY_DEPLOYMENT.md §2. Deployment steps and all Coolify variables: COOLIFY_DEPLOYMENT.md (Ensemble is local-only by design and needs a hosted-mode change before any online test). Tests: complete backend regression 298/298 (PostgreSQL 18.6 + Chrome; a first run failed 3 sidebar assertions on a fixed 320 ms wait under load — replaced by a transition-settled wait, no assertion weakened), `phase4c` and `relay` collaboration suites pass. Physical devices not tested.
+### 2026-11-29 — Code Pratique Ensemble beta finished locally (uncommitted)
+
+Rejoin-after-leave fix (relay seat release on document disconnect + bounded client re-auth), centred modal dialogs with focus management, compact one-row mobile header and session bar (secondary actions in ⋯), distinct clipboard vs personal-copy controls, phone-layout fix after resize. Tests: phase4c (incl. input() and rejoin) and relay suites pass; Solo-related backend suites 65/65. Details and continuation point: CODE_PRATIQUE_PHASE4C.md « Beta finish ». Practice migration still pending.
+
+### 2026-11-29 — Android compatibility guidelines (docs)
+
+Documented the future Google Play app (PWA + Trusted Web Activity): compatibility rules in AGENTS.md, ANDROID_PWA_COMPATIBILITY.md and deferred TASK-028. No code change.
+
+### 2026-11-29 — Code Pratique Together Phase 4C (local only)
+
+Added the compact Solo/Ensemble selector and local collaborative rooms, Camarades invitations, participant management, private Variables and personal copies within the existing Code Pratique workspace. Added a pending room migration and disposable PostgreSQL/Chrome coverage.
+
+### 2026-11-29 — Code Pratique Together Phase 4B (local)
+
+- Promoted the reviewed username skeleton index unchanged and updated the migration runner rehearsals.
+- Added a loopback-only synthetic collaboration prototype with CodeMirror 6, Yjs, Hocuspocus, binary PostgreSQL checkpoints, optional IndexedDB recovery and an isolated Pyodide worker.
+
+### 2026-11-29 — Profile menu redesign and Camarades navigation (local)
+
+Light, sectioned student profile menu with identity header, deep links to the avatar picker and privacy settings, incoming-request counter without extra requests, keyboard and mobile support; Camarades removed from the sidebar. profile-menu-browser 11/11; full regression 293/293 on the second run (first run 290/293: intermittent free-session-funnel and learning-player browser waits, both passing 3/3 alone); handover in DEVELOPMENT_HANDOVER.md. No commit, push or deployment.
+
+### 2026-11-29 — Social migrations promoted; Camarades page, connection workflow and admin moderation (local)
+
+Promoted both social migrations unchanged (applied at next deploy). New /app/camarades page (lists, discovery, search, profile sheet, full connection workflow, block/report, presence, notification links), admin moderation page with audited, confirmed sanctions, look-alike username protection (+ held unique index migration), free avatar categories. Fixed report-queue pagination duplicates and a stale dialog-close race. full regression 282/282 twice on PostgreSQL 18.6 + Chrome (student-social 46/46, camarades-browser 18/18, social-profile-browser 17/17, avatar-admin-browser 8/8; free-session-funnel and videojs-mobile passed both runs). No commit, push or deployment.
+
+### 2026-11-29 — PostgreSQL 18.6 validation, Camarades profile and shared avatar component (local)
+
+Held social migrations verified on PostgreSQL 18.6 (no change needed). New optional Camarades onboarding and profile settings on /app/profile, avatar picker, shared avatar component (header, profile, notifications), atomic onboarding privacy settings, avatar-image rate limit, image-hash avatar URLs. Fixed double-encoded social-api.js error text. Full regression 262/262 on the final run; two earlier full runs each had load-sensitive 10 s browser waits time out in untouched suites (free-session-funnel, videojs-mobile) that pass alone. No commit, promotion or deployment.
+
+### 2026-11-28 — Social hardening, current-role admin checks, avatar administration UI (local)
+
+Acceptance revalidation with row locks; explicit notification projection with social redaction; requireAdmin and the admin page guard read the current DB role/status; held migrations revised (octet_length checks, content-addressed avatar keys). New « Gestion des avatars » admin page (bulk upload with bounded concurrency, idempotent retries, previews, filters, pagination, safe deactivation). Fixed offers carousel rapid-tap desync (offers.js?v=25) and the live-multi-audience test harness stub. Full regression 243/243 (PostgreSQL 17.6 + Chrome). PostgreSQL 18.6 not yet verified. No commit, promotion or deployment.
+
+### 2026-11-28 — Student social infrastructure Phase 1A (local, disabled by default)
+
+Added opt-in student profiles, centralized eligibility, one-row-per-pair connection state machine (auto-accept of reciprocal requests, silent decline with 30-day cooldown, stale pending after 30 days), blocking, reporting, admin moderation, approximate PostgreSQL presence, admin-managed R2 avatar catalog, durable PostgreSQL rate limits, admin audit log foundation (TASK-010) and notification integration. Two held migrations (202611280001, 202611280002) — not promoted. Fixed BUG-008 (server-side admin page guard). Flags off by default; production additionally requires SOCIAL_PRODUCTION_ACK. Tests: tests/student-social.test.js 32/32 on disposable PostgreSQL 17.6. Full regression (npm test list, PostgreSQL 17.6 + Chrome, --test-concurrency=1): 211 tests, 207 pass, 4 fail, 0 skipped. The failures are live-multi-audience (missing lesson-thumbnails stub, already documented) and the timed-offers 320px Chrome layout assertion (+2 parent tests). Both reproduce on an untouched copy of HEAD b010970; timed-offers passes 17/17 when run alone on the current tree. Synthetic plan check (20,000 students, 40 courses, local laptop, not a capacity claim): discovery ~13 ms median, connection list ~3.5 ms. No deploy, commit or production change.
+
 ### 2026-11-27 — Clear payment steps in copied messages (local)
 
 Applied owner-provided E-Dinar card/post-office instructions with five steps; bank and D17 use three concise steps. Each message separates the account number and explains receipt upload and verification. Plain-text clipboard format preserved. Syntax and all three message checks passed; no financial/schema changes or deployment.

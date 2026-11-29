@@ -859,3 +859,147 @@ iframe.loading {
 #notificationDropdown .notification-date { display:block; margin-top:6px; font-size:11px; font-weight:400; line-height:1.4; color:#738596; background:none; padding:0; }
 #notificationDropdown .notification-unread-dot { width:6px; height:6px; border-radius:50%; background:#f97316; flex:0 0 6px; margin-top:14px; }
 @media(max-width:480px) { #notificationDropdown { position:fixed; right:12px; left:12px; top:64px; width:auto; max-width:none; } #notificationDropdown .notification-event-item { padding:13px 14px; gap:10px; } }
+
+/* =====================================================
+   SHARED AVATAR COMPONENT (partials/avatar.ejs, /js/avatar.js) + STUDENT PROFILE MENU
+   ===================================================== */
+/* ── Avatar component (partials/avatar.ejs, /js/avatar.js) ── */
+.sa-avatar {
+  --sa-avatar-size: 48px;
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: var(--sa-avatar-size);
+  height: var(--sa-avatar-size);
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--sa-avatar-bg, #013047);
+  color: #fff;
+  font-weight: 700;
+  line-height: 1;
+  user-select: none;
+  vertical-align: middle;
+}
+.sa-avatar--sm { --sa-avatar-size: 32px; font-size: 0.8rem; }
+.sa-avatar--md { --sa-avatar-size: 48px; font-size: 1.05rem; }
+.sa-avatar--lg { --sa-avatar-size: 96px; font-size: 2.1rem; }
+.sa-avatar__initials { letter-spacing: 0.02em; }
+.sa-avatar__img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  background: var(--sa-surface, #fff);
+}
+/* Tones (initials fallback); contrast ≥ 4.5:1 with white text. */
+.sa-avatar--tone-0 { --sa-avatar-bg: #013047; }
+.sa-avatar--tone-1 { --sa-avatar-bg: #b4510a; }
+.sa-avatar--tone-2 { --sa-avatar-bg: #0e6f86; }
+.sa-avatar--tone-3 { --sa-avatar-bg: #6d3fb0; }
+.sa-avatar--tone-4 { --sa-avatar-bg: #1f7a4d; }
+.sa-avatar--tone-5 { --sa-avatar-bg: #b02a5b; }
+.sa-avatar--tone-6 { --sa-avatar-bg: #3b5bab; }
+.sa-avatar--tone-7 { --sa-avatar-bg: #8a5a00; }
+
+/* Profile menu — light Synta theme (white surface, navy text, teal icons, orange accents). Widths: 296px desktop,
+   viewport-wide sheet under 480px. Overrides the generic header dropdown rules of student-ui.css by specificity. */
+#app-header-top #profileDropdown.profile-menu { width: 296px; min-width: 0; max-width: calc(100vw - 24px); max-height: min(600px, calc(100dvh - 88px)); overflow-y: auto; overscroll-behavior: contain;
+  padding: 8px; border: 1px solid #e3e9ef; border-radius: 18px; background: #fff; box-shadow: 0 18px 44px rgba(1, 48, 71, .16), 0 2px 6px rgba(1, 48, 71, .06);
+  transform: translateY(-8px) scale(.97); transform-origin: top right; transition: opacity 180ms ease, transform 200ms cubic-bezier(.22, 1, .36, 1), visibility 200ms; scrollbar-width: thin; }
+#app-header-top #profileDropdown.profile-menu.active { transform: translateY(0) scale(1); transition: opacity 180ms ease, transform 200ms cubic-bezier(.22, 1, .36, 1), visibility 0s; }
+#app-header-top #profileDropdown.profile-menu .profile-menu__head { position: relative; display: flex; align-items: center; gap: 14px; padding: 14px 12px 16px; margin: 0 0 6px; border-radius: 12px;
+  background: linear-gradient(135deg, #fff6ed 0%, #ffffff 55%, #ecf8fb 100%); border: 1px solid #f1e6da; }
+#app-header-top #profileDropdown.profile-menu .profile-menu__head .sa-avatar { --sa-avatar-size: 56px; font-size: 1.2rem; box-shadow: 0 0 0 3px #fff, 0 0 0 5px #f6851f, 0 6px 14px rgba(246, 133, 31, .25); }
+#app-header-top #profileDropdown.profile-menu .profile-menu__identity { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+#app-header-top #profileDropdown.profile-menu .profile-menu__name { color: #013047; font-size: 1.02rem; font-weight: 700; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#app-header-top #profileDropdown.profile-menu .profile-menu__username { color: #219ebc; font-size: .86rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#app-header-top #profileDropdown.profile-menu .profile-menu__level { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; max-width: 100%; margin-top: 5px; padding: 3px 10px; border-radius: 999px;
+  background: #eef5f9; color: #013f5c; font-size: .74rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#app-header-top #profileDropdown.profile-menu .profile-menu__level i { color: #f6851f; font-size: .72rem; }
+#app-header-top #profileDropdown.profile-menu .profile-menu__section { padding: 2px 0; }
+#app-header-top #profileDropdown.profile-menu .profile-menu__section + .profile-menu__section { margin-top: 4px; padding-top: 6px; border-top: 1px solid #edf1f5; }
+#app-header-top #profileDropdown.profile-menu .profile-menu__title { margin: 6px 10px 4px; font-size: .68rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: #8296a6; }
+#app-header-top #profileDropdown.profile-menu .dropdown-item { position: relative; width: 100%; min-height: 46px; margin: 1px 0; padding: 6px 10px; border: 0; border-radius: 12px; background: transparent;
+  display: flex; align-items: center; gap: 12px; font: inherit; font-size: .94rem; font-weight: 600; color: #013047; text-align: left; text-decoration: none; cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease; }
+#app-header-top #profileDropdown.profile-menu .profile-menu__icon { flex: 0 0 34px; width: 34px; height: 34px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center;
+  background: #ecf8fb; color: #0e7f9c; transition: background-color 140ms ease, color 140ms ease, transform 140ms ease; }
+#app-header-top #profileDropdown.profile-menu .profile-menu__icon i { width: auto; font-size: .92rem; color: inherit; opacity: 1; }
+#app-header-top #profileDropdown.profile-menu .profile-menu__label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#app-header-top #profileDropdown.profile-menu .profile-menu__chevron { flex: 0 0 auto; width: auto; font-size: .7rem; color: #a9b8c4; transition: transform 140ms ease, color 140ms ease; }
+#app-header-top #profileDropdown.profile-menu .dropdown-item:hover, #app-header-top #profileDropdown.profile-menu .dropdown-item:focus-visible { background: #fff6ed; color: #013047; outline: none; }
+#app-header-top #profileDropdown.profile-menu .dropdown-item:hover .profile-menu__icon, #app-header-top #profileDropdown.profile-menu .dropdown-item:focus-visible .profile-menu__icon { background: #f6851f; color: #fff; transform: scale(1.04); }
+#app-header-top #profileDropdown.profile-menu .dropdown-item:hover .profile-menu__chevron, #app-header-top #profileDropdown.profile-menu .dropdown-item:focus-visible .profile-menu__chevron { color: #f6851f; transform: translateX(3px); }
+#app-header-top #profileDropdown.profile-menu .dropdown-item:focus-visible { box-shadow: 0 0 0 3px rgba(246, 133, 31, .35); }
+#app-header-top #profileDropdown.profile-menu .profile-menu__count { flex: 0 0 auto; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; background: #f6851f; color: #fff;
+  font-size: .74rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(246, 133, 31, .35); }
+#app-header-top #profileDropdown.profile-menu .profile-menu__count[hidden] { display: none; }
+#app-header-top #profileDropdown.profile-menu .profile-menu__section--end { margin-top: 6px; padding-top: 8px; }
+#app-header-top #profileDropdown.profile-menu .profile-menu__logout { color: #b91c1c; }
+#app-header-top #profileDropdown.profile-menu .profile-menu__logout .profile-menu__icon { background: #fef2f2; color: #b91c1c; }
+#app-header-top #profileDropdown.profile-menu .profile-menu__logout:hover, #app-header-top #profileDropdown.profile-menu .profile-menu__logout:focus-visible { background: #fef2f2; color: #991b1b; }
+#app-header-top #profileDropdown.profile-menu .profile-menu__logout:hover .profile-menu__icon, #app-header-top #profileDropdown.profile-menu .profile-menu__logout:focus-visible .profile-menu__icon { background: #b91c1c; color: #fff; }
+#app-header-top #profileDropdown.profile-menu .profile-menu__logout:focus-visible { box-shadow: 0 0 0 3px rgba(185, 28, 28, .25); }
+@media (max-width: 480px) {
+  #app-header-top #profileDropdown.profile-menu { position: fixed; top: 64px; left: 12px; right: 12px; width: auto; max-width: none; max-height: calc(100dvh - 76px); transform-origin: top center; }
+}
+@media (max-width: 360px) {
+  #app-header-top #profileDropdown.profile-menu { left: 8px; right: 8px; padding: 6px; }
+  #app-header-top #profileDropdown.profile-menu .profile-menu__head { gap: 12px; padding: 12px 10px 14px; }
+  #app-header-top #profileDropdown.profile-menu .profile-menu__head .sa-avatar { --sa-avatar-size: 48px; font-size: 1.05rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #app-header-top #profileDropdown.profile-menu, #app-header-top #profileDropdown.profile-menu .dropdown-item,
+  #app-header-top #profileDropdown.profile-menu .profile-menu__icon, #app-header-top #profileDropdown.profile-menu .profile-menu__chevron { transition: none; }
+}
+/* =====================================================
+   GLOBAL COLLAPSIBLE SIDEBAR (desktop ≥ 1025 px) — icon rail reused from the lesson cinema mode.
+   html.sa-rail is set before first paint from localStorage (partials/head.ejs) and kept across Turbo visits
+   (the <html> element persists). Logic: SyntaRail in partials/sidebar.ejs. Mobile drawer untouched.
+   ===================================================== */
+.sidebar-rail-toggle { display: none; }
+.course-rail-toggle-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (min-width: 1025px) {
+    .sidebar, .main-section { transition: width .2s ease, margin-left .2s ease, transform .3s ease; }
+    html.sa-rail #app-sidebar.sidebar { width: 64px; padding: 1rem 0; overflow: visible; }
+    html.sa-rail .main-section { margin-left: 64px; }
+    html.sa-rail #app-sidebar .logo { justify-content: center; padding: 0 0 1rem; margin-bottom: 1rem; }
+    html.sa-rail #app-sidebar .logo-text { display: none; }
+    html.sa-rail #app-sidebar .logo-icon { width: 40px; height: 40px; margin: 0 auto; }
+    html.sa-rail #app-sidebar .nav-links { padding: 0 .5rem; }
+    html.sa-rail #app-sidebar .nav-links a { position: relative; justify-content: center; gap: 0; padding: .8rem 0; }
+    html.sa-rail #app-sidebar .nav-links a:hover { transform: none; }
+    /* The label stays in the accessible name and shows as a tooltip on hover/focus. */
+    html.sa-rail #app-sidebar .nav-text {
+        position: absolute; left: calc(100% + 12px); top: 50%; transform: translateY(-50%);
+        padding: .35rem .65rem; border-radius: 8px; background: #013047; color: #fff;
+        font-size: .8rem; font-weight: 600; white-space: nowrap; pointer-events: none;
+        opacity: 0; transition: opacity .15s ease; z-index: 300;
+    }
+    html.sa-rail #app-sidebar .nav-links a:hover .nav-text,
+    html.sa-rail #app-sidebar .nav-links a:focus-visible .nav-text,
+    html.sa-rail #app-sidebar .sidebar-rail-toggle:hover .course-rail-toggle-label,
+    html.sa-rail #app-sidebar .sidebar-rail-toggle:focus-visible .course-rail-toggle-label { opacity: 1; }
+    .sidebar-rail-toggle {
+        position: absolute; right: 16px; bottom: 18px; z-index: 210;
+        display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0;
+        border: 1px solid #e3e9ef; border-radius: 50%; background: #fff; color: #334e60;
+        box-shadow: 0 1px 2px rgba(1,48,71,.06), 0 2px 8px rgba(1,48,71,.08); cursor: pointer;
+        transition: right .2s ease, color .15s ease, border-color .15s ease;
+    }
+    html.sa-rail .sidebar-rail-toggle { right: 15px; }
+    .sidebar-rail-toggle:hover { color: #e06a0c; border-color: #fbd3ae; }
+    .sidebar-rail-toggle:focus-visible { outline: 3px solid rgba(246,133,31,.4); outline-offset: 2px; }
+    html.sa-rail .sidebar-rail-toggle .course-rail-toggle-label {
+        width: auto; height: auto; clip: auto; left: calc(100% + 12px); top: 50%; transform: translateY(-50%);
+        padding: .35rem .65rem; border-radius: 8px; background: #013047; color: #fff; font-size: .8rem; font-weight: 600;
+        pointer-events: none; opacity: 0; transition: opacity .15s ease;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .sidebar, .main-section, .sidebar-rail-toggle, html.sa-rail #app-sidebar .nav-text { transition: none; }
+}

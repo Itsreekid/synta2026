@@ -14,6 +14,8 @@ import express from "express";
 import path from "path";
 import { fileURLToPath } from "url";
 import pool from "../config/db.js";
+import { ensembleEnabled, ensembleReady } from "../services/practice-ensemble.js";
+import { practiceEnsembleConfig } from "../services/practice-ensemble-config.js";
 import { BUGI_MESSAGES } from "../services/bugi-character.js";
 import { requireAuth, verifyToken } from "../middleware/requireAuth.js";
 import { safeReturnPath } from "../utils/returnPath.js";
@@ -272,6 +274,14 @@ router.get("/app/calendar", ...protect, (req, res) => {
   renderPage(res, "pages/calendar/index", { user: req.user, profile: req.userProfile });
 });
 
+// Camarades (student social). Exists only while the feature is enabled for THIS student (flag, pilot, role,
+// schema): otherwise the request falls through to the regular 404, exactly like an unknown page.
+router.get("/app/camarades", ...protect, (req, res, next) => {
+  if (!req.userProfile?.social?.enabled) return next();
+  res.set("Cache-Control", "private, no-store");
+  renderPage(res, "pages/camarades/index", { user: req.user, profile: req.userProfile });
+});
+
 router.get("/app/profile", ...protect, (req, res) => {
   renderPage(res, "pages/profile/index", { user: req.user, profile: req.userProfile });
 });
@@ -285,10 +295,22 @@ router.get("/app/offers", ...protect, (req, res) => {
 });
 
 
-router.get("/app/code-pratique", ...protect, (req, res) => {
-  // ?embed=1: editor only, shown inside the lesson page beside the video (same-origin iframe).
+router.get("/app/code-pratique", ...protect, async (req, res) => {
   const embed = req.query.embed === "1";
-  renderPage(res, "pages/code/index", { user: req.user, profile: req.userProfile, bugiMessages: BUGI_MESSAGES, embed });
+  const config = practiceEnsembleConfig();
+  const ensembleAvailable = !embed && Boolean(req.userProfile?.social?.enabled && config && ensembleEnabled() &&
+    await ensembleReady(pool).catch(() => false));
+  const ensemble = ensembleAvailable && req.query.ensemble === "1";
+  if (ensemble) {
+    res.set({
+      "Cache-Control": "private, no-store",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Cross-Origin-Embedder-Policy": "require-corp",
+      "Permissions-Policy": 'cross-origin-isolated=(self "' + config.runner + '")',
+    });
+  }
+  renderPage(res, "pages/code/index", { user: req.user, profile: req.userProfile, bugiMessages: BUGI_MESSAGES, embed,
+    ensembleAvailable, ensemble });
 });
 
 export default router;

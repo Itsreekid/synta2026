@@ -1,0 +1,37 @@
+<section class="cp-ensemble-controls" id="cp-ensemble" aria-label="Mode Ensemble">
+    <div class="cp-session-bar">
+        <div class="cp-session-identity">
+            <span class="cp-session-icon" aria-hidden="true"><i class="fas fa-users"></i></span>
+            <div class="cp-session-context">
+                <strong id="cp-session-name">Sessions privées</strong>
+                <span id="cp-private-label" hidden><i class="fas fa-lock" aria-hidden="true"></i> Privée</span>
+            </div>
+        </div>
+        <div id="cp-session-roster" class="cp-session-roster" hidden></div>
+        <span id="cp-ensemble-status" class="cp-save-state" data-state="loading" role="status">Chargement des sessions…</span>
+        <div class="cp-session-actions">
+            <label class="cp-session-selector"><span class="cp-sr-only">Changer de session</span>
+                <select id="cp-room-list"><option value="">Mes sessions</option></select>
+                <i class="fas fa-chevron-down" aria-hidden="true"></i>
+            </label>
+            <button type="button" class="cp-action cp-action-primary" id="cp-create-session"><i class="fas fa-plus" aria-hidden="true"></i><span>Créer une session</span></button>
+            <button type="button" class="cp-action cp-action-primary" id="cp-invite-session" aria-label="Inviter un camarade" title="Inviter un camarade" hidden><i class="fas fa-user-plus" aria-hidden="true"></i><span>Inviter</span></button>
+            <button type="button" class="cp-action cp-action-copies" id="cp-open-copies" aria-label="Mes copies enregistrées" title="Mes copies enregistrées (copies personnelles de tes sessions)"><i class="fas fa-folder-open" aria-hidden="true"></i><span>Mes copies</span></button>
+            <details class="cp-action-menu" id="cp-session-menu" hidden>
+                <summary aria-label="Actions de la session" title="Actions de la session"><i class="fas fa-ellipsis-h" aria-hidden="true"></i></summary>
+                <div id="cp-session-menu-items" class="cp-menu-items"></div>
+            </details>
+        </div>
+    </div>
+    <p id="cp-session-feedback" role="status" hidden></p>
+    <div id="cp-ensemble-invitation" hidden></div>
+    <label id="cp-ensemble-recovery"><input type="checkbox" id="cp-keep-recovery"> Récupérer les modifications sur cet appareil</label>
+</section>
+<dialog id="cp-ensemble-dialog" aria-labelledby="cp-ensemble-dialog-title" data-kind="default">
+    <header>
+        <span class="cp-dialog-icon" aria-hidden="true"><i id="cp-dialog-icon" class="fas fa-users"></i></span>
+        <h2 id="cp-ensemble-dialog-title"></h2>
+        <button type="button" id="cp-close-dialog" aria-label="Fermer"><i class="fas fa-times" aria-hidden="true"></i></button>
+    </header>
+    <section id="cp-ensemble-dialog-body"></section>
+</dialog>

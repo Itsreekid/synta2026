@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr">
+<head>
+    <%- include('../../partials/head', { turboReload: true, title: 'Camarades' }) %>
+</head>
+<body>
+    <div id="global-hydration-overlay"><div class="spinner"></div></div>
+    <%- include('../../partials/header') %>
+    <% const me = profile.social.me; %>
+    <div class="content-wrapper">
+        <%- include('../../partials/sidebar', { active: 'camarades' }) %>
+
+        <section id="main-section" class="main-section">
+            <div class="camarades-page" id="camarades-app" data-activated="<%= me ? 'true' : 'false' %>">
+                <header class="cam-hero">
+                    <div class="cam-hero__text">
+                        <h1 class="cam-hero__title"><i class="fas fa-user-group" aria-hidden="true"></i> Camarades</h1>
+                        <p class="cam-hero__subtitle">Retrouve les élèves de ton niveau qui suivent les mêmes cours que toi.</p>
+                    </div>
+                    <% if (me) { %>
+                    <a class="cam-me" href="/app/profile#camarades-profile" aria-label="Mon profil Camarades : <%= me.displayName %>, @<%= me.username %>">
+                        <%- include('../../partials/avatar', { avatar: me.avatar, size: 'md', label: '', self: true, eager: true }) %>
+                        <span class="cam-me__text">
+                            <strong><%= me.displayName %></strong>
+                            <span>@<%= me.username %></span>
+                        </span>
+                        <span class="cam-me__edit"><i class="fas fa-pen" aria-hidden="true"></i> Mon profil</span>
+                    </a>
+                    <% } %>
+                </header>
+
+                <% if (!me) { %>
+                <%# Not opted in: the same optional onboarding as the profile page; nothing else is loaded. %>
+                <%- include('../../partials/social-profile-section') %>
+                <% } else { %>
+                <% if (me.status !== 'active') { %>
+                <div class="sa-alert sa-alert--warning cam-banner" role="status">
+                    <i class="fas fa-circle-info" aria-hidden="true"></i>
+                    <span><%= me.status === 'restricted' ? 'Ton profil Camarades est temporairement restreint : tu ne peux pas envoyer ni accepter de demandes. Tu peux toujours bloquer ou signaler un élève.' : 'Ton profil Camarades est masqué par l’équipe Synta. Tu peux toujours bloquer ou signaler un élève.' %></span>
+                </div>
+                <% } %>
+
+                <div class="cam-tabs" role="tablist" aria-label="Sections Camarades">
+                    <button type="button" class="cam-tab" role="tab" id="cam-tab-mes" aria-controls="cam-panel-mes" data-tab="mes">
+                        <i class="fas fa-users" aria-hidden="true"></i><span>Mes camarades</span>
+                    </button>
+                    <button type="button" class="cam-tab" role="tab" id="cam-tab-decouvrir" aria-controls="cam-panel-decouvrir" data-tab="decouvrir">
+                        <i class="fas fa-compass" aria-hidden="true"></i><span>Découvrir</span>
+                    </button>
+                    <button type="button" class="cam-tab" role="tab" id="cam-tab-recues" aria-controls="cam-panel-recues" data-tab="recues">
+                        <i class="fas fa-inbox" aria-hidden="true"></i><span>Reçues</span><span class="cam-tab__count" data-count="recues" hidden></span>
+                    </button>
+                    <button type="button" class="cam-tab" role="tab" id="cam-tab-envoyees" aria-controls="cam-panel-envoyees" data-tab="envoyees">
+                        <i class="fas fa-paper-plane" aria-hidden="true"></i><span>Envoyées</span>
+                    </button>
+                </div>
+
+                <section class="cam-panel" role="tabpanel" id="cam-panel-mes" aria-labelledby="cam-tab-mes" data-panel="mes" hidden>
+                    <div class="cam-list" data-list="mes" aria-live="polite"></div>
+                </section>
+
+                <section class="cam-panel" role="tabpanel" id="cam-panel-decouvrir" aria-labelledby="cam-tab-decouvrir" data-panel="decouvrir" hidden>
+                    <form class="cam-search" role="search" data-search novalidate>
+                        <label class="tw-sr-only" for="cam-search-input">Rechercher un camarade de classe</label>
+                        <i class="fas fa-magnifying-glass cam-search__icon" aria-hidden="true"></i>
+                        <input type="search" id="cam-search-input" class="sa-input cam-search__input" placeholder="Rechercher par nom ou @pseudo" maxlength="30" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="cam-search-hint">
+                    </form>
+                    <p class="cam-hint" id="cam-search-hint">Seuls les élèves de ton niveau qui partagent un cours avec toi et qui acceptent d’être découverts apparaissent ici.</p>
+                    <div class="cam-list" data-list="decouvrir" aria-live="polite"></div>
+                </section>
+
+                <section class="cam-panel" role="tabpanel" id="cam-panel-recues" aria-labelledby="cam-tab-recues" data-panel="recues" hidden>
+                    <div class="cam-list" data-list="recues" aria-live="polite"></div>
+                </section>
+
+                <section class="cam-panel" role="tabpanel" id="cam-panel-envoyees" aria-labelledby="cam-tab-envoyees" data-panel="envoyees" hidden>
+                    <p class="cam-hint">Les demandes sans réponse expirent après 30 jours.</p>
+                    <div class="cam-list" data-list="envoyees" aria-live="polite"></div>
+                </section>
+
+                <!-- Profile sheet (bottom sheet on mobile, dialog on desktop) -->
+                <dialog class="cam-sheet" data-sheet aria-labelledby="cam-sheet-name">
+                    <div class="cam-sheet__body" data-sheet-body></div>
+                </dialog>
+
+                <!-- Report -->
+                <dialog class="cam-dialog" data-report aria-labelledby="cam-report-title">
+                    <form class="cam-dialog__body" data-report-form novalidate>
+                        <h2 class="cam-dialog__title" id="cam-report-title">Signaler <span data-report-name></span></h2>
+                        <p class="cam-hint">L’équipe Synta examine chaque signalement. L’élève signalé ne saura jamais qui l’a signalé.</p>
+                        <fieldset class="cam-reasons">
+                            <legend class="cam-label">Motif</legend>
+                            <label><input type="radio" name="reason" value="harassment"> Harcèlement ou moqueries</label>
+                            <label><input type="radio" name="reason" value="inappropriate_name"> Nom ou pseudo inapproprié</label>
+                            <label><input type="radio" name="reason" value="inappropriate_avatar"> Avatar inapproprié</label>
+                            <label><input type="radio" name="reason" value="impersonation"> Se fait passer pour quelqu’un</label>
+                            <label><input type="radio" name="reason" value="spam"> Demandes abusives</label>
+                            <label><input type="radio" name="reason" value="other"> Autre</label>
+                        </fieldset>
+                        <label class="cam-label" for="cam-report-details">Détails (facultatif)</label>
+                        <textarea id="cam-report-details" class="sa-input cam-textarea" name="details" maxlength="500" rows="3" aria-describedby="cam-report-count"></textarea>
+                        <p class="cam-hint" id="cam-report-count">500 caractères maximum.</p>
+                        <label class="cam-check"><input type="checkbox" name="block"> Bloquer aussi cet élève</label>
+                        <p class="cam-error" data-report-error role="alert" hidden></p>
+                        <div class="cam-dialog__actions">
+                            <button type="button" class="sa-btn sa-btn--secondary" data-report-cancel>Annuler</button>
+                            <button type="submit" class="sa-btn sa-btn--primary" data-report-submit>Envoyer le signalement</button>
+                        </div>
+                    </form>
+                </dialog>
+
+                <!-- Confirmation (remove / block) -->
+                <dialog class="cam-dialog" data-confirm aria-labelledby="cam-confirm-title">
+                    <form method="dialog" class="cam-dialog__body">
+                        <h2 class="cam-dialog__title" id="cam-confirm-title" data-confirm-title></h2>
+                        <p data-confirm-text></p>
+                        <div class="cam-dialog__actions">
+                            <button type="submit" value="cancel" class="sa-btn sa-btn--secondary">Annuler</button>
+                            <button type="submit" value="confirm" class="sa-btn sa-btn--primary cam-btn-danger" data-confirm-ok></button>
+                        </div>
+                    </form>
+                </dialog>
+                <% } %>
+                <div class="cam-toast" data-toast role="status" aria-live="polite" hidden></div>
+            </div>
+        </section>
+    </div>
+
+    <script src="/js/authentication.js"></script>
+    <script src="/js/user.js?v=20261129-menu2"></script>
+    <% if (!me) { %>
+    <script src="/js/social-profile.js?v=3" defer></script>
+    <% } %>
+    <script src="/js/camarades.js?v=1" defer></script>
+</body>
+</html>

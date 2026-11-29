@@ -1,0 +1,20 @@
+# Code Pratique Ensemble — isolated, cookie-free Python runner. Build context: repository root.
+#   docker build -f collaboration/Dockerfile.runner -t synta-ensemble-runner .
+# Pyodide 0.29.2 + NumPy are downloaded at build time and verified against pinned SHA-256 hashes (runtime-assets.mjs).
+FROM node:22-alpine AS assets
+WORKDIR /runner
+COPY collaboration/runtime-assets.mjs ./
+RUN node runtime-assets.mjs
+
+FROM node:22-alpine
+ENV NODE_ENV=production
+WORKDIR /runner
+COPY collaboration/runner-hosted.mjs collaboration/runner-server.mjs collaboration/runner.html \
+     collaboration/runner-bridge.js collaboration/runner-worker.js ./
+COPY --from=assets /runner/dist/runtime ./dist/runtime
+RUN printf '{"type":"module"}' > package.json
+USER node
+EXPOSE 4462
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD wget -qO- http://127.0.0.1:4462/health || exit 1
+CMD ["node", "runner-hosted.mjs"]
