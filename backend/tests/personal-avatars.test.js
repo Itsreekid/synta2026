@@ -206,6 +206,7 @@ test("personal avatars: API, rules, privacy, admin usage and the profile dropdow
     await t.test("server render: dropdown « Mes avatars » and header image without Camarades", async () => {
       const html = await page(amira, "/dashboard");
       assert.match(html, /href="\/app\/profile#mon-avatar" data-menu="avatars"/);
+      assert.equal((await call(amira, "GET", "/dashboard")).cache, "private, no-store", "personalized HTML is never cached");
       assert.match(html, new RegExp(`class="profile-picture has-avatar"[\\s\\S]{0,600}src="/api/avatars/${astro}/image\\?v=`));
       assert.doesNotMatch(html, /Mes camarades|Confidentialité|\/app\/camarades/);
       const profile = await page(amira, "/app/profile");
@@ -241,7 +242,9 @@ test("personal avatars: API, rules, privacy, admin usage and the profile dropdow
         assert.deepEqual(await evaluate("[...document.querySelectorAll('#profileDropdown .dropdown-item')].map(i => i.textContent.trim().replace(/\\s+/g, ' '))"),
           ["Mon profil", "Mes avatars", "Paramètres", "Déconnexion"]);
         assert.equal(await evaluate("document.querySelector('#profileDropdown [data-menu=\"avatars\"]').getBoundingClientRect().height >= 44"), true, "touch target");
-        await command("Page.navigate", { url: origin + "/app/profile#mon-avatar" });
+        // Real click on « Mes avatars » (Turbo visit → full reload: the profile page asks for it), not a direct navigation.
+        await evaluate("document.querySelector('#profileDropdown [data-menu=\"avatars\"]').click()");
+        await until(() => evaluate("location.pathname === '/app/profile' && location.hash === '#mon-avatar' && !!document.getElementById('mon-avatar')"), "« Mes avatars » opens the picker");
         await until(() => evaluate("document.querySelectorAll('#mon-avatar .social-avatar-option').length === 3"), "picker loaded (initials + 2 avatars)");
         assert.deepEqual(await evaluate("[...document.querySelectorAll('#mon-avatar .social-chip')].map(c => c.textContent)"), ["Tous", "Espace", "Normal"]);
         assert.equal(await evaluate("document.querySelector('#mon-avatar [data-avatar-save]').disabled"), true);

@@ -66,6 +66,9 @@ function buildProfile(authUser, dbRow) {
 }
 
 export async function attachUserProfile(req, res, next) {
+  // Personalized HTML (name, balance, avatar, feature flags): never stored by the browser's HTTP/back-forward cache,
+  // Cloudflare or any other shared cache, so a deploy or a flag change is visible on the next page load.
+  res.set("Cache-Control", "private, no-store");
   if (!req.user) {
     req.userProfile = buildProfile({ id: "", email: "" }, null);
     return next();
