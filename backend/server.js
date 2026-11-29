@@ -34,6 +34,7 @@ import adminApiRoutes from "./routes/admin-api.js";
 import aiApiRoutes from "./routes/ai-api.js";
 import zoomWebhookRoutes from "./routes/zoom-webhook.js";
 import socialApiRoutes from "./routes/social-api.js";
+import avatarApiRoutes from "./routes/avatar-api.js";
 import practiceEnsembleRoutes from "./routes/practice-ensemble-api.js";
 import adminSocialApiRoutes from "./routes/admin-social-api.js";
 import { createAdminPageGuard } from "./middleware/requireAdmin.js";
@@ -196,6 +197,7 @@ app.use("/api/ai", aiApiRoutes);
 
 // Student social infrastructure (Phase 1A). Every route is a 404 unless its SOCIAL_* flag is on.
 app.use(socialApiRoutes);
+app.use(avatarApiRoutes); // private personal avatar (SOCIAL_AVATARS_ENABLED), independent of Camarades
 app.use(practiceEnsembleRoutes);
 app.use(adminSocialApiRoutes);
 
@@ -276,7 +278,7 @@ detectLiveFeatures(pool).then(features => {
 
 {
   const flags = socialFlags();
-  console.log(`[social] Camarades API: ${flags.social ? "on" : "off"}${flags.pilotUserIds ? ` (pilot: ${flags.pilotUserIds.size} accounts)` : ""}; avatar admin: ${flags.avatarAdmin ? "on" : "off"}; moderation: ${flags.moderation ? "on" : "off"}`);
+  console.log(`[social] Camarades API: ${flags.social ? "on" : "off"}${flags.pilotUserIds ? ` (pilot: ${flags.pilotUserIds.size} accounts)` : ""}; avatar admin: ${flags.avatarAdmin ? "on" : "off"}; student avatars: ${flags.avatars ? "on" : "off"}; moderation: ${flags.moderation ? "on" : "off"}`);
   if (flags.social || flags.avatarAdmin || flags.moderation) scheduleSocialMaintenance(pool);
 }
 

@@ -9,7 +9,7 @@
    const tone = Number.isInteger(view.tone) ? view.tone % 8 : 0; %>
 <span class="sa-avatar sa-avatar--<%= size || 'md' %> sa-avatar--tone-<%= tone %>"<% if (label) { %> role="img" aria-label="<%= label %>"<% } else { %> aria-hidden="true"<% } %><% if (typeof self !== 'undefined' && self) { %> data-avatar-self<% } %>>
   <span class="sa-avatar__initials" aria-hidden="true"><%= view.initials || '?' %></span>
-  <% if (view.kind === 'image' && typeof view.url === 'string' && view.url.startsWith('/api/social/avatars/')) { %>
+  <% if (view.kind === 'image' && typeof view.url === 'string' && (view.url.startsWith('/api/social/avatars/') || view.url.startsWith('/api/avatars/'))) { %>
   <img class="sa-avatar__img" src="<%= view.url %>" alt="" width="<%= px %>" height="<%= px %>" decoding="async"<% if (!(typeof eager !== 'undefined' && eager)) { %> loading="lazy"<% } %>>
   <% } %>
 </span>

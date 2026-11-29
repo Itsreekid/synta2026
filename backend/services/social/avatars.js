@@ -14,6 +14,7 @@ import { consumeDurable } from "./rate-limits.js";
 import { recordAdminAction } from "../audit-log.js";
 import { prepareAvatarImage } from "./avatar-image.js";
 import { avatarStorageFromEnv, isAvatarStorageKey } from "./avatar-storage.js";
+import { avatarChoicesReady } from "./flags.js";
 
 let storage = null;
 async function avatarStorage() {
@@ -30,9 +31,22 @@ const CATEGORY = /^[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?$/;
 const RARITIES = ["common", "rare", "epic", "legendary"];
 const EXTENSIONS = { "image/png": "png", "image/webp": "webp", "image/jpeg": "jpg" };
 
-const ADMIN_COLUMNS = `a.id, a.slug, a.name, a.category, a.storage_key IS NOT NULL AS has_image, a.content_type, a.file_size,
+// Usage = Camarades profiles + private personal choices (student_avatar_choices, once migration 202611300001 is applied).
+const PROFILE_USAGE = "(SELECT COUNT(*)::int FROM student_profiles p WHERE p.avatar_id = a.id)";
+const CHOICE_USAGE = "(SELECT COUNT(*)::int FROM student_avatar_choices c WHERE c.avatar_id = a.id)";
+async function usageSql(db) {
+  const choices = await avatarChoicesReady(db).catch(() => false);
+  return {
+    count: choices ? `${PROFILE_USAGE} + ${CHOICE_USAGE}` : PROFILE_USAGE,
+    inUse: choices
+      ? "(EXISTS (SELECT 1 FROM student_profiles p WHERE p.avatar_id = a.id) OR EXISTS (SELECT 1 FROM student_avatar_choices c WHERE c.avatar_id = a.id))"
+      : "EXISTS (SELECT 1 FROM student_profiles p WHERE p.avatar_id = a.id)",
+    choices,
+  };
+}
+const adminColumns = usage => `a.id, a.slug, a.name, a.category, a.storage_key IS NOT NULL AS has_image, a.content_type, a.file_size,
   a.width, a.height, a.image_sha256, a.display_order, a.is_active, a.availability, a.rarity, a.created_at, a.updated_at,
-  (SELECT COUNT(*)::int FROM student_profiles p WHERE p.avatar_id = a.id) AS usage_count`;
+  ${usage.count} AS usage_count`;
 
 const view = row => row && ({
   ...row,
@@ -40,7 +54,7 @@ const view = row => row && ({
 });
 
 async function loadAdminRow(db, avatarId) {
-  return view((await db.query(`SELECT ${ADMIN_COLUMNS} FROM avatar_catalog a WHERE a.id = $1`, [avatarId])).rows[0]);
+  return view((await db.query(`SELECT ${adminColumns(await usageSql(db))} FROM avatar_catalog a WHERE a.id = $1`, [avatarId])).rows[0]);
 }
 
 function lockSlug(client, slug) {
@@ -95,13 +109,14 @@ export async function listAvatarsForAdmin(db, { q = null, category = null, statu
   if (category !== null && !CATEGORY.test(String(category))) throw new SocialError(400, "INVALID_CATEGORY", "Catégorie invalide.");
   if (!["all", "active", "inactive", "no_image", "in_use"].includes(status)) throw new SocialError(400, "INVALID_STATUS", "Statut invalide.");
   const search = q && q.trim() ? `%${q.trim().toLowerCase().replace(/[\\%_]/g, ch => "\\" + ch)}%` : null;
+  const usage = await usageSql(db);
   const result = await db.query(
-    `SELECT ${ADMIN_COLUMNS}, COUNT(*) OVER() AS total FROM avatar_catalog a
+    `SELECT ${adminColumns(usage)}, COUNT(*) OVER() AS total FROM avatar_catalog a
      WHERE ($1::text IS NULL OR lower(a.slug) LIKE $1 OR lower(a.name) LIKE $1)
        AND ($2::text IS NULL OR a.category = $2)
        AND ($3 = 'all' OR ($3 = 'active' AND a.is_active) OR ($3 = 'inactive' AND NOT a.is_active)
             OR ($3 = 'no_image' AND a.storage_key IS NULL)
-            OR ($3 = 'in_use' AND EXISTS (SELECT 1 FROM student_profiles p WHERE p.avatar_id = a.id)))
+            OR ($3 = 'in_use' AND ${usage.inUse}))
      ORDER BY a.display_order, a.name, a.id LIMIT $4 OFFSET $5`,
     [search, category, status, size, (pageNumber - 1) * size]
   );
@@ -113,14 +128,14 @@ export async function listAvatarsForAdmin(db, { q = null, category = null, statu
   };
 }
 
-/** Student list: selectable avatars only (active, free, with an image). May be empty. */
-export async function listSelectableAvatars(db) {
+/** Student list: selectable avatars only (active, free, with an image). May be empty. base: image route prefix. */
+export async function listSelectableAvatars(db, base = "/api/social/avatars") {
   const rows = (await db.query(
     `SELECT id, name, category, image_sha256 FROM avatar_catalog
      WHERE is_active AND availability = 'free' AND storage_key IS NOT NULL ORDER BY display_order, name, id`)).rows;
   return rows.map(row => ({
     id: row.id, name: row.name, category: row.category,
-    url: `/api/social/avatars/${row.id}/image?v=${row.image_sha256.slice(0, 12)}`,
+    url: `${base}/${row.id}/image?v=${row.image_sha256.slice(0, 12)}`,
   }));
 }
 
@@ -280,7 +295,9 @@ export async function deleteAvatar(pool, adminId, avatarId) {
     await lockSlug(client, current.slug);
     await client.query("SELECT 1 FROM avatar_catalog WHERE id = $1 FOR UPDATE", [avatarId]);
     // Profiles selecting this avatar take a share lock on the row through the FK; count under the row lock.
-    const used = (await client.query("SELECT COUNT(*)::int AS count FROM student_profiles WHERE avatar_id = $1", [avatarId])).rows[0].count;
+    // Personal choices take the same share lock (assertSelectableAvatar), so they are counted under the row lock too.
+    const usage = await usageSql(client);
+    const used = (await client.query(`SELECT ${usage.count} AS count FROM avatar_catalog a WHERE a.id = $1`, [avatarId])).rows[0].count;
     if (used > 0) throw new SocialError(409, "AVATAR_IN_USE", `Avatar utilisé par ${used} élève(s) : désactive-le plutôt.`, { usage: used });
     await client.query("DELETE FROM avatar_catalog WHERE id = $1", [avatarId]);
     await recordAdminAction(client, { adminId, action: "social.avatar.delete", subjectType: "avatar", subjectId: avatarId, metadata: { slug: current.slug } });

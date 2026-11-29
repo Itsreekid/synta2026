@@ -1,3 +1,17 @@
+### PROMOTED 2026-11-30 (owner approval) — personal student avatar, 202611300001
+
+`database/migrations/202611300001_student_avatar_choices.sql` (applied automatically at the next deploy) adds one table, used by `SOCIAL_AVATARS_ENABLED` (private avatar without Camarades):
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `user_id` | UUID PK | → `users(id)` ON DELETE CASCADE |
+| `avatar_id` | UUID NOT NULL | → `avatar_catalog(id)` ON DELETE RESTRICT (admin delete refuses avatars in use) |
+| `updated_at` | TIMESTAMPTZ | default `now()` |
+
+Index `idx_student_avatar_choices_avatar (avatar_id)`. One row per student who picked an avatar; no row = initials. Read only by the student (`/api/avatars`) and by admins as a usage count. Independent of `student_profiles.avatar_id` (Camarades). Requires `avatar_catalog` (202611280002). Rollback: `DROP TABLE student_avatar_choices;`. Validated only in disposable PostgreSQL 18.6 tests.
+
+> Note (2026-11-30): the Code Pratique Ensemble migration below was later promoted to `database/migrations/` (see CHANGELOG 2026-11-29).
+
 ### Code Pratique Ensemble schema (pending review)
 
 202611290002_practice_ensemble.sql is in database/pending-migrations. It proposes practice_rooms, practice_room_members, practice_room_invitations, practice_personal_copies, ensemble_room_state and ensemble_room_updates. The current room UUID links durable binary state to the room, and the bounded update log cascades from that state. It was applied only in disposable PostgreSQL 18.6 tests. See CODE_PRATIQUE_PHASE4C.md.

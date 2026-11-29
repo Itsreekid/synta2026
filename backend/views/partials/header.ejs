@@ -38,10 +38,13 @@
 
     <!-- Profile Dropdown -->
     <div class="profile-dropdown">
-        <% const socialMe = (typeof profile !== 'undefined' && profile && profile.social) ? profile.social.me : null; %>
-        <button type="button" class="profile-picture<%= socialMe ? ' has-avatar' : '' %>" onclick="toggleProfileDropdown()" aria-label="Mon compte" aria-haspopup="true" aria-controls="profileDropdown" aria-expanded="false">
-            <% if (socialMe) { %>
-            <%- include('avatar', { avatar: socialMe.avatar, size: 'sm', label: '', self: true, eager: true }) %>
+        <% const socialMe = (typeof profile !== 'undefined' && profile && profile.social) ? profile.social.me : null;
+           // Private personal avatar (SOCIAL_AVATARS_ENABLED): independent of Camarades; a Camarades profile avatar wins when one exists.
+           const personal = (typeof profile !== 'undefined' && profile && profile.avatars && profile.avatars.enabled) ? profile.avatars : null;
+           const headerAvatar = socialMe ? socialMe.avatar : (personal && personal.avatar.kind === 'image' ? personal.avatar : null); %>
+        <button type="button" class="profile-picture<%= headerAvatar ? ' has-avatar' : '' %>" onclick="toggleProfileDropdown()" aria-label="Mon compte" aria-haspopup="true" aria-controls="profileDropdown" aria-expanded="false">
+            <% if (headerAvatar) { %>
+            <%- include('avatar', { avatar: headerAvatar, size: 'sm', label: '', self: true, eager: true }) %>
             <% } else { %>
             <i class="fas fa-user" aria-hidden="true"></i>
             <% } %>
@@ -59,12 +62,14 @@
           const menuLevel = hasProfile && levelLabels[profile.user_class]
             ? [levelLabels[profile.user_class], profile.user_class !== '1ere' ? branchLabels[profile.user_branch] : null].filter(Boolean).join(' · ') : '';
           const menuName = socialMe ? socialMe.displayName : ((hasProfile && profile.full_name) || 'Mon compte');
-          const menuAvatar = socialMe ? socialMe.avatar : { kind: 'initials', initials: (hasProfile && profile.initial) || '?', tone: 0 };
+          const menuAvatar = socialMe ? socialMe.avatar : personal ? personal.avatar : { kind: 'initials', initials: (hasProfile && profile.initial) || '?', tone: 0 };
+          // « Mes avatars »: the Camarades picker while Camarades is on for this student, otherwise the private picker.
+          const avatarsHref = socialOn ? '/app/profile#camarades-avatar' : '/app/profile#mon-avatar';
           const chevron = '<i class="fas fa-chevron-right profile-menu__chevron" aria-hidden="true"></i>';
         %>
         <div class="dropdown-menu profile-menu" id="profileDropdown" role="menu" aria-label="Mon compte">
             <div class="profile-menu__head">
-                <%- include('avatar', { avatar: menuAvatar, size: 'md', label: '', self: socialOn, eager: true }) %>
+                <%- include('avatar', { avatar: menuAvatar, size: 'md', label: '', self: socialOn || Boolean(personal), eager: true }) %>
                 <div class="profile-menu__identity">
                     <strong class="profile-menu__name" data-menu-name><%= menuName %></strong>
                     <% if (socialMe) { %><span class="profile-menu__username" data-menu-username>@<%= socialMe.username %></span><% } %>
@@ -77,10 +82,12 @@
                 <a class="dropdown-item" role="menuitem" href="/app/profile">
                     <span class="profile-menu__icon"><i class="fas fa-user" aria-hidden="true"></i></span><span class="profile-menu__label">Mon profil</span><%- chevron %>
                 </a>
-                <% if (socialOn) { %>
-                <a class="dropdown-item" role="menuitem" href="/app/profile#camarades-avatar" data-menu="avatars">
+                <% if (socialOn || personal) { %>
+                <a class="dropdown-item" role="menuitem" href="<%= avatarsHref %>" data-menu="avatars">
                     <span class="profile-menu__icon"><i class="fas fa-user-astronaut" aria-hidden="true"></i></span><span class="profile-menu__label">Mes avatars</span><%- chevron %>
                 </a>
+                <% } %>
+                <% if (socialOn) { %>
                 <a class="dropdown-item" role="menuitem" href="/app/camarades" data-menu="camarades">
                     <span class="profile-menu__icon"><i class="fas fa-user-group" aria-hidden="true"></i></span><span class="profile-menu__label">Mes camarades</span>
                     <span class="profile-menu__count" id="profileMenuCamaradesCount" hidden></span><%- chevron %>

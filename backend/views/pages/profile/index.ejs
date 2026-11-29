@@ -83,8 +83,12 @@
                                 <button type="button" class="save-btn sa-btn sa-btn--primary tw-w-full sm:tw-w-auto sm:tw-px-6" onclick="saveProfile()">Enregistrer les modifications</button>
                             </div>
                         </div>
-                        <% if (typeof profile !== 'undefined' && profile && profile.social && profile.social.enabled) { %>
+                        <% const camaradesOn = typeof profile !== 'undefined' && profile && profile.social && profile.social.enabled;
+                           const personalAvatar = typeof profile !== 'undefined' && profile && profile.avatars && profile.avatars.enabled ? profile.avatars : null; %>
+                        <% if (camaradesOn) { %>
                         <%- include('../../partials/social-profile-section') %>
+                        <% } else if (personalAvatar) { %>
+                        <%- include('../../partials/personal-avatar-section') %>
                         <% } %>
 
                     </div>
@@ -92,10 +96,11 @@
                     <div class="profile-sidebar tw-order-first min-[1025px]:tw-order-none">
                         <!-- Profile Picture -->
                         <div class="profile-picture-section sa-card tw-flex tw-justify-center tw-p-6">
-                            <% const socialMe = (typeof profile !== 'undefined' && profile && profile.social) ? profile.social.me : null; %>
-                            <% if (socialMe) { %>
+                            <% const socialMe = (typeof profile !== 'undefined' && profile && profile.social) ? profile.social.me : null;
+                               const slotAvatar = socialMe ? socialMe.avatar : (!camaradesOn && personalAvatar ? personalAvatar.avatar : null); %>
+                            <% if (slotAvatar) { %>
                             <div class="profile-avatar-slot">
-                                <%- include('../../partials/avatar', { avatar: socialMe.avatar, size: 'lg', label: 'Ton avatar Camarades', self: true, eager: true }) %>
+                                <%- include('../../partials/avatar', { avatar: slotAvatar, size: 'lg', label: socialMe ? 'Ton avatar Camarades' : 'Ton avatar', self: true, eager: true }) %>
                                 <span id="profile-initial" hidden></span>
                             </div>
                             <% } else { %>
@@ -118,8 +123,10 @@
     <script src="/js/user.js?v=20261129-menu2"></script>
     <script src="/js/profile.js?v=2"></script>
 <script src="/js/email-verification-reminder.js?v=1" defer></script>
-<% if (typeof profile !== 'undefined' && profile && profile.social && profile.social.enabled) { %>
-<script src="/js/social-profile.js?v=4" defer></script>
+<% if (camaradesOn) { %>
+<script src="/js/social-profile.js?v=5" defer></script>
+<% } else if (personalAvatar) { %>
+<script src="/js/my-avatar.js?v=1" defer></script>
 <% } %>
 </body>
 </html>

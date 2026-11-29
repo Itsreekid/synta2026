@@ -50,15 +50,18 @@ export function avatarTone(userId) {
   return createHash("sha256").update(String(userId)).digest()[0] % 8;
 }
 
-/** Row needs: user_id, display_name, av_id, av_active, av_has_image, av_sha. */
-export function avatarView(row) {
+/**
+ * Row needs: user_id, display_name, av_id, av_active, av_has_image, av_sha.
+ * base: image route prefix — Camarades (/api/social/avatars) or the private personal avatar API (/api/avatars).
+ */
+export function avatarView(row, base = "/api/social/avatars") {
   const usable = row.av_id && row.av_has_image && (row.av_active || SOCIAL_POLICY.deactivatedAvatarDisplay === "keep");
   const initials = initialsOf(row.display_name);
   const tone = avatarTone(row.user_id);
   if (usable) {
     // initials/tone travel with image avatars so the client can recover from a missing image.
     // Same version key as listSelectableAvatars(): one browser cache entry per image, replaced on re-upload.
-    return { kind: "image", id: row.av_id, url: `/api/social/avatars/${row.av_id}/image?v=${String(row.av_sha || "0").slice(0, 12)}`, initials, tone };
+    return { kind: "image", id: row.av_id, url: `${base}/${row.av_id}/image?v=${String(row.av_sha || "0").slice(0, 12)}`, initials, tone };
   }
   return { kind: "initials", initials, tone };
 }
@@ -192,7 +195,7 @@ export async function getOwnProfile(db, userId) {
   return ownView(self);
 }
 
-async function assertSelectableAvatar(db, avatarId) {
+export async function assertSelectableAvatar(db, avatarId) {
   if (avatarId === null) return null;
   if (typeof avatarId !== "string" || !/^[0-9a-f-]{36}$/i.test(avatarId)) throw new SocialError(400, "AVATAR_INVALID", "Avatar invalide.");
   const result = await db.query(

@@ -10,13 +10,14 @@
 // view = { kind: 'image'|'initials', url?, initials, tone } exactly as returned by the API
 // (avatarView() in services/social/profiles.js). Image URLs are versioned by content hash, so the
 // browser cache serves repeated avatars without new requests. Markup matches partials/avatar.ejs.
-// Loaded only while Camarades is enabled for the current student.
+// Loaded only while Camarades or personal avatars (SOCIAL_AVATARS_ENABLED) are enabled for the current student.
 // =====================================================
 (function () {
   'use strict';
   if (window.SyntaAvatar) return;
   var SIZES = { sm: 32, md: 48, lg: 96 };
-  var SAFE_URL = /^\/api\/social\/avatars\/[0-9a-f-]{36}\/image(\?v=[0-9a-z]{1,16})?$/i;
+  // Camarades (/api/social/avatars) or the private personal avatar API (/api/avatars); nothing else is ever rendered.
+  var SAFE_URL = /^\/api\/(social\/)?avatars\/[0-9a-f-]{36}\/image(\?v=[0-9a-z]{1,16})?$/i;
 
   function fallback(img) {
     var root = img.closest('.sa-avatar');

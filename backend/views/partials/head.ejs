@@ -47,11 +47,12 @@
 <!-- Student design system (Tailwind + Preline, built by `npm run build:css`). Loaded last so its
      equal-specificity rules win over legacy CSS without !important. -->
 <link rel="stylesheet" href="/css/student-ui.css?v=20261127-ui2" data-turbo-track="reload">
-<% if (typeof profile !== 'undefined' && profile && profile.social && profile.social.enabled) { %>
-<%# Camarades (flagged, per student): shared avatar component. Not loaded at all while the feature is off. %>
+<% if (typeof profile !== 'undefined' && profile && ((profile.social && profile.social.enabled) || (profile.avatars && profile.avatars.enabled))) { %>
+<%# Camarades or personal avatars (flagged, per student): shared avatar component + picker. Not loaded while both are off. %>
 <link rel="stylesheet" href="/css/social.css?v=4" data-turbo-track="reload">
 <script src="/js/avatar-categories.js?v=1" defer></script>
-<script src="/js/avatar.js?v=1" defer></script>
+<script src="/js/avatar.js?v=2" defer></script>
+<script src="/js/avatar-picker.js?v=1" defer></script>
 <% } %>
 
 <!-- =====================================================

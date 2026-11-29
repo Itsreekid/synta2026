@@ -6,8 +6,9 @@
 // DOM elements server-side.
 // =====================================================
 import pool from "../config/db.js";
-import { socialFlags, socialSchemaReady } from "../services/social/flags.js";
+import { avatarChoicesReady, socialFlags, socialSchemaReady } from "../services/social/flags.js";
 import { ownAvatarSummary } from "../services/social/profiles.js";
+import { ownPersonalAvatar } from "../services/social/personal-avatars.js";
 
 /**
  * Camarades state for server-rendered pages: null unless the feature is enabled for THIS student
@@ -23,6 +24,22 @@ async function socialSummary(user) {
     return { enabled: true, me: await ownAvatarSummary(pool, user.id) };
   } catch (error) {
     console.warn("[attachUserProfile] Social summary unavailable:", error.code || error.name);
+    return null;
+  }
+}
+
+/**
+ * Private personal avatar (SOCIAL_AVATARS_ENABLED, independent of Camarades): null unless the flag is on, the account
+ * is a student and migration 202611300001 is applied. { enabled: true, avatar, avatarId }. Never throws.
+ */
+async function avatarSummary(user) {
+  if (!socialFlags().avatars || user.role !== "user") return null;
+  try {
+    if (!(await avatarChoicesReady(pool))) return null;
+    const own = await ownPersonalAvatar(pool, user.id);
+    return own ? { enabled: true, ...own } : null;
+  } catch (error) {
+    console.warn("[attachUserProfile] Avatar summary unavailable:", error.code || error.name);
     return null;
   }
 }
@@ -69,7 +86,7 @@ export async function attachUserProfile(req, res, next) {
     }
 
     req.userProfile = buildProfile(req.user, result.rows[0] ?? null);
-    req.userProfile.social = await socialSummary(req.user);
+    [req.userProfile.social, req.userProfile.avatars] = await Promise.all([socialSummary(req.user), avatarSummary(req.user)]);
   } catch (err) {
     console.warn("[attachUserProfile] Failed to fetch profile:", err.message);
     req.userProfile = buildProfile(req.user, null);

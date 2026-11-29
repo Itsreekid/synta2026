@@ -195,7 +195,7 @@ test("avatar images: format, dimensions, animation and size are verified", () =>
 
 // ── Unit: flags ─────────────────────────────────────────────────────────────
 test("feature flags default off; production requires the legal-review acknowledgement", () => {
-  assert.deepEqual({ ...socialFlags({}), pilotUserIds: null }, { social: false, pilotUserIds: null, avatarAdmin: false, moderation: false });
+  assert.deepEqual({ ...socialFlags({}), pilotUserIds: null }, { social: false, pilotUserIds: null, avatarAdmin: false, avatars: false, moderation: false });
   assert.equal(socialFlags({ SOCIAL_ENABLED: "true" }).social, true);
   assert.equal(socialFlags({ SOCIAL_ENABLED: "true" }).moderation, true, "moderation follows SOCIAL_ENABLED by default");
   assert.equal(socialFlags({ SOCIAL_ENABLED: "true", SOCIAL_MODERATION_ENABLED: "false" }).moderation, false);

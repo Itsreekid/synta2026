@@ -9,6 +9,9 @@
 //   SOCIAL_PILOT_USER_IDS=uuid,uuid     optional: only these students may use /api/social/*
 //   SOCIAL_AVATAR_ADMIN_ENABLED=true    admin avatar catalog management (independent of SOCIAL_ENABLED)
 //   SOCIAL_MODERATION_ENABLED=true      admin moderation endpoints (defaults to SOCIAL_ENABLED)
+//   SOCIAL_AVATARS_ENABLED=true         private personal avatar choice for students (/api/avatars/*). Independent of
+//                                       SOCIAL_ENABLED and of the Camarades legal acknowledgment: no username, no
+//                                       profile, nothing visible to other students.
 // =====================================================
 
 const PRODUCTION_ACK = "legal-review-complete";
@@ -46,6 +49,7 @@ export function socialFlags(env = process.env) {
     social,
     pilotUserIds: pilot.length ? new Set(pilot) : null,
     avatarAdmin: truthy(env.SOCIAL_AVATAR_ADMIN_ENABLED),
+    avatars: truthy(env.SOCIAL_AVATARS_ENABLED),
     moderation: moderationSetting === undefined || moderationSetting === "" ? social : truthy(moderationSetting),
   };
 }
@@ -69,8 +73,40 @@ export function socialSchemaReady(db) {
   return readiness;
 }
 
+let choicesReadiness = null;
+
+/** True when the personal avatar migration (202611300001: avatar_catalog + student_avatar_choices) is applied. */
+export function avatarChoicesReady(db) {
+  choicesReadiness ??= db.query(
+    "SELECT to_regclass('avatar_catalog') IS NOT NULL AND to_regclass('student_avatar_choices') IS NOT NULL AS ready"
+  ).then(result => {
+    const ready = result.rows[0]?.ready === true;
+    if (!ready) choicesReadiness = null;
+    return ready;
+  }).catch(error => { choicesReadiness = null; throw error; });
+  return choicesReadiness;
+}
+
 export function resetSocialSchemaCache() {
   readiness = null;
+  choicesReadiness = null;
+}
+
+/** Guard for /api/avatars/* (mounted BEFORE auth): 404 while SOCIAL_AVATARS_ENABLED is off, 503 before the migration. */
+export function avatarGate(db) {
+  return async (req, res, next) => {
+    if (!socialFlags().avatars) return notFound(res);
+    try {
+      if (!(await avatarChoicesReady(db))) {
+        return res.status(503).json({ error: "Fonction indisponible pour le moment.", code: "AVATARS_NOT_READY" });
+      }
+    } catch (error) {
+      console.error("[avatars] Schema check failed:", error.code || error.name);
+      return res.status(503).json({ error: "Service momentanément indisponible. Réessaie.", code: "AVATARS_UNAVAILABLE" });
+    }
+    res.set("Cache-Control", "private, no-store");
+    return next();
+  };
 }
 
 function notFound(res) {
