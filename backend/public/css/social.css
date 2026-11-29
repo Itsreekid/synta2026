@@ -80,6 +80,22 @@
 .social-tile-skeleton { display: block; height: 104px; border-radius: var(--sa-radius); }
 .social-empty { padding: 16px; text-align: center; }
 
+/* « Mon avatar » panel (right column of /app/profile, personal avatars): large preview, roomier grid, full-width save */
+.avatar-panel .social-picker { gap: 16px; }
+.avatar-panel .social-picker__preview { flex-direction: column; justify-content: center; gap: 12px; padding: 22px 16px; text-align: center; background: linear-gradient(180deg, var(--sa-orange-50), var(--sa-surface)); }
+.avatar-panel .social-picker__preview .sa-avatar { --sa-avatar-size: 132px; font-size: 2.8rem; box-shadow: 0 0 0 4px var(--sa-surface), 0 0 0 7px var(--sa-orange), 0 10px 24px rgba(246, 133, 31, 0.22); }
+.avatar-panel .social-picker__preview-text { align-items: center; }
+.avatar-panel .social-picker__preview-text strong { font-size: 1.05rem; }
+.avatar-panel .social-picker__grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px; }
+.avatar-panel .social-avatar-option { gap: 8px; padding: 16px 8px 12px; min-height: 44px; transition: border-color var(--sa-fast) var(--sa-ease), box-shadow var(--sa-fast) var(--sa-ease), transform var(--sa-fast) var(--sa-ease); }
+.avatar-panel .social-avatar-option .sa-avatar { --sa-avatar-size: 64px; font-size: 1.35rem; }
+.avatar-panel .social-avatar-option:hover { transform: translateY(-1px); box-shadow: var(--sa-shadow-card); }
+.avatar-panel .social-avatar-option:has(input:checked) { box-shadow: 0 0 0 3px rgba(246, 133, 31, 0.2); }
+.avatar-panel .social-avatar-option:has(input:checked) .sa-avatar { box-shadow: 0 0 0 2px var(--sa-surface), 0 0 0 4px var(--sa-orange); }
+.avatar-panel .social-avatar-option:focus-within { box-shadow: var(--sa-ring); }
+.avatar-panel .social-tile-skeleton { height: 118px; }
+.avatar-panel__save { width: 100%; justify-content: center; min-height: 48px; }
+
 /* Settings */
 .social-settings { display: flex; flex-direction: column; gap: 4px; }
 .social-setting { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--sa-line); }
@@ -139,13 +155,17 @@
   .social-actions--split .social-actions { flex-direction: column-reverse; align-items: stretch; }
   .social-actions .sa-btn { width: 100%; justify-content: center; }
   .social-picker__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .avatar-panel .social-picker__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .avatar-panel .social-avatar-option .sa-avatar { --sa-avatar-size: 52px; }
+  .avatar-panel .social-picker__preview .sa-avatar { --sa-avatar-size: 112px; }
   .social-input-row { flex-wrap: wrap; }
   .social-input-row > .sa-input, .social-input-row > .social-username { flex-basis: 100%; }
   .social-input-row > .sa-btn { width: 100%; justify-content: center; }
   .social-steps li { padding: 5px 8px; font-size: 0.8rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .social-switch, .social-switch::after, .social-avatar-option { transition: none; }
+  .social-switch, .social-switch::after, .social-avatar-option, .avatar-panel .social-avatar-option { transition: none; }
+  .avatar-panel .social-avatar-option:hover { transform: none; }
 }
 
 /* =====================================================

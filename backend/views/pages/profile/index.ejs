@@ -18,7 +18,11 @@
                     <p class="sa-page-subtitle">Gérez vos informations personnelles et votre progrès éducatif</p>
                 </div>
 
-                <div class="profile-content tw-flex tw-flex-col tw-gap-5 min-[1025px]:tw-grid min-[1025px]:tw-grid-cols-[2fr_1fr] min-[1025px]:tw-items-start min-[1025px]:tw-gap-6">
+                <% const camaradesOn = typeof profile !== 'undefined' && profile && profile.social && profile.social.enabled;
+                   const personalAvatar = typeof profile !== 'undefined' && profile && profile.avatars && profile.avatars.enabled ? profile.avatars : null;
+                   // Personal avatars (Camarades off): « Mon avatar » replaces the standalone picture card in the right column.
+                   const avatarPanel = !camaradesOn && personalAvatar; %>
+                <div class="profile-content tw-flex tw-flex-col tw-gap-5 min-[1025px]:tw-grid <%= avatarPanel ? 'min-[1025px]:tw-grid-cols-[3fr_2fr]' : 'min-[1025px]:tw-grid-cols-[2fr_1fr]' %> min-[1025px]:tw-items-start min-[1025px]:tw-gap-6">
                     <div class="profile-main tw-flex tw-min-w-0 tw-flex-col tw-gap-5">
                         <section class="profile-section sa-card sa-card--pad tw-border-l-4 tw-border-l-teal-500" id="email-verification-reminder" hidden aria-labelledby="email-verification-title">
                             <h2 class="sa-card__title" id="email-verification-title"><i class="fas fa-envelope-open-text" aria-hidden="true"></i> Confirmer mon adresse e-mail</h2>
@@ -83,21 +87,22 @@
                                 <button type="button" class="save-btn sa-btn sa-btn--primary tw-w-full sm:tw-w-auto sm:tw-px-6" onclick="saveProfile()">Enregistrer les modifications</button>
                             </div>
                         </div>
-                        <% const camaradesOn = typeof profile !== 'undefined' && profile && profile.social && profile.social.enabled;
-                           const personalAvatar = typeof profile !== 'undefined' && profile && profile.avatars && profile.avatars.enabled ? profile.avatars : null; %>
                         <% if (camaradesOn) { %>
                         <%- include('../../partials/social-profile-section') %>
-                        <% } else if (personalAvatar) { %>
-                        <%- include('../../partials/personal-avatar-section') %>
                         <% } %>
 
                     </div>
 
+                    <% if (avatarPanel) { %>
+                    <div class="profile-sidebar tw-min-w-0">
+                        <%- include('../../partials/personal-avatar-section') %>
+                    </div>
+                    <% } else { %>
                     <div class="profile-sidebar tw-order-first min-[1025px]:tw-order-none">
                         <!-- Profile Picture -->
                         <div class="profile-picture-section sa-card tw-flex tw-justify-center tw-p-6">
                             <% const socialMe = (typeof profile !== 'undefined' && profile && profile.social) ? profile.social.me : null;
-                               const slotAvatar = socialMe ? socialMe.avatar : (!camaradesOn && personalAvatar ? personalAvatar.avatar : null); %>
+                               const slotAvatar = socialMe ? socialMe.avatar : null; %>
                             <% if (slotAvatar) { %>
                             <div class="profile-avatar-slot">
                                 <%- include('../../partials/avatar', { avatar: slotAvatar, size: 'lg', label: socialMe ? 'Ton avatar Camarades' : 'Ton avatar', self: true, eager: true }) %>
@@ -112,6 +117,7 @@
                             <% } %>
                         </div>
                     </div>
+                    <% } %>
                     </div>
                 </div>
             </div>

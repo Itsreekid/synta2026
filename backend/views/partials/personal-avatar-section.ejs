@@ -1,16 +1,17 @@
 <%#
   « Mon avatar » section of /app/profile — private personal avatar (SOCIAL_AVATARS_ENABLED), independent of Camarades.
   Rendered only while personal avatars are enabled for this student and Camarades is not (Camarades has its own picker).
+  It sits in the right column and replaces the standalone profile-picture card: the picker preview is the large avatar.
   Behaviour: /js/my-avatar.js (shared picker /js/avatar-picker.js). Styles: /css/social.css. Visible only to the student.
 %>
-<section class="profile-section sa-card sa-card--pad social-card" id="mon-avatar" aria-labelledby="mon-avatar-title">
+<section class="profile-section sa-card sa-card--pad social-card avatar-panel" id="mon-avatar" aria-labelledby="mon-avatar-title">
     <div class="social-card__head">
         <h2 class="sa-card__title" id="mon-avatar-title"><i class="fas fa-user-astronaut" aria-hidden="true"></i> Mon avatar</h2>
     </div>
-    <p class="sa-hint tw-mb-4">Choisis l’avatar affiché dans ton en-tête et sur ton profil. Il n’est visible que par toi.</p>
+    <p class="sa-hint tw-m-0">Choisis l’avatar affiché dans ton en-tête et sur ton profil. Il n’est visible que par toi.</p>
+    <%# profile.js writes the account initial here; the picker preview shows it instead. %>
+    <span id="profile-initial" hidden></span>
     <p class="social-live tw-sr-only" role="status" aria-live="polite" data-avatar-live></p>
     <div data-picker="personal"></div>
-    <div class="social-picker__actions tw-mt-4 tw-flex tw-flex-wrap tw-gap-2">
-        <button type="button" class="sa-btn sa-btn--primary" data-avatar-save disabled>Enregistrer l’avatar</button>
-    </div>
+    <button type="button" class="sa-btn sa-btn--primary avatar-panel__save" data-avatar-save disabled>Enregistrer l’avatar</button>
 </section>

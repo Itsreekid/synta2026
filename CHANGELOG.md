@@ -1,3 +1,7 @@
+### 2026-11-30 — Profile page: « Mon avatar » moved to the right column (UI only)
+
+« Mon avatar » merged with the profile-picture card in the right column (≈ 60/40 on desktop, stacked on mobile): large preview, roomier avatar grid, clearer selection, full-width orange save button. Shared picker reused; no backend, schema or variable change. Tests 40/40.
+
 ### 2026-11-30 — « Mes avatars » production check; personalized pages no longer cacheable
 
 Reproduced the deployed build with NODE_ENV=production, SOCIAL_AVATARS_ENABLED=true, SOCIAL_ENABLED=false and a normal student: the server renders « Mes avatars » and the « Mon avatar » section correctly. Defect found: authenticated HTML pages were sent without any Cache-Control header, so a browser back/forward or HTTP cache, or a Cloudflare cache rule, could keep serving a page rendered before the deploy. `attachUserProfile` now sets `Cache-Control: private, no-store` on every logged-in page (public pages unchanged). Browser test now clicks « Mes avatars » from the dropdown instead of navigating directly. Tests: personal-avatars, profile-menu-browser, social-profile-browser 40/40.

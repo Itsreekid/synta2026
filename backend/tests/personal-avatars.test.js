@@ -248,6 +248,11 @@ test("personal avatars: API, rules, privacy, admin usage and the profile dropdow
         await until(() => evaluate("document.querySelectorAll('#mon-avatar .social-avatar-option').length === 3"), "picker loaded (initials + 2 avatars)");
         assert.deepEqual(await evaluate("[...document.querySelectorAll('#mon-avatar .social-chip')].map(c => c.textContent)"), ["Tous", "Espace", "Normal"]);
         assert.equal(await evaluate("document.querySelector('#mon-avatar [data-avatar-save]').disabled"), true);
+        // Mobile: « Informations personnelles » then « Mon avatar », stacked, no horizontal scroll, full-width save.
+        assert.deepEqual(await evaluate(`(() => { const info = document.getElementById('account-settings').getBoundingClientRect(), panel = document.getElementById('mon-avatar').getBoundingClientRect(),
+          save = document.querySelector('#mon-avatar [data-avatar-save]').getBoundingClientRect(), picker = document.querySelector('#mon-avatar [data-picker]').getBoundingClientRect();
+          return [panel.top >= info.bottom, document.documentElement.scrollWidth <= innerWidth, Math.round(save.width) === Math.round(picker.width), !document.getElementById('profile-picture')]; })()`),
+          [true, true, true, true]);
         await evaluate(`document.querySelector('#mon-avatar input[value="${chat}"]').click()`);
         assert.equal(await evaluate("document.querySelector('#mon-avatar [data-avatar-save]').disabled"), false);
         await evaluate("document.querySelector('#mon-avatar [data-avatar-save]').click()");
@@ -256,6 +261,13 @@ test("personal avatars: API, rules, privacy, admin usage and the profile dropdow
         assert.equal((await db.query("SELECT avatar_id FROM student_avatar_choices WHERE user_id = $1", [sami])).rows[0].avatar_id, chat);
         await open("/app/calendar", token(sami), 1024);
         await until(() => evaluate(`document.querySelector('#app-header-top .profile-picture img')?.getAttribute('src')?.startsWith('/api/avatars/${chat}/image')`), "persisted after navigation");
+        // Desktop: « Mon avatar » sits in the right column (≈ 60/40), beside « Informations personnelles », with a large preview.
+        await open("/app/profile", token(sami), 1280);
+        await until(() => evaluate("document.querySelectorAll('#mon-avatar .social-avatar-option').length === 3"), "desktop picker loaded");
+        assert.deepEqual(await evaluate(`(() => { const info = document.getElementById('account-settings').getBoundingClientRect(), panel = document.getElementById('mon-avatar').getBoundingClientRect(),
+          ratio = info.width / (info.width + panel.width);
+          return [panel.left > info.right, Math.abs(panel.top - info.top) < 2, ratio > 0.55 && ratio < 0.65,
+            document.querySelector('#mon-avatar .social-picker__preview .sa-avatar').getBoundingClientRect().width >= 120]; })()`), [true, true, true, true]);
         assert.deepEqual(socialCalls, [], "no Camarades request");
         assert.deepEqual(errors.slice(baseline), []);
       });
