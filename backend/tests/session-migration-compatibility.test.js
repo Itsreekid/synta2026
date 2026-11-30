@@ -43,7 +43,7 @@ test('session compatibility: historical ledgers, strict shapes, atomic failure a
   // Personal avatar choices promoted 2026-11-30 (owner approval); depends on avatar_catalog (202611280002).
   const socialFiles = ['202611280001_admin_audit_log.sql', '202611280002_student_social_core.sql', '202611290001_username_skeleton_unique.sql', '202611290002_practice_ensemble.sql', '202611300001_student_avatar_choices.sql',
     // Class/branch change requests and admin last activity (owner request, 2026-11-30).
-    '202611300002_academic_change_requests.sql', '202611300003_user_last_active.sql'];
+    '202611300002_academic_change_requests.sql', '202611300003_user_last_active.sql', '202611300004_backfill_last_active.sql'];
   const before = new Map([...files].filter(([file]) => ![originalFile, repairFile, customFile, refreshFile, aliasFile, deactivationFile, bugiUsageFile, ...socialFiles, ...accessFiles].includes(file)));
   const withoutAliases = new Map([...files].filter(([file]) => file !== aliasFile));
   const full = new Map([...releaseFiles, ...held]);

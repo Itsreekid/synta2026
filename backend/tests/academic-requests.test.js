@@ -29,8 +29,9 @@ test("class/branch change requests: student request, admin review, notifications
     for (const file of (await readdir(new URL("migrations/", root))).sort()) if (file.endsWith(".sql")) files.set(file, await readFile(new URL("migrations/" + file, root), "utf8"));
     const REQUESTS = "202611300002_academic_change_requests.sql";
     const ACTIVITY = "202611300003_user_last_active.sql";
-    assert.ok(files.has(REQUESTS) && files.has(ACTIVITY), "both migrations promoted");
-    const withoutNew = new Map([...files].filter(([file]) => file !== REQUESTS && file !== ACTIVITY));
+    const BACKFILL = "202611300004_backfill_last_active.sql";
+    assert.ok(files.has(REQUESTS) && files.has(ACTIVITY) && files.has(BACKFILL), "migrations promoted");
+    const withoutNew = new Map([...files].filter(([file]) => ![REQUESTS, ACTIVITY, BACKFILL].includes(file)));
     assert.equal((await runMigrations(db, withoutNew)).code, 0);
 
     Object.assign(process.env, {
@@ -96,6 +97,11 @@ test("class/branch change requests: student request, admin review, notifications
     await db.query(`INSERT INTO refresh_tokens(user_id,family_id,token_hash,created_at,expires_at,family_expires_at)
       VALUES($1,gen_random_uuid(),repeat('a',64),NOW()-interval '3 days',NOW()+interval '1 day',NOW()+interval '1 day')`, [spam]);
     await db.query("INSERT INTO bugi_messages(user_id,role,message,created_at) VALUES($1,'student','Bonjour',NOW()-interval '9 days')", [spam]);
+    // Production order: 202611300003 exactly as deployed (column only), then the backfill in its own file.
+    const deployedActivity = "-- Admin « Dernière activité »: when each student last used the platform (owner request 2026-11-30).";
+    assert.ok(files.get(ACTIVITY).startsWith(deployedActivity) && !files.get(ACTIVITY).includes("UPDATE"), "202611300003 is the deployed version (never edited)");
+    assert.equal((await runMigrations(db, new Map([...files].filter(([file]) => file !== BACKFILL)))).code, 0);
+    assert.equal((await db.query("SELECT last_active_at FROM users WHERE id = $1", [spam])).rows[0].last_active_at, null);
     assert.equal((await runMigrations(db, files)).code, 0);
     await t.test("migration back-fills the last activity from existing data", async () => {
       const { rows: [row] } = await db.query("SELECT NOW() - last_active_at AS age FROM users WHERE id = $1", [spam]);
