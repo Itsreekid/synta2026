@@ -72,7 +72,7 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
     assert.deepEqual((await db.query('SELECT to_jsonb(p) AS row FROM free_session_participants p WHERE user_id=$1',[oldUser])).rows,beforeLegacy);
     assert.equal((await db.query('SELECT free_reservation_required FROM live_sessions WHERE id=$1',[oldSession])).rows[0].free_reservation_required,false);
     assert.equal((await db.query('SELECT count(*)::int AS n FROM free_session_attempts')).rows[0].n,0);
-    await db.query(await readFile(new URL('../../database/pending-migrations/202611200002_extend_live_session_access.sql',import.meta.url),'utf8'));
+    await db.query(await readFile(new URL('../../database/migrations/202611200002_extend_live_session_access.sql',import.meta.url),'utf8'));
     Object.assign(process.env, { DATABASE_URL: databaseUrl, DB_SSL: 'false', JWT_SECRET: 'synthetic-free-funnel',
       CLOUDFLARE_ACCOUNT_ID: 'synthetic', R2_ACCESS_KEY: 'synthetic', R2_SECRET_KEY: 'synthetic', R2_BUCKET: 'synthetic' });
     const createUser = async (email, role = 'user', verified = true) => (await db.query(`INSERT INTO users(email,name,password_hash,role,email_verified,phone,class,branch,balance)

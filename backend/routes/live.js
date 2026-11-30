@@ -43,9 +43,16 @@ async function rejectFreeSession(req, res, next) {
 const signReplay = async url => url && !/^https?:\/\//i.test(url) ? generateSignedUrl(url, 3600) : url;
 
 // Historical recordings reuse course enrollment permissions; never schedule Zoom.
+// With the multi-audience schema, `courseIds` links one replay to several courses (OR access).
 router.post('/replays', requireAdmin, async (req, res) => {
-  const { id, courseId, title, startTime, durationMinutes = 60, replayUrl = null } = req.body || {};
-  if (!uuidPattern.test(id || '') || !uuidPattern.test(courseId || '') ||
+  const { id, courseId, courseIds, title, startTime, durationMinutes = 60, replayUrl = null } = req.body || {};
+  const multi = courseIds !== undefined;
+  const selectedCourses = multi ? uuidList(courseIds) : null;
+  if (multi && (!liveFeatures.multiAudience || courseId !== undefined)) {
+    return res.status(400).json({ error:'Plusieurs cours ne sont pas encore disponibles pour un replay.' });
+  }
+  if (!uuidPattern.test(id || '') ||
+      (multi ? !Array.isArray(courseIds) || !selectedCourses?.length || selectedCourses.length > 100 : !uuidPattern.test(courseId || '')) ||
       typeof title !== 'string' || !title.trim() || title.length > 500 ||
       typeof startTime !== 'string' || !Number.isFinite(Date.parse(startTime)) || Date.parse(startTime) > Date.now() ||
       !Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 1440 ||
@@ -58,6 +65,38 @@ router.post('/replays', requireAdmin, async (req, res) => {
       const url = new URL(replayUrl);
       if (!['http:','https:'].includes(url.protocol) || url.username || url.password) throw new Error();
     } catch { return res.status(400).json({ error:'Lien du replay invalide. Utilisez un lien HTTP ou HTTPS.' }); }
+  }
+  if (multi) {
+    let client;
+    try {
+      client = await pool.connect(); await client.query('BEGIN');
+      const inserted = await client.query(`INSERT INTO live_sessions
+        (id,title,scheduled_at,duration_minutes,status,replay_url,access_policy)
+        VALUES ($1,$2,$3,$4,'completed',$5,'any_selected')
+        ON CONFLICT (id) DO NOTHING RETURNING id`,
+        [id,title.trim(),startTime,durationMinutes,replayUrl]);
+      if (inserted.rowCount) {
+        const courses = await client.query('SELECT id FROM courses WHERE id=ANY($1::uuid[]) FOR SHARE',[selectedCourses]);
+        if (courses.rowCount !== selectedCourses.length) {
+          await client.query('ROLLBACK'); return res.status(400).json({ error:'Cours introuvable.' });
+        }
+        await client.query('INSERT INTO live_session_courses(session_id,course_id) SELECT $1,unnest($2::uuid[])',[id,selectedCourses]);
+        await client.query('COMMIT'); return res.status(201).json({ success:true,id });
+      }
+      // Retry of the same request: same identity, title, timing and course set.
+      const existing = await client.query(`SELECT ls.id FROM live_sessions ls WHERE ls.id=$1 AND ls.access_policy='any_selected'
+          AND ls.title=$2 AND ls.scheduled_at=$3 AND ls.duration_minutes=$4 AND ls.status='completed' AND ls.zoom_meeting_id IS NULL
+          AND ARRAY(SELECT sc.course_id FROM live_session_courses sc WHERE sc.session_id=ls.id ORDER BY sc.course_id)
+            = ARRAY(SELECT unnest($5::uuid[]) ORDER BY 1)`,
+        [id,title.trim(),startTime,durationMinutes,selectedCourses]);
+      await client.query('COMMIT');
+      if (existing.rowCount) return res.json({ success:true,id });
+      return res.status(409).json({ error:'Référence déjà utilisée. Fermez puis réessayez.' });
+    } catch (error) {
+      if (client) await client.query('ROLLBACK').catch(()=>{});
+      console.error('Error adding historical replay:',error.code ?? error.name);
+      return res.status(500).json({ error:'Impossible d’ajouter le replay. Réessayez.' });
+    } finally { client?.release(); }
   }
   try {
     const inserted = await pool.query(`INSERT INTO live_sessions

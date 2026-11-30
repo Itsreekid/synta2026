@@ -1,3 +1,11 @@
+### 2026-11-30 — Multiple courses per live session / replay (migrations promoted with owner approval)
+
+`202611200002_extend_live_session_access.sql` and `202611200004_live_session_multi_audience.sql` promoted unchanged to `database/migrations/` (applied at next deploy; existing sessions stay `legacy`). Enables the existing OR mode: one live can target several courses, offer optional; any student with access to one selected course or offer can join and watch the replay. `POST /api/live/replays` accepts `courseIds` (several courses, `any_selected`, transactional, idempotent); « Ajouter un replay » shows a course checklist when the mode is active (`historical-replay.js?v=2`). Tests moved to the promoted paths, production-ledger expectations updated, new multi-course replay test. Live/migration DB suites 67/67 (PostgreSQL 18.6, disposable).
+
+### 2026-11-30 — Admin « Créer une séance »: class labels on offers and courses (UI only)
+
+Offer options read `[Bac · Info] <titre> — Mensuel/Annuel · prix DT` (`target_classes`/`target_branches`, `access_mode`, « désactivée » when inactive), sorted by class. Course options show the classes inherited from the offers that include them (`… — Bac + 2ème · 2 offres`, or « aucune offre »). Same labels in the multi-course/offer pickers and extra-offer checkboxes. Titles wrapped in Unicode isolates so Arabic titles keep the label order. No backend, schema or access-rule change. File: `public/admin/pages/sessions.html`. Checked with sample data in the static preview; not tested against a live admin session.
+
 ### 2026-11-30 — Profile page: « Mon avatar » moved to the right column (UI only)
 
 « Mon avatar » merged with the profile-picture card in the right column (≈ 60/40 on desktop, stacked on mobile): large preview, roomier avatar grid, clearer selection, full-width orange save button. Shared picker reused; no backend, schema or variable change. Tests 40/40.

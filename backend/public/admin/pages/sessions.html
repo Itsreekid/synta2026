@@ -446,7 +446,7 @@ function renderAudiencePicker(rootId, labelText, items, selected) {
         for (const item of items.filter(item => selected.has(item.id))) {
             const chip = document.createElement('button');
             chip.type = 'button';
-            chip.textContent = item.title + ' ×';
+            chip.textContent = (item.label || item.title) + ' ×';
             chip.setAttribute('aria-label', 'Retirer ' + item.title);
             chip.style.cssText = 'padding:.45rem .65rem;border:1px solid #fed7aa;border-radius:8px;background:#fff7ed;color:#7c2d12;cursor:pointer';
             chip.onclick = () => { selected.delete(item.id); refresh(); };
@@ -454,7 +454,7 @@ function renderAudiencePicker(rootId, labelText, items, selected) {
         }
         options.replaceChildren();
         const query = search.value.trim().toLocaleLowerCase('fr');
-        for (const item of items.filter(item => item.title.toLocaleLowerCase('fr').includes(query))) {
+        for (const item of items.filter(item => (item.label || item.title).toLocaleLowerCase('fr').includes(query))) {
             const row = document.createElement('label');
             row.style.cssText = 'display:flex;align-items:center;gap:.6rem;min-height:44px;margin:0;padding:.25rem;cursor:pointer';
             const checkbox = document.createElement('input');
@@ -462,7 +462,7 @@ function renderAudiencePicker(rootId, labelText, items, selected) {
             checkbox.checked = selected.has(item.id);
             checkbox.style.cssText = 'width:auto;flex:none;margin:0';
             checkbox.onchange = () => { if (checkbox.checked) selected.add(item.id); else selected.delete(item.id); refresh(); };
-            row.append(checkbox, item.title);
+            row.append(checkbox, item.label || item.title);
             options.append(row);
         }
         if (!options.children.length) options.textContent = 'Aucun résultat.';
@@ -510,7 +510,7 @@ function updateExtraOffers() {
         input.value = offer.id;
         input.style.width = 'auto';
         input.checked = checked.has(offer.id);
-        label.append(input, ` ${offer.title}`);
+        label.append(input, ` ${offer.label || offer.title}`);
         return label;
     }));
 }
@@ -893,18 +893,72 @@ async function uploadReplay(sessionId) {
 }
 
 // ── Load Offers & Courses for form dropdowns ──────────────────────────
+// ── Offer / course labels: show which classes each one targets ─────────
+const CLASS_LABELS = { bac: 'Bac', '3eme': '3ème', '2eme': '2ème', '1ere': '1ère', other: 'Autre' };
+const CLASS_ORDER = ['bac', '3eme', '2eme', '1ere', 'other'];
+const BRANCH_LABELS = { informatique: 'Info', mathematiques: 'Math', sciences: 'Sciences', technique: 'Technique', economie: 'Éco', lettres: 'Lettres', other: 'Autre' };
+const ACCESS_LABELS = { monthly: 'Mensuel', academic_year: 'Annuel' };
+const normalizeTargets = values => [...new Set((values || []).map(v => String(v).trim().toLowerCase()).filter(Boolean))];
+const classRank = value => { const index = CLASS_ORDER.indexOf(value); return index === -1 ? CLASS_ORDER.length : index; };
+// Isolate the (often Arabic) title so the class prefix and price keep their place.
+const isolate = text => '⁨' + text + '⁩';
+
+function audienceText(classes, branches) {
+    const classPart = classes.length
+        ? classes.sort((a, b) => classRank(a) - classRank(b)).map(c => CLASS_LABELS[c] || c).join(' + ')
+        : 'Toutes classes';
+    const branchPart = branches.map(b => BRANCH_LABELS[b] || b).join(' + ');
+    return branchPart ? `${classPart} · ${branchPart}` : classPart;
+}
+
+function offerLabel(o) {
+    const audience = audienceText(normalizeTargets(o.target_classes), normalizeTargets(o.target_branches));
+    const details = [ACCESS_LABELS[o.access_mode], `${o.fixed_price || o.price || 0} DT`, o.is_active === false ? 'désactivée' : '']
+        .filter(Boolean).join(' · ');
+    return `[${audience}] ${isolate(o.title)} — ${details}`;
+}
+
+// A course has no class of its own: it inherits the classes of the offers that include it.
+function courseLabel(c) {
+    const offers = allOffers.filter(o => (c.offers_ids || []).includes(o.id));
+    if (!offers.length) return `${isolate(c.title)} — aucune offre`;
+    const anyClass = offers.some(o => !normalizeTargets(o.target_classes).length);
+    const classes = anyClass ? [] : [...new Set(offers.flatMap(o => normalizeTargets(o.target_classes)))];
+    const branches = offers.some(o => !normalizeTargets(o.target_branches).length)
+        ? [] : [...new Set(offers.flatMap(o => normalizeTargets(o.target_branches)))];
+    return `${isolate(c.title)} — ${audienceText(classes, branches)} · ${offers.length} offre${offers.length > 1 ? 's' : ''}`;
+}
+
+function refreshCourseLabels() {
+    for (const c of allCourses) c.label = courseLabel(c);
+    const sel = document.getElementById('f-course');
+    const current = sel.value;
+    sel.innerHTML = '<option value="">— Sélectionner un cours —</option>';
+    allCourses.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = c.label;
+        sel.appendChild(opt);
+    });
+    sel.value = current;
+    renderAudiencePicker('multi-courses', 'Cours associés', allCourses, selectedSessionCourses);
+}
+
 async function loadOffers() {
     try {
         const res = await fetch(`${API}/api/admin/offers`, { credentials: 'include' });
         const data = await res.json();
-        allOffers = data.data || [];
+        allOffers = (data.data || [])
+            .map(o => ({ ...o, label: offerLabel(o) }))
+            .sort((a, b) => a.label.localeCompare(b.label, 'fr'));
         const sel = document.getElementById('f-offer');
         allOffers.forEach(o => {
             const opt = document.createElement('option');
             opt.value = o.id;
-            opt.textContent = `${o.title} (${o.fixed_price || o.price || 0} DT)`;
+            opt.textContent = o.label;
             sel.appendChild(opt);
         });
+        refreshCourseLabels();
         updateExtraOffers();
         renderAudiencePicker('multi-offers', 'Offres', allOffers, selectedSessionOffers);
     } catch (e) { console.warn('Could not load offers:', e.message); }
@@ -916,15 +970,7 @@ async function loadCourses() {
         const data = await res.json();
         const courses = Array.isArray(data.data) ? data.data : [];
         allCourses = courses;
-        renderAudiencePicker('multi-courses', 'Cours associés', courses, selectedSessionCourses);
-        const sel = document.getElementById('f-course');
-        sel.innerHTML = '<option value="">— Sélectionner un cours —</option>';
-        courses.forEach(c => {
-            const opt = document.createElement('option');
-            opt.value = c.id;
-            opt.textContent = c.title;
-            sel.appendChild(opt);
-        });
+        refreshCourseLabels();
     } catch (e) {
         document.getElementById('f-course').innerHTML = '<option value="">Erreur de chargement</option>';
     }
@@ -1078,6 +1124,6 @@ function escT(str) {
 </script>
 <script src="/admin/js/recording-ui.js?v=1"></script>
 <script src="/admin/js/session-manager.js?v=8"></script>
-<script src="/admin/js/historical-replay.js"></script>
+<script src="/admin/js/historical-replay.js?v=2"></script>
 </body>
 </html>

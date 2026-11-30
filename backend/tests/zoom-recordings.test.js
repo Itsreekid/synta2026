@@ -148,7 +148,7 @@ test("live access and Zoom recording imports on disposable PostgreSQL", { skip: 
       env: { ...process.env, DATABASE_URL: databaseUrl, DB_SSL: "false" }, timeout: 30000,
     });
     for (const file of ["202611200002_extend_live_session_access.sql", "202611200003_create_zoom_recording_imports.sql", "202611240001_zoom_recording_reliability.sql", "202611240002_recording_trash_retention.sql"]) {
-      const sql = await readFile(new URL(`../../database/${file==='202611200002_extend_live_session_access.sql'?'pending-migrations':'migrations'}/${file}`, import.meta.url), "utf8");
+      const sql = await readFile(new URL(`../../database/migrations/${file}`, import.meta.url), "utf8");
       await db.query(sql);
       await db.query(sql);
     }
@@ -368,7 +368,7 @@ test("live access and Zoom recording imports on disposable PostgreSQL", { skip: 
       st.after(() => appPool.end());
       recordingWorker.kick = () => {};
       await detectLiveFeatures(appPool);
-      assert.deepEqual({ ...liveFeatures }, { extendedAccess: true, recordingsTable: true, multiAudience: false, freeSessions:true });
+      assert.deepEqual({ ...liveFeatures }, { extendedAccess: true, recordingsTable: true, multiAudience: true, freeSessions:true });
       const app = express();
       app.use(router);
       const server = app.listen(0, "127.0.0.1");

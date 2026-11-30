@@ -1036,7 +1036,7 @@ test("student social on disposable PostgreSQL", { skip: !process.env.BUGI_QA_POS
       const { attachUserProfile } = await import("../middleware/attachUserProfile.js");
       const s1 = await user("summary-one", { fullName: "Sara Kefi" });
       const run = async (who, role = "user") => {
-        const req = { user: { id: who, role } }; const res = { clearCookie() {}, redirect() {} };
+        const req = { user: { id: who, role } }; const res = { clearCookie() {}, redirect() {}, set() {} };
         await attachUserProfile(req, res, () => {});
         return req.userProfile.social;
       };

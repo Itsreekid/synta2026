@@ -27,7 +27,8 @@ test('production readiness: migration compatibility, financial preservation and 
   }
   const held = new Map();
   for (const file of ['202611200002_extend_live_session_access.sql','202611200004_live_session_multi_audience.sql']) {
-    if (file.endsWith('.sql')) held.set(file, await readFile(new URL('pending-migrations/' + file, root), 'utf8'));
+    // Promoted 2026-11-30 (owner approval); kept apart here to model databases that predate them.
+    if (file.endsWith('.sql')) held.set(file, await readFile(new URL('migrations/' + file, root), 'utf8'));
   }
   const freeFile = '202611250002_free_session_campaigns.sql';
   const customFile = '202611250003_custom_installment_amounts.sql';
@@ -41,7 +42,7 @@ test('production readiness: migration compatibility, financial preservation and 
         const db = new pg.Pool({ ...connection, database: name });
         try {
           await db.query(await readFile(new URL('schema_postgres.sql', root), 'utf8'));
-          const before = new Map([...approved].filter(([file]) => ![freeFile, customFile, compatibilityFile, aliasFile,'202611250004_free_session_funnel.sql','202611260005_free_campaign_public_occurrence.sql'].includes(file)));
+          const before = new Map([...approved].filter(([file]) => !held.has(file) && ![freeFile, customFile, compatibilityFile, aliasFile,'202611250004_free_session_funnel.sql','202611260005_free_campaign_public_occurrence.sql'].includes(file)));
           assert.equal((await runMigrations(db, before)).code, 0);
           const user = (await db.query("INSERT INTO users(email,password_hash,name,balance) VALUES('readiness@example.invalid','synthetic','Readiness',123.45) RETURNING id")).rows[0].id;
           const course = (await db.query("INSERT INTO courses(title) VALUES('Readiness') RETURNING id")).rows[0].id;

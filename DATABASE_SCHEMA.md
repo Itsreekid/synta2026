@@ -380,7 +380,7 @@ Migration `202611100003_unique_active_offer_payments.sql` adds a partial unique 
 
 ### 2.12 `live_sessions`
 
-**Implemented and validated locally; production held** — `pending-migrations/202611200004_live_session_multi_audience.sql` adds `access_policy` (`legacy` by default, or `any_selected`) and allows `course_id` to be null for new OR sessions. Existing rows retain their course, offer, audience and access policy. New OR sessions use `live_session_courses(session_id, course_id)` and `live_session_offers(session_id, offer_id)`, each with a composite primary key, foreign keys and a reverse lookup index. `session_id` cascades on session deletion; course and offer deletion is restricted while selected. Invited students reuse `granted_student_ids` from held migration `202611200002`. Deferred constraints require at least one selected course or offer for OR sessions. Link mutations lock the parent session to serialize concurrent audience changes. Validated on disposable PostgreSQL 17.6 with 002 and 003 on 2026-11-21; no production execution.
+**Promoted 2026-11-30 (owner approval), applied by the next deployment** — `migrations/202611200004_live_session_multi_audience.sql` adds `access_policy` (`legacy` by default, or `any_selected`) and allows `course_id` to be null for new OR sessions. Existing rows retain their course, offer, audience and access policy. New OR sessions use `live_session_courses(session_id, course_id)` and `live_session_offers(session_id, offer_id)`, each with a composite primary key, foreign keys and a reverse lookup index. `session_id` cascades on session deletion; course and offer deletion is restricted while selected. Invited students reuse `granted_student_ids` from held migration `202611200002`. Deferred constraints require at least one selected course or offer for OR sessions. Link mutations lock the parent session to serialize concurrent audience changes. Validated on disposable PostgreSQL 17.6 with 002 and 003 on 2026-11-21; no production execution.
 
 **Purpose:** Scheduled Zoom sessions linked to a course (and optionally an offer).
 
@@ -390,8 +390,8 @@ Migration `202611100003_unique_active_offer_payments.sql` adds a partial unique 
 | `course_id` | UUID | NOT NULL REFERENCES courses(id) ON DELETE CASCADE | |
 | `offer_id` | UUID | NULLABLE REFERENCES offers(id) | If set, only offer enrollees see this session |
 | `audience_student_ids` | UUID[] | NULLABLE, nonempty when set | Further restricts access to the selected students with eligible enrollments |
-| `additional_offer_ids` | UUID[] | NULLABLE; when set: nonempty and `offer_id` NOT NULL | ⏸️ Held migration `202611200002`. An active purchase of ANY of these offers also grants access |
-| `granted_student_ids` | UUID[] | NULLABLE, nonempty when set | ⏸️ Held migration `202611200002`. Individual access without any purchase; bypasses the offer and audience checks for this session |
+| `additional_offer_ids` | UUID[] | NULLABLE; when set: nonempty and `offer_id` NOT NULL | Migration `202611200002` (promoted 2026-11-30). An active purchase of ANY of these offers also grants access |
+| `granted_student_ids` | UUID[] | NULLABLE, nonempty when set | Migration `202611200002` (promoted 2026-11-30). Individual access without any purchase; bypasses the offer and audience checks for this session |
 | `title` | TEXT | NOT NULL | |
 | `description` | TEXT | NULLABLE | |
 | `scheduled_at` | TIMESTAMPTZ | NOT NULL | |
@@ -697,8 +697,8 @@ The Docker runner applies every file in `database/migrations/` in name order and
 | `202611260002_free_session_slug_aliases.sql` | ⏳ Owner approved; applied by the next deployment (not yet in production) |
 | `202611260003_user_account_deactivation.sql` | ⏳ Owner approved; applied by the next deployment (not yet in production) |
 | `202611260004_bugi_daily_usage.sql` | ⏳ Owner approved; applied by the next deployment (not yet in production) |
-| `pending-migrations/202611200002_extend_live_session_access.sql` | ⏸️ Held — not part of this release |
-| `pending-migrations/202611200004_live_session_multi_audience.sql` | ⏸️ Held — not part of this release |
+| `202611200002_extend_live_session_access.sql` | ⏳ Promoted 2026-11-30 (owner approval); applied by the next deployment |
+| `202611200004_live_session_multi_audience.sql` | ⏳ Promoted 2026-11-30 (owner approval); applied by the next deployment |
 | `pending-migrations/202611250004_free_session_funnel.sql` | ⏸️ Held — not part of this release |
 
 ## 4. Identified Schema Problems

@@ -29,8 +29,10 @@ test('session compatibility: historical ledgers, strict shapes, atomic failure a
   files.delete(funnelFile);files.delete('202611260005_free_campaign_public_occurrence.sql');
   for (const file of ['202611200002_extend_live_session_access.sql',
     '202611200004_live_session_multi_audience.sql', funnelFile]) {
-    held.set(file, await readFile(new URL((file===funnelFile?'migrations/':'pending-migrations/') + file, root), 'utf8'));
+    held.set(file, await readFile(new URL('migrations/' + file, root), 'utf8'));
   }
+  // Live access migrations promoted 2026-11-30 (owner approval), after the production ledger snapshot.
+  const accessFiles = ['202611200002_extend_live_session_access.sql', '202611200004_live_session_multi_audience.sql'];
   // Promoted 2026-11-26 after the production ledger snapshot, so production has not applied it yet.
   const refreshFile = '202611200001_create_refresh_tokens.sql';
   // Promoted 2026-11-26 (owner approval) after the ledger snapshot as well.
@@ -40,7 +42,7 @@ test('session compatibility: historical ledgers, strict shapes, atomic failure a
   // Code Pratique Ensemble promoted after the snapshot as well (owner approval, 2026-11-29).
   // Personal avatar choices promoted 2026-11-30 (owner approval); depends on avatar_catalog (202611280002).
   const socialFiles = ['202611280001_admin_audit_log.sql', '202611280002_student_social_core.sql', '202611290001_username_skeleton_unique.sql', '202611290002_practice_ensemble.sql', '202611300001_student_avatar_choices.sql'];
-  const before = new Map([...files].filter(([file]) => ![originalFile, repairFile, customFile, refreshFile, aliasFile, deactivationFile, bugiUsageFile, ...socialFiles].includes(file)));
+  const before = new Map([...files].filter(([file]) => ![originalFile, repairFile, customFile, refreshFile, aliasFile, deactivationFile, bugiUsageFile, ...socialFiles, ...accessFiles].includes(file)));
   const withoutAliases = new Map([...files].filter(([file]) => file !== aliasFile));
   const full = new Map([...releaseFiles, ...held]);
   const publicationFile='202611260005_free_campaign_public_occurrence.sql';
@@ -95,14 +97,15 @@ test('session compatibility: historical ledgers, strict shapes, atomic failure a
       const history = (await db.query('SELECT to_jsonb(ls) row FROM live_sessions ls ORDER BY id')).rows;
       const result = await runMigrations(db, releaseFiles);
       assert.equal(result.code, 0, result.logs.join('\n'));
-      assert.deepEqual(result.logs.filter(line => line.startsWith('[migrate] applied:')), [refreshFile, repairFile, funnelFile, aliasFile, deactivationFile, bugiUsageFile,publicationFile, ...socialFiles].map(file => '[migrate] applied: ' + file));
-      assert.deepEqual((await db.query('SELECT * FROM schema_migrations WHERE filename<>ALL($1) ORDER BY filename', [[repairFile, refreshFile, aliasFile, deactivationFile, bugiUsageFile,funnelFile,publicationFile, ...socialFiles]])).rows, ledger);
-      assert.deepEqual((await db.query("SELECT to_jsonb(ls)-'free_reservation_required' row FROM live_sessions ls ORDER BY id")).rows, history);
+      assert.deepEqual(result.logs.filter(line => line.startsWith('[migrate] applied:')), [refreshFile, ...accessFiles, repairFile, funnelFile, aliasFile, deactivationFile, bugiUsageFile,publicationFile, ...socialFiles].map(file => '[migrate] applied: ' + file));
+      assert.deepEqual((await db.query('SELECT * FROM schema_migrations WHERE filename<>ALL($1) ORDER BY filename', [[repairFile, refreshFile, aliasFile, deactivationFile, bugiUsageFile,funnelFile,publicationFile, ...socialFiles, ...accessFiles]])).rows, ledger);
+      assert.deepEqual((await db.query("SELECT to_jsonb(ls)-'free_reservation_required'-'access_policy'-'additional_offer_ids'-'granted_student_ids' row FROM live_sessions ls ORDER BY id")).rows, history);
       assert.equal((await db.query('SELECT bool_and(NOT free_reservation_required) unchanged FROM live_sessions')).rows[0].unchanged,true);
       assert.equal((await db.query('SELECT zoom_meeting_id FROM live_sessions WHERE id=$1', [free])).rows[0].zoom_meeting_id, '444555666');
       assert.equal((await db.query('SELECT replay_url FROM live_sessions WHERE id=$1', [session])).rows[0].replay_url, 'private-existing-replay');
       assert.ok((await db.query("SELECT to_regclass('free_session_reservations') t")).rows[0].t,'approved guest reservation schema activates');
-      assert.equal((await db.query("SELECT count(*)::int n FROM information_schema.columns WHERE table_name='live_sessions' AND column_name='access_policy'")).rows[0].n, 0, 'held audience migration is not auto-promoted');
+      assert.equal((await db.query("SELECT count(*)::int n FROM information_schema.columns WHERE table_name='live_sessions' AND column_name='access_policy'")).rows[0].n, 1, 'promoted audience migration applies on the production-shaped ledger');
+      assert.deepEqual((await db.query("SELECT DISTINCT access_policy FROM live_sessions")).rows, [{ access_policy: 'legacy' }], 'existing sessions keep the legacy rules');
     }));
 
     await t.test('unapplied original with existing OR records and text legacy values; all held dependencies together', () => isolated(async db => {

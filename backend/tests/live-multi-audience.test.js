@@ -75,17 +75,12 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
     await db.query('INSERT INTO enrollments(user_id,course_id) VALUES($1,$2)',[enrolled,c2]);
     await db.query("INSERT INTO enrollments(user_id,course_id,expires_at) VALUES($1,$2,NOW()-interval '1 day')",[expired,c2]);
     const legacy=(await db.query("INSERT INTO live_sessions(course_id,offer_id,title,scheduled_at) VALUES($1,$2,'Legacy',NOW()) RETURNING id",[c1,o1])).rows[0].id;
-    await t.test('004 requires 002 and a failed migration rolls back cleanly',async()=>{
-      await db.query('BEGIN');
-      await assert.rejects(db.query(await readFile(new URL('../../database/pending-migrations/202611200004_live_session_multi_audience.sql',import.meta.url),'utf8')));
-      await db.query('ROLLBACK');
-      assert.equal((await db.query("SELECT COUNT(*)::int n FROM information_schema.columns WHERE table_name='live_sessions' AND column_name='access_policy'")).rows[0].n,0);
+    // Promoted 2026-11-30 (owner approval): the deployment runner applies 002 then 004 itself.
+    await t.test('runner applied the promoted access migrations once, in order',async()=>{
+      const rows=(await db.query("SELECT filename FROM schema_migrations WHERE filename IN ('202611200002_extend_live_session_access.sql','202611200004_live_session_multi_audience.sql') ORDER BY applied_at,filename")).rows;
+      assert.deepEqual(rows.map(row=>row.filename),['202611200002_extend_live_session_access.sql','202611200004_live_session_multi_audience.sql']);
+      assert.equal((await db.query("SELECT access_policy FROM live_sessions WHERE id=$1",[legacy])).rows[0].access_policy,'legacy');
     });
-    for(const file of ['202611200002_extend_live_session_access.sql','202611200003_create_zoom_recording_imports.sql','202611200004_live_session_multi_audience.sql','202611240001_zoom_recording_reliability.sql','202611240002_recording_trash_retention.sql']) {
-      await db.query('BEGIN');
-      try { await db.query(await readFile(new URL('../../database/'+(['202611200002_extend_live_session_access.sql','202611200004_live_session_multi_audience.sql'].includes(file)?'pending-migrations':'migrations')+'/'+file,import.meta.url),'utf8')); await db.query('COMMIT'); }
-      catch(error) { await db.query('ROLLBACK'); throw error; }
-    }
     await features.detectLiveFeatures(db);
     const allowed=async(id,user)=>(await db.query(`SELECT ${access.liveSessionAccess('$2')} AS allowed FROM live_sessions ls WHERE id=$1`,[id,user])).rows[0].allowed;
     await t.test('legacy data and permissions survive all pending migrations',async()=>{
@@ -422,6 +417,23 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
       assert.ok([[200,409],[202,409]].some(pair=>JSON.stringify(pair)===JSON.stringify(results.map(result=>result.status).sort())));
       const state=(await db.query('SELECT replay_url FROM live_sessions WHERE id=$1',[session])).rows[0];
       assert.ok(!state.replay_url || !storageDeletes.includes(state.replay_url));
+    });
+    await t.test('historical replay can be linked to several courses with OR access and retry identity',async()=>{
+      const id=randomUUID();
+      const body={id,courseIds:[c1,c2],title:'Replay partagé',startTime:'2025-10-16T20:00:00+01:00',durationMinutes:60,replayUrl:'https://drive.google.com/file/d/shared/view'};
+      assert.equal((await request('/api/live/replays',guest,body)).status,403);
+      for(const invalid of [{...body,courseIds:[]},{...body,courseIds:'x'},{...body,courseId:c1},{...body,id:randomUUID(),courseIds:[c1,randomUUID()]}])
+        assert.equal((await request('/api/live/replays',admin,invalid)).status,400);
+      assert.equal((await db.query('SELECT count(*)::int n FROM live_sessions WHERE title=$1',[body.title])).rows[0].n,0,'rejected requests leave nothing behind');
+      assert.equal((await request('/api/live/replays',admin,body)).status,201);
+      assert.equal((await request('/api/live/replays',admin,{...body,courseIds:[c2,c1]})).status,200,'same course set retries idempotently');
+      assert.equal((await request('/api/live/replays',admin,{...body,courseIds:[c2]})).status,409);
+      const saved=(await db.query('SELECT access_policy,course_id,status,zoom_meeting_id FROM live_sessions WHERE id=$1',[id])).rows[0];
+      assert.deepEqual(saved,{access_policy:'any_selected',course_id:null,status:'completed',zoom_meeting_id:null});
+      assert.equal((await db.query('SELECT count(*)::int n FROM live_session_courses WHERE session_id=$1',[id])).rows[0].n,2);
+      for(const user of [buyer,enrolled])assert.equal((await request('/api/live/session/'+id,user)).status,200);
+      assert.equal((await request('/api/live/session/'+id,stranger)).status,404);
+      for(const [courseId,user] of [[c1,buyer],[c2,enrolled]])assert.ok((await(await request('/api/live/course/'+courseId,user)).json()).some(row=>row.id===id));
     });
     await t.test('historical replay preserves October date, course permissions and retry identity without Zoom',async()=>{
       const before=zoomCalls,id=randomUUID();

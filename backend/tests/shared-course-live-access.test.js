@@ -110,7 +110,7 @@ test('annual and monthly grants share course lives while expiry, audience and ca
     // Original course snapshots survive later offer-link edits.
     await db.query('DELETE FROM offer_courses WHERE offer_id=$1', [annual]);
     assert.equal(await check(annualBuyer), true);
-    await db.query(await readFile(new URL('../../database/pending-migrations/202611200002_extend_live_session_access.sql', import.meta.url), 'utf8'));
+    await db.query(await readFile(new URL('../../database/migrations/202611200002_extend_live_session_access.sql', import.meta.url), 'utf8'));
     setExtendedLiveAccess(true);
     assert.equal(await check(annualBuyer), true);
     await db.query('UPDATE live_sessions SET audience_student_ids=$2 WHERE id=$1', [session, [monthlyBuyer]]);
