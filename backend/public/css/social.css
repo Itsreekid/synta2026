@@ -141,7 +141,7 @@
 .social-btn-danger:hover { background: #fef2f2; }
 .social-btn-danger-solid { background: #b91c1c; border-color: #b91c1c; }
 .social-btn-danger-solid:hover { background: #991b1b; }
-.social-dialog { width: min(440px, calc(100vw - 32px)); padding: 0; border: 0; border-radius: var(--sa-radius-lg); box-shadow: var(--sa-shadow-pop); }
+.social-dialog { margin: auto; width: min(440px, calc(100vw - 32px)); padding: 0; border: 0; border-radius: var(--sa-radius-lg); box-shadow: var(--sa-shadow-pop); }
 .social-dialog::backdrop { background: rgba(1, 48, 71, 0.45); }
 .social-dialog__body { padding: 20px; display: flex; flex-direction: column; gap: 12px; }
 .social-dialog__body p { margin: 0; color: var(--sa-text); line-height: 1.55; }
@@ -250,7 +250,8 @@
 .cam-empty .sa-btn { margin-top: 6px; min-height: 44px; }
 .cam-error-box { display: flex; gap: 10px; }
 
-.cam-sheet, .cam-dialog { padding: 0; border: 0; border-radius: var(--sa-radius-lg); box-shadow: var(--sa-shadow-pop); width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); }
+/* margin:auto restores native modal centering (user.css resets * { margin: 0 }). */
+.cam-sheet, .cam-dialog { margin: auto; padding: 0; border: 0; border-radius: var(--sa-radius-lg); box-shadow: var(--sa-shadow-pop); width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); }
 .cam-sheet::backdrop, .cam-dialog::backdrop { background: rgba(1, 48, 71, 0.45); }
 .cam-sheet__body { position: relative; display: flex; flex-direction: column; gap: 14px; padding: 24px 20px 20px; }
 .cam-sheet__close { position: absolute; top: 10px; right: 10px; width: 40px; height: 40px; min-height: 40px; padding: 0; justify-content: center; border-radius: 50%; border: 0; background: var(--sa-canvas); color: var(--sa-ink); font-size: 1.4rem; }
