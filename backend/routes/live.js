@@ -12,6 +12,7 @@ import { createR2UploadUrl, generateSignedUrl } from "../utils/r2Utils.js";
 import { r2Client, R2_BUCKET } from "../config/r2.js";
 import { liveSessionAccess, offerEntitlement, enrollmentAccess, hasExtendedLiveAccess, sessionCourseMatch } from "../utils/offerAccess.js";
 import { liveFeatures, recordingImportsEnabled, recordingDiagnostics, recordingSchemaState } from "../services/live-features.js";
+import { touchStudentActivity } from "../services/activity.js";
 import { recordingStorage, recordingWorker } from "../services/recording-worker.js";
 
 import { lockOccurrence, queueRecordingEvent, resolveOccurrence, requestRecordingDeletion, restoreRecording, recordingLog } from '../services/recording-jobs.js';
@@ -485,6 +486,8 @@ async function requireJoinSession(req, res, next) {
       return joinNotice(res, 503, "Impossible d’ouvrir la séance. Réessayez.");
     }
     req.user = payload;
+    // Joining a live counts as activity (this guard bypasses the shared auth middleware that records it).
+    touchStudentActivity(pool, payload);
     return next();
   }
   if (accessToken) res.clearCookie("synta_access", { path: "/" });

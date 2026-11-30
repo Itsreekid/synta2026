@@ -90,6 +90,7 @@ async function loadRoute(name, doubles, env = {}) {
     "../services/zoom-recordings.js":{selectRecordingSegments:()=>[]},
     "../services/live-features.js": {recordingImportsEnabled:()=>false,recordingDiagnostics:()=>({status:"disabled"}),recordingSchemaState:"missing_migration", liveFeatures: { extendedAccess: false, recordingsTable: false } },
     "../services/recording-worker.js": { recordingStorage: {}, recordingWorker: { kick() {} } },
+    "../services/activity.js": { touchStudentActivity: () => {} },
     "../utils/offerAccess.js": offerAccess,
     "../utils/learnerProfile.js": learnerProfile,
     ...doubles,

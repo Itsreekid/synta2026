@@ -107,7 +107,7 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
       '../middleware/requireAuth.js':{accountAllowed,authApiMiddleware,isAccessPayload,verifyToken}, '../middleware/requireAdmin.js':{requireAdmin},
       '../utils/returnPath.js':{loginUrlFor},
       './requireAuth.js':{accountAllowed,isAccessPayload},
-      '../services/live-features.js':features, '../services/recording-worker.js':{recordingStorage:{
+      '../services/live-features.js':features, '../services/activity.js':{touchStudentActivity:()=>{}}, '../services/recording-worker.js':{recordingStorage:{
         delete:async key=>{if(failStorageDelete)throw new Error('Synthetic storage outage');storageDeletes.push(key);},
         abortMultipart:async()=>{},head:async()=>({ContentLength:100}),
       },recordingWorker:{kick(){}}},

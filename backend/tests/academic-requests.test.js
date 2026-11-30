@@ -63,6 +63,7 @@ test("class/branch change requests: student request, admin review, notifications
     app.set("views", fileURLToPath(new URL("../views", import.meta.url)));
     app.use(createAcademicRequestRouter(db));
     app.use((await import("../routes/user-api.js")).default);
+    app.use("/api/live", (await import("../routes/live.js")).default);
     app.use((await import("../routes/admin-api.js")).default);
     app.use((await import("../routes/pages.js")).default);
     app.use((req, res) => res.status(404).json({ error: "Route not found" }));
@@ -212,6 +213,11 @@ test("class/branch change requests: student request, admin review, notifications
       const recent = await api(adminId, "GET", "/api/admin/students?activityFilter=recent&pageSize=50", null, "admin");
       assert.equal(recent.body.data[0].id, ines, "most recently active first");
       assert.equal((await api(adminId, "GET", "/api/admin/students?activityFilter=bogus", null, "admin")).status, 400);
+      // Opening a live join link counts as activity (the join route has its own auth guard).
+      resetActivityThrottle();
+      await api(spam, "GET", `/api/live/${randomUUID()}/join`);
+      await new Promise(resolve => setTimeout(resolve, 150));
+      assert.ok((await db.query("SELECT last_active_at > NOW() - interval '1 minute' AS fresh FROM users WHERE id = $1", [spam])).rows[0].fresh, "live join recorded");
     });
 
     await t.test("browser: profile « Demander un changement » and the admin review panel", { skip: !process.env.TIMED_QA_CHROME }, async () => {

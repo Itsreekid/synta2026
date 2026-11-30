@@ -19,10 +19,16 @@ export function touchStudentActivity(db, user) {
   if (previous && now - previous < THROTTLE_MS) return;
   if (lastWrite.size > 50000) lastWrite.clear();
   lastWrite.set(user.id, now);
-  db.query(
-    `UPDATE users SET last_active_at = NOW()
-     WHERE id = $1 AND (last_active_at IS NULL OR last_active_at < NOW() - interval '5 minutes')`, [user.id]
-  ).catch(error => {
+  // Never throws and never blocks the request, whatever the database client returns.
+  let pending;
+  try {
+    pending = Promise.resolve(db.query(
+      `UPDATE users SET last_active_at = NOW()
+       WHERE id = $1 AND (last_active_at IS NULL OR last_active_at < NOW() - interval '5 minutes')`, [user.id]));
+  } catch (error) {
+    pending = Promise.reject(error);
+  }
+  pending.catch(error => {
     lastWrite.delete(user.id);
     if (error.code === "42703") { pausedUntil = now + RETRY_MISSING_COLUMN_MS; return; }
     if (now - lastErrorLog > 60000) { lastErrorLog = now; console.warn("[activity] Last activity not saved:", error.code || error.name); }
