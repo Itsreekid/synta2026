@@ -342,6 +342,26 @@ test("timed offers on disposable PostgreSQL", { skip: !process.env.BUGI_QA_POSTG
         assert.ok((await (await call(history, { id: learner })).json()).purchases.some(p => p.title === edit.title && p.expires_at));
         assert.ok((await (await call(history, { id: second })).json()).purchases.every(p => p.title !== edit.title));
         assert.equal((await call("/api/purchase/offer", { id: second, body: { offerId: legacy } })).status, 204);
+        await httpTest.test("a course added to a timed offer after purchase opens for existing buyers only", async () => {
+          const added = await call("/api/admin/courses", { id: admin, role: "admin",
+            body: { title: "Added after purchase", price: 0, is_published: true, offers_ids: [offerId] } });
+          assert.equal(added.status, 200, await added.text());
+          const { rows: [newCourse] } = await db.query("SELECT id FROM courses WHERE title='Added after purchase'");
+          const opened = async id => (await db.query(
+            `SELECT COALESCE(bool_or(${enrollmentAccess("e")}), false) AS allowed FROM enrollments e WHERE user_id=$1 AND course_id=$2`,
+            [id, newCourse.id])).rows[0].allowed;
+          assert.equal(await opened(learner), true, "existing monthly buyer gets the new course");
+          assert.equal(await opened(second), false, "non-buyer stays locked");
+          // Re-saving is idempotent: no duplicate links or enrollments.
+          const resaved = await call("/api/admin/courses", { id: admin, role: "admin",
+            body: { id: newCourse.id, title: "Added after purchase", price: 0, is_published: true, offers_ids: [offerId] } });
+          assert.equal(resaved.status, 200);
+          assert.equal(await count("SELECT count(*) FROM enrollments WHERE user_id=$1 AND course_id=$2", [learner, newCourse.id]), 1);
+          // Revoked grants do not receive new courses.
+          await db.query("UPDATE offer_access_grants SET revoked_at=NOW() WHERE user_id=$1 AND offer_id=$2", [learner, offerId]);
+          assert.equal(await opened(learner), false);
+          await db.query("UPDATE offer_access_grants SET revoked_at=NULL WHERE user_id=$1 AND offer_id=$2", [learner, offerId]);
+        });
         await httpTest.test("protected video signing checks current access and disables response caching", async () => {
           const { rows: [lesson] } = await db.query(`
             WITH chapter AS (INSERT INTO modules(course_id,title) VALUES($1,'Protected fixture') RETURNING id),

@@ -262,7 +262,7 @@ Two roles exist: `user` (student) and `admin`.
 | Enrollment can be linked to an offer (`offer_id`) | ✅ | Schema supports it |
 | Admin can manually enroll student in an offer | ✅ | `POST /api/admin/student/:id/enroll-partial` |
 | Enrolling in an offer enrolls in all associated courses | ✅ | `admin-api.js` and `purchase.js` |
-| When a new course is added to an offer, existing offer students are auto-enrolled | ✅ | `admin-api.js` retroactive enrollment |
+| When a new course is added to an offer, existing offer students are auto-enrolled | ✅ | `admin-api.js` retroactive enrollment. Since 2026-11-30 also for monthly/annual (timed) offers: every non-revoked, not-yet-expired grant of the offer gets the course until that grant's own expiry. Additive only — removing a course from an offer never revokes it. Re-saving a course in admin re-applies the rule (idempotent). |
 
 ### BR-10: Course Access Control
 | Behavior | Status | Evidence |

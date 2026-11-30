@@ -648,6 +648,25 @@ router.post("/api/admin/courses", requireAdmin, async (req, res) => {
            ON CONFLICT (user_id, course_id) DO UPDATE SET timed_access_only=false,expires_at=NULL,offer_id=EXCLUDED.offer_id WHERE enrollments.timed_access_only`,
           [courseId, oid]
         );
+
+        // Same rule for monthly/annual (timed) offers: every grant that is still active or not
+        // started yet also opens the new course, until that grant's own expiry. Additive only:
+        // removing a course from an offer never revokes it from existing grants.
+        await pool.query(
+          `INSERT INTO offer_access_grant_courses (grant_id, course_id)
+           SELECT g.id, $1::uuid FROM offer_access_grants g
+           WHERE g.offer_id = $2::uuid AND g.revoked_at IS NULL AND g.expires_at > NOW()
+           ON CONFLICT DO NOTHING`,
+          [courseId, oid]
+        );
+        // Course list entry, as written at purchase time (access itself comes from the grant).
+        await pool.query(
+          `INSERT INTO enrollments (user_id, course_id, offer_id, expires_at, timed_access_only)
+           SELECT DISTINCT g.user_id, $1::uuid, $2::uuid, clock_timestamp(), true FROM offer_access_grants g
+           WHERE g.offer_id = $2::uuid AND g.revoked_at IS NULL AND g.expires_at > NOW()
+           ON CONFLICT (user_id, course_id) DO NOTHING`,
+          [courseId, oid]
+        );
       }
     }
 

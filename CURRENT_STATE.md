@@ -1,3 +1,7 @@
+### 2026-11-30 — FIX (urgent): new offer courses now open for existing monthly/annual buyers
+
+`routes/admin-api.js` `POST /api/admin/courses`: besides the legacy back-fill, every active (not revoked, not expired) timed grant of each linked offer now receives the course in `offer_access_grant_courses`, plus a `timed_access_only` enrollment row for the course list. **After deploy, re-save the affected course once in admin** to repair students who bought before the course was linked. Uncommitted. Next requested task (not started): student class/branch change request with admin review (« Demander un changement » on the profile; needs a new table → migration proposal first).
+
 ### 2026-11-30 — Session form shows each offer's / course's classes (UI only)
 
 `public/admin/pages/sessions.html`: offer and course dropdowns (and the multi-audience pickers) now show target classes/branches, access mode and price, so Bac and 2ème offers are no longer confused. No backend or schema change; not yet committed or checked with a live admin login.

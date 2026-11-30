@@ -52,8 +52,8 @@ function loadUserData() {
 
         const classNames = { '1ere':'1ère', '2eme':'2ème', '3eme':'3ème', bac:'Bac' };
         const branchNames = { informatique:'Informatique', sciences:'Sciences', mathematiques:'Mathématiques', technique:'Technique', lettres:'Lettres', economie:'Économie' };
-        const academicLabel = [classNames[user.user_metadata?.user_class], branchNames[user.user_metadata?.user_branch]].filter(Boolean).join(' · ');
-        // Small label above the greeting: "Bac · Sciences".
+        const academicLabel = [classNames[user.user_metadata?.user_class], branchNames[user.user_metadata?.user_branch]].filter(Boolean).join(' ');
+        // Small label above the greeting: "Bac Sciences".
         const track = document.getElementById('greeting-track');
         if (track && academicLabel) {
             track.innerHTML = '<i class="fas fa-graduation-cap" aria-hidden="true"></i> ';

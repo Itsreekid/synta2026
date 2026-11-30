@@ -162,8 +162,10 @@
     userLine.textContent = '@' + (data.username || 'pseudo');
     var academic = document.createElement('span');
     academic.className = 'social-preview__meta';
-    var parts = [CLASS_LABELS[account.user_class]].concat(data.showAcademicInfo && BRANCH_LABELS[account.user_branch] ? [BRANCH_LABELS[account.user_branch]] : []).filter(Boolean);
-    academic.textContent = parts.join(' · ');
+    var branch = data.showAcademicInfo ? BRANCH_LABELS[account.user_branch] : '';
+    var year = CLASS_LABELS[account.user_class] || '';
+    // « Bac Informatique », « 2ème Informatique »; the year alone keeps « année ».
+    academic.textContent = branch && year ? year.replace(' année', '') + ' ' + branch : year;
     text.append(nameLine, userLine, academic);
     card.append(avatarElement(data.avatar, 'md'), text);
     if (data.discoverability === 'nobody') {

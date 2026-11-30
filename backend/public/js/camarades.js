@@ -73,7 +73,10 @@
   }
   function meta(student) {
     var wrap = el('span', 'cam-card__meta');
-    var academic = student.academic ? [student.academic.classLabel, student.academic.branchLabel].filter(Boolean).join(' · ') : '';
+    // « Bac Informatique », « 2ème Informatique »; the year alone keeps « année ».
+    var academic = student.academic ? (student.academic.branchLabel && student.academic.classLabel
+      ? student.academic.classLabel.replace(' année', '') + ' ' + student.academic.branchLabel
+      : student.academic.classLabel || student.academic.branchLabel || '') : '';
     if (academic) wrap.append(el('span', 'cam-chip', academic));
     if (student.presence && PRESENCE[student.presence.state]) {
       var presence = el('span', 'cam-presence cam-presence--' + student.presence.state);

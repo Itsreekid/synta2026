@@ -137,7 +137,7 @@ test("student profile menu: sections, Camarades entries, deep links, keyboard an
           assert.deepEqual(await entries(), ["Mon profil", "Paramètres", "Déconnexion"], page);
           assert.deepEqual(await sections(), ["Mon espace", "Préférences"], page);
           assert.equal(await evaluate("document.querySelector('#profileDropdown .profile-menu__name').textContent"), "Leila Haddad");
-          assert.equal(await evaluate("document.querySelector('#profileDropdown .profile-menu__level').textContent"), "Bac · Informatique");
+          assert.equal(await evaluate("document.querySelector('#profileDropdown .profile-menu__level').textContent"), "Bac Informatique");
           assert.equal(await evaluate("document.querySelector('#profileDropdown .sa-avatar__initials').textContent"), "L");
           assert.equal(await evaluate("!!document.querySelector('#profileDropdown .profile-menu__username')"), false, "no invented username without a social profile");
           assert.equal(await menuFits(), true, page);
@@ -164,7 +164,7 @@ test("student profile menu: sections, Camarades entries, deep links, keyboard an
             assert.deepEqual(await entries(), ["Mon profil", "Mes avatars", "Mes camarades 1", "Paramètres", "Confidentialité", "Déconnexion"], page + " " + width);
             assert.equal(await evaluate("document.querySelector('#profileDropdown .profile-menu__name').textContent"), "Amira S.");
             assert.equal(await evaluate("document.querySelector('#profileDropdown .profile-menu__username').textContent"), "@amira.bs");
-            assert.equal(await evaluate("document.querySelector('#profileDropdown .profile-menu__level').textContent"), "Bac · Informatique");
+            assert.equal(await evaluate("document.querySelector('#profileDropdown .profile-menu__level').textContent"), "Bac Informatique");
             assert.equal(await evaluate("getComputedStyle(document.getElementById('profileMenuCamaradesCount')).backgroundColor"), "rgb(246, 133, 31)", "orange counter");
             assert.equal(await menuFits(), true, page + " at " + width);
             assert.equal(await evaluate("document.querySelectorAll('#profileDropdown .profile-menu__chevron').length"), 5, "chevrons on navigation entries, not on logout");

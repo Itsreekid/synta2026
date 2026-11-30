@@ -59,8 +59,10 @@
           const branchLabels = { lettres: 'Lettres', mathematiques: 'Mathématiques', informatique: 'Informatique', sciences: 'Sciences', technique: 'Technique', economie: 'Économie' };
           const hasProfile = typeof profile !== 'undefined' && profile;
           // Academic line: year, plus branch when the year has branches (2ème année and later).
+          // With a branch the year is short: « Bac Informatique », « 2ème Informatique ».
+          const menuBranch = hasProfile && profile.user_class !== '1ere' ? branchLabels[profile.user_branch] : null;
           const menuLevel = hasProfile && levelLabels[profile.user_class]
-            ? [levelLabels[profile.user_class], profile.user_class !== '1ere' ? branchLabels[profile.user_branch] : null].filter(Boolean).join(' · ') : '';
+            ? (menuBranch ? levelLabels[profile.user_class].replace(' année', '') + ' ' + menuBranch : levelLabels[profile.user_class]) : '';
           const menuName = socialMe ? socialMe.displayName : ((hasProfile && profile.full_name) || 'Mon compte');
           const menuAvatar = socialMe ? socialMe.avatar : personal ? personal.avatar : { kind: 'initials', initials: (hasProfile && profile.initial) || '?', tone: 0 };
           // « Mes avatars »: the Camarades picker while Camarades is on for this student, otherwise the private picker.
@@ -102,7 +104,7 @@
                 </a>
                 <% if (socialOn) { %>
                 <a class="dropdown-item" role="menuitem" href="/app/profile#camarades-privacy" data-menu="privacy">
-                    <span class="profile-menu__icon"><i class="fas fa-shield-halved" aria-hidden="true"></i></span><span class="profile-menu__label">Confidentialité</span><%- chevron %>
+                    <span class="profile-menu__icon"><i class="fas fa-user-shield" aria-hidden="true"></i></span><span class="profile-menu__label">Confidentialité</span><%- chevron %>
                 </a>
                 <% } %>
             </div>
