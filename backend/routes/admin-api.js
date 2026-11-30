@@ -183,8 +183,10 @@ router.post("/api/admin/offers", requireAdmin, async (req, res) => {
 router.get("/api/admin/students", requireAdmin, async (req, res) => {
   try {
     const { page = 1, pageSize = 10, searchTerm = "", classFilter = "", branchFilter = "", sourceFilter = "", activityFilter = "" } = req.query;
-    // Last activity (migration 202611300003). Read through to_jsonb so the list keeps working before it is applied.
-    const lastActive = "(to_jsonb(u)->>'last_active_at')::timestamptz";
+    // Last time the student used the platform (migration 202611300003, back-filled from earlier activity).
+    // Sign-up counts as the first visit, so every student has a date. Read through to_jsonb so the list keeps
+    // working before the migration is applied.
+    const lastActive = "GREATEST((to_jsonb(u)->>'last_active_at')::timestamptz, u.created_at)";
     const activityConditions = {
       recent: "",
       online: ` AND ${lastActive} > NOW() - interval '10 minutes'`,

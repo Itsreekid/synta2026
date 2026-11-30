@@ -504,7 +504,7 @@
 
         // Last activity is saved at most every 5 minutes, so « En ligne » means active within the last 10 minutes.
         function lastActivityCell(value) {
-            if (!value) return '<span class="activity activity--none">Aucune activité</span>';
+            if (!value) return '<span class="activity activity--none">—</span>';
             const date = new Date(value);
             const minutes = Math.max(0, Math.round((Date.now() - date.getTime()) / 60000));
             const exact = date.toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });

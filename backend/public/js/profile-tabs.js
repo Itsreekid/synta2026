@@ -44,15 +44,25 @@
     if (top < 72 || top > window.innerHeight * 0.6) nav.scrollIntoView({ block: 'start' });
   });
 
-  // Same-page links (profile menu, « Changer d’avatar ») may be handled by Turbo without a hashchange event.
+  // Same-page links (profile menu, « Changer d’avatar »): Turbo would only scroll to the anchor, without a
+  // hashchange event, so the section scripts (avatar picker, privacy) would not open on the first click.
+  // Handle them here: new history entry, open the tab, then announce the hash change to the section scripts.
   document.addEventListener('click', function (event) {
+    if (event.defaultPrevented || event.button > 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     var link = event.target.closest && event.target.closest('a[href*="#"]');
-    if (!link) return;
+    if (!link || link.closest('[data-pf-tabs]')) return;
     var url;
     try { url = new URL(link.href, window.location.href); } catch (error) { return; }
-    if (url.pathname !== window.location.pathname) return;
+    if (url.pathname !== window.location.pathname || url.search !== window.location.search) return;
     var panel = panelFor(url.hash);
-    if (panel) activate(panel);
+    if (!panel) return;
+    event.preventDefault();
+    var previous = window.location.hash;
+    if (previous !== url.hash) history.pushState(history.state, '', url.hash);
+    activate(panel);
+    var target = document.getElementById(decodeURIComponent(url.hash.slice(1)));
+    if (target) target.scrollIntoView({ block: 'start' });
+    window.dispatchEvent(new HashChangeEvent('hashchange', { oldURL: window.location.href.replace(url.hash, previous), newURL: window.location.href }));
   }, true);
 
   // Arrow keys move between tabs (WAI-ARIA tabs pattern); activation follows the link.

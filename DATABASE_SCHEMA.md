@@ -19,7 +19,7 @@ Both in `database/migrations/`, applied automatically at the next deploy. Additi
 
 Indexes: unique partial `academic_change_requests_one_pending (user_id) WHERE status='pending'`; `(status, created_at, id)`; `(user_id, created_at DESC)`. Rollback: `DROP TABLE academic_change_requests;`.
 
-`users.last_active_at` TIMESTAMPTZ NULL (202611300003) + partial index `idx_users_last_active (last_active_at DESC NULLS LAST) WHERE role='user'`. Written by the auth middleware for students at most every 5 minutes; read only by admin endpoints (through `to_jsonb`, so the code runs before the migration). No backfill. Rollback: `ALTER TABLE users DROP COLUMN last_active_at;`.
+`users.last_active_at` TIMESTAMPTZ NULL (202611300003) + partial index `idx_users_last_active (last_active_at DESC NULLS LAST) WHERE role='user'`. Written by the auth middleware for students at most every 5 minutes; read only by admin endpoints (through `to_jsonb`, so the code runs before the migration). One-time backfill in the migration from existing activity (latest of: refresh_tokens created/used, lesson_progress.updated_at, enrollments.last_accessed, student Bugi messages, student_presence, deposit transactions; missing tables skipped). The admin list shows `GREATEST(last_active_at, created_at)` (sign-up counts as the first visit). Rollback: `ALTER TABLE users DROP COLUMN last_active_at;`.
 
 ### PROMOTED 2026-11-30 (owner approval) — personal student avatar, 202611300001
 

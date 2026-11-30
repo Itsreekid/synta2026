@@ -90,7 +90,17 @@ test("class/branch change requests: student request, admin review, notifications
       assert.equal((await api(adminId, "GET", "/api/admin/students?activityFilter=online", null, "admin")).status, 200, "activity filter works before 202611300003");
     });
 
+    // Earlier activity, stored before the last-activity migration: a session renewal 3 days ago (refresh_tokens)
+    // and a Bugi message 9 days ago. The migration back-fills the most recent one.
+    await db.query(`INSERT INTO refresh_tokens(user_id,family_id,token_hash,created_at,expires_at,family_expires_at)
+      VALUES($1,gen_random_uuid(),repeat('a',64),NOW()-interval '3 days',NOW()+interval '1 day',NOW()+interval '1 day')`, [spam]);
+    await db.query("INSERT INTO bugi_messages(user_id,role,message,created_at) VALUES($1,'student','Bonjour',NOW()-interval '9 days')", [spam]);
     assert.equal((await runMigrations(db, files)).code, 0);
+    await t.test("migration back-fills the last activity from existing data", async () => {
+      const { rows: [row] } = await db.query("SELECT NOW() - last_active_at AS age FROM users WHERE id = $1", [spam]);
+      assert.equal(row.age.days, 3);
+      assert.equal((await db.query("SELECT last_active_at FROM users WHERE id = $1", [adminId])).rows[0].last_active_at, null, "admins are not tracked");
+    });
     resetAcademicRequestsCache();
     resetActivityThrottle();
 
@@ -182,7 +192,8 @@ test("class/branch change requests: student request, admin review, notifications
     });
 
     await t.test("last activity: recorded for students only, throttled, filters for admins", async () => {
-      await db.query("UPDATE users SET last_active_at = NULL");
+      // Accounts created 60 days ago; sign-up counts as the first visit when nothing else is known.
+      await db.query("UPDATE users SET last_active_at = NULL, created_at = NOW() - interval '60 days'");
       resetActivityThrottle();
       await api(ines, "GET", "/api/user/academic-request");
       await api(adminId, "GET", "/api/admin/academic-requests", null, "admin");

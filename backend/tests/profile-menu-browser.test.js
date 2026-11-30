@@ -258,6 +258,19 @@ test("student profile menu: sections, Camarades entries, deep links, keyboard an
         await until(() => evaluate("document.getElementById('profileMenuCamaradesCount').hidden"), "counter cleared after accepting");
       });
 
+      await t.test("« Changer d’avatar » on the identity card opens the Camarades picker on the first tap (phone)", async () => {
+        await go(amira, "/app/profile", 390);
+        await until(() => evaluate("!document.querySelector('[data-view=\"profile\"]').hidden"), "settings loaded");
+        assert.equal(await evaluate("document.getElementById('pf-panel-camarades').hidden"), true, "Informations tab first");
+        await evaluate("window.__noReload = 1; document.querySelector('.pf-id__action').click()");
+        await until(() => evaluate("location.hash === '#camarades-avatar' && !document.getElementById('pf-panel-camarades').hidden && !document.querySelector('[data-picker=\"profile\"]').hidden"), "picker opened on the first tap");
+        await until(() => evaluate("document.querySelectorAll('[data-picker=\"profile\"] .social-avatar-option').length === 3 && !!document.activeElement?.closest('#camarades-avatar')"), "picker loaded, focus in the avatar section");
+        assert.ok(await evaluate("(() => { const r = document.getElementById('camarades-avatar').getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; })()"), "avatar section in view");
+        assert.equal(await evaluate("window.__noReload"), 1, "no reload");
+        await evaluate("history.back()");
+        await until(() => evaluate("location.hash === '' && !document.getElementById('pf-panel-informations').hidden"), "Back returns to Informations");
+      });
+
       await t.test("profile edits update the menu identity without reload", async () => {
         await go(amira, "/app/profile", 390);
         await until(() => evaluate("!document.querySelector('[data-view=\"profile\"]').hidden"), "settings");

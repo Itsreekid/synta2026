@@ -284,6 +284,13 @@ test("personal avatars: API, rules, privacy, admin usage and the profile dropdow
           document.querySelector('#mon-avatar .social-picker__preview .sa-avatar').getBoundingClientRect().width >= 120]`), ["#mon-avatar", false, true, true]);
         await evaluate("history.back()");
         await until(() => evaluate("location.hash === '' && !document.getElementById('pf-panel-informations').hidden && document.getElementById('pf-panel-avatar').hidden"), "Back returns to « Informations »");
+        // Phone: « Changer d’avatar » on the identity card opens the avatar tab and focuses the picker on the first tap.
+        await open("/app/profile", token(sami), 390);
+        await until(() => evaluate("document.querySelectorAll('#mon-avatar .social-avatar-option').length === 3"), "phone picker loaded");
+        await evaluate("window.__noReload = 1; document.querySelector('.pf-id__action').click()");
+        await until(() => evaluate("location.hash === '#mon-avatar' && !document.getElementById('pf-panel-avatar').hidden && !!document.activeElement?.closest('#mon-avatar')"), "avatar tab opened on the first tap");
+        assert.equal(await evaluate("window.__noReload"), 1, "no reload");
+        assert.ok(await evaluate("(() => { const r = document.getElementById('mon-avatar').getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; })()"), "picker in view");
         assert.deepEqual(socialCalls, [], "no Camarades request");
         assert.deepEqual(errors.slice(baseline), []);
       });
