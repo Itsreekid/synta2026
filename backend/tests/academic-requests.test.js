@@ -63,6 +63,7 @@ test("class/branch change requests: student request, admin review, notifications
     app.set("view engine", "ejs");
     app.set("views", fileURLToPath(new URL("../views", import.meta.url)));
     app.use(createAcademicRequestRouter(db));
+    app.use((await import("../routes/admin-student-activity.js")).createAdminStudentActivityRouter(db));
     app.use((await import("../routes/user-api.js")).default);
     app.use("/api/live", (await import("../routes/live.js")).default);
     app.use((await import("../routes/admin-api.js")).default);
@@ -226,6 +227,28 @@ test("class/branch change requests: student request, admin review, notifications
       assert.ok((await db.query("SELECT last_active_at > NOW() - interval '1 minute' AS fresh FROM users WHERE id = $1", [spam])).rows[0].fresh, "live join recorded");
     });
 
+    await t.test("admin student activity timeline: admin only, newest first, no Bugi text", async () => {
+      assert.equal((await api(spam, "GET", `/api/admin/students/${spam}/activity`)).status, 403);
+      assert.equal((await api(adminId, "GET", "/api/admin/students/not-a-uuid/activity", null, "admin")).status, 400);
+      assert.equal((await api(adminId, "GET", `/api/admin/students/${randomUUID()}/activity`, null, "admin")).status, 404);
+      assert.equal((await api(adminId, "GET", `/api/admin/students/${adminId}/activity`, null, "admin")).status, 404, "admins are not students");
+      const course = (await db.query("INSERT INTO courses(title) VALUES('Algo Bac') RETURNING id")).rows[0].id;
+      const module = (await db.query("INSERT INTO modules(course_id,title) VALUES($1,'Tableaux') RETURNING id", [course])).rows[0].id;
+      const lesson = (await db.query("INSERT INTO lessons(module_id,title,type) VALUES($1,'Tri à bulles','video') RETURNING id", [module])).rows[0].id;
+      await db.query("INSERT INTO lesson_progress(user_id,lesson_id,completed,progress_percentage,updated_at) VALUES($1,$2,true,100,NOW()-interval '1 hour')", [spam, lesson]);
+      await db.query("INSERT INTO enrollments(user_id,course_id,last_accessed,enrolled_at) VALUES($1,$2,NOW()-interval '2 hours',NOW()-interval '5 days')", [spam, course]);
+      const result = await api(adminId, "GET", `/api/admin/students/${spam}/activity`, null, "admin");
+      assert.equal(result.status, 200);
+      assert.deepEqual([result.body.student.name, result.body.student.academic, result.body.summary], ["spam", "Bac Informatique", { lessonsCompleted: 1, courses: 1 }]);
+      const kinds = result.body.events.map(event => event.kind);
+      for (const kind of ["lesson", "course_open", "enrollment", "login", "bugi", "academic_request"]) assert.ok(kinds.includes(kind), kind);
+      const times = result.body.events.map(event => new Date(event.at).getTime());
+      assert.deepEqual(times, [...times].sort((a, b) => b - a), "newest first");
+      assert.equal(result.body.events.find(e => e.kind === "lesson").detail, "Algo Bac · Terminée");
+      assert.ok(!JSON.stringify(result.body).includes("Bonjour"), "Bugi message text is never returned");
+      assert.match(result.body.events.find(e => e.kind === "academic_request").detail, /^3ème Sciences · (annulée|en attente)$/);
+    });
+
     await t.test("browser: profile « Demander un changement » and the admin review panel", { skip: !process.env.TIMED_QA_CHROME }, async () => {
       await db.query("DELETE FROM academic_change_requests WHERE user_id = $1", [maha]);
       await db.query("UPDATE users SET class = 'bac', branch = 'informatique' WHERE id = $1", [maha]);
@@ -268,6 +291,12 @@ test("class/branch change requests: student request, admin review, notifications
         assert.match(await evaluate("document.querySelector('.acr-item').textContent"), /Bac Informatique → 2ème Informatique[\s\S]*Changement de section/);
         await until(() => evaluate("[...document.querySelectorAll('#studentsBody .activity')].length > 0"), "activity column");
         await shot("admin-1280");
+        // « Activité de l'étudiant » popup from the actions column.
+        await evaluate(`[...document.querySelectorAll('#studentsBody tr')].find(r => r.textContent.includes('spam@example.invalid')).querySelector('[data-student-activity]').click()`);
+        await until(() => evaluate("document.getElementById('studentActivityModal').style.display === 'flex' && document.querySelectorAll('#studentActivityContent .act-item').length > 3"), "activity popup");
+        assert.match(await evaluate("document.getElementById('studentActivityContent').textContent"), /Tri à bulles[\s\S]*Algo Bac · Terminée/);
+        await shot("activity-1280");
+        await evaluate("closeStudentActivity()");
         await evaluate("window.confirm = () => true; document.querySelector('.acr-approve').click()");
         await until(() => evaluate("document.querySelector('[data-acr-status]').textContent.includes('acceptée')"), "approved in UI");
         assert.deepEqual(await account(maha), { class: "2eme", branch: "informatique" });

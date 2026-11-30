@@ -287,6 +287,26 @@
         .activity--online::before { background: #16a34a; box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18); }
         .activity--recent::before { background: #f59e0b; }
         .activity--none { color: #94a3b8; }
+        #studentActivityModal .modal-content { max-height: calc(100dvh - 2rem); overflow-y: auto; }
+        .act-name { font-weight: 700; font-size: 1.05rem; }
+        .act-mail { color: #64748b; font-size: 0.85rem; overflow-wrap: anywhere; }
+        .act-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0.75rem; margin: 1rem 0; }
+        .act-stat { display: flex; flex-direction: column; gap: 0.2rem; padding: 0.75rem; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; }
+        .act-stat span { color: #64748b; font-size: 0.8rem; font-weight: 700; }
+        .act-stat strong { font-size: 1.1rem; }
+        .act-stat small { color: #94a3b8; font-size: 0.75rem; }
+        .act-title { margin: 0.5rem 0; font-size: 1rem; }
+        .act-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+        .act-item { display: flex; gap: 0.75rem; padding: 0.6rem 0.75rem; border: 1px solid #e2e8f0; border-radius: 10px; }
+        .act-icon { flex: none; width: 32px; height: 32px; border-radius: 50%; background: #fff1e6; color: #ff7b1a; display: flex; align-items: center; justify-content: center; }
+        .act-body { min-width: 0; }
+        .act-line { display: flex; gap: 0.5rem; align-items: baseline; flex-wrap: wrap; }
+        .act-line strong { overflow-wrap: anywhere; }
+        .act-kind { font-size: 0.75rem; font-weight: 700; color: #b4510a; text-transform: uppercase; letter-spacing: 0.02em; }
+        .act-detail { color: #475569; font-size: 0.85rem; }
+        .act-date { color: #94a3b8; font-size: 0.78rem; }
+        .act-empty, .act-note { color: #64748b; font-size: 0.85rem; }
+        .act-note { margin-top: 0.75rem; }
     </style>
     <link rel="stylesheet" href="/admin/admin.css">
     <link rel="stylesheet" href="/css/offer-upgrade-checkout.css">
@@ -421,6 +441,18 @@
         </div>
     </div>
 
+    <!-- Student Activity Modal (read-only timeline) -->
+    <div id="studentActivityModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="studentActivityTitle">
+        <div class="modal-content" style="max-width: 640px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <h2 id="studentActivityTitle">Activité de l'étudiant</h2>
+                <button class="btn-icon" onclick="closeStudentActivity()" aria-label="Fermer"><i class="fas fa-times"></i></button>
+            </div>
+            <div id="studentActivityContent"></div>
+            <div class="modal-footer"><button type="button" class="btn" onclick="closeStudentActivity()">Fermer</button></div>
+        </div>
+    </div>
+
     <!-- Supabase Client Library -->
     <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
     <script src="/js/authentication.js"></script>
@@ -547,6 +579,9 @@
                         <button class="btn-icon" data-student-details title="Détails de l'étudiant">
                             <i class="fas fa-eye"></i>
                         </button>
+                        <button class="btn-icon" data-student-activity title="Activité de l'étudiant" aria-label="Activité de l'étudiant">
+                            <i class="fas fa-chart-line"></i>
+                        </button>
                         <button class="btn-icon" data-student-password title="Changer le mot de passe">
                             <i class="fas fa-key"></i>
                         </button>
@@ -556,8 +591,55 @@
             [...body.rows].forEach((row, index) => {
                 const student = students[index];
                 row.querySelector('[data-student-details]').addEventListener('click', () => openStudentDetailsModal(student.id));
+                row.querySelector('[data-student-activity]').addEventListener('click', () => openStudentActivity(student.id));
                 row.querySelector('[data-student-password]').addEventListener('click', () => openPassModal(student.id, student.email));
             });
+        }
+
+        // « Activité de l'étudiant »: last activity + recent timeline (GET /api/admin/students/:id/activity).
+        const ACTIVITY_KINDS = {
+            login: ['fa-right-to-bracket', 'Connexion'], lesson: ['fa-book-open', 'Leçon'], course_open: ['fa-door-open', 'Cours'],
+            enrollment: ['fa-graduation-cap', 'Accès'], payment: ['fa-cart-shopping', 'Achat'], deposit: ['fa-wallet', 'Rechargement'],
+            bugi: ['fa-robot', 'Bugi'], academic_request: ['fa-user-graduate', 'Niveau']
+        };
+        function activityDate(value) {
+            return value ? new Date(value).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+        }
+        async function openStudentActivity(id) {
+            const modal = document.getElementById('studentActivityModal');
+            const content = document.getElementById('studentActivityContent');
+            content.innerHTML = '<div style="text-align: center; padding: 2rem;"><div class="spinner" style="margin: 0 auto;"></div></div>';
+            modal.style.display = 'flex';
+            modal.style.zIndex = '9999';
+            try {
+                const response = await fetch(`/api/admin/students/${encodeURIComponent(id)}/activity`, { credentials: 'same-origin' });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(data.error || 'Impossible de charger l’activité.');
+                const s = data.student;
+                const lastSeen = s.lastActiveAt && new Date(s.lastActiveAt) > new Date(s.createdAt) ? s.lastActiveAt : s.createdAt;
+                const events = data.events.length ? data.events.map(event => {
+                    const [icon, label] = ACTIVITY_KINDS[event.kind] || ['fa-circle', 'Activité'];
+                    return `<li class="act-item"><span class="act-icon"><i class="fas ${icon}" aria-hidden="true"></i></span>
+                        <div class="act-body"><div class="act-line"><span class="act-kind">${adminText(label)}</span><strong>${adminText(event.title || '')}</strong></div>
+                        ${event.detail ? `<div class="act-detail">${adminText(event.detail)}</div>` : ''}
+                        <div class="act-date">${adminText(activityDate(event.at))}</div></div></li>`;
+                }).join('') : '<li class="act-empty">Aucune activité enregistrée pour le moment.</li>';
+                content.innerHTML = `
+                    <div class="act-head"><div><div class="act-name">${adminText(s.name || 'Étudiant')}</div><div class="act-mail">${adminText(s.email || '')} · ${adminText(s.academic)}</div></div></div>
+                    <div class="act-stats">
+                        <div class="act-stat"><span>Dernière activité</span><strong>${lastActivityCell(lastSeen)}</strong><small>${adminText(activityDate(lastSeen))}</small></div>
+                        <div class="act-stat"><span>Leçons terminées</span><strong>${adminText(String(data.summary.lessonsCompleted))}</strong></div>
+                        <div class="act-stat"><span>Cours</span><strong>${adminText(String(data.summary.courses))}</strong></div>
+                    </div>
+                    <h3 class="act-title">Activité récente</h3>
+                    <ul class="act-list">${events}</ul>
+                    <p class="act-note">Les séances live rejointes et les replays regardés comptent dans « Dernière activité » depuis le 30/11/2026.</p>`;
+            } catch (error) {
+                content.innerHTML = `<p style="color: #b42318;">${adminText(error.message)}</p>`;
+            }
+        }
+        function closeStudentActivity() {
+            document.getElementById('studentActivityModal').style.display = 'none';
         }
 
         function openPassModal(id, email) {
