@@ -182,7 +182,19 @@ router.post("/api/admin/offers", requireAdmin, async (req, res) => {
  */
 router.get("/api/admin/students", requireAdmin, async (req, res) => {
   try {
-    const { page = 1, pageSize = 10, searchTerm = "", classFilter = "", branchFilter = "", sourceFilter = "" } = req.query;
+    const { page = 1, pageSize = 10, searchTerm = "", classFilter = "", branchFilter = "", sourceFilter = "", activityFilter = "" } = req.query;
+    // Last activity (migration 202611300003). Read through to_jsonb so the list keeps working before it is applied.
+    const lastActive = "(to_jsonb(u)->>'last_active_at')::timestamptz";
+    const activityConditions = {
+      recent: "",
+      online: ` AND ${lastActive} > NOW() - interval '10 minutes'`,
+      day: ` AND ${lastActive} > NOW() - interval '24 hours'`,
+      week: ` AND ${lastActive} > NOW() - interval '7 days'`,
+      inactive: ` AND (${lastActive} IS NULL OR ${lastActive} < NOW() - interval '30 days')`,
+    };
+    if (activityFilter && !Object.hasOwn(activityConditions, activityFilter)) {
+      return res.status(400).json({ success: false, error: "Filtre invalide" });
+    }
     const freeSessions = liveFeatures.freeSessions;
     // Free-session badge data: original signup campaign plus every campaign the student joined.
     const freeColumns = freeSessions ? `, u.signup_source,
@@ -193,9 +205,13 @@ router.get("/api/admin/students", requireAdmin, async (req, res) => {
                 WHERE p.user_id = u.id), '[]'::json) AS free_sessions` : "";
     
     let queryStr = `SELECT u.id, u.name as fullname, u.email, u.phone as number, u.class, u.branch, u.balance, u.created_at,
-      to_jsonb(u)->>'deactivated_at' AS deactivated_at${freeColumns}
+      to_jsonb(u)->>'deactivated_at' AS deactivated_at, ${lastActive} AS last_active_at${freeColumns}
       FROM users u WHERE u.role = 'user'`;
     let countStr = `SELECT count(*) FROM users u WHERE u.role = 'user'`;
+    if (activityFilter) {
+      queryStr += activityConditions[activityFilter];
+      countStr += activityConditions[activityFilter];
+    }
     let params = [];
     let paramIndex = 1;
 
@@ -241,7 +257,9 @@ router.get("/api/admin/students", requireAdmin, async (req, res) => {
     const limit = Math.min(Math.max(parseInt(pageSize, 10) || 20, 1), 100);
     const offset = (Math.max(parseInt(page, 10) || 1, 1) - 1) * limit;
     
-    queryStr += ` ORDER BY u.created_at DESC LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`;
+    queryStr += activityFilter && activityFilter !== "inactive"
+      ? ` ORDER BY ${lastActive} DESC NULLS LAST, u.created_at DESC LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`
+      : ` ORDER BY u.created_at DESC LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`;
     params.push(limit, offset);
     
     const result = await pool.query(queryStr, params);

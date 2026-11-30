@@ -37,6 +37,7 @@ import socialApiRoutes from "./routes/social-api.js";
 import avatarApiRoutes from "./routes/avatar-api.js";
 import practiceEnsembleRoutes from "./routes/practice-ensemble-api.js";
 import adminSocialApiRoutes from "./routes/admin-social-api.js";
+import academicRequestRoutes from "./routes/academic-requests.js";
 import { createAdminPageGuard } from "./middleware/requireAdmin.js";
 import { scheduleSocialMaintenance } from "./services/social/maintenance.js";
 import { socialFlags } from "./services/social/flags.js";
@@ -200,6 +201,9 @@ app.use(socialApiRoutes);
 app.use(avatarApiRoutes); // private personal avatar (SOCIAL_AVATARS_ENABLED), independent of Camarades
 app.use(practiceEnsembleRoutes);
 app.use(adminSocialApiRoutes);
+
+// Class / branch change requests (student request, admin review)
+app.use(academicRequestRoutes);
 
 // Admin routes
 app.use(adminApiRoutes);

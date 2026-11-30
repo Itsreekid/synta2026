@@ -6,6 +6,7 @@ import jwt from "jsonwebtoken";
 import { loginUrlFor } from "../utils/returnPath.js";
 import { applyRotation, clearSessionCookies, rotateRefreshToken } from "../services/sessions.js";
 import { DEACTIVATED_MESSAGE, isAccountActive } from "../services/account-status.js";
+import { touchStudentActivity } from "../services/activity.js";
 
 export { clearSessionCookies } from "../services/sessions.js";
 
@@ -129,6 +130,7 @@ export async function requireAuth(req, res, next) {
 
   req.user = payload;
   req.accessToken = accessToken;
+  touchStudentActivity(accountDb, payload);
   // Renewable sessions need no client-side expiry warning.
   res.locals.sessionRenewable = Boolean(req.cookies?.synta_refresh);
   return next();
@@ -162,5 +164,6 @@ export async function authApiMiddleware(req, res, next) {
 
   req.user = payload;
   req.accessToken = accessToken;
+  touchStudentActivity(accountDb, payload);
   return next();
 }

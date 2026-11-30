@@ -116,7 +116,11 @@ test("Camarades student profile, onboarding and shared avatar component (Chrome)
         else if (section) await evaluate("document.getElementById('camarades-profile')?.scrollIntoView({ block: 'start' })");
         await screenshot(path.join(shots, label + ".png"));
       };
-      const page = (who, width) => open("/app/profile", token(who, who === alice ? "alice@example.invalid" : "x@example.invalid"), width);
+      // The Camarades section lives in its own profile tab; open it directly like the profile menu does.
+      const page = async (who, width) => {
+        await open("/app/profile", token(who, who === alice ? "alice@example.invalid" : "x@example.invalid"), width);
+        await evaluate("document.getElementById('camarades-profile') && (location.hash = 'camarades-profile')");
+      };
       const view = () => evaluate("[...document.querySelectorAll('#camarades-profile [data-view]')].find(v => !v.hidden)?.dataset.view || null");
       const waitView = (name, label) => until(async () => (await view()) === name, label || name);
       const click = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);

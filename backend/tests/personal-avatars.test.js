@@ -234,7 +234,9 @@ test("personal avatars: API, rules, privacy, admin usage and the profile dropdow
 
     await t.test("browser: « Mes avatars » → picker → save → header avatar (Chrome)", { skip: !process.env.TIMED_QA_CHROME }, async () => {
       socialCalls.length = 0;
-      await withTimedOfferBrowser(process.env.TIMED_QA_CHROME, origin, async ({ open, evaluate, until, errors, command }) => {
+      // Optional PROFILE_QA_SCREENSHOTS=<file prefix> saves the redesigned profile page (Informations / Avatar tabs).
+      await withTimedOfferBrowser(process.env.TIMED_QA_CHROME, origin, async ({ open, evaluate, until, errors, command, screenshot }) => {
+        const shot = async label => { if (process.env.PROFILE_QA_SCREENSHOTS) await screenshot(process.env.PROFILE_QA_SCREENSHOTS + "-" + label + ".png"); };
         const baseline = errors.length;
         await open("/dashboard", token(sami), 390);
         await evaluate("document.querySelector('#app-header-top .profile-picture').click()");
@@ -248,11 +250,16 @@ test("personal avatars: API, rules, privacy, admin usage and the profile dropdow
         await until(() => evaluate("document.querySelectorAll('#mon-avatar .social-avatar-option').length === 3"), "picker loaded (initials + 2 avatars)");
         assert.deepEqual(await evaluate("[...document.querySelectorAll('#mon-avatar .social-chip')].map(c => c.textContent)"), ["Tous", "Espace", "Normal"]);
         assert.equal(await evaluate("document.querySelector('#mon-avatar [data-avatar-save]').disabled"), true);
-        // Mobile: « Informations personnelles » then « Mon avatar », stacked, no horizontal scroll, full-width save.
-        assert.deepEqual(await evaluate(`(() => { const info = document.getElementById('account-settings').getBoundingClientRect(), panel = document.getElementById('mon-avatar').getBoundingClientRect(),
+        // Mobile: identity card, then tabs with « Avatar » selected (deep link), the avatar panel open and the
+        // information panel hidden; no horizontal scroll, full-width save, 44px tabs.
+        assert.deepEqual(await evaluate(`(() => { const card = document.querySelector('.pf-id').getBoundingClientRect(), tabs = document.querySelector('.pf-tabs').getBoundingClientRect(),
           save = document.querySelector('#mon-avatar [data-avatar-save]').getBoundingClientRect(), picker = document.querySelector('#mon-avatar [data-picker]').getBoundingClientRect();
-          return [panel.top >= info.bottom, document.documentElement.scrollWidth <= innerWidth, Math.round(save.width) === Math.round(picker.width), !document.getElementById('profile-picture')]; })()`),
-          [true, true, true, true]);
+          return [tabs.top >= card.bottom, document.querySelector('#pf-tab-avatar').getAttribute('aria-selected'), document.getElementById('pf-panel-informations').hidden,
+            document.documentElement.scrollWidth <= innerWidth, Math.round(save.width) === Math.round(picker.width),
+            [...document.querySelectorAll('.pf-tab')].every(t => t.getBoundingClientRect().height >= 44), !document.getElementById('profile-picture')]; })()`),
+          [true, "true", true, true, true, true, true]);
+        await evaluate("scrollTo(0, 0)");
+        await shot("avatar-390");
         await evaluate(`document.querySelector('#mon-avatar input[value="${chat}"]').click()`);
         assert.equal(await evaluate("document.querySelector('#mon-avatar [data-avatar-save]').disabled"), false);
         await evaluate("document.querySelector('#mon-avatar [data-avatar-save]').click()");
@@ -261,13 +268,22 @@ test("personal avatars: API, rules, privacy, admin usage and the profile dropdow
         assert.equal((await db.query("SELECT avatar_id FROM student_avatar_choices WHERE user_id = $1", [sami])).rows[0].avatar_id, chat);
         await open("/app/calendar", token(sami), 1024);
         await until(() => evaluate(`document.querySelector('#app-header-top .profile-picture img')?.getAttribute('src')?.startsWith('/api/avatars/${chat}/image')`), "persisted after navigation");
-        // Desktop: « Mon avatar » sits in the right column (≈ 60/40), beside « Informations personnelles », with a large preview.
+        // Desktop: identity card (with the saved avatar and « Bac Informatique ») on the left, sections on the right.
+        // « Informations » opens first; the « Avatar » tab adds a history entry and Back returns to « Informations ».
         await open("/app/profile", token(sami), 1280);
         await until(() => evaluate("document.querySelectorAll('#mon-avatar .social-avatar-option').length === 3"), "desktop picker loaded");
-        assert.deepEqual(await evaluate(`(() => { const info = document.getElementById('account-settings').getBoundingClientRect(), panel = document.getElementById('mon-avatar').getBoundingClientRect(),
-          ratio = info.width / (info.width + panel.width);
-          return [panel.left > info.right, Math.abs(panel.top - info.top) < 2, ratio > 0.55 && ratio < 0.65,
-            document.querySelector('#mon-avatar .social-picker__preview .sa-avatar').getBoundingClientRect().width >= 120]; })()`), [true, true, true, true]);
+        assert.deepEqual(await evaluate(`(() => { const aside = document.querySelector('.pf-aside').getBoundingClientRect(), main = document.querySelector('.pf-main').getBoundingClientRect();
+          return [main.left > aside.right, Math.abs(main.top - aside.top) < 2, Math.round(aside.width) === 300, document.getElementById('pf-panel-avatar').hidden,
+            !!document.querySelector('.pf-id .sa-avatar img'), document.querySelector('.pf-chip')?.textContent.trim() ?? null]; })()`),
+          [true, true, true, true, true, "Bac Informatique"]);
+        await shot("informations-1280");
+        await evaluate("document.getElementById('pf-tab-avatar').click()");
+        await evaluate("new Promise(r => setTimeout(r, 250))");
+        await shot("avatar-1280");
+        assert.deepEqual(await evaluate(`[location.hash, document.getElementById('pf-panel-avatar').hidden, document.getElementById('pf-panel-informations').hidden,
+          document.querySelector('#mon-avatar .social-picker__preview .sa-avatar').getBoundingClientRect().width >= 120]`), ["#mon-avatar", false, true, true]);
+        await evaluate("history.back()");
+        await until(() => evaluate("location.hash === '' && !document.getElementById('pf-panel-informations').hidden && document.getElementById('pf-panel-avatar').hidden"), "Back returns to « Informations »");
         assert.deepEqual(socialCalls, [], "no Camarades request");
         assert.deepEqual(errors.slice(baseline), []);
       });

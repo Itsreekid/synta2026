@@ -32,7 +32,7 @@ const AdminDashboard = {
         }
     },
 
-    async loadStudents(page = 1, pageSize = 10, searchTerm = '', classFilter = '', branchFilter = '', sourceFilter = '') {
+    async loadStudents(page = 1, pageSize = 10, searchTerm = '', classFilter = '', branchFilter = '', sourceFilter = '', activityFilter = '') {
         try {
             const params = new URLSearchParams({
                 page,
@@ -42,6 +42,7 @@ const AdminDashboard = {
                 branchFilter
             });
             if (sourceFilter) params.set('sourceFilter', sourceFilter);
+            if (activityFilter) params.set('activityFilter', activityFilter);
             const response = await fetch(`/api/admin/students?${params.toString()}`);
             if (!response.ok) throw new Error('Failed to fetch students');
             const result = await response.json();

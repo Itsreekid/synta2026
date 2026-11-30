@@ -21,6 +21,8 @@ import { requireAuth, verifyToken } from "../middleware/requireAuth.js";
 import { safeReturnPath } from "../utils/returnPath.js";
 import { requireAdmin } from "../middleware/requireAdmin.js";
 import { attachUserProfile } from "../middleware/attachUserProfile.js";
+import { enrollmentAccess } from "../utils/offerAccess.js";
+import { academicRequestsReady, getStudentAcademicState } from "../services/academic-requests.js";
 import { findActiveCampaign, SLUG_PATTERN } from "./session.js";
 
 const router = express.Router();
@@ -282,8 +284,28 @@ router.get("/app/camarades", ...protect, (req, res, next) => {
   renderPage(res, "pages/camarades/index", { user: req.user, profile: req.userProfile });
 });
 
-router.get("/app/profile", ...protect, (req, res) => {
-  renderPage(res, "pages/profile/index", { user: req.user, profile: req.userProfile });
+router.get("/app/profile", ...protect, async (req, res) => {
+  // Identity card facts: member since + number of courses the student can open now. Optional: a failure hides them.
+  let profileStats = null;
+  try {
+    const { rows: [row] } = await pool.query(
+      `SELECT u.created_at,
+              (SELECT COUNT(*)::int FROM enrollments e WHERE e.user_id = u.id AND ${enrollmentAccess("e")}) AS courses
+       FROM users u WHERE u.id = $1`, [req.user.id]);
+    if (row) profileStats = { memberSince: row.created_at, courses: row.courses };
+  } catch (error) {
+    console.warn("[profile] Stats unavailable:", error.code || error.name);
+  }
+  // « Demander un changement »: shown only for students once migration 202611300002 is applied.
+  let academicRequest = null;
+  if (req.user.role === "user") {
+    try {
+      if (await academicRequestsReady(pool)) academicRequest = await getStudentAcademicState(pool, req.user.id);
+    } catch (error) {
+      console.warn("[profile] Academic request state unavailable:", error.code || error.name);
+    }
+  }
+  renderPage(res, "pages/profile/index", { user: req.user, profile: req.userProfile, profileStats, academicRequest });
 });
 
 router.get("/app/paiement", ...protect, (req, res) => {

@@ -1,3 +1,26 @@
+### PROMOTED 2026-11-30 (owner request) — class/branch change requests (202611300002) and student last activity (202611300003)
+
+Both in `database/migrations/`, applied automatically at the next deploy. Additive; validated only on disposable PostgreSQL 18.6.
+
+`academic_change_requests` (202611300002):
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `id` | UUID PK | `gen_random_uuid()` |
+| `user_id` | UUID NOT NULL | → `users(id)` ON DELETE CASCADE |
+| `current_class` / `current_branch` | TEXT | Snapshot of the account when the request was sent |
+| `requested_class` | TEXT NOT NULL | CHECK in `1ere`, `2eme`, `3eme`, `bac` |
+| `requested_branch` | TEXT | CHECK in `lettres`, `mathematiques`, `informatique`, `sciences`, `technique`, `economie`; NULL exactly when `requested_class = '1ere'` |
+| `message` | TEXT | ≤ 500 chars (student's optional message) |
+| `status` | TEXT NOT NULL | `pending` (default), `approved`, `rejected`, `cancelled` |
+| `admin_note` | TEXT | ≤ 500 chars; shown to the student on rejection |
+| `reviewed_by` | UUID | → `users(id)` ON DELETE SET NULL; NULL for pending/cancelled |
+| `created_at` / `resolved_at` | TIMESTAMPTZ | `resolved_at` NULL exactly while pending |
+
+Indexes: unique partial `academic_change_requests_one_pending (user_id) WHERE status='pending'`; `(status, created_at, id)`; `(user_id, created_at DESC)`. Rollback: `DROP TABLE academic_change_requests;`.
+
+`users.last_active_at` TIMESTAMPTZ NULL (202611300003) + partial index `idx_users_last_active (last_active_at DESC NULLS LAST) WHERE role='user'`. Written by the auth middleware for students at most every 5 minutes; read only by admin endpoints (through `to_jsonb`, so the code runs before the migration). No backfill. Rollback: `ALTER TABLE users DROP COLUMN last_active_at;`.
+
 ### PROMOTED 2026-11-30 (owner approval) — personal student avatar, 202611300001
 
 `database/migrations/202611300001_student_avatar_choices.sql` (applied automatically at the next deploy) adds one table, used by `SOCIAL_AVATARS_ENABLED` (private avatar without Camarades):

@@ -281,6 +281,12 @@
             cursor: not-allowed;
             border: none;
         }
+        .activity { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 0.85rem; color: #475569; }
+        .activity::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #cbd5e1; }
+        .activity--online { color: #067647; font-weight: 700; }
+        .activity--online::before { background: #16a34a; box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18); }
+        .activity--recent::before { background: #f59e0b; }
+        .activity--none { color: #94a3b8; }
     </style>
     <link rel="stylesheet" href="/admin/admin.css">
     <link rel="stylesheet" href="/css/offer-upgrade-checkout.css">
@@ -329,6 +335,15 @@
             <option value="free_joined">Étudiants existants ayant participé</option>
             <option value="free_multiple">Plusieurs séances gratuites</option>
         </select>
+
+        <select id="activityFilter" onchange="filterStudents()" aria-label="Activité">
+            <option value="">Toute activité</option>
+            <option value="recent">Trier par activité récente</option>
+            <option value="online">En ligne maintenant</option>
+            <option value="day">Actifs (24 h)</option>
+            <option value="week">Actifs (7 jours)</option>
+            <option value="inactive">Inactifs depuis 30 jours</option>
+        </select>
     </div>
 
     <div class="students-table-container" tabindex="0" role="region" aria-label="Tableau de gestion">
@@ -341,6 +356,7 @@
                     <th>Classe</th>
                     <th>Branche</th>
                     <th>Date d'inscription</th>
+                    <th>Dernière activité</th>
                     <th>Solde</th>
                     <th>Actions</th>
                 </tr>
@@ -408,9 +424,10 @@
     <!-- Supabase Client Library -->
     <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
     <script src="/js/authentication.js"></script>
-    <script src="../js/admin-dashboard.js"></script>
+    <script src="../js/admin-dashboard.js?v=2"></script>
     <script src="../js/admin-render.js"></script>
     <script src="/js/offer-upgrade-checkout.js?v=3"></script>
+    <script src="../js/academic-requests-admin.js?v=1" defer></script>
     <script>
         let currentPage = 1;
         const pageSize = 10;
@@ -439,6 +456,7 @@
             const classFilter = document.getElementById('classFilter').value;
             const branchFilter = document.getElementById('branchFilter').value;
             const sourceFilter = document.getElementById('sourceFilter').value;
+            const activityFilter = document.getElementById('activityFilter').value;
 
             const result = await window.AdminDashboard.loadStudents(
                 currentPage,
@@ -446,7 +464,8 @@
                 searchTerm,
                 classFilter,
                 branchFilter,
-                sourceFilter
+                sourceFilter,
+                activityFilter
             );
 
             totalCount = result.count;
@@ -483,10 +502,26 @@
             return `<div style="margin-top:0.25rem;"><span title="${adminText(detail)}" style="background:#ffedd5;color:#c2410c;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:700;white-space:nowrap;">Séance gratuite${titles.length ? ' · ' + adminText(titles.length > 1 ? titles.length + ' séances' : titles[0]) : ''}</span>${student.signup_source === 'free_session' ? '' : '<span style="color:#64748b;font-size:0.72rem;margin-left:0.35rem;">(compte existant)</span>'}</div>`;
         }
 
+        // Last activity is saved at most every 5 minutes, so « En ligne » means active within the last 10 minutes.
+        function lastActivityCell(value) {
+            if (!value) return '<span class="activity activity--none">Aucune activité</span>';
+            const date = new Date(value);
+            const minutes = Math.max(0, Math.round((Date.now() - date.getTime()) / 60000));
+            const exact = date.toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
+            let text;
+            if (minutes < 10) text = 'En ligne';
+            else if (minutes < 60) text = `Il y a ${minutes} min`;
+            else if (minutes < 24 * 60) text = `Il y a ${Math.round(minutes / 60)} h`;
+            else if (minutes < 7 * 24 * 60) text = `Il y a ${Math.round(minutes / 1440)} j`;
+            else text = date.toLocaleDateString('fr-FR');
+            const state = minutes < 10 ? 'online' : minutes < 7 * 24 * 60 ? 'recent' : 'old';
+            return `<span class="activity activity--${state}" title="${adminText(exact)}">${adminText(text)}</span>`;
+        }
+
         function renderStudents(students) {
             const body = document.getElementById('studentsBody');
             if (!students || students.length === 0) {
-                body.innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 3rem; color: #64748b;">Aucun étudiant trouvé.</td></tr>';
+                body.innerHTML = '<tr><td colspan="9" style="text-align: center; padding: 3rem; color: #64748b;">Aucun étudiant trouvé.</td></tr>';
                 return;
             }
 
@@ -506,6 +541,7 @@
                     <td><span class="badge badge-class">${adminText(student.class || '-')}</span></td>
                     <td><span class="badge badge-branch">${adminText(student.branch || '-')}</span></td>
                     <td>${adminText(new Date(student.created_at).toLocaleDateString('fr-FR'))}</td>
+                    <td>${lastActivityCell(student.last_active_at)}</td>
                     <td><strong>${adminText(student.balance || '0.00')} DT</strong></td>
                     <td style="display: flex; gap: 0.5rem;">
                         <button class="btn-icon" data-student-details title="Détails de l'étudiant">

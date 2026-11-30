@@ -1,0 +1,116 @@
+/* =====================================================
+   /app/profile — identity card + tabbed sections.
+   Plain CSS (no Tailwind build needed). Tokens come from student-ui.css (--sa-*).
+   Rules are scoped under .pf-page so they win over student-ui.css, which loads after this file.
+   ===================================================== */
+
+.pf-page { width: 100%; max-width: 1180px; margin: 0 auto; }
+.pf-page .pf-head { margin: 0 0 20px; }
+
+/* Phones: identity, sections, then quick facts + progression. Desktop: identity and facts on the left. */
+.pf-page .pf-layout { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "id" "main" "extra"; gap: 16px; align-items: start; }
+.pf-page .pf-aside--id { grid-area: id; }
+.pf-page .pf-aside--extra { grid-area: extra; }
+.pf-page .pf-main { grid-area: main; }
+.pf-page .pf-aside,
+.pf-page .pf-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+/* Identity card */
+.pf-page .pf-id { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 24px 20px; gap: 0; }
+.pf-page .pf-id .profile-avatar-slot { display: flex; justify-content: center; }
+.pf-page .pf-id .profile-avatar-slot .sa-avatar { --sa-avatar-size: 112px; font-size: 2.5rem;
+  box-shadow: 0 0 0 4px var(--sa-surface), 0 0 0 7px var(--sa-orange), 0 10px 24px rgba(246, 133, 31, 0.22); }
+.pf-page .pf-id__name { margin: 18px 0 0; color: var(--sa-ink); font-size: 1.3rem; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.pf-page .pf-id__user { margin: 2px 0 0; color: var(--sa-teal); font-weight: 700; font-size: 0.95rem; overflow-wrap: anywhere; }
+.pf-page .pf-chip { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; padding: 6px 14px; border-radius: 999px;
+  background: #fff4e8; color: #9a4a07; font-weight: 700; font-size: 0.88rem; line-height: 1.3; }
+.pf-page .pf-chip i { color: var(--sa-orange); }
+.pf-page .pf-id__meta { margin: 10px 0 0; color: var(--sa-muted); font-size: 0.85rem; }
+.pf-page .pf-id__action { margin-top: 16px; min-height: 44px; width: 100%; max-width: 240px; }
+
+/* Quick facts */
+.pf-page .pf-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.pf-page .pf-stat { display: flex; flex-direction: column; gap: 4px; min-height: 44px; padding: 14px 16px; border: 1px solid var(--sa-line);
+  border-radius: var(--sa-radius); background: var(--sa-surface); box-shadow: var(--sa-shadow-card); text-decoration: none;
+  transition: border-color var(--sa-fast) ease, box-shadow var(--sa-fast) ease; }
+.pf-page .pf-stat:hover { border-color: var(--sa-line-strong); box-shadow: var(--sa-shadow-raised); }
+.pf-page .pf-stat:focus-visible { outline: none; box-shadow: var(--sa-ring); }
+.pf-page .pf-stat__label { color: var(--sa-muted); font-size: 0.82rem; font-weight: 700; }
+.pf-page .pf-stat__value { color: var(--sa-ink); font-size: 1.5rem; font-weight: 700; line-height: 1.1; }
+.pf-page .pf-stat__value--icon { color: var(--sa-teal); font-size: 1.25rem; }
+
+/* Progression — reserved slot for the gamification phase */
+.pf-page .pf-soon { padding: 16px 18px; border: 1.5px dashed var(--sa-line-strong); border-radius: var(--sa-radius-lg); background: var(--sa-canvas); }
+.pf-page .pf-soon__title { margin: 0 0 12px; display: flex; align-items: center; gap: 8px; color: var(--sa-ink); font-weight: 700; }
+.pf-page .pf-soon__title i { color: var(--sa-orange); }
+.pf-page .pf-soon__badges { display: flex; gap: 8px; margin-bottom: 12px; }
+.pf-page .pf-soon__badges span { width: 34px; height: 34px; border-radius: 50%; background: var(--sa-surface); border: 1px solid var(--sa-line); }
+.pf-page .pf-soon__bar { height: 8px; border-radius: 999px; background: var(--sa-line); margin-bottom: 10px; }
+.pf-page .pf-soon__text { margin: 0; color: var(--sa-muted); font-size: 0.85rem; }
+
+/* Tabs (real links: each tab is a history entry, so Android back returns to the previous tab) */
+.pf-page .pf-tabs { display: flex; gap: 4px; padding: 6px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--sa-line); border-radius: var(--sa-radius-lg); background: var(--sa-surface); box-shadow: var(--sa-shadow-card); }
+.pf-page .pf-tabs::-webkit-scrollbar { display: none; }
+.pf-page .pf-tab { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px;
+  border-radius: var(--sa-radius); color: var(--sa-muted); font-weight: 700; font-size: 0.95rem; text-decoration: none; white-space: nowrap;
+  transition: background-color var(--sa-fast) ease, color var(--sa-fast) ease; }
+.pf-page .pf-tab:hover { color: var(--sa-ink); background: var(--sa-canvas); }
+.pf-page .pf-tab:focus-visible { outline: none; box-shadow: var(--sa-ring); }
+.pf-page .pf-tab[aria-selected="true"] { background: #fff4e8; color: #b4510a; }
+.pf-page .pf-tab[aria-selected="true"] i { color: var(--sa-orange); }
+
+.pf-page .pf-panel { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.pf-page .pf-panel[hidden] { display: none !important; }
+/* Deep links land below the fixed header. */
+.pf-page [id], .pf-page .pf-tabs { scroll-margin-top: 88px; }
+
+/* Personal information form */
+.pf-page .pf-form-grid { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 16px; }
+.pf-page .pf-form-grid .pf-span { grid-column: 1 / -1; }
+.pf-page .pf-lock { display: flex; align-items: center; gap: 8px; margin: 0 0 20px; }
+.pf-page .pf-lock i { font-size: 0.75rem; }
+.pf-page .pf-form-actions { display: flex; justify-content: flex-end; }
+.pf-page .pf-form-actions .sa-btn { min-height: 44px; width: 100%; }
+
+/* « Demander un changement » */
+.pf-page .pf-academic { display: flex; flex-direction: column; gap: 12px; margin: 0 0 20px; }
+.pf-page .pf-academic .pf-lock { margin: 0; }
+.pf-page .pf-academic[hidden], .pf-page .pf-academic [hidden] { display: none !important; }
+.pf-page .pf-academic__form { display: flex; flex-direction: column; gap: 6px; }
+.pf-page .pf-academic__message { min-height: 84px; resize: vertical; font-family: inherit; line-height: 1.5; padding: 10px 12px; }
+.pf-page .pf-academic__error { margin: 0; color: #b42318; font-size: 0.88rem; font-weight: 700; }
+.pf-page .pf-academic__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.pf-page .pf-academic__actions .sa-btn { min-height: 44px; }
+.pf-page .pf-notice { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: var(--sa-radius); border: 1px solid; }
+.pf-page .pf-notice > i { margin-top: 3px; }
+.pf-page .pf-notice__title { margin: 0; font-weight: 700; color: var(--sa-ink); }
+.pf-page .pf-notice__text { margin: 2px 0 0; color: var(--sa-text); font-size: 0.92rem; overflow-wrap: anywhere; }
+.pf-page .pf-notice--pending { background: #fff8ec; border-color: #fcd9a8; }
+.pf-page .pf-notice--pending > i { color: #b4510a; }
+.pf-page .pf-notice--ok { background: #ecfdf3; border-color: #abefc6; }
+.pf-page .pf-notice--ok > i { color: #067647; }
+.pf-page .pf-notice--no { background: #fef3f2; border-color: #fecdca; }
+.pf-page .pf-notice--no > i { color: #b42318; }
+
+@media (min-width: 640px) {
+  .pf-page .pf-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pf-page .pf-form-actions .sa-btn { width: auto; padding: 0 24px; }
+}
+
+/* Desktop: identity card and quick facts on the left, sections on the right. */
+@media (min-width: 1025px) {
+  .pf-page .pf-layout { grid-template-columns: 300px minmax(0, 1fr); grid-template-rows: auto 1fr;
+    grid-template-areas: "id main" "extra main"; gap: 16px 24px; }
+}
+
+/* Tablets and phones: breathing room from the screen edges (the old container had it). */
+@media (max-width: 768px) {
+  .pf-page { padding: 12px; box-sizing: border-box; }
+}
+
+/* Phones: tabs share the width evenly and stay readable. */
+@media (max-width: 480px) {
+  .pf-page .pf-tab { padding: 0 12px; font-size: 0.9rem; }
+  .pf-page .pf-id { padding: 20px 16px; }
+}

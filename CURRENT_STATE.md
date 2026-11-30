@@ -1,3 +1,11 @@
+### 2026-11-30 — Class/branch change requests + admin last activity (uncommitted)
+
+Working locally and fully tested (full suite 322/322). Two new migrations in `database/migrations/` run at the next deploy: `202611300002_academic_change_requests.sql`, `202611300003_user_last_active.sql`. Before they run, the profile keeps « contacte l'équipe Synta » and the activity column shows « Aucune activité ». After deploy: check the `[migrate] applied` lines, send one test request from a student account, accept it from Admin → Étudiants. « Dernière activité » starts filling from the deploy onward (no history before it). Gamification (badges/rank/XP) still not started — the profile « Progression — bientôt » box is its placeholder.
+
+### 2026-11-30 — Profile page redesigned (uncommitted)
+
+Identity card + tabs (Informations / Avatar / Camarades) on `/app/profile`; details in CHANGELOG. The « Progression — bientôt » box is the placeholder for the gamification phase (badges, rank, XP — not started, owner will open it). Known small gap: the identity card name/@pseudo refresh on the next page load after a Camarades name edit (the header menu updates live). Full suite 312/312. Next requested task: class/branch change request reviewed by an admin (needs a migration proposal first).
+
 ### 2026-11-30 — FIX (urgent): new offer courses now open for existing monthly/annual buyers
 
 `routes/admin-api.js` `POST /api/admin/courses`: besides the legacy back-fill, every active (not revoked, not expired) timed grant of each linked offer now receives the course in `offer_access_grant_courses`, plus a `timed_access_only` enrollment row for the course list. **After deploy, re-save the affected course once in admin** to repair students who bought before the course was linked. Uncommitted. Next requested task (not started): student class/branch change request with admin review (« Demander un changement » on the profile; needs a new table → migration proposal first).

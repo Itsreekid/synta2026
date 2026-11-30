@@ -445,6 +445,17 @@ Two roles exist: `user` (student) and `admin`.
 | Admin can confirm or reject student deposits | ✅ | Payment confirmation endpoints |
 | Admin receives real-time notifications (pending payments, new signups) | ✅ | `GET /api/admin/notifications` polling |
 | Admin can configure the placement quiz questions | ✅ | `POST/PATCH/DELETE /api/session/admin/questions` |
+| Admin sees each student's last activity and can filter online / 24 h / 7 days / inactive 30 days | ✅ (2026-11-30) | `GET /api/admin/students?activityFilter=`; students only, saved at most every 5 min; « En ligne » = active in the last 10 min; never shown to other students |
+
+### BR-33: Class / branch change requests (« Demander un changement ») — 2026-11-30
+| Behavior | Status | Evidence |
+|----------|--------|----------|
+| A student cannot change class/branch directly; they send a request from the profile | ✅ | `POST /api/user/academic-request` |
+| Allowed values: 1ère année (no branch), 2ème, 3ème, Bac + one of Lettres, Mathématiques, Informatique, Sciences, Technique, Économie; « Autre » is not requestable; optional message ≤ 500 chars | ✅ | DB CHECKs + `services/academic-requests.js` |
+| One pending request per student; the student can withdraw it; at most 5 requests per 30 days | ✅ | Partial unique index + service checks |
+| Nothing changes until an admin approves; approval updates the account, notifies the student and is audited, all in one transaction; a request is decided once | ✅ | `POST /api/admin/academic-requests/:id/review` |
+| Rejection keeps the account; the optional admin note is shown to the student (profile + notification) | ✅ | Same endpoint |
+| Changing class/branch does not touch enrollments, offers already bought or payments; it changes which offers are targeted to the student and Camarades discovery (same school year) | ✅ | No financial table is written |
 
 ### BR-23: Admin Authentication
 | Behavior | Status | Evidence |

@@ -175,6 +175,7 @@ synta academy new/
 │   │   ├── ai-api.js           ← /api/ai/* (debug endpoint JWT protected)
 │   │   ├── social-api.js       ← /api/social/* student « Camarades » (SOCIAL_ENABLED, off by default)
 │   │   ├── admin-social-api.js ← /api/admin/social/* avatars + moderation, /api/admin/audit-log
+│   │   ├── academic-requests.js ← /api/user/academic-request (student) + /api/admin/academic-requests (review)
 │   │   └── pages.js            ← HTML page rendering (EJS); /app/camarades only while Camarades is enabled
 │   ├── middleware/
 │   │   ├── requireAuth.js      ← Cookie JWT middleware (page redirect / API 401)

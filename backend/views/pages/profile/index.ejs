@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr" dir="ltr">
 <head>
-    <%- include('../../partials/head', { turboReload: true, title: 'Mon Profil' }) %>
+    <%- include('../../partials/head', { turboReload: true, title: 'Mon Profil', css: 'profile' }) %>
 </head>
 <body>
     <div id="global-hydration-overlay"><div class="spinner"></div></div>
@@ -11,113 +11,205 @@
         <%- include('../../partials/sidebar', { active: 'profile' }) %>
 
         <section id="main-section" class="main-section">
-            <div class="page-profile-wrapper">
-                <div class="profile-container tw-mx-auto tw-w-full tw-max-w-[1400px] max-[768px]:tw-p-3">
-                <div class="profile-header tw-mb-6 tw-text-center">
-                    <h1 class="sa-page-title tw-justify-center"><i class="fas fa-user-circle tw-text-brand-500" aria-hidden="true"></i> Profil</h1>
-                    <p class="sa-page-subtitle">Gérez vos informations personnelles et votre progrès éducatif</p>
-                </div>
+            <%
+              const p = (typeof profile !== 'undefined' && profile) ? profile : {};
+              const camaradesOn = Boolean(p.social && p.social.enabled);
+              const personalAvatar = p.avatars && p.avatars.enabled ? p.avatars : null;
+              // Personal avatars (Camarades off) get their own « Avatar » tab; Camarades has its own picker.
+              const avatarPanel = !camaradesOn && personalAvatar;
+              const socialMe = camaradesOn ? p.social.me : null;
+              const awaitingCamarades = camaradesOn && !socialMe;
+              const cardAvatar = socialMe ? socialMe.avatar
+                : (personalAvatar && personalAvatar.avatar ? personalAvatar.avatar : { kind: 'initials', initials: p.initial || '?', tone: 0 });
+              const cardName = socialMe && socialMe.displayName ? socialMe.displayName : (p.full_name || 'Mon compte');
+              // « Bac Informatique », « 2ème Informatique »; the year alone keeps « année ».
+              const levelLabels = { '1ere': '1ère année', '2eme': '2ème année', '3eme': '3ème année', bac: 'Bac' };
+              const branchLabels = { lettres: 'Lettres', mathematiques: 'Mathématiques', informatique: 'Informatique', sciences: 'Sciences', technique: 'Technique', economie: 'Économie' };
+              const cardBranch = p.user_class !== '1ere' ? branchLabels[p.user_branch] : null;
+              const cardLevel = levelLabels[p.user_class]
+                ? (cardBranch ? levelLabels[p.user_class].replace(' année', '') + ' ' + cardBranch : levelLabels[p.user_class]) : '';
+              const stats = typeof profileStats !== 'undefined' && profileStats ? profileStats : null;
+              const academic = typeof academicRequest !== 'undefined' && academicRequest ? academicRequest : null;
+              const memberSince = stats && stats.memberSince
+                ? new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'Africa/Tunis' }).format(new Date(stats.memberSince)) : '';
+              const tabs = [{ id: 'informations', target: 'account-settings', icon: 'fa-id-card', label: 'Informations' }];
+              if (avatarPanel) tabs.push({ id: 'avatar', target: 'mon-avatar', icon: 'fa-user-astronaut', label: 'Avatar' });
+              if (camaradesOn) tabs.push({ id: 'camarades', target: 'camarades-profile', icon: 'fa-user-group', label: 'Camarades' });
+            %>
+            <div class="pf-page">
+                <header class="pf-head">
+                    <h1 class="sa-page-title"><i class="fas fa-user-circle tw-text-brand-500" aria-hidden="true"></i> Mon profil</h1>
+                    <p class="sa-page-subtitle">Tes informations, ton avatar et tes préférences.</p>
+                </header>
 
-                <% const camaradesOn = typeof profile !== 'undefined' && profile && profile.social && profile.social.enabled;
-                   const personalAvatar = typeof profile !== 'undefined' && profile && profile.avatars && profile.avatars.enabled ? profile.avatars : null;
-                   // Personal avatars (Camarades off): « Mon avatar » replaces the standalone picture card in the right column.
-                   const avatarPanel = !camaradesOn && personalAvatar; %>
-                <div class="profile-content tw-flex tw-flex-col tw-gap-5 min-[1025px]:tw-grid <%= avatarPanel ? 'min-[1025px]:tw-grid-cols-[3fr_2fr]' : 'min-[1025px]:tw-grid-cols-[2fr_1fr]' %> min-[1025px]:tw-items-start min-[1025px]:tw-gap-6">
-                    <div class="profile-main tw-flex tw-min-w-0 tw-flex-col tw-gap-5">
-                        <section class="profile-section sa-card sa-card--pad tw-border-l-4 tw-border-l-teal-500" id="email-verification-reminder" hidden aria-labelledby="email-verification-title">
-                            <h2 class="sa-card__title" id="email-verification-title"><i class="fas fa-envelope-open-text" aria-hidden="true"></i> Confirmer mon adresse e-mail</h2>
-                            <p class="tw-mb-4 tw-mt-2 tw-leading-relaxed tw-text-slate-600">Tu peux continuer à utiliser ton espace. Confirme ton e-mail quand tu le souhaites pour sécuriser ton compte.</p>
-                            <button type="button" class="btn btn-primary sa-btn sa-btn--primary" id="send-email-verification">Recevoir un lien de confirmation</button>
-                            <p id="email-verification-feedback" class="tw-mb-0 tw-mt-3 tw-text-sm tw-text-slate-600" role="status"></p>
-                        </section>
-                        <!-- Personal Information
-                             Fields are pre-filled server-side. JS (profile.js) may
-                             update them after Supabase client auth resolves, but the
-                             form is always immediately usable on page load. -->
-                        <div class="profile-section sa-card sa-card--pad" id="account-settings">
-                            <h2 class="sa-card__title tw-mb-5"><i class="fas fa-id-card" aria-hidden="true"></i> Informations personnelles</h2>
-                            <div class="profile-form">
-                                <div class="form-group sa-field">
-                                    <label class="sa-label" for="full-name">Nom complet</label>
-                                    <input type="text" class="sa-input"
-                                           id="full-name"
-                                           placeholder="Entrez votre nom complet"
-                                           value="<%= (typeof profile !== 'undefined' && profile) ? profile.full_name : '' %>">
-                                </div>
-                                <div class="form-group sa-field">
-                                    <label class="sa-label" for="email">Adresse e-mail</label>
-                                    <input type="email" class="sa-input"
-                                           id="email"
-                                           placeholder="Entrez votre e-mail"
-                                           value="<%= (typeof profile !== 'undefined' && profile) ? profile.email : (typeof user !== 'undefined' && user) ? user.email : '' %>"
-                                           readonly>
-                                </div>
-                                <div class="form-group sa-field">
-                                    <label class="sa-label" for="phone">Numéro de téléphone</label>
-                                    <input type="tel" class="sa-input"
-                                           id="phone"
-                                           placeholder="Entrez votre numéro"
-                                           value="<%= (typeof profile !== 'undefined' && profile) ? profile.phone : '' %>">
-                                </div>
-                                <div class="form-group sa-field">
-                                    <label class="sa-label" for="user-class">Niveau scolaire</label>
-                                    <select class="sa-select" id="user-class" disabled aria-describedby="school-locked-hint">
-                                        <option value="">Choisissez le niveau</option>
-                                        <option value="1ere"  <%= (typeof profile !== 'undefined' && profile && profile.user_class === '1ere')  ? 'selected' : '' %>>1ère année</option>
-                                        <option value="2eme"  <%= (typeof profile !== 'undefined' && profile && profile.user_class === '2eme')  ? 'selected' : '' %>>2ème année</option>
-                                        <option value="3eme"  <%= (typeof profile !== 'undefined' && profile && profile.user_class === '3eme')  ? 'selected' : '' %>>3ème année</option>
-                                        <option value="bac"   <%= (typeof profile !== 'undefined' && profile && profile.user_class === 'bac')   ? 'selected' : '' %>>Bac</option>
-                                        <option value="other" <%= (typeof profile !== 'undefined' && profile && profile.user_class === 'other') ? 'selected' : '' %>>Autre</option>
-                                    </select>
-                                </div>
-                                <div class="form-group sa-field">
-                                    <label class="sa-label" for="user-branch">Branche</label>
-                                    <select class="sa-select" id="user-branch" disabled aria-describedby="school-locked-hint">
-                                        <option value="">Choisissez la branche</option>
-                                        <option value="lettres"       <%= (typeof profile !== 'undefined' && profile && profile.user_branch === 'lettres')       ? 'selected' : '' %>>Lettres</option>
-                                        <option value="mathematiques" <%= (typeof profile !== 'undefined' && profile && profile.user_branch === 'mathematiques') ? 'selected' : '' %>>Mathématiques</option>
-                                        <option value="informatique"  <%= (typeof profile !== 'undefined' && profile && profile.user_branch === 'informatique')  ? 'selected' : '' %>>Informatique</option>
-                                        <option value="sciences"      <%= (typeof profile !== 'undefined' && profile && profile.user_branch === 'sciences')      ? 'selected' : '' %>>Sciences</option>
-                                        <option value="technique"     <%= (typeof profile !== 'undefined' && profile && profile.user_branch === 'technique')     ? 'selected' : '' %>>Technique</option>
-                                        <option value="economie"      <%= (typeof profile !== 'undefined' && profile && profile.user_branch === 'economie')      ? 'selected' : '' %>>Économie</option>
-                                        <option value="other"         <%= (typeof profile !== 'undefined' && profile && profile.user_branch === 'other')         ? 'selected' : '' %>>Autre</option>
-                                    </select>
-                                </div>
-                                <p class="form-hint sa-hint tw-mb-5 tw-flex tw-items-center tw-gap-2" id="school-locked-hint"><i class="fas fa-lock tw-text-xs" aria-hidden="true"></i>Pour changer de niveau ou de branche, contacte l'équipe Synta.</p>
-                                <button type="button" class="save-btn sa-btn sa-btn--primary tw-w-full sm:tw-w-auto sm:tw-px-6" onclick="saveProfile()">Enregistrer les modifications</button>
+                <div class="pf-layout">
+                    <%# Identity card: same identity as the profile menu. Stays in view on desktop. %>
+                    <aside class="pf-aside pf-aside--id" aria-label="Résumé du profil">
+                        <div class="sa-card pf-id">
+                            <%# Before Camarades activation, social-profile.js replaces #profile-picture with the new shared avatar. %>
+                            <div class="pf-id__avatar profile-avatar-slot"<% if (awaitingCamarades) { %> id="profile-picture"<% } %>>
+                                <%- include('../../partials/avatar', { avatar: cardAvatar, size: 'lg', label: 'Ton avatar', self: Boolean(socialMe || personalAvatar) && !awaitingCamarades, eager: true }) %>
+                                <% if (awaitingCamarades) { %><span id="profile-initial" hidden><%= p.initial || '' %></span><% } %>
                             </div>
-                        </div>
-                        <% if (camaradesOn) { %>
-                        <%- include('../../partials/social-profile-section') %>
-                        <% } %>
-
-                    </div>
-
-                    <% if (avatarPanel) { %>
-                    <div class="profile-sidebar tw-min-w-0">
-                        <%- include('../../partials/personal-avatar-section') %>
-                    </div>
-                    <% } else { %>
-                    <div class="profile-sidebar tw-order-first min-[1025px]:tw-order-none">
-                        <!-- Profile Picture -->
-                        <div class="profile-picture-section sa-card tw-flex tw-justify-center tw-p-6">
-                            <% const socialMe = (typeof profile !== 'undefined' && profile && profile.social) ? profile.social.me : null;
-                               const slotAvatar = socialMe ? socialMe.avatar : null; %>
-                            <% if (slotAvatar) { %>
-                            <div class="profile-avatar-slot">
-                                <%- include('../../partials/avatar', { avatar: slotAvatar, size: 'lg', label: socialMe ? 'Ton avatar Camarades' : 'Ton avatar', self: true, eager: true }) %>
-                                <span id="profile-initial" hidden></span>
-                            </div>
-                            <% } else { %>
-                            <div class="profile-picture tw-m-0 tw-flex tw-h-24 tw-w-24 tw-cursor-default tw-items-center tw-justify-center tw-rounded-full tw-bg-brand-500 tw-bg-none tw-text-[2.5rem] tw-font-bold tw-text-white tw-shadow-none hover:tw-transform-none hover:tw-shadow-none" id="profile-picture" aria-hidden="true">
-                                <span id="profile-initial">
-                                    <%= (typeof profile !== 'undefined' && profile) ? profile.initial : 'U' %>
-                                </span>
-                            </div>
+                            <p class="pf-id__name" data-pf-name dir="auto"><%= cardName %></p>
+                            <% if (socialMe && socialMe.username) { %>
+                            <p class="pf-id__user">@<%= socialMe.username %></p>
+                            <% } %>
+                            <% if (cardLevel) { %>
+                            <span class="pf-chip"><i class="fas fa-graduation-cap" aria-hidden="true"></i><%= cardLevel %></span>
+                            <% } %>
+                            <% if (memberSince) { %>
+                            <p class="pf-id__meta">Membre depuis <%= memberSince %></p>
+                            <% } %>
+                            <% if (avatarPanel || camaradesOn) { %>
+                            <a class="sa-btn sa-btn--secondary pf-id__action" href="#<%= avatarPanel ? 'mon-avatar' : 'camarades-avatar' %>"><i class="fas fa-pen" aria-hidden="true"></i> Changer d’avatar</a>
                             <% } %>
                         </div>
+                    </aside>
+
+                    <%# Quick facts + progression: left column on desktop, after the sections on phones. %>
+                    <div class="pf-aside pf-aside--extra">
+                        <% if (stats) { %>
+                        <div class="pf-stats">
+                            <a class="pf-stat" href="/app/courses">
+                                <span class="pf-stat__label">Mes cours</span>
+                                <span class="pf-stat__value"><%= stats.courses %></span>
+                            </a>
+                            <a class="pf-stat" href="/app/calendar">
+                                <span class="pf-stat__label">Calendrier</span>
+                                <span class="pf-stat__value pf-stat__value--icon"><i class="fas fa-calendar-days" aria-hidden="true"></i></span>
+                            </a>
+                        </div>
+                        <% } %>
+
+                        <%# Reserved for the gamification phase (badges, rank, XP). Nothing is computed yet. %>
+                        <div class="pf-soon" aria-label="Progression, bientôt disponible">
+                            <p class="pf-soon__title"><i class="fas fa-trophy" aria-hidden="true"></i> Progression</p>
+                            <div class="pf-soon__badges" aria-hidden="true"><span></span><span></span><span></span></div>
+                            <div class="pf-soon__bar" aria-hidden="true"></div>
+                            <p class="pf-soon__text">Badges, rang et XP arrivent bientôt.</p>
+                        </div>
                     </div>
-                    <% } %>
+
+                    <div class="pf-main">
+                        <% if (tabs.length > 1) { %>
+                        <nav class="pf-tabs" role="tablist" aria-label="Sections du profil" data-pf-tabs>
+                            <% tabs.forEach((tab, index) => { %>
+                            <a class="pf-tab" role="tab" id="pf-tab-<%= tab.id %>" href="#<%= tab.target %>" aria-controls="pf-panel-<%= tab.id %>" aria-selected="<%= index === 0 %>"><i class="fas <%= tab.icon %>" aria-hidden="true"></i><%= tab.label %></a>
+                            <% }) %>
+                        </nav>
+                        <% } %>
+
+                        <div class="pf-panel" id="pf-panel-informations" <% if (tabs.length > 1) { %>role="tabpanel" aria-labelledby="pf-tab-informations"<% } %> data-pf-panel>
+                            <section class="profile-section sa-card sa-card--pad tw-border-l-4 tw-border-l-teal-500" id="email-verification-reminder" hidden aria-labelledby="email-verification-title">
+                                <h2 class="sa-card__title" id="email-verification-title"><i class="fas fa-envelope-open-text" aria-hidden="true"></i> Confirmer mon adresse e-mail</h2>
+                                <p class="tw-mb-4 tw-mt-2 tw-leading-relaxed tw-text-slate-600">Tu peux continuer à utiliser ton espace. Confirme ton e-mail quand tu le souhaites pour sécuriser ton compte.</p>
+                                <button type="button" class="btn btn-primary sa-btn sa-btn--primary" id="send-email-verification">Recevoir un lien de confirmation</button>
+                                <p id="email-verification-feedback" class="tw-mb-0 tw-mt-3 tw-text-sm tw-text-slate-600" role="status"></p>
+                            </section>
+                            <!-- Personal Information
+                                 Fields are pre-filled server-side. JS (profile.js) may
+                                 update them after Supabase client auth resolves, but the
+                                 form is always immediately usable on page load. -->
+                            <div class="profile-section sa-card sa-card--pad" id="account-settings">
+                                <h2 class="sa-card__title tw-mb-5"><i class="fas fa-id-card" aria-hidden="true"></i> Informations personnelles</h2>
+                                <div class="profile-form pf-form-grid">
+                                    <div class="form-group sa-field">
+                                        <label class="sa-label" for="full-name">Nom complet</label>
+                                        <input type="text" class="sa-input" id="full-name" placeholder="Entrez votre nom complet" autocomplete="name"
+                                               value="<%= p.full_name || '' %>">
+                                    </div>
+                                    <div class="form-group sa-field">
+                                        <label class="sa-label" for="phone">Numéro de téléphone</label>
+                                        <input type="tel" class="sa-input" id="phone" placeholder="Entrez votre numéro" autocomplete="tel" inputmode="tel"
+                                               value="<%= p.phone || '' %>">
+                                    </div>
+                                    <div class="form-group sa-field pf-span">
+                                        <label class="sa-label" for="email">Adresse e-mail</label>
+                                        <input type="email" class="sa-input" id="email" placeholder="Entrez votre e-mail"
+                                               value="<%= p.email || ((typeof user !== 'undefined' && user) ? user.email : '') %>" readonly>
+                                    </div>
+                                    <div class="form-group sa-field">
+                                        <label class="sa-label" for="user-class">Niveau scolaire</label>
+                                        <select class="sa-select" id="user-class" disabled aria-describedby="school-locked-hint">
+                                            <option value="">Choisissez le niveau</option>
+                                            <option value="1ere"  <%= p.user_class === '1ere'  ? 'selected' : '' %>>1ère année</option>
+                                            <option value="2eme"  <%= p.user_class === '2eme'  ? 'selected' : '' %>>2ème année</option>
+                                            <option value="3eme"  <%= p.user_class === '3eme'  ? 'selected' : '' %>>3ème année</option>
+                                            <option value="bac"   <%= p.user_class === 'bac'   ? 'selected' : '' %>>Bac</option>
+                                            <option value="other" <%= p.user_class === 'other' ? 'selected' : '' %>>Autre</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group sa-field">
+                                        <label class="sa-label" for="user-branch">Branche</label>
+                                        <select class="sa-select" id="user-branch" disabled aria-describedby="school-locked-hint">
+                                            <option value="">Choisissez la branche</option>
+                                            <option value="lettres"       <%= p.user_branch === 'lettres'       ? 'selected' : '' %>>Lettres</option>
+                                            <option value="mathematiques" <%= p.user_branch === 'mathematiques' ? 'selected' : '' %>>Mathématiques</option>
+                                            <option value="informatique"  <%= p.user_branch === 'informatique'  ? 'selected' : '' %>>Informatique</option>
+                                            <option value="sciences"      <%= p.user_branch === 'sciences'      ? 'selected' : '' %>>Sciences</option>
+                                            <option value="technique"     <%= p.user_branch === 'technique'     ? 'selected' : '' %>>Technique</option>
+                                            <option value="economie"      <%= p.user_branch === 'economie'      ? 'selected' : '' %>>Économie</option>
+                                            <option value="other"         <%= p.user_branch === 'other'         ? 'selected' : '' %>>Autre</option>
+                                        </select>
+                                    </div>
+                                    <% if (academic) { %>
+                                    <%# « Demander un changement »: behaviour in /js/academic-request.js; nothing changes until an admin approves. %>
+                                    <div class="pf-span pf-academic" data-academic aria-live="polite">
+                                        <p class="form-hint sa-hint pf-lock" id="school-locked-hint"><i class="fas fa-lock" aria-hidden="true"></i><span data-academic-hint>Ton niveau et ta branche sont vérifiés par l'équipe Synta avant d'être modifiés.</span></p>
+                                        <div class="pf-academic__status" data-academic-status<% if (!academic.pending && !academic.latest) { %> hidden<% } %>>
+                                            <% if (academic.pending) { %>
+                                            <div class="pf-notice pf-notice--pending">
+                                                <i class="fas fa-hourglass-half" aria-hidden="true"></i>
+                                                <div><p class="pf-notice__title">Demande en attente de validation</p>
+                                                <p class="pf-notice__text"><%= academic.pending.currentLabel %> → <strong><%= academic.pending.requestedLabel %></strong></p></div>
+                                            </div>
+                                            <% } else if (academic.latest) { %>
+                                            <div class="pf-notice pf-notice--<%= academic.latest.status === 'approved' ? 'ok' : 'no' %>">
+                                                <i class="fas <%= academic.latest.status === 'approved' ? 'fa-circle-check' : 'fa-circle-xmark' %>" aria-hidden="true"></i>
+                                                <div><p class="pf-notice__title"><%= academic.latest.status === 'approved' ? 'Changement accepté' : 'Demande refusée' %></p>
+                                                <p class="pf-notice__text"><%= academic.latest.requestedLabel %><% if (academic.latest.adminNote) { %> — <%= academic.latest.adminNote %><% } %></p></div>
+                                            </div>
+                                            <% } %>
+                                        </div>
+                                        <div class="pf-academic__form" data-academic-form hidden>
+                                            <label class="sa-label" for="academic-message">Message pour l'équipe (facultatif)</label>
+                                            <textarea class="sa-input pf-academic__message" id="academic-message" maxlength="500" rows="3" placeholder="Exemple : je suis passé en 2ème Sciences cette année."></textarea>
+                                            <p class="pf-academic__error" data-academic-error role="alert" hidden></p>
+                                        </div>
+                                        <div class="pf-academic__actions">
+                                            <button type="button" class="sa-btn sa-btn--secondary" data-academic-action="open"<% if (academic.pending) { %> hidden<% } %>><i class="fas fa-pen-to-square" aria-hidden="true"></i> Demander un changement</button>
+                                            <button type="button" class="sa-btn sa-btn--secondary" data-academic-action="withdraw"<% if (!academic.pending) { %> hidden<% } %>>Annuler ma demande</button>
+                                            <button type="button" class="sa-btn sa-btn--ghost" data-academic-action="close" hidden>Annuler</button>
+                                            <button type="button" class="sa-btn sa-btn--primary" data-academic-action="send" hidden>Envoyer la demande</button>
+                                        </div>
+                                    </div>
+                                    <% } else { %>
+                                    <p class="form-hint sa-hint pf-span pf-lock" id="school-locked-hint"><i class="fas fa-lock" aria-hidden="true"></i>Pour changer de niveau ou de branche, contacte l'équipe Synta.</p>
+                                    <% } %>
+                                    <div class="pf-span pf-form-actions">
+                                        <button type="button" class="save-btn sa-btn sa-btn--primary" onclick="saveProfile()">Enregistrer les modifications</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <% if (avatarPanel) { %>
+                        <div class="pf-panel" id="pf-panel-avatar" <% if (tabs.length > 1) { %>role="tabpanel" aria-labelledby="pf-tab-avatar"<% } %> data-pf-panel>
+                            <%- include('../../partials/personal-avatar-section') %>
+                        </div>
+                        <% } %>
+
+                        <% if (camaradesOn) { %>
+                        <div class="pf-panel" id="pf-panel-camarades" <% if (tabs.length > 1) { %>role="tabpanel" aria-labelledby="pf-tab-camarades"<% } %> data-pf-panel>
+                            <%- include('../../partials/social-profile-section') %>
+                        </div>
+                        <% } %>
+
+                        <% if (!avatarPanel && !awaitingCamarades) { %>
+                        <%# profile.js writes the account initial here; the identity card avatar shows it. %>
+                        <span id="profile-initial" hidden><%= p.initial || '' %></span>
+                        <% } %>
                     </div>
                 </div>
             </div>
@@ -129,6 +221,11 @@
     <script src="/js/user.js?v=20261129-menu2"></script>
     <script src="/js/profile.js?v=2"></script>
 <script src="/js/email-verification-reminder.js?v=1" defer></script>
+<%# Tabs first: they reveal the panel a deep link points to before the section scripts focus inside it. %>
+<script src="/js/profile-tabs.js?v=1" defer></script>
+<% if (academic) { %>
+<script src="/js/academic-request.js?v=1" defer></script>
+<% } %>
 <% if (camaradesOn) { %>
 <script src="/js/social-profile.js?v=6" defer></script>
 <% } else if (personalAvatar) { %>
