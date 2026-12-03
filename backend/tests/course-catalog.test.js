@@ -332,15 +332,14 @@ test("course catalogue: migration safety, audience matching, admin « Public cib
             await open("/app/courses", token(bacInfo), width);
             await ready();
             const sections = await state();
-            assert.deepEqual(sections.map(section => section.key), ["school", "training", "other"]);
-            assert.match(sections[0].title, /^Mes cours scolaires — Bac Informatique 2$/);
-            assert.deepEqual(sections[0].chips, ["Toutes les matières", "Algorithmique", "STI"]);
-            assert.deepEqual(sections[0].actions.sort(), ["Commencer", "Découvrir le cours"], "owned and available in the same grid");
-            assert.equal(sections[1].title, "Développe tes compétences 2");
+            assert.deepEqual(sections.map(section => section.key), ["school", "training"]);
+            assert.equal(sections[0].title, "Mes cours 3");
+            assert.ok(sections[0].chips.includes("STI"));
+            assert.equal(sections[0].cards.at(-1), "Programmation 2ème", "other enrolled courses follow the class matches");
+            assert.deepEqual(sections[0].actions.sort(), ["Commencer", "Continuer", "Découvrir le cours"]);
+            assert.equal(sections[1].title, "Autres formations 4");
             assert.deepEqual(sections[1].chips, ["Toutes les formations", "Marketing", "UI/UX", "E-commerce & vente"]);
-            assert.equal(sections[2].title, "Autres cours 3");
-            assert.ok(sections[2].cards.includes("Programmation 2ème"));
-            assert.ok(await evaluate("document.querySelector('.courses-group-note').textContent.includes('Tu gardes l’accès')"));
+            assert.ok(!sections[1].cards.includes("Programmation 2ème"));
             const columns = await evaluate("getComputedStyle(document.querySelector('[data-catalog-section=\"training\"] .courses-grid')).gridTemplateColumns.split(' ').length");
             if (width === 390) assert.equal(columns, 1, "mobile: one vertical card per row");
             else assert.ok(columns >= 3, "desktop uses the width: " + columns + " columns");
@@ -364,22 +363,21 @@ test("course catalogue: migration safety, audience matching, admin « Public cib
           await evaluate("{ const input = document.getElementById('search-courses'); input.value = 'zzzz'; input.dispatchEvent(new Event('input')); }");
           await until(async () => evaluate("Boolean(document.querySelector('.no-courses'))"), "empty search");
           await evaluate("clearCourseFilters()");
-          assert.equal((await state()).length, 3);
+          assert.equal((await state()).length, 2);
 
           for (const width of [1280, 390]) {
             await open("/app/courses", token(independent), width);
             await ready();
             const free = await state();
-            assert.deepEqual(free.map(section => section.key), ["training", "other"], "no academic section for independents");
-            assert.equal(free[0].title, "Explore nos formations 2");
-            assert.equal(free[1].title, "Autres cours 1");
-            assert.deepEqual(free[0].status, ["Disponible", "Disponible"]);
+            assert.deepEqual(free.map(section => section.key), ["training"], "independent learners see one catalogue");
+            assert.equal(free[0].title, "Toutes les formations 3");
+            assert.deepEqual(free[0].status, ["Disponible", "Disponible", "Disponible"]);
             if (shots) await screenshot(`${shots}independent_${width}.png`);
           }
           await open("/app/courses", token(second), 1280);
           await ready();
           const sec = await state();
-          assert.deepEqual(sec.map(section => section.key), ["school", "training", "other"]);
+          assert.deepEqual(sec.map(section => section.key), ["school", "training"]);
           assert.equal(sec[0].chips.length, 0, "a single subject needs no filter");
 
           // Admin « Public cible » in the real course editor.

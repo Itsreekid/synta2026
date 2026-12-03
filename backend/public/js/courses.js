@@ -1,10 +1,7 @@
 // =====================================================
 // Courses Page — personalized catalogue
-// The server decides which courses this student may see and in which section (catalog_section):
-//   school   → « Mes cours scolaires » for the student's level (owned and available together)
-//   training → general training open to every learner (« Développe tes compétences » / « Explore nos formations »)
-//   other    → not-yet-classified courses, and owned courses outside the student's current level (access kept)
-// This page only groups, filters (subjects / training categories present in the data) and renders.
+// The server decides which courses are visible and identifies class matches (catalog_section: school).
+// The page prioritizes class matches and active enrollments, and filters the remaining catalogue.
 // =====================================================
 
 let catalogRequest = 0;
@@ -109,24 +106,18 @@ function catalogueSections() {
     const query = (document.getElementById('search-courses')?.value || '').trim().toLowerCase();
     const indexed = catalogCourses.map((course, index) => ({ course, index }))
         .filter(item => matchesSearch(item.course, query));
-    const by = section => indexed.filter(item => (item.course.catalog_section || 'other') === section);
-    const others = by('other');
+    const matchesClass = ({ course }) => course.catalog_section === 'school';
+    const isEnrolled = ({ course }) => catalogEnrollments.get(course.id)?.is_enrolled === true;
+    const matching = academic ? indexed.filter(matchesClass) : [];
+    const enrolled = academic ? indexed.filter(item => !matchesClass(item) && isEnrolled(item)) : [];
+    const discover = academic ? indexed.filter(item => !matchesClass(item) && !isEnrolled(item)) : indexed;
     const sections = [
-        { key: 'school', title: 'Mes cours scolaires', level: levelLabel, icon: 'graduation-cap', items: by('school'),
+        { key: 'school', title: enrolled.length ? 'Mes cours' : 'Mes cours scolaires', level: enrolled.length ? '' : levelLabel,
+          icon: 'graduation-cap', items: [...matching, ...enrolled],
           allLabel: 'Toutes les matières', filterLabel: 'Filtrer par matière' },
-        { key: 'training', title: academic ? 'Développe tes compétences' : 'Explore nos formations', icon: 'compass', items: by('training'),
+        { key: 'training', title: academic ? 'Autres formations' : 'Toutes les formations', icon: 'compass', items: discover,
           allLabel: 'Toutes les formations', filterLabel: 'Filtrer par catégorie de formation' },
-        { key: 'other', icon: 'book-open', items: others },
     ].filter(section => section.items.length);
-    const other = sections.find(section => section.key === 'other');
-    if (other) {
-        const allOwned = others.every(item => catalogEnrollments.has(item.course.id));
-        other.title = sections.length === 1 ? 'Tous les cours' : allOwned ? 'Tes autres cours' : 'Autres cours';
-        // Owned school courses outside the current level: say that access is kept.
-        if (others.some(item => item.course.audience_type === 'academic' && catalogEnrollments.has(item.course.id))) {
-            other.note = 'Tu gardes l’accès aux cours que tu as déjà achetés, même s’ils ne correspondent plus à ton niveau.';
-        }
-    }
     return { sections, query };
 }
 

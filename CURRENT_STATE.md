@@ -1,3 +1,6 @@
+### 2026-12-03 — Courses page ordering
+
+The Courses page puts class matches and active enrollments before « Autres formations » for school students. Independent learners see one « Toutes les formations » section. Server visibility rules are unchanged.
 ### 2026-12-03 — Mini Bugi on the student dashboard
 
 The welcome banner uses the supplied waving Mini Bugi as a 511 × 480 transparent WebP (36 KB). The welcome banner layers the mascot over navy, blue and turquoise gradients. A dark veil protects the greeting and course details while keeping the face and wave visible. The illustration sits outside the layout flow so the content determines the banner height.
