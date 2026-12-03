@@ -351,6 +351,41 @@
     filter: drop-shadow(0 16px 24px rgba(3, 20, 40, 0.38));
     pointer-events: none;
 }
+/* Desktop uses the available height for the artwork and lets long copy grow the card. */
+@media (min-width: 1280px) {
+    .greeting-card {
+        min-height: 220px;
+        padding-block: 0.55rem;
+    }
+    .greeting-content { width: 64%; }
+    .greeting-track { margin-bottom: 0.35rem; }
+    .greeting-subtitle { margin-top: 0.25rem; line-height: 1.4; }
+    .greeting-resume { gap: 0.45rem; margin-top: 0.45rem; }
+    .greeting-meter-top { margin-bottom: 0.2rem; }
+    .greeting-illustration {
+        top: 50%;
+        right: 0.65rem;
+        transform: translateY(-46%);
+        width: min(43%, 282px);
+        height: min(calc(100% - 0.5rem), 250px);
+        object-position: right center;
+    }
+}
+
+/* Keep the course controls together when the sidebar leaves a narrower learning column. */
+@media (min-width: 1280px) and (max-width: 1439px) {
+    .greeting-content { width: 71%; }
+    .greeting-title { font-size: 1.875rem; }
+    .greeting-resume {
+        flex-direction: row;
+        align-items: center;
+        gap: 0.8rem;
+        max-width: 340px;
+    }
+    .greeting-resume > .greeting-meter { width: auto; }
+    .greeting-illustration { width: min(37%, 235px); }
+}
+
 /* ── Progress totals: numbers first, quiet labels, dividers instead of boxes ── */
 .stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; }
 /* Icon, then the number, then its label (the label stays first in the markup for screen readers). */

@@ -40,7 +40,7 @@
 <% } %>
 <!-- Per-page CSS (loaded when a css variable is passed from the view) -->
 <% if (typeof css !== 'undefined' && css) { %>
-<link rel="stylesheet" href="/css/<%= css %>.css<%= css === 'calendar' ? '?v=20261125-premium' : css === 'course-details' ? '?v=20261129-rail1' : css === 'dashboard' ? '?v=20261203-mini-bugi-final' : css === 'courses' ? '?v=20261203-catalog1' : css === 'paiement' ? '?v=20261127-copy1' : css === 'profile' ? '?v=2' : '' %>" data-turbo-track="reload">
+<link rel="stylesheet" href="/css/<%= css %>.css<%= css === 'calendar' ? '?v=20261125-premium' : css === 'course-details' ? '?v=20261129-rail1' : css === 'dashboard' ? '?v=20261203-mini-bugi-compact' : css === 'courses' ? '?v=20261203-catalog1' : css === 'paiement' ? '?v=20261127-copy1' : css === 'profile' ? '?v=2' : '' %>" data-turbo-track="reload">
 <% } %>
 <!-- Extra head content -->
 <%- (typeof extraHead !== 'undefined' && extraHead) ? extraHead : '' %>
