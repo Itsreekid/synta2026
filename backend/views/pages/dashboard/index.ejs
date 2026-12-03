@@ -22,17 +22,15 @@
                     <!-- ══ GREETING: the course to resume (only place with its % and Continuer) ══ -->
                     <div class="dash-card greeting-card" id="greeting-section">
                         <div class="greeting-content">
-                            <span class="greeting-track" id="greeting-track" hidden></span>
-                            <h1 class="greeting-title">Salut <span id="user-name">...</span>&nbsp;!</h1>
+                            <div class="greeting-intro">
+                                <span class="greeting-track" id="greeting-track" hidden></span>
+                                <h1 class="greeting-title">Salut <span id="user-name">...</span>&nbsp;!</h1>
+                            </div>
                             <p class="greeting-subtitle" id="greeting-message">Prêt à continuer ton parcours scolaire ? Chaque petit pas compte.</p>
                             <div class="greeting-resume" id="greeting-resume" hidden></div>
                         </div>
-                        <!-- Bugi drawn for this banner (master: /source/bugi-banner-original.webp at the repo root, not served).
-                             Phones load only the face crop; larger screens the full scene. -->
-                        <picture class="greeting-illustration" aria-hidden="true">
-                            <source media="(max-width: 640px)" srcset="/source/bugi-banner-mobile.webp" width="520" height="334">
-                            <img src="/source/bugi-banner.webp" alt="" width="760" height="702" fetchpriority="high" decoding="async">
-                        </picture>
+                        <img class="greeting-illustration" src="/source/mini-bugi-dashboard.webp"
+                             alt="" width="511" height="480" fetchpriority="high" decoding="async">
                     </div>
 
                     <!-- ══ CONTINUE LEARNING: the next lessons of the course, with the chapter strip ══ -->

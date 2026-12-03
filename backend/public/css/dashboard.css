@@ -225,19 +225,19 @@
 .btn-primary:active { transform: translateY(1px) scale(0.98); }
 
 /* ── Welcome banner: the page's one bold element ── */
-/* Bugi is the banner's artwork: large, behind the right side, facing the text; a navy fade from the
-   left keeps every word readable where text and artwork meet. Layers: art (0) · fade (1) · text (2). */
 .greeting-card {
     --greet-pad: clamp(1.25rem, 2.4vw, 1.75rem);
-    --navy-rgb: 1, 48, 71;
+    --greet-veil: linear-gradient(90deg, #061f34 22%, rgba(6, 31, 52, 0.94) 39%, transparent 61%);
     display: flex;
     align-items: center;
-    min-height: 230px;
+    isolation: isolate;
+    min-height: 352px;
     padding: var(--greet-pad);
     border: 0;
     background:
-        radial-gradient(90% 120% at 88% 100%, rgba(33, 158, 188, 0.32) 0%, rgba(33, 158, 188, 0) 60%),
-        var(--navy);
+        radial-gradient(ellipse at 77% 55%, rgba(51, 169, 188, 0.48), transparent 64%),
+        radial-gradient(ellipse at 93% 0%, #153b69, transparent 69%),
+        linear-gradient(137deg, #061f34 24%, #0a334e 59%, #0d5864);
     box-shadow: 0 1px 2px rgba(1, 48, 71, 0.12), 0 14px 30px -16px rgba(1, 48, 71, 0.55);
     color: #fff;
 }
@@ -246,13 +246,21 @@
     position: absolute;
     inset: 0;
     z-index: 1;
-    /* Only a light veil now: the new artwork leaves the left half free, this just softens narrow laptops. */
-    background: linear-gradient(90deg,
-        rgb(var(--navy-rgb)) 0%, rgb(var(--navy-rgb)) 46%,
-        rgba(var(--navy-rgb), 0.55) 56%, rgba(var(--navy-rgb), 0) 64%);
+    background: var(--greet-veil);
+    box-shadow: inset 0 0 0 1px rgba(158, 234, 244, 0.14);
+    border-radius: inherit;
     pointer-events: none;
 }
-.greeting-content { position: relative; z-index: 2; display: flex; flex: 0 1 54%; flex-direction: column; align-items: flex-start; min-width: 0; }
+.greeting-content {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    width: 53%;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+}
+.greeting-intro { min-width: 0; }
 .greeting-track[hidden], .greeting-resume[hidden] { display: none; }
 .greeting-track {
     display: inline-flex;
@@ -285,7 +293,7 @@
     line-height: 1.55;
 }
 .greeting-subtitle strong { color: #fff; font-weight: 700; }
-/* Progress, then the button under it: the whole text block stays in the left half, clear of Bugi. */
+/* Keep the progress and action together beneath the course message. */
 .greeting-resume {
     display: flex;
     flex-direction: column;
@@ -302,31 +310,47 @@
 .greeting-meter-top span { color: #a9c3d1; font-size: 0.85rem; font-weight: 500; white-space: nowrap; }
 .greeting-meter-note { margin: 0; color: #a9c3d1; font-size: 0.92rem; font-weight: 500; }
 .greeting-progress { height: 6px; overflow: hidden; border-radius: 999px; background: rgba(255, 255, 255, 0.14); }
-.greeting-progress span { display: block; height: 100%; border-radius: inherit; background: var(--orange-gradient); transition: width 0.6s var(--ease-out); }
-.greeting-cta { flex: none; min-height: 44px; padding: 0.6rem 1.35rem; box-shadow: 0 8px 18px -8px rgba(246, 133, 31, 0.75); }
+.greeting-progress span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #f6851f, #ffa148);
+    transform-origin: left center;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .greeting-progress span { animation: greeting-progress-fill 0.6s var(--ease-out) both; }
+}
+@keyframes greeting-progress-fill {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+}
+.greeting-cta {
+    flex: none;
+    min-height: 44px;
+    padding: 0.6rem 1.35rem;
+    line-height: 1.25;
+    background: linear-gradient(180deg, #ffa148, #f6851f);
+    color: #172a36;
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.28), 0 2px 6px rgba(3, 19, 32, 0.2);
+}
+.greeting-cta:hover {
+    background: linear-gradient(180deg, #ffad5b, #fa8c2b);
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.28), 0 2px 6px rgba(3, 19, 32, 0.24);
+}
 .greeting-cta i { font-size: 0.72rem; }
-/* Bugi drawn for this banner (public/source/bugi-banner.webp, margins trimmed): waving toward the text,
-   the desk resting on the banner's bottom edge, the lightbulb near the top. */
 .greeting-illustration {
     position: absolute;
-    right: clamp(0rem, 1vw, 1rem);
-    bottom: 0;
     z-index: 0;
-    height: 104%;
-    aspect-ratio: 760 / 702;
-    line-height: 0;
+    right: 0;
+    top: 50%;
+    transform: translateY(-46%);
+    width: min(58%, 384px);
+    height: min(calc(100% + 1rem), 362px);
+    object-fit: contain;
+    object-position: right top;
+    filter: drop-shadow(0 16px 24px rgba(3, 20, 40, 0.38));
     pointer-events: none;
 }
-.greeting-illustration img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    object-position: right bottom;
-    transform: translateY(2%);
-    filter: drop-shadow(0 16px 24px rgba(0, 12, 20, 0.42));
-}
-
 /* ── Progress totals: numbers first, quiet labels, dividers instead of boxes ── */
 .stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; }
 /* Icon, then the number, then its label (the label stays first in the markup for screen readers). */
@@ -587,7 +611,7 @@
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
 }
-.learn-progress { height: 5px; margin-top: 0.45rem; overflow: hidden; border-radius: 999px; background: #edf1f5; }
+.learn-progress { height: 5px; margin-top: 0.55rem; overflow: hidden; border-radius: 999px; background: #edf1f5; }
 .learn-progress span { display: block; height: 100%; border-radius: inherit; background: var(--orange-gradient); }
 .learn-meta { display: flex; justify-content: space-between; gap: 0.5rem; color: var(--text-muted); font-size: 0.78rem; font-weight: 600; }
 
@@ -829,29 +853,39 @@ a.mini-cal-day.is-today:hover { background: #024766; }
     .dashboard-container { gap: 0.75rem; }
     .dash-card { padding: 1rem; }
 
-    /* Welcome banner: the label and name sit top-left beside Bugi's face (no empty band above them);
-       the message, progress and button follow right after, over the fade where his desk dissolves. */
-    .greeting-card { display: block; min-height: 0; padding: 1.15rem; }
-    .greeting-card::after {
+    .greeting-card {
+        --greet-veil:
+            radial-gradient(ellipse 83% 45px at 14% 145px, #082b43 34%, rgba(8, 43, 67, 0.76) 64%, transparent 100%),
+            linear-gradient(180deg, transparent 133px, rgba(8, 42, 62, 0.32) 181px, #082d43 232px),
+            linear-gradient(90deg, #082840 15%, rgba(8, 40, 64, 0.86) 33%, transparent 57%);
+        display: block;
+        min-height: 0;
+        padding: 1.15rem;
         background:
-            linear-gradient(180deg, rgba(var(--navy-rgb), 0) 34%, rgba(var(--navy-rgb), 0.8) 46%, rgb(var(--navy-rgb)) 54%),
-            linear-gradient(90deg, rgba(var(--navy-rgb), 0.85) 0%, rgba(var(--navy-rgb), 0.3) 36%, rgba(var(--navy-rgb), 0) 46%);
+            radial-gradient(ellipse at 82% 31%, rgba(66, 174, 188, 0.38), transparent 69%),
+            radial-gradient(ellipse at 96% 0%, #204b76, transparent 74%),
+            linear-gradient(151deg, #082840 15%, #123c59 58%, #0f5362);
     }
-    .greeting-content { flex: none; max-width: none; }
-    .greeting-track { margin-bottom: 0.65rem; }
-    /* Room for up to three lines of name beside Bugi, so long names never run under his face. */
-    .greeting-title { max-width: 60%; min-height: 5.6rem; font-size: 1.6rem; text-shadow: 0 2px 14px rgba(0, 12, 20, 0.55); }
-    .greeting-subtitle { margin-top: 0.75rem; font-size: 1rem; }
-    .greeting-resume { flex-direction: column; align-items: stretch; gap: 0.85rem; max-width: none; margin-top: 0.9rem; }
-    .greeting-meter-note { padding-bottom: 0; }
-    .greeting-cta { width: 100%; }
-    /* Phone crop (face, waving hand, lightbulb) in the top-right corner; its cut bottom dissolves into the navy. */
-    .greeting-illustration { top: 0.35rem; right: -0.4rem; bottom: auto; width: min(60%, 250px); height: auto; aspect-ratio: 520 / 334; }
-    .greeting-illustration img {
+    .greeting-content { width: 100%; }
+    .greeting-intro { max-width: 52%; min-height: 5.6rem; }
+    .greeting-illustration {
+        top: 0.55rem;
+        right: 0.2rem;
         transform: none;
-        -webkit-mask-image: linear-gradient(180deg, #000 68%, transparent 100%);
-        mask-image: linear-gradient(180deg, #000 68%, transparent 100%);
+        width: min(58%, 246px);
+        height: auto;
+        mask-image: linear-gradient(#000 61%, rgba(0, 0, 0, 0.55) 74%, transparent 91%);
     }
+    .greeting-track { margin-bottom: 0.55rem; }
+    .greeting-title { font-size: clamp(1.45rem, 6.6vw, 1.6rem); line-height: 1.12; }
+    .greeting-subtitle { max-width: min(82%, 48ch); margin-top: 0.3rem; text-wrap: pretty; font-size: 1rem; line-height: 1.45; }
+    .greeting-resume {
+        align-items: stretch;
+        gap: 0.7rem;
+        max-width: none;
+        margin-top: 0.85rem;
+    }
+    .greeting-cta { width: 100%; }
 
     .stat-item { padding: 0.1rem 0.65rem; }
     .stat-label { font-size: 0.78rem; }
@@ -881,14 +915,6 @@ a.mini-cal-day.is-today:hover { background: #024766; }
 
 /* ── Small phones ── */
 @media (max-width: 360px) {
-    /* The label is as wide as the space beside Bugi: lower him so the lightbulb sits beside the name,
-       and start the fade lower so his face stays clear. */
-    .greeting-illustration { top: 2.9rem; }
-    .greeting-card::after {
-        background:
-            linear-gradient(180deg, rgba(var(--navy-rgb), 0) 44%, rgba(var(--navy-rgb), 0.8) 52%, rgb(var(--navy-rgb)) 58%),
-            linear-gradient(90deg, rgba(var(--navy-rgb), 0.85) 0%, rgba(var(--navy-rgb), 0.3) 36%, rgba(var(--navy-rgb), 0) 46%);
-    }
     .quick-btn { font-size: 0.7rem; letter-spacing: -0.01em; }
     .quick-icon { width: 42px; height: 42px; }
 }
