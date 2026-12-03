@@ -335,7 +335,7 @@ test("course catalogue: migration safety, audience matching, admin « Public cib
             assert.deepEqual(sections.map(section => section.key), ["school", "training"]);
             assert.equal(sections[0].title, "Mes cours 3");
             assert.ok(sections[0].chips.includes("STI"));
-            assert.equal(sections[0].cards.at(-1), "Programmation 2ème", "other enrolled courses follow the class matches");
+            assert.deepEqual(sections[0].cards.slice(0, 2).sort(), ["Algorithmique — révision", "Programmation 2ème"], "active enrollments come before discoverable class courses");
             assert.deepEqual(sections[0].actions.sort(), ["Commencer", "Continuer", "Découvrir le cours"]);
             assert.equal(sections[1].title, "Autres formations 4");
             assert.deepEqual(sections[1].chips, ["Toutes les formations", "Marketing", "UI/UX", "E-commerce & vente"]);

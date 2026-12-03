@@ -98,22 +98,35 @@ function matchesSearch(course, query) {
     return haystack.includes(query);
 }
 
+const subjectPriority = new Map([['algorithme', 0], ['algorithmique', 0], ['sti', 1], ['anglais', 2]]);
+
+function compareCourseSubjects(a, b) {
+    const subjectName = ({ course }) => String(course.subject?.label ?? '').trim().toLowerCase();
+    const first = subjectName(a);
+    const second = subjectName(b);
+    const rank = name => subjectPriority.get(name) ?? (name ? 3 : 4);
+    return rank(first) - rank(second) || first.localeCompare(second, 'fr', { sensitivity: 'base' });
+}
 /** Sections in display order, already search-filtered; empty sections are dropped. */
 function catalogueSections() {
     const list = document.getElementById('courses-list');
     const academic = list?.dataset.academic === '1';
     const levelLabel = list?.dataset.academicLabel || '';
     const query = (document.getElementById('search-courses')?.value || '').trim().toLowerCase();
-    const indexed = catalogCourses.map((course, index) => ({ course, index }))
-        .filter(item => matchesSearch(item.course, query));
     const matchesClass = ({ course }) => course.catalog_section === 'school';
     const isEnrolled = ({ course }) => catalogEnrollments.get(course.id)?.is_enrolled === true;
-    const matching = academic ? indexed.filter(matchesClass) : [];
-    const enrolled = academic ? indexed.filter(item => !matchesClass(item) && isEnrolled(item)) : [];
+    const indexed = catalogCourses.map((course, index) => ({ course, index }))
+        .filter(item => matchesSearch(item.course, query))
+        .sort((a, b) => Number(isEnrolled(b)) - Number(isEnrolled(a)));
+    const myCourses = academic ? [
+        ...indexed.filter(isEnrolled),
+        ...indexed.filter(item => !isEnrolled(item) && matchesClass(item)).sort(compareCourseSubjects),
+    ] : [];
+    const hasOtherEnrollments = myCourses.some(item => !matchesClass(item));
     const discover = academic ? indexed.filter(item => !matchesClass(item) && !isEnrolled(item)) : indexed;
     const sections = [
-        { key: 'school', title: enrolled.length ? 'Mes cours' : 'Mes cours scolaires', level: enrolled.length ? '' : levelLabel,
-          icon: 'graduation-cap', items: [...matching, ...enrolled],
+        { key: 'school', title: hasOtherEnrollments ? 'Mes cours' : 'Mes cours scolaires', level: hasOtherEnrollments ? '' : levelLabel,
+          icon: 'graduation-cap', items: myCourses,
           allLabel: 'Toutes les matières', filterLabel: 'Filtrer par matière' },
         { key: 'training', title: academic ? 'Autres formations' : 'Toutes les formations', icon: 'compass', items: discover,
           allLabel: 'Toutes les formations', filterLabel: 'Filtrer par catégorie de formation' },
