@@ -7,7 +7,7 @@
 - Existing courses are not classified automatically (never guessed from titles); admins classify them (« À classer » in the « Public cible » list filter). Admins create any matière (Algorithmique, STI, Anglais, Français…) and training category, on the « Matières & formations » page or quickly from the course editor; a category used by a course cannot be deleted.
 - A matière is linked to the classes where it is taught (e.g. STI → Bac Informatique; none = every class). A school course may only use a matière taught at all of its levels: the course editor only offers those, and the server refuses other combinations. Re-linking a matière never changes existing courses.
 - « Niveau » of a course is its difficulty (Débutant / Intermédiaire / Avancé), shown as « Difficulté »; the student's class is chosen in « Public cible ». The old fixed « Catégorie » list is hidden once the migration is applied (stored values kept).
-- Until migration 202612030001 is applied, everything behaves as before (all courses « À classer », admin block hidden).
+- Until migration 202612030001 is applied (promoted 2026-12-03, applied by the next deploy), everything behaves as before (all courses « À classer », admin block hidden).
 
 ### BR-33: Code Pratique Ensemble (Phase 4C, local only)
 

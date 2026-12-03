@@ -1,6 +1,6 @@
-### HELD 2026-12-03 — personalized course catalogue (« Public cible »), 202612030001
+### PROMOTED 2026-12-03 — personalized course catalogue (« Public cible »), 202612030001
 
-File: `database/pending-migrations/202612030001_course_catalog_audiences.sql` — NOT in `database/migrations/`, not applied anywhere except disposable PostgreSQL 18.6 tests (`backend/tests/course-catalog.test.js`). Promotion = move the file unchanged into `database/migrations/` after owner approval. Additive only: no UPDATE/INSERT/DELETE of existing rows; every existing course stays unclassified (`audience_type IS NULL`) and keeps today's offer-based visibility. The code detects the tables at runtime (`courseCatalogReady`), so it can be deployed before the migration.
+File: `database/migrations/202612030001_course_catalog_audiences.sql` — owner-approved and moved unchanged from `database/pending-migrations/` on 2026-12-03; applied by the next deploy. Do not edit it from now on. Additive only: no UPDATE/INSERT/DELETE of existing rows; every existing course stays unclassified (`audience_type IS NULL`) and keeps today's offer-based visibility. The code detects the tables at runtime (`courseCatalogReady`), so it can be deployed before the migration.
 
 `courses.audience_type` TEXT NULL, CHECK (`courses_audience_type_check`) IN (`academic`, `general`). NULL = to classify (admin « Public cible à classer »).
 
