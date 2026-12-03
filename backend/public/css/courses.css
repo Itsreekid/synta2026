@@ -213,6 +213,46 @@
     gap: 0.75rem;
 }
 
+/* ── Personalized catalogue sections: title, the student's level, optional note, own filters ── */
+.courses-group-head {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    margin: 0 0 0.75rem;
+}
+
+.courses-group-head .courses-group-title { flex-wrap: wrap; margin: 0; }
+
+.courses-group-level {
+    padding: 0.18rem 0.65rem;
+    border-radius: 999px;
+    background: var(--c-navy);
+    color: #ffffff;
+    font-size: 0.8rem;
+    font-style: normal;
+    font-weight: 700;
+}
+
+.courses-container .courses-group-title .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.courses-group-note {
+    max-width: 65ch;
+    margin: 0;
+    color: var(--c-muted);
+    font-size: 0.88rem;
+    line-height: 1.45;
+}
+
+.courses-section-filters { margin: 0 0 0.85rem; }
+
 /* ── Card (base; layout continues in the "vertical at every width" block below) ── */
 .course-card {
     display: grid;
@@ -521,6 +561,8 @@
 
     .search-bar { flex: 0 1 320px; }
     .filter-chips { flex: 1 1 auto; padding-bottom: 0.1rem; }
+    /* Wide screens: section filters wrap instead of scrolling sideways. */
+    .courses-section-filters { flex-wrap: wrap; overflow: visible; }
 }
 
 @media (prefers-reduced-motion: reduce) {

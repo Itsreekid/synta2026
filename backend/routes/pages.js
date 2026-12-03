@@ -22,7 +22,8 @@ import { safeReturnPath } from "../utils/returnPath.js";
 import { requireAdmin } from "../middleware/requireAdmin.js";
 import { attachUserProfile } from "../middleware/attachUserProfile.js";
 import { enrollmentAccess } from "../utils/offerAccess.js";
-import { academicRequestsReady, getStudentAcademicState } from "../services/academic-requests.js";
+import { academicLabel, academicRequestsReady, getStudentAcademicState } from "../services/academic-requests.js";
+import { isAcademicLearner } from "../services/course-catalog.js";
 import { findActiveCampaign, SLUG_PATTERN } from "./session.js";
 
 const router = express.Router();
@@ -265,7 +266,12 @@ router.get("/dashboard", ...protect, (req, res) => {
 });
 
 router.get("/app/courses", ...protect, (req, res) => {
-  renderPage(res, "pages/courses/index", { user: req.user, profile: req.userProfile });
+  // Section titles only (« Mes cours scolaires — 3ème Informatique »); which course goes where is decided by /api/courses.
+  const { user_class: userClass, user_branch: userBranch } = req.userProfile;
+  const catalogViewer = isAcademicLearner(userClass)
+    ? { academic: true, label: academicLabel(String(userClass).trim().toLowerCase(), String(userBranch).trim().toLowerCase()) }
+    : { academic: false, label: "" };
+  renderPage(res, "pages/courses/index", { user: req.user, profile: req.userProfile, catalogViewer });
 });
 
 router.get(["/app/course-details", "/app/course-details.html"], ...protect, (req, res) => {

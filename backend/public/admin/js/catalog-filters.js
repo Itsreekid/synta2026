@@ -62,6 +62,10 @@
                     if (offerId === '__unlinked' && ids.length) return false;
                     if (offerId && offerId !== '__unlinked' && !ids.includes(offerId)) return false;
                     if (!year && !branch) return true;
+                    // Classified courses (« Public cible »): their own levels decide; formations are open to every class.
+                    if (item.audience_type === 'general') return true;
+                    if (item.audience_type === 'academic') return (item.audiences || []).some(level =>
+                        (!year || level.class === year) && (!branch || !level.branch || level.branch === branch));
                     return !ids.length || offers().some(offer=>ids.includes(String(offer.id)) && (!offerId || offerId === '__unlinked' || String(offer.id) === offerId) && matches(offer,year,branch));
                 });
             },
@@ -70,6 +74,11 @@
     }
     function courseLabel(course,offers) {
         const ids = Array.isArray(course.offers_ids) ? course.offers_ids.map(String) : [];
+        // Classified courses show their levels in the « Public cible » line; here only the offers they are sold in.
+        if (course.audience_type) {
+            const titles = offers.filter(o=>ids.includes(String(o.id))).map(o=>o.title);
+            return titles.length ? 'Offres : ' + titles.join(', ') : 'Sans offre associée';
+        }
         if (!ids.length) return 'Tous les niveaux · Sans offre associée';
         const linked = offers.filter(o=>ids.includes(String(o.id)));
         if (!linked.length) return 'Offre associée';

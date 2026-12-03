@@ -1,3 +1,54 @@
+### HELD 2026-12-03 — personalized course catalogue (« Public cible »), 202612030001
+
+File: `database/pending-migrations/202612030001_course_catalog_audiences.sql` — NOT in `database/migrations/`, not applied anywhere except disposable PostgreSQL 18.6 tests (`backend/tests/course-catalog.test.js`). Promotion = move the file unchanged into `database/migrations/` after owner approval. Additive only: no UPDATE/INSERT/DELETE of existing rows; every existing course stays unclassified (`audience_type IS NULL`) and keeps today's offer-based visibility. The code detects the tables at runtime (`courseCatalogReady`), so it can be deployed before the migration.
+
+`courses.audience_type` TEXT NULL, CHECK (`courses_audience_type_check`) IN (`academic`, `general`). NULL = to classify (admin « Public cible à classer »).
+
+`course_categories` (academic subjects and training categories, admin-managed):
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `id` | UUID PK | `gen_random_uuid()` |
+| `kind` | TEXT NOT NULL | CHECK `subject` (Algorithmique, STI…) or `training` (Marketing, UI/UX…) |
+| `label` | TEXT NOT NULL | trimmed, 1–60 chars; unique per kind, case-insensitive (`course_categories_kind_label_key (kind, lower(label))`) |
+| `sort_order` | INTEGER NOT NULL | default 0 (API appends +10) |
+| `created_at` | TIMESTAMPTZ | |
+
+UNIQUE `(id, kind)` = target of the composite FK below.
+
+`course_category_links` (subject of an academic course, categories of a general training):
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `course_id` | UUID NOT NULL | → `courses(id)` ON DELETE CASCADE |
+| `category_id` | UUID NOT NULL | with `kind` → `course_categories(id, kind)` ON DELETE RESTRICT (a used category cannot be deleted; a training category cannot be linked as a subject) |
+| `kind` | TEXT NOT NULL | copy of the category kind |
+
+PK `(course_id, category_id)`; partial unique `course_category_links_one_subject (course_id) WHERE kind='subject'` (one subject per course); index on `category_id`.
+
+`course_audiences` (school levels of an academic course; one course, several levels — no duplicated course rows):
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `course_id` | UUID NOT NULL | → `courses(id)` ON DELETE CASCADE |
+| `class` | TEXT NOT NULL | CHECK `1ere`, `2eme`, `3eme`, `bac` (same vocabulary as `users.class`, « Autre » excluded) |
+| `branch` | TEXT NULL | CHECK the six `users.branch` sections; NULL = every section of that year; must be NULL for `1ere` |
+
+Unique `course_audiences_unique (course_id, class, COALESCE(branch,''))`; index `(class, branch)`.
+
+`course_subject_levels` (school levels a matière is taught in — admin « Matières & formations » page):
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `category_id` | UUID NOT NULL | with `kind` → `course_categories(id, kind)` ON DELETE CASCADE |
+| `kind` | TEXT NOT NULL | default/CHECK `subject` (training categories have no levels) |
+| `class` | TEXT NOT NULL | CHECK `1ere`, `2eme`, `3eme`, `bac` |
+| `branch` | TEXT NULL | six sections; NULL = every section; must be NULL for `1ere` |
+
+Unique `course_subject_levels_unique (category_id, class, COALESCE(branch,''))`. No row = the matière fits every level. A school course may only use a matière whose levels cover all its levels (checked by `POST /api/admin/courses`); changing a matière's levels never modifies existing courses.
+
+Consistency between `audience_type` and the rows (academic ⇒ ≥ 1 level + 1 subject taught at those levels; general ⇒ ≥ 1 training category; unclassified ⇒ none) is enforced by `POST /api/admin/courses` in one transaction. Rollback while nothing is classified: `DROP TABLE course_subject_levels; DROP TABLE course_audiences; DROP TABLE course_category_links; DROP TABLE course_categories; ALTER TABLE courses DROP COLUMN audience_type;`. Legacy `courses.category` and `courses.level` (difficulty) are kept unchanged; the admin hides the old « Catégorie » field once the migration is applied.
+
 ### PROMOTED 2026-11-30 (owner request) — class/branch change requests (202611300002) and student last activity (202611300003)
 
 Both in `database/migrations/`, applied automatically at the next deploy. Additive; validated only on disposable PostgreSQL 18.6.

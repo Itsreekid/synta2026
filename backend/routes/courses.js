@@ -8,6 +8,7 @@ import pool from "../config/db.js";
 import { authMiddleware, checkCourseEnrollment } from "../middleware/auth.js";
 import { authApiMiddleware } from "../middleware/requireAuth.js";
 import { generateSignedUrl } from "../utils/r2Utils.js";
+import { catalogColumns, catalogVisibility, courseCatalogReady } from "../services/course-catalog.js";
 
 const router = express.Router();
 
@@ -76,44 +77,20 @@ router.get("/", authMiddleware, async (req, res) => {
   try {
     const { category, level } = req.query;
     const userId = req.user?.id || null;
+    const ready = await courseCatalogReady(pool);
 
+    // Visibility and catalogue section (school / training / other) are decided here; the page only groups.
     let sql = `
       SELECT c.*,
         (SELECT COUNT(l.id) FROM lessons l JOIN course_modules cm ON cm.module_id = l.module_id WHERE cm.course_id = c.id AND l.type IS DISTINCT FROM 'quiz')::int AS lessons_count,
         (SELECT COUNT(l.id) FROM lessons l JOIN course_modules cm ON cm.module_id = l.module_id WHERE cm.course_id = c.id AND l.type = 'quiz')::int AS quizzes_count,
         (SELECT COUNT(ls.id) FROM live_sessions ls WHERE ${sessionCourseMatch('c.id')}
-          AND ${liveSessionAccess("$1")})::int AS lives_count
+          AND ${liveSessionAccess("$1")})::int AS lives_count,
+        ${catalogColumns(ready, "c")}
       FROM courses c
       LEFT JOIN users viewer ON viewer.id = $1
       WHERE c.is_published = true
-        AND (
-          NOT EXISTS (SELECT 1 FROM offer_courses linked WHERE linked.course_id = c.id)
-          OR EXISTS (
-            SELECT 1 FROM offer_courses oc
-            JOIN offers o ON o.id = oc.offer_id
-            WHERE oc.course_id = c.id
-              AND o.is_active = true
-              AND (o.valid_from IS NULL OR o.valid_from <= NOW())
-              AND (o.valid_until IS NULL OR o.valid_until > NOW())
-              AND (cardinality(COALESCE(o.target_classes, ARRAY[]::TEXT[])) = 0 OR (
-                viewer.class IS NOT NULL AND EXISTS (
-                  SELECT 1 FROM unnest(o.target_classes) AS target_class(value)
-                  WHERE lower(trim(target_class.value)) = lower(trim(viewer.class))
-                )
-              ))
-              AND (cardinality(COALESCE(o.target_branches, ARRAY[]::TEXT[])) = 0 OR (
-                viewer.branch IS NOT NULL AND EXISTS (
-                  SELECT 1 FROM unnest(o.target_branches) AS target_branch(value)
-                  WHERE lower(trim(target_branch.value)) = lower(trim(viewer.branch))
-                )
-              ))
-          )
-          OR EXISTS (
-            SELECT 1 FROM enrollments e
-            WHERE e.course_id = c.id AND e.user_id = $1
-              AND ${enrollmentAccess("e")}
-          )
-        )
+        AND ${catalogVisibility(ready, "c", "$1")}
     `;
     const params = [userId];
 
@@ -216,34 +193,7 @@ router.get("/:courseId", authMiddleware, async (req, res) => {
        LEFT JOIN users viewer ON viewer.id = $2
        WHERE c.id = $1
          AND c.is_published = true
-         AND (
-           NOT EXISTS (SELECT 1 FROM offer_courses linked WHERE linked.course_id = c.id)
-           OR EXISTS (
-             SELECT 1 FROM offer_courses oc
-             JOIN offers o ON o.id = oc.offer_id
-             WHERE oc.course_id = c.id
-               AND o.is_active = true
-               AND (o.valid_from IS NULL OR o.valid_from <= NOW())
-               AND (o.valid_until IS NULL OR o.valid_until > NOW())
-               AND (cardinality(COALESCE(o.target_classes, ARRAY[]::TEXT[])) = 0 OR (
-                 viewer.class IS NOT NULL AND EXISTS (
-                   SELECT 1 FROM unnest(o.target_classes) AS target_class(value)
-                   WHERE lower(trim(target_class.value)) = lower(trim(viewer.class))
-                 )
-               ))
-               AND (cardinality(COALESCE(o.target_branches, ARRAY[]::TEXT[])) = 0 OR (
-                 viewer.branch IS NOT NULL AND EXISTS (
-                   SELECT 1 FROM unnest(o.target_branches) AS target_branch(value)
-                   WHERE lower(trim(target_branch.value)) = lower(trim(viewer.branch))
-                 )
-               ))
-           )
-           OR EXISTS (
-             SELECT 1 FROM enrollments e
-             WHERE e.course_id = c.id AND e.user_id = $2
-               AND ${enrollmentAccess("e")}
-           )
-         )`,
+         AND ${catalogVisibility(await courseCatalogReady(pool), "c", "$2")}`,
       [courseId, userId]
     );
 

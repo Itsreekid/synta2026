@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Matières &amp; formations - Admin</title>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #ff7b1a;
+            --secondary: #1E3448;
+            --success: #10b981;
+            --danger: #ef4444;
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --border: #e2e8f0;
+            --text: #1E3448;
+            --text-muted: #64748b;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Tajawal', sans-serif; background: var(--bg); padding: 2rem; color: var(--text); }
+        [hidden] { display: none !important; }
+
+        .page-header { margin-bottom: 1.5rem; }
+        .page-header h1 { font-size: 1.6rem; }
+        .page-header p { max-width: 70ch; margin-top: .25rem; color: var(--text-muted); font-size: .9rem; line-height: 1.5; }
+
+        .btn { display: inline-flex; align-items: center; gap: .45rem; min-height: 40px; padding: .55rem 1.05rem; border: none; border-radius: 8px;
+               font: inherit; font-size: .9rem; font-weight: 600; cursor: pointer; }
+        .btn-primary { background: var(--primary); color: #fff; }
+        .btn-light { background: #eef2f6; color: var(--text); }
+        .btn-icon { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 1px solid var(--border);
+                    border-radius: 8px; background: #fff; color: var(--text-muted); cursor: pointer; }
+        .btn-icon:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
+        .btn-icon.danger:hover:not(:disabled) { border-color: var(--danger); color: var(--danger); }
+        .btn-icon:disabled { opacity: .4; cursor: not-allowed; }
+        :is(.btn, .btn-icon, input, select):focus-visible { outline: 3px solid rgba(255, 123, 26, .35); outline-offset: 1px; }
+
+        .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+        @media (min-width: 1100px) { .layout { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
+
+        .panel { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 1.1rem 1.15rem; }
+        .panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: .35rem; }
+        .panel-head h2 { font-size: 1.1rem; }
+        .panel-intro { margin-bottom: .9rem; color: var(--text-muted); font-size: .84rem; line-height: 1.45; }
+        .toolbar { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-bottom: .75rem; }
+        .toolbar select, .field input { min-height: 40px; padding: .5rem .75rem; border: 1px solid var(--border); border-radius: 8px; font: inherit; font-size: .9rem; background: #fff; }
+        .count { color: var(--text-muted); font-size: .82rem; }
+
+        .item-list { list-style: none; display: flex; flex-direction: column; }
+        .item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .35rem .75rem; align-items: center; padding: .7rem 0; border-top: 1px solid var(--border); }
+        .item:first-child { border-top: 0; }
+        .item-name { font-weight: 700; }
+        .item-meta { grid-column: 1; display: flex; flex-wrap: wrap; gap: .3rem; font-size: .78rem; }
+        .level-chip { padding: .12rem .5rem; border-radius: 999px; background: #e8f1f7; color: #0f4c6e; font-weight: 600; }
+        .level-chip.is-all { background: #f1f5f9; color: var(--text-muted); }
+        .usage { color: var(--text-muted); }
+        .item-actions { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: .4rem; }
+        .empty { padding: 1rem 0; color: var(--text-muted); font-size: .88rem; }
+
+        .editor { margin-bottom: 1rem; padding: .9rem; border: 1px solid #fdba74; border-radius: 12px; background: #fffaf5; }
+        .editor h3 { font-size: .95rem; margin-bottom: .6rem; }
+        .field { display: flex; flex-direction: column; gap: .3rem; margin-bottom: .75rem; font-size: .85rem; font-weight: 600; }
+        .field-label { font-size: .85rem; font-weight: 600; margin-bottom: .35rem; }
+        .hint { color: var(--text-muted); font-size: .78rem; font-weight: 400; line-height: 1.45; }
+        .editor-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .85rem; }
+
+        .audience-levels { display: flex; flex-direction: column; gap: .5rem; }
+        .audience-level-row { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); align-items: start; gap: .5rem; }
+        .audience-level-name { padding-top: .45rem; font-weight: 600; font-size: .82rem; }
+        .audience-pills { display: flex; flex-wrap: wrap; gap: .35rem; }
+        .audience-pill { display: inline-flex; align-items: center; gap: .3rem; min-height: 34px; padding: .2rem .65rem; border: 1px solid var(--border);
+                         border-radius: 999px; background: #fff; font-size: .8rem; cursor: pointer; }
+        .audience-pill:has(input:checked) { background: #fff7ed; border-color: #fdba74; }
+        .audience-pill:has(input:disabled) { opacity: .65; cursor: default; }
+        .audience-pill.is-all { font-weight: 600; }
+        .audience-pill input { width: 15px; height: 15px; margin: 0; }
+
+        .training-add { display: flex; gap: .5rem; margin-bottom: .5rem; }
+        .training-add input { flex: 1; min-width: 0; }
+        .item input[data-rename] { width: 100%; min-height: 38px; padding: .4rem .65rem; border: 1px solid transparent; border-radius: 8px; font: inherit; font-weight: 700; background: transparent; }
+        .item input[data-rename]:hover, .item input[data-rename]:focus { border-color: var(--border); background: #fff; }
+        .item:has([data-rename]) .item-meta { padding-left: .7rem; }
+
+        .notice { padding: 1rem 1.1rem; border-radius: 12px; background: #fef3c7; color: #92400e; font-size: .9rem; }
+        .toast { position: fixed; right: 1rem; bottom: 1rem; padding: .75rem 1.1rem; border-radius: 10px; color: #fff; font-weight: 600; z-index: 50; }
+        @media (max-width: 640px) {
+            body { padding: 1rem; }
+            .audience-level-row { grid-template-columns: minmax(0, 1fr); gap: .3rem; }
+            .audience-level-name { padding-top: 0; }
+        }
+    </style>
+</head>
+
+<body>
+    <header class="page-header">
+        <h1><i class="fas fa-shapes" style="color:var(--primary)" aria-hidden="true"></i> Matières &amp; formations</h1>
+        <p>Créez les matières (Algorithmique, Anglais, Français…) et indiquez dans quelles classes chacune est enseignée. Dans « Gestion des cours », un cours scolaire ne pourra utiliser qu’une matière enseignée à tous ses niveaux.</p>
+    </header>
+
+    <p class="notice" id="notReady" hidden>Cette page sera disponible après la migration du catalogue des cours (202612030001).</p>
+
+    <div class="layout" id="layout" hidden>
+        <section class="panel" aria-labelledby="subjectsTitle">
+            <div class="panel-head">
+                <h2 id="subjectsTitle">Matières</h2>
+                <button type="button" class="btn btn-primary" id="newSubject"><i class="fas fa-plus" aria-hidden="true"></i> Nouvelle matière</button>
+            </div>
+            <p class="panel-intro">Sans classe cochée, une matière est proposée pour toutes les classes.</p>
+
+            <form class="editor" id="subjectEditor" hidden>
+                <h3 id="subjectEditorTitle">Nouvelle matière</h3>
+                <label class="field">Nom
+                    <input type="text" id="subjectName" maxlength="60" required placeholder="Ex. Anglais" autocomplete="off">
+                </label>
+                <div class="field-label" id="subjectLevelsLabel">Classes où elle est enseignée</div>
+                <div class="audience-levels" id="subjectLevels" role="group" aria-labelledby="subjectLevelsLabel"></div>
+                <p class="hint" id="subjectUsage" hidden></p>
+                <div class="editor-actions">
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-save" aria-hidden="true"></i> Enregistrer</button>
+                    <button type="button" class="btn btn-light" id="cancelSubject">Annuler</button>
+                </div>
+            </form>
+
+            <div class="toolbar">
+                <select id="subjectFilter" aria-label="Filtrer par classe"></select>
+                <span class="count" id="subjectCount" role="status"></span>
+            </div>
+            <ul class="item-list" id="subjectList"></ul>
+        </section>
+
+        <section class="panel" aria-labelledby="trainingTitle">
+            <div class="panel-head"><h2 id="trainingTitle">Catégories de formation</h2></div>
+            <p class="panel-intro">Pour les formations libres, ouvertes à tous les apprenants (Marketing, UI/UX…). Un cours peut avoir plusieurs catégories. Cliquez sur un nom pour le renommer.</p>
+            <form class="training-add" id="trainingForm">
+                <input type="text" id="trainingName" maxlength="60" placeholder="Nouvelle catégorie (ex. Marketing)" aria-label="Nouvelle catégorie de formation" autocomplete="off"
+                       style="min-height:40px;padding:.5rem .75rem;border:1px solid var(--border);border-radius:8px;font:inherit">
+                <button type="submit" class="btn btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> Ajouter</button>
+            </form>
+            <ul class="item-list" id="trainingList"></ul>
+        </section>
+    </div>
+
+    <script src="../../js/authentication.js"></script>
+    <script src="../js/admin-auth.js"></script>
+    <script src="../js/course-audience.js?v=3"></script>
+    <script>
+        const A = window.CourseAudience;
+        const $ = id => document.getElementById(id);
+        const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        let categories = [];
+        let editingId = null;
+
+        function showToast(message, type = 'info') {
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            toast.setAttribute('role', 'status');
+            toast.style.background = type === 'error' ? '#dc2626' : type === 'success' ? '#059669' : '#1E3448';
+            toast.textContent = message;
+            document.body.append(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+
+        // Every level a student can have, for the « Filtrer par classe » select.
+        const studentLevels = A.CLASSES.flatMap(([klass]) => klass === '1ere' ? [{ class: '1ere', branch: null }]
+            : A.BRANCHES.map(([branch]) => ({ class: klass, branch })));
+        const taughtIn = (subject, level) => !subject.levels.length
+            || subject.levels.some(s => s.class === level.class && (!s.branch || s.branch === level.branch));
+
+        function renderFilter() {
+            const select = $('subjectFilter');
+            const previous = select.value;
+            select.innerHTML = '<option value="">Toutes les classes</option>' + studentLevels.map(level =>
+                `<option value="${level.class}|${level.branch || ''}">${esc(A.levelLabel(level).replace(' (toutes sections)', ''))}</option>`).join('');
+            select.value = previous;
+        }
+
+        function renderSubjects() {
+            const subjects = categories.filter(item => item.kind === 'subject');
+            const [klass, branch] = $('subjectFilter').value.split('|');
+            const shown = klass ? subjects.filter(item => taughtIn(item, { class: klass, branch: branch || null })) : subjects;
+            $('subjectCount').textContent = shown.length + ' matière' + (shown.length > 1 ? 's' : '') + (klass ? ' pour cette classe' : '');
+            $('subjectList').innerHTML = shown.map(item => `
+                <li class="item" data-id="${esc(item.id)}">
+                    <span class="item-name">${esc(item.label)}</span>
+                    <span class="item-meta">
+                        ${item.levels.length ? item.levels.map(level => `<span class="level-chip">${esc(A.levelLabel(level))}</span>`).join('') : '<span class="level-chip is-all">Toutes les classes</span>'}
+                        <span class="usage">${item.course_count} cours</span>
+                    </span>
+                    <span class="item-actions">
+                        <button type="button" class="btn-icon" data-edit title="Modifier" aria-label="Modifier ${esc(item.label)}"><i class="fas fa-pen" aria-hidden="true"></i></button>
+                        <button type="button" class="btn-icon danger" data-delete ${item.course_count ? 'disabled title="Utilisée par un cours : retirez-la des cours d’abord"' : 'title="Supprimer"'} aria-label="Supprimer ${esc(item.label)}"><i class="fas fa-trash" aria-hidden="true"></i></button>
+                    </span>
+                </li>`).join('') || `<li class="empty">${subjects.length ? 'Aucune matière pour cette classe.' : 'Aucune matière. Commencez par « Nouvelle matière ».'}</li>`;
+        }
+
+        function renderTraining() {
+            const items = categories.filter(item => item.kind === 'training');
+            $('trainingList').innerHTML = items.map(item => `
+                <li class="item" data-id="${esc(item.id)}">
+                    <input type="text" value="${esc(item.label)}" maxlength="60" data-rename aria-label="Nom de la catégorie ${esc(item.label)}">
+                    <span class="item-meta"><span class="usage">${item.course_count} cours</span></span>
+                    <span class="item-actions">
+                        <button type="button" class="btn-icon danger" data-delete ${item.course_count ? 'disabled title="Utilisée par un cours"' : 'title="Supprimer"'} aria-label="Supprimer ${esc(item.label)}"><i class="fas fa-trash" aria-hidden="true"></i></button>
+                    </span>
+                </li>`).join('') || '<li class="empty">Aucune catégorie pour le moment.</li>';
+        }
+
+        function render() { renderSubjects(); renderTraining(); }
+
+        function openEditor(subject) {
+            editingId = subject?.id || null;
+            $('subjectEditorTitle').textContent = subject ? 'Modifier « ' + subject.label + ' »' : 'Nouvelle matière';
+            $('subjectName').value = subject?.label || '';
+            A.renderLevelPicker($('subjectLevels'), subject?.levels || []);
+            $('subjectUsage').hidden = !subject?.course_count;
+            $('subjectUsage').textContent = subject?.course_count
+                ? `Utilisée par ${subject.course_count} cours. Les cours existants ne changent pas ; un cours devra viser des classes liées à cette matière lors de sa prochaine modification.` : '';
+            $('subjectEditor').hidden = false;
+            $('subjectName').focus();
+        }
+
+        function closeEditor() { editingId = null; $('subjectEditor').hidden = true; }
+
+        async function call(method, path, body, message) {
+            try {
+                const data = await A.categoryRequest(method, path, body);
+                categories = data.categories || categories;
+                render();
+                if (message) showToast(message, 'success');
+                return true;
+            } catch (error) {
+                showToast(error.message, 'error');
+                return false;
+            }
+        }
+
+        async function load() {
+            const response = await fetch('/api/admin/course-categories', { credentials: 'include' });
+            if (response.status === 503) { $('notReady').hidden = false; return; }
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok || !data.success) { showToast(data.error || 'Erreur serveur', 'error'); return; }
+            categories = data.categories;
+            $('layout').hidden = false;
+            renderFilter();
+            render();
+        }
+
+        $('newSubject').addEventListener('click', () => openEditor(null));
+        $('cancelSubject').addEventListener('click', closeEditor);
+        $('subjectFilter').addEventListener('change', renderSubjects);
+        $('subjectEditor').addEventListener('submit', async event => {
+            event.preventDefault();
+            const body = { label: $('subjectName').value, levels: A.readLevels($('subjectLevels')) };
+            const ok = editingId
+                ? await call('PATCH', '/' + encodeURIComponent(editingId), body, 'Matière enregistrée')
+                : await call('POST', '', { kind: 'subject', ...body }, 'Matière ajoutée');
+            if (ok) closeEditor();
+        });
+        $('subjectList').addEventListener('click', async event => {
+            const row = event.target.closest('[data-id]');
+            if (!row) return;
+            const subject = categories.find(item => item.id === row.dataset.id);
+            if (event.target.closest('[data-edit]')) openEditor(subject);
+            if (event.target.closest('[data-delete]') && confirm(`Supprimer la matière « ${subject.label} » ?`)) {
+                if (editingId === subject.id) closeEditor();
+                await call('DELETE', '/' + encodeURIComponent(subject.id), null, 'Matière supprimée');
+            }
+        });
+        $('trainingForm').addEventListener('submit', async event => {
+            event.preventDefault();
+            const input = $('trainingName');
+            if (!input.value.trim()) return input.focus();
+            if (await call('POST', '', { kind: 'training', label: input.value }, 'Catégorie ajoutée')) input.value = '';
+        });
+        $('trainingList').addEventListener('change', event => {
+            const input = event.target.closest('[data-rename]');
+            if (input) call('PATCH', '/' + encodeURIComponent(input.closest('[data-id]').dataset.id), { label: input.value }, 'Catégorie renommée');
+        });
+        $('trainingList').addEventListener('click', event => {
+            const button = event.target.closest('[data-delete]');
+            if (!button) return;
+            const item = categories.find(entry => entry.id === button.closest('[data-id]').dataset.id);
+            if (confirm(`Supprimer la catégorie « ${item.label} » ?`)) call('DELETE', '/' + encodeURIComponent(item.id), null, 'Catégorie supprimée');
+        });
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            let attempts = 0;
+            while (!window.auth && attempts < 30) { await new Promise(resolve => setTimeout(resolve, 100)); attempts++; }
+            load();
+        });
+    </script>
+</body>
+
+</html>

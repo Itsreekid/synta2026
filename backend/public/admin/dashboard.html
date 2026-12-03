@@ -135,6 +135,11 @@
                         <div class="nav-icon"><i class="fas fa-book-open"></i></div>
                         <span class="nav-text">Gestion des Cours</span>
                     </a></li>
+                <!-- Shown once the course catalogue migration (202612030001) is applied. -->
+                <li id="nav-matieres-item" hidden><a href="#" onclick="loadAdminPage('matieres')" id="nav-matieres">
+                        <div class="nav-icon"><i class="fas fa-shapes"></i></div>
+                        <span class="nav-text">Matières &amp; formations</span>
+                    </a></li>
                 <li><a href="#" onclick="loadAdminPage('sessions')" id="nav-sessions">
                         <div class="nav-icon"><i class="fas fa-video"></i></div>
                         <span class="nav-text">Séances Live</span>
@@ -180,6 +185,9 @@
                 // Feature-flagged section: visible only when its API answers (404 while disabled).
                 fetch('/api/admin/social/avatars?limit=1', { credentials: 'same-origin' })
                     .then(response => { if (response.ok || response.status === 503) document.getElementById('nav-avatars-item').hidden = false; })
+                    .catch(() => {});
+                fetch('/api/admin/course-categories', { credentials: 'same-origin' })
+                    .then(response => { if (response.ok) document.getElementById('nav-matieres-item').hidden = false; })
                     .catch(() => {});
                 fetch('/api/admin/social/reports?limit=1', { credentials: 'same-origin' })
                     .then(response => { if (response.ok || response.status === 503) document.getElementById('nav-moderation-item').hidden = false; })

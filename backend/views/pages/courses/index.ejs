@@ -19,7 +19,7 @@
                 <header class="courses-banner">
                     <div class="courses-banner-text">
                         <h1>Explore nos cours et <span>progresse à ton rythme</span></h1>
-                        <p>Des cours clairs et des vidéos courtes pour t'aider à réussir ton bac.</p>
+                        <p><%= (typeof catalogViewer !== 'undefined' && catalogViewer && !catalogViewer.academic) ? "Des cours clairs et des vidéos courtes pour apprendre de nouvelles compétences." : "Des cours clairs et des vidéos courtes pour t'aider à réussir ton bac." %></p>
                     </div>
                     <div class="courses-banner-mascot" aria-hidden="true">
                         <span class="mascot-bubble bubble-1"></span>
@@ -29,18 +29,11 @@
                     </div>
                 </header>
 
-                <!-- ══ FILTERS ══ -->
+                <!-- ══ SEARCH (subject / category filters are generated per section from the courses shown) ══ -->
                 <div class="courses-toolbar">
                     <div class="search-bar">
                         <i class="fas fa-search" aria-hidden="true"></i>
                         <input type="search" id="search-courses" aria-label="Rechercher un cours" placeholder="Rechercher un cours…" autocomplete="off">
-                    </div>
-                    <div class="filter-chips" role="group" aria-label="Filtrer par catégorie">
-                        <button class="chip active" type="button" data-category="" aria-pressed="true" onclick="applyCategoryFilter('')">Tous les cours</button>
-                        <button class="chip" type="button" data-category="bac-info" aria-pressed="false" onclick="applyCategoryFilter('bac-info')">Bac Informatique</button>
-                        <button class="chip" type="button" data-category="bac-math" aria-pressed="false" onclick="applyCategoryFilter('bac-math')">Bac Mathématiques</button>
-                        <button class="chip" type="button" data-category="web-dev" aria-pressed="false" onclick="applyCategoryFilter('web-dev')">Développement Web</button>
-                        <button class="chip" type="button" data-category="general" aria-pressed="false" onclick="applyCategoryFilter('general')">Général</button>
                     </div>
                 </div>
 
@@ -50,7 +43,9 @@
                 </div>
 
                 <!-- ══ COURSE GRID ══ -->
-                <div class="courses-list" id="courses-list" aria-live="polite">
+                <% const viewer = (typeof catalogViewer !== 'undefined' && catalogViewer) || { academic: false, label: '' }; %>
+                <div class="courses-list" id="courses-list" aria-live="polite"
+                     data-academic="<%= viewer.academic ? '1' : '0' %>" data-academic-label="<%= viewer.label %>">
                     <div class="loading" role="status">Chargement des cours…</div>
                     <noscript>Activez JavaScript pour afficher le catalogue des cours.</noscript>
                 </div>
@@ -64,6 +59,6 @@
     <script src="/js/api-client.js"></script>
     <script src="/js/course-image.js"></script>
     <script src="/js/course-markdown.js?v=2"></script>
-    <script src="/js/courses.js?v=8"></script>
+    <script src="/js/courses.js?v=9"></script>
 </body>
 </html>

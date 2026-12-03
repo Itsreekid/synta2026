@@ -1,24 +1,32 @@
 /* =====================================================
-   DASHBOARD — responsive layout
-   Phones: one ordered column. 700–1339px (tablets, 1024px and
-   old 4:3 / 1:1 screens): balanced two-column grid. ≥1340px:
-   two independent columns, so a tall card never leaves a hole.
+   DASHBOARD — student home after login
+   Design plan (frontend-design skill, 2026-12-03):
+   - One bold element: the navy welcome banner with Bugi. Everything else is white and quiet.
+   - Colour roles: navy #013047 = identity/headings, orange #F6851F = the one action colour
+     (buttons, progress, replays), turquoise #219EBC = live sessions / time.
+   - Type: Tajawal (already loaded by the shell, French + Arabic) for the whole page.
+   - Wide screens: two independent columns (learning: banner, lessons, replays, other courses |
+     status: progress, calendar, upcoming, shortcuts), so every card is as tall as its content.
+     Tablets: 2-column grid. Phones: one column with touch-first layouts.
    ===================================================== */
 :root {
     /* Brand palette (student design system, styles/student-ui.css): orange #F6851F, navy #013047, turquoise #219EBC. */
     --orange-primary: #f6851f;
     --orange-dark: #b9520c;
     --orange-light: #fff6ed;
-    --orange-gradient: linear-gradient(135deg, #f6851f, #e06a0c);
+    --orange-gradient: linear-gradient(90deg, #f6851f, #f99a45);
+    --navy: #013047;
+    --teal: #219ebc;
     --bg-color: #f5f8fb;
     --card-bg: #ffffff;
     --text-dark: #0f2b3d;
-    --text-muted: #64798a;
+    --text-muted: #5f7485;
     --line: #e3e9ef;
-    --radius-xl: 16px;
+    --radius-xl: 14px;
     --radius-lg: 12px;
     --radius-md: 10px;
-    --shadow-soft: 0 1px 2px rgba(1, 48, 71, 0.04), 0 2px 8px rgba(1, 48, 71, 0.05);
+    --shadow-soft: 0 1px 2px rgba(1, 48, 71, 0.05);
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Shared with the Code Pratique page, which also loads this stylesheet. */
@@ -27,7 +35,7 @@
 }
 
 .ltr-design {
-    font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+    font-family: 'Tajawal', 'Segoe UI', system-ui, sans-serif;
     color: var(--text-dark);
     direction: ltr;
     text-align: left;
@@ -35,22 +43,22 @@
 
 /* ── Layout ── */
 .dashboard-container {
-    /* One grid over the whole width (no narrow centred column). width:100% matters: auto margins
-       inside the flex main section would otherwise size the grid to its content. */
-    --dash-gap: clamp(0.75rem, 1.3vw, 1.25rem);
+    --dash-gap: clamp(0.75rem, 1.2vw, 1.125rem);
     width: 100%;
-    max-width: 1760px;
+    max-width: 1680px;
     margin: 0 auto;
     box-sizing: border-box;
-    padding: clamp(0.75rem, 1.8vw, 1.6rem);
+    padding: clamp(0.75rem, 1.8vw, 1.5rem);
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     /* Phones: resume → totals → next lessons → upcoming → calendar → replays → shortcuts → other courses. */
     grid-template-areas:
         "greeting" "stats" "learn" "session" "calendar" "replay" "quick" "continue";
     gap: var(--dash-gap);
-    align-items: stretch;
+    align-items: start;
 }
+/* Below the wide layout the columns dissolve: their cards are placed by the grid areas above. */
+.dash-col { display: contents; }
 
 #greeting-section { grid-area: greeting; }
 #stats-section { grid-area: stats; }
@@ -77,338 +85,347 @@
             "session  calendar"
             "replay   quick"
             "continue continue";
+        align-items: stretch;
     }
 }
 
-/* Large screens: three columns. Learning on the left two thirds, time (calendar, upcoming) on the right. */
-@media (min-width: 1380px) {
+/* Laptops and desktops: two independent columns, so a short card never stretches to match a tall one. */
+@media (min-width: 1280px) {
     .dashboard-container {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        grid-template-areas:
-            "greeting greeting stats"
-            "learn    learn    calendar"
-            "replay   quick    session"
-            "continue continue continue";
+        grid-template-columns: minmax(0, 1fr) clamp(320px, 29%, 400px);
+        grid-template-areas: none;
+        align-items: start;
     }
+    .dash-col { display: flex; flex-direction: column; gap: var(--dash-gap); }
+    /* The cards keep their area names for the smaller layouts; inside the columns they simply flow
+       (same #id specificity as the rules that name them, so this later rule wins). */
+    #greeting-section, #stats-section, #learn-section, #calendar-section,
+    #session-section, #replay-section, #quick-section, #continue-section { grid-area: auto; }
 }
 
 /* ── Cards ── */
 .dash-card {
-    background: var(--card-bg);
-    border-radius: var(--radius-xl);
-    padding: clamp(1rem, 1.6vw, 1.4rem);
-    box-shadow: var(--shadow-soft);
-    border: 1px solid var(--line);
     position: relative;
     overflow: hidden;
     box-sizing: border-box;
+    padding: clamp(1rem, 1.5vw, 1.25rem);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-xl);
+    background: var(--card-bg);
+    box-shadow: var(--shadow-soft);
 }
 
-.card-header { margin-bottom: 0.85rem; }
+.card-header { margin-bottom: 0.9rem; }
 .card-header h3 {
-    margin: 0;
-    font-size: 1.02rem;
-    font-weight: 700;
-    color: var(--text-dark);
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.55rem;
+    margin: 0;
+    color: var(--navy);
+    font-size: 1.08rem;
+    font-weight: 700;
     line-height: 1.3;
 }
-/* One icon style for the whole dashboard (Font Awesome in a soft tinted tile) — no emoji next to the 3D mascot. */
 .card-icon, .stat-icon, .quick-icon {
     display: inline-flex;
     flex: none;
     align-items: center;
     justify-content: center;
-    border-radius: 9px;
     line-height: 1;
 }
-.card-icon { width: 30px; height: 30px; font-size: 0.85rem; }
+/* Headings carry a small coloured glyph, not a tinted tile: the section name is the information. */
+.card-header .card-icon { width: 1.1rem; background: none; font-size: 0.85rem; }
 .ci-orange { background: #feead5; color: #e06a0c; }
-.ci-navy { background: #eef5f9; color: #013047; }
-.ci-blue { background: #ecf8fb; color: #1a7f99; }
+.ci-navy { background: #eef5f9; color: var(--navy); }
+.ci-blue { background: #e7f6fa; color: #1a7f99; }
 .ci-green { background: #e7f6ee; color: #15803d; }
-.card-header p {
-    margin: 0.2rem 0 0;
-    font-size: 0.85rem;
-    color: var(--text-muted);
-}
-.flex-between {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.75rem;
-}
+.card-header p { margin: 0.2rem 0 0; color: var(--text-muted); font-size: 0.88rem; }
+.flex-between { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
 
 .link-view-all {
     flex-shrink: 0;
     display: inline-flex;
     align-items: center;
     min-height: 40px;
-    padding: 0 0.6rem;
-    margin: -0.5rem -0.6rem;
-    border-radius: 10px;
-    font-size: 0.82rem;
+    margin: -0.5rem -0.5rem;
+    padding: 0 0.5rem;
+    border-radius: 8px;
     color: var(--text-muted);
-    text-decoration: none;
+    font-size: 0.88rem;
     font-weight: 600;
+    text-decoration: none;
+    text-underline-offset: 3px;
     white-space: nowrap;
+    transition: color 0.15s ease;
 }
-.link-view-all:hover { color: var(--orange-dark); background: var(--orange-light); }
+.link-view-all:hover { color: var(--orange-dark); text-decoration: underline; }
 
 .loading-state {
+    width: 100%;
+    box-sizing: border-box;
     padding: 0.9rem 1rem;
     border-radius: var(--radius-md);
     background: linear-gradient(90deg, #f1f5f9 0%, #f8fafc 50%, #f1f5f9 100%);
     background-size: 200% 100%;
-    animation: dash-shimmer 1.4s ease-in-out infinite;
     color: var(--text-muted);
-    font-size: 0.85rem;
-    width: 100%;
-    box-sizing: border-box;
+    font-size: 0.88rem;
+    animation: dash-shimmer 1.4s ease-in-out infinite;
 }
 @keyframes dash-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 
+/* Empty / error states: an icon, what is happening, what will happen. */
 .dash-empty {
-    padding: 0.9rem 1rem;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.85rem 0.95rem;
     border-radius: var(--radius-md);
-    background: #f8fafc;
+    background: #f6f9fb;
     color: var(--text-muted);
-    font-size: 0.88rem;
+    font-size: 0.9rem;
     line-height: 1.5;
 }
+.dash-empty p { margin: 0; }
+.dash-empty strong { color: var(--text-dark); font-weight: 700; }
+.dash-empty a { color: var(--orange-dark); font-weight: 700; }
+.dash-empty-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 0 1px var(--line);
+    color: #7f95a5;
+    font-size: 0.8rem;
+}
 
-/* ── Greeting ── */
+/* ── Buttons ── */
+.btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: 0.6rem 1.25rem;
+    border: none;
+    border-radius: 999px;
+    background: var(--orange-primary);
+    box-shadow: 0 1px 2px rgba(224, 106, 12, 0.25);
+    color: #fff;
+    font-size: 0.95rem;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+}
+.btn-primary:hover { background: #e06a0c; box-shadow: 0 6px 16px -6px rgba(224, 106, 12, 0.6); }
+.btn-primary:active { transform: translateY(1px) scale(0.98); }
+
+/* ── Welcome banner: the page's one bold element ── */
+/* Bugi is the banner's artwork: large, behind the right side, facing the text; a navy fade from the
+   left keeps every word readable where text and artwork meet. Layers: art (0) · fade (1) · text (2). */
 .greeting-card {
-    --greet-pad: clamp(1rem, 2.2vw, 1.35rem);
+    --greet-pad: clamp(1.25rem, 2.4vw, 1.75rem);
+    --navy-rgb: 1, 48, 71;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    min-height: 190px;
+    min-height: 230px;
     padding: var(--greet-pad);
-    padding-right: 0;
-    background: var(--card-bg); /* plain white: the only warm accent is the glow right behind Bugi */
+    border: 0;
+    background:
+        radial-gradient(90% 120% at 88% 100%, rgba(33, 158, 188, 0.32) 0%, rgba(33, 158, 188, 0) 60%),
+        var(--navy);
+    box-shadow: 0 1px 2px rgba(1, 48, 71, 0.12), 0 14px 30px -16px rgba(1, 48, 71, 0.55);
+    color: #fff;
 }
-.greeting-content { flex: 1; min-width: 0; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 0.35rem; }
+.greeting-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    /* Only a light veil now: the new artwork leaves the left half free, this just softens narrow laptops. */
+    background: linear-gradient(90deg,
+        rgb(var(--navy-rgb)) 0%, rgb(var(--navy-rgb)) 46%,
+        rgba(var(--navy-rgb), 0.55) 56%, rgba(var(--navy-rgb), 0) 64%);
+    pointer-events: none;
+}
+.greeting-content { position: relative; z-index: 2; display: flex; flex: 0 1 54%; flex-direction: column; align-items: flex-start; min-width: 0; }
 .greeting-track[hidden], .greeting-resume[hidden] { display: none; }
 .greeting-track {
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    padding: 0.22rem 0.6rem;
+    margin-bottom: 0.7rem;
+    padding: 0.25rem 0.7rem;
+    border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 999px;
-    background: #eef5f9;
-    color: #013047;
-    font-size: 0.75rem;
+    background: rgba(255, 255, 255, 0.08);
+    color: #d3e6ef;
+    font-size: 0.8rem;
     font-weight: 700;
 }
-.greeting-resume {
-    display: flex;
-    align-items: center;
-    gap: 0.9rem;
-    width: 100%;
-    max-width: 440px;
-    margin-top: 0.55rem;
-}
-.greeting-progress {
-    flex: 1 1 auto;
-    height: 8px;
-    overflow: hidden;
-    border-radius: 999px;
-    background: #edf1f5;
-}
-.greeting-progress span { display: block; height: 100%; border-radius: inherit; background: var(--orange-gradient); }
-.greeting-cta { flex: none; gap: 0.5rem; min-height: 42px; padding: 0.55rem 1.2rem; }
-.greeting-cta i { font-size: 0.75rem; }
+.greeting-track i { color: var(--orange-primary); }
 .greeting-title {
-    font-size: clamp(1.35rem, 1.05rem + 1vw, 1.9rem);
-    line-height: 1.2;
-    font-weight: 800;
-    margin: 0 0 0.45rem;
-    color: var(--text-dark);
+    margin: 0;
+    color: #fff;
+    font-size: clamp(1.6rem, 1.15rem + 1.25vw, 2.15rem);
+    font-weight: 700;
+    line-height: 1.15;
     overflow-wrap: anywhere;
 }
 .greeting-subtitle {
-    font-size: clamp(0.92rem, 0.86rem + 0.25vw, 1.02rem);
-    color: #334e60;
+    max-width: 48ch;
+    margin: 0.5rem 0 0;
+    color: #bcd2de;
+    font-size: clamp(0.98rem, 0.92rem + 0.25vw, 1.08rem);
     font-weight: 500;
-    margin: 0;
     line-height: 1.55;
-    max-width: 46ch;
 }
-.greeting-subtitle strong { color: var(--text-dark); font-weight: 700; }
-/* Bugi studying (public/source/study-bugi.webp): fills the right side of the card from top to bottom,
-   the desk resting on the card's bottom edge. */
-.greeting-illustration {
-    position: relative;
-    flex: 0 0 clamp(170px, 30%, 250px);
-    align-self: stretch;
+.greeting-subtitle strong { color: #fff; font-weight: 700; }
+/* Progress, then the button under it: the whole text block stays in the left half, clear of Bugi. */
+.greeting-resume {
     display: flex;
-    align-items: flex-end;
-    justify-content: center;
-    margin-block: calc(-1 * var(--greet-pad));
-    line-height: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.9rem;
+    width: 100%;
+    max-width: 300px;
+    margin-top: 1.1rem;
 }
-/* Soft round glow right behind Bugi (not a coloured block across the card). */
-.greeting-illustration::before {
-    content: "";
+.greeting-resume > .greeting-meter { width: 100%; }
+.greeting-meter { flex: 1 1 auto; min-width: 0; }
+.greeting-meter-top { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.45rem; }
+.greeting-meter-top strong { color: #fff; font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.greeting-meter-top span { color: #a9c3d1; font-size: 0.85rem; font-weight: 500; white-space: nowrap; }
+.greeting-meter-note { margin: 0; color: #a9c3d1; font-size: 0.92rem; font-weight: 500; }
+.greeting-progress { height: 6px; overflow: hidden; border-radius: 999px; background: rgba(255, 255, 255, 0.14); }
+.greeting-progress span { display: block; height: 100%; border-radius: inherit; background: var(--orange-gradient); transition: width 0.6s var(--ease-out); }
+.greeting-cta { flex: none; min-height: 44px; padding: 0.6rem 1.35rem; box-shadow: 0 8px 18px -8px rgba(246, 133, 31, 0.75); }
+.greeting-cta i { font-size: 0.72rem; }
+/* Bugi drawn for this banner (public/source/bugi-banner.webp, margins trimmed): waving toward the text,
+   the desk resting on the banner's bottom edge, the lightbulb near the top. */
+.greeting-illustration {
     position: absolute;
-    left: 50%;
-    bottom: 6%; /* anchored to the bottom, where Bugi sits, whatever the card height */
-    width: 82%;
-    aspect-ratio: 1;
-    transform: translateX(-50%);
-    border-radius: 50%;
-    background: radial-gradient(circle, rgba(249, 115, 22, 0.16) 0%, rgba(249, 115, 22, 0.06) 45%, transparent 70%);
+    right: clamp(0rem, 1vw, 1rem);
+    bottom: 0;
+    z-index: 0;
+    height: 104%;
+    aspect-ratio: 760 / 702;
+    line-height: 0;
+    pointer-events: none;
 }
-.greeting-illustration img { position: relative; }
 .greeting-illustration img {
     display: block;
     width: 100%;
     height: 100%;
-    max-height: 250px;
     object-fit: contain;
-    object-position: center bottom;
-    transform: translateY(4%) scale(1.08); /* trims the image's empty margin so Bugi meets the card edges */
-    transform-origin: center bottom;
-    filter: drop-shadow(0 10px 18px rgba(15, 23, 42, 0.12));
+    object-position: right bottom;
+    transform: translateY(2%);
+    filter: drop-shadow(0 16px 24px rgba(0, 12, 20, 0.42));
 }
 
-/* ── Stats ── */
-.stats-card { background: var(--card-bg); } /* neutral: the greeting is the one warm accent */
-.stats-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.6rem;
-}
+/* ── Progress totals: numbers first, quiet labels, dividers instead of boxes ── */
+.stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; }
+/* Icon, then the number, then its label (the label stays first in the markup for screen readers). */
 .stat-item {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    gap: 0.35rem;
-    padding: 0.7rem 0.35rem;
-    border-radius: var(--radius-md);
-    background: #f8fafc;
-}
-.stat-info span { display: block; line-height: 1.25; }
-.stat-icon { width: 38px; height: 38px; border-radius: 11px; font-size: 1rem; }
-.stat-info strong {
-    display: block;
-    font-size: 1.4rem;
-    font-weight: 800;
-    color: var(--text-dark);
-}
-.stat-info span {
-    font-size: 0.76rem;
-    color: var(--text-muted);
-    font-weight: 500;
-}
-
-/* ── Continue learning ── */
-.continue-content { display: flex; }
-.continue-course-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
-    gap: 0.75rem;
-    width: 100%;
+    grid-template-areas: "icon" "num" "label";
+    align-content: start;
+    justify-items: start;
+    row-gap: 0.4rem;
+    padding: 0.1rem 0.85rem;
+    border-left: 1px solid var(--line);
 }
+.stat-item:first-child { padding-left: 0; border-left: 0; }
+.stat-item dt { display: contents; }
+.stat-item dd {
+    grid-area: num;
+    margin: 0;
+    color: var(--navy);
+    font-size: clamp(1.75rem, 1.4rem + 0.8vw, 2.15rem);
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+.stat-label { grid-area: label; color: var(--text-muted); font-size: 0.82rem; font-weight: 500; line-height: 1.3; }
+.stat-icon { grid-area: icon; width: 26px; height: 26px; border-radius: 8px; font-size: 0.72rem; }
+
+/* ── Other courses (only when the student has more than one): rows like the replays ── */
+.continue-content { display: block; }
+.course-row .course-logo { width: 44px; height: 44px; font-size: 1.05rem; }
+.course-row-progress {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.55rem;
+    width: 132px;
+    color: var(--text-muted);
+    font-size: 0.82rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+.course-row-bar { flex: 1; height: 5px; overflow: hidden; border-radius: 999px; background: #edf1f5; }
+.course-row-bar span { display: block; height: 100%; border-radius: inherit; background: var(--orange-gradient); }
+.course-row-cta {
+    flex: none;
+    padding: 0.4rem 0.85rem;
+    border: 1px solid #f4c9a2;
+    border-radius: 999px;
+    color: var(--orange-dark);
+    font-size: 0.85rem;
+    font-weight: 700;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.course-row:hover .course-row-cta { border-color: var(--orange-primary); background: var(--orange-primary); color: #fff; }
+.continue-course-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 0.75rem; width: 100%; }
 .continue-course-card {
-    background: #fff;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-    padding: 0.9rem;
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    gap: 0.75rem;
     align-items: center;
+    gap: 0.75rem;
     box-sizing: border-box;
-}
-.continue-course-card.is-featured {
-    border-color: #fdba74;
-    background: linear-gradient(180deg, #fffaf3 0%, #fff 100%);
-    box-shadow: 0 6px 18px rgba(249, 115, 22, 0.1);
+    padding: 0.9rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: #fff;
 }
 .course-logo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
     width: 46px;
     height: 46px;
-    background: #fff;
     border-radius: var(--radius-md);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.25rem;
-    color: #ea580c;
     background: #fff1e6;
-    box-shadow: none;
+    color: #e06a0c;
+    font-size: 1.25rem;
 }
-.course-details h4 {
-    margin: 0 0 0.15rem;
-    font-size: 0.98rem;
-    line-height: 1.35;
-    color: #1e293b;
-    overflow-wrap: anywhere;
-}
-.course-details p { margin: 0; font-size: 0.82rem; color: var(--text-muted); }
-.course-progress-container {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    margin-top: 0.55rem;
-}
-.progress-bar-bg {
-    flex: 1;
-    height: 6px;
-    background: var(--line);
-    border-radius: 999px;
-    overflow: hidden;
-}
-.progress-bar-fill {
-    height: 100%;
-    background: var(--orange-primary);
-    border-radius: 999px;
-    transition: width 0.8s ease;
-}
-.course-progress-text { font-size: 0.8rem; font-weight: 700; }
+.course-details h4 { margin: 0 0 0.15rem; color: var(--text-dark); font-size: 1rem; line-height: 1.35; overflow-wrap: anywhere; }
+.course-details p { margin: 0; color: var(--text-muted); font-size: 0.85rem; }
+.course-progress-container { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.55rem; }
+.progress-bar-bg { flex: 1; height: 6px; overflow: hidden; border-radius: 999px; background: var(--line); }
+.progress-bar-fill { height: 100%; border-radius: 999px; background: var(--orange-primary); transition: width 0.6s var(--ease-out); }
+.course-progress-text { font-size: 0.82rem; font-weight: 700; }
 .continue-course-card .btn-primary { grid-column: 1 / -1; width: 100%; }
-
-.btn-primary {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.35rem;
-    min-height: 44px;
-    box-sizing: border-box;
-    background: var(--orange-primary);
-    color: #fff;
-    border: none;
-    padding: 0.6rem 1.25rem;
-    border-radius: 999px;
-    font-weight: 700;
-    font-size: 0.92rem;
-    text-decoration: none;
-    cursor: pointer;
-    transition: background-color 0.15s ease, box-shadow 0.15s ease;
-    box-shadow: 0 1px 2px rgba(224, 106, 12, 0.25), 0 3px 8px rgba(246, 133, 31, 0.18);
-}
-.btn-primary:hover { background: #e06a0c; box-shadow: 0 4px 12px rgba(246, 133, 31, 0.3); }
 
 /* First steps for a student without a course */
 .dashboard-first-steps {
     width: 100%;
+    box-sizing: border-box;
     padding: clamp(0.9rem, 3vw, 1.3rem);
     border: 1px solid #fed7aa;
     border-radius: var(--radius-lg);
     background: #fff8ee;
-    box-sizing: border-box;
 }
-.dashboard-first-steps h4 { margin: 0 0 0.7rem; color: #062c40; font-size: 1rem; }
-.dashboard-first-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 1rem; }
-.dashboard-first-actions a { min-height: 44px; display: inline-flex; align-items: center; }
-.dashboard-first-actions a:not(.btn-primary) { color: #86400e; font-weight: 700; }
-.dashboard-first-steps p { margin: 0.65rem 0 0; color: #52677a; font-size: 0.9rem; }
+.dashboard-first-steps h4 { margin: 0 0 0.7rem; color: var(--navy); font-size: 1.05rem; }
+.dashboard-first-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; }
+.dashboard-first-actions a { display: inline-flex; align-items: center; min-height: 44px; }
+.dashboard-first-actions a:not(.btn-primary) { color: #86400e; font-weight: 700; text-underline-offset: 3px; }
+.dashboard-first-actions a:not(.btn-primary):hover { text-decoration: underline; }
+.dashboard-first-steps p { margin: 0.65rem 0 0; color: #52677a; font-size: 0.92rem; }
 
 /* ── Continuer l'apprentissage: chapter strip + next-lesson cards ── */
 .learn-card { display: flex; flex-direction: column; container-type: inline-size; }
@@ -419,14 +436,14 @@
     margin: -0.15rem 0 1rem;
     padding: 0.6rem 0.8rem;
     border-radius: var(--radius-md);
-    background: #f8fafc;
+    background: #f6f9fb;
 }
 .chapter-strip[hidden] { display: none; }
 .chapter-strip-label {
     flex: 0 1 auto;
     overflow: hidden;
-    color: #334155;
-    font-size: 0.82rem;
+    color: var(--navy);
+    font-size: 0.88rem;
     font-weight: 700;
     line-height: 1.45;
     text-overflow: ellipsis;
@@ -457,7 +474,6 @@
     animation: dash-shimmer 1.4s ease-in-out infinite;
 }
 .learn-empty { grid-column: 1 / -1; align-self: start; }
-.learn-empty a { color: var(--orange-dark); font-weight: 700; }
 
 .learn-item {
     display: flex;
@@ -468,42 +484,62 @@
     background: #fff;
     color: inherit;
     text-decoration: none;
-    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    transition: transform 0.2s var(--ease-out), box-shadow 0.2s ease, border-color 0.2s ease;
 }
 .learn-item:hover {
     transform: translateY(-2px);
     border-color: color-mix(in srgb, var(--orange-primary) 40%, var(--line));
-    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+    box-shadow: 0 12px 24px -12px rgba(1, 48, 71, 0.25);
 }
-/* Illustration area: course image when there is one, else a soft tone per chapter with a large lesson icon. */
+.learn-item:active { transform: translateY(0); }
+/* Illustration area: lesson frame or course image when there is one, else a soft tone per chapter with a large lesson icon. */
+/* Chapter cover (until a lesson frame exists): a deep brand colour per chapter, a faint graph-paper
+   grid like a school notebook, and the chapter number set large in the corner (chapters are a sequence). */
 .learn-thumb {
-    --tone: #f97316;
+    --tone: #013047;
+    --tone-2: #0b5577;
     position: relative;
     display: grid;
     place-items: center;
+    overflow: hidden;
     aspect-ratio: 16 / 9;
     background:
-        radial-gradient(circle at 85% 15%, color-mix(in srgb, var(--tone) 22%, transparent) 0 18%, transparent 19%),
-        radial-gradient(circle at 10% 95%, color-mix(in srgb, var(--tone) 16%, transparent) 0 24%, transparent 25%),
-        linear-gradient(135deg, color-mix(in srgb, var(--tone) 10%, #fff), color-mix(in srgb, var(--tone) 22%, #fff));
+        repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.06) 0 1px, transparent 1px 18px),
+        repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.06) 0 1px, transparent 1px 18px),
+        linear-gradient(145deg, var(--tone) 0%, var(--tone-2) 100%);
 }
+.learn-thumb::after {
+    content: attr(data-chapter);
+    position: absolute;
+    bottom: -0.55rem;
+    left: 0.55rem;
+    color: rgba(255, 255, 255, 0.14);
+    font-size: 4.6rem;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+}
+.learn-thumb.tone-1 { --tone: #0b6a82; --tone-2: #219ebc; }
+.learn-thumb.tone-2 { --tone: #a4470a; --tone-2: #f0821f; }
+.learn-thumb.tone-3 { --tone: #2f3a7a; --tone-2: #4f5fb0; }
 /* A frame from the lesson video (or the course image), set by dashboard.js once it has loaded. */
 .learn-thumb.has-image { background: linear-gradient(180deg, rgba(15, 23, 42, 0) 45%, rgba(15, 23, 42, 0.45)), var(--thumb) center / cover, #0f172a; }
-.learn-thumb.has-image .learn-thumb-icon { background: rgba(255, 255, 255, 0.92); color: var(--orange-primary); }
-.learn-thumb.tone-1 { --tone: #2563eb; }
-.learn-thumb.tone-2 { --tone: #0f766e; }
-.learn-thumb.tone-3 { --tone: #7c3aed; }
+.learn-thumb.has-image::after { content: none; }
+.learn-thumb.has-image .learn-thumb-icon { color: var(--orange-primary); }
 .learn-thumb-icon {
     display: grid;
     place-items: center;
     width: 48px;
     height: 48px;
+    position: relative;
+    z-index: 1;
     border-radius: 50%;
-    background: #fff;
-    color: var(--tone);
+    background: rgba(255, 255, 255, 0.96);
+    box-shadow: 0 8px 20px rgba(0, 12, 20, 0.28);
+    color: var(--tone-2);
     font-size: 1.05rem;
-    box-shadow: 0 6px 16px color-mix(in srgb, var(--tone) 30%, transparent);
-    transition: transform 0.2s ease;
+    transition: transform 0.2s var(--ease-out);
 }
 .learn-thumb-icon .fa-play { margin-left: 3px; }
 .learn-item:hover .learn-thumb-icon { transform: scale(1.08); }
@@ -511,14 +547,16 @@
     position: absolute;
     top: 0.6rem;
     left: 0.6rem;
-    padding: 0.22rem 0.55rem;
+    padding: 0.22rem 0.6rem;
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.94);
-    color: #013047;
-    font-size: 0.72rem;
+    color: var(--navy);
+    font-size: 0.76rem;
     font-weight: 700;
 }
-.learn-badge.is-next { background: var(--orange-primary); color: #fff; }
+/* White ring keeps the orange « Prochaine leçon » distinct even on the orange chapter cover. */
+.learn-badge.is-next { background: var(--orange-primary); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9); color: #fff; }
+.learn-badge, .learn-duration { z-index: 1; }
 .learn-duration {
     position: absolute;
     right: 0.6rem;
@@ -527,14 +565,14 @@
     border-radius: 999px;
     background: rgba(1, 36, 55, 0.78);
     color: #fff;
-    font-size: 0.72rem;
+    font-size: 0.76rem;
     font-weight: 600;
 }
 .learn-body { display: flex; flex: 1; flex-direction: column; gap: 0.35rem; padding: 0.8rem 0.9rem 0.9rem; }
 .learn-chapter {
     overflow: hidden;
     color: var(--orange-dark);
-    font-size: 0.74rem;
+    font-size: 0.78rem;
     font-weight: 700;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -544,14 +582,14 @@
     margin: 0 0 auto;
     overflow: hidden;
     color: var(--text-dark);
-    font-size: 0.95rem;
+    font-size: 1rem;
     line-height: 1.35;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
 }
 .learn-progress { height: 5px; margin-top: 0.45rem; overflow: hidden; border-radius: 999px; background: #edf1f5; }
 .learn-progress span { display: block; height: 100%; border-radius: inherit; background: var(--orange-gradient); }
-.learn-meta { display: flex; justify-content: space-between; gap: 0.5rem; color: var(--text-muted); font-size: 0.74rem; font-weight: 600; }
+.learn-meta { display: flex; justify-content: space-between; gap: 0.5rem; color: var(--text-muted); font-size: 0.78rem; font-weight: 600; }
 
 /* Never a lone card on a second row: a narrower card shows 2 lessons, a phone-width card 2 stacked. */
 @container (max-width: 760px) {
@@ -565,11 +603,12 @@
     .learn-grid { gap: 0.6rem; }
     .learn-item { flex-direction: row; }
     .learn-thumb { flex: 0 0 104px; aspect-ratio: auto; min-height: 112px; }
+    .learn-thumb::after { content: none; } /* too small a cover: the chapter is already named in the text */
     .learn-thumb-icon { width: 38px; height: 38px; font-size: 0.85rem; }
-    .learn-badge { top: 0.4rem; left: 0.4rem; padding: 0.15rem 0.45rem; font-size: 0.66rem; }
-    .learn-duration { right: 0.4rem; bottom: 0.4rem; font-size: 0.66rem; }
+    .learn-badge { top: 0.4rem; left: 0.4rem; padding: 0.15rem 0.45rem; font-size: 0.68rem; }
+    .learn-duration { right: 0.4rem; bottom: 0.4rem; font-size: 0.68rem; }
     .learn-body { padding: 0.65rem 0.75rem; }
-    .learn-body h4 { font-size: 0.9rem; }
+    .learn-body h4 { font-size: 0.95rem; }
 }
 
 /* ── Calendrier (month view) ── */
@@ -577,113 +616,145 @@
 /* Narrow card: the month and arrows move under the title instead of overlapping it. */
 .calendar-card .card-header { flex-wrap: wrap; row-gap: 0.5rem; }
 .calendar-card .card-header h3 { flex: none; }
-.mini-cal-nav { margin-left: auto; }
-.mini-cal-nav { display: flex; align-items: center; gap: 0.25rem; }
-.mini-cal-month { margin-right: 0.35rem; color: #334155; font-size: 0.85rem; font-weight: 700; white-space: nowrap; }
+.mini-cal-nav { display: flex; align-items: center; gap: 0.25rem; margin-left: auto; }
+.mini-cal-month { margin-right: 0.4rem; color: var(--navy); font-size: 0.92rem; font-weight: 700; white-space: nowrap; }
 .mini-cal-arrow {
     display: grid;
     place-items: center;
     width: 32px;
     height: 32px;
     border: 1px solid var(--line);
-    border-radius: 9px;
+    border-radius: 8px;
     background: #fff;
-    color: #475569;
-    font-size: 0.72rem;
+    color: #52677a;
+    font-size: 0.7rem;
     cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
-.mini-cal-arrow:hover { border-color: #fdba74; color: var(--orange-dark); }
+.mini-cal-arrow:hover { border-color: #c9d7e2; background: #f5f8fb; color: var(--navy); }
+.mini-cal-arrow:active { transform: scale(0.94); }
 .mini-cal {
     display: grid;
     flex: 1;
     grid-template-columns: repeat(7, minmax(0, 1fr));
     align-content: start;
-    gap: 0.25rem 0.1rem;
+    gap: 0.2rem 0.1rem;
     text-align: center;
 }
-.mini-cal-head { padding-bottom: 0.3rem; color: #94a3b8; font-size: 0.72rem; font-weight: 700; }
+.mini-cal-head { padding-bottom: 0.35rem; color: #8a9cab; font-size: 0.75rem; font-weight: 700; }
 .mini-cal-day {
     position: relative;
     display: grid;
     place-items: center;
-    width: min(100%, 40px);
+    width: min(100%, 38px);
     aspect-ratio: 1;
     margin: 0 auto;
     border-radius: 50%;
-    color: #334155;
-    font-size: 0.84rem;
-    font-weight: 600;
+    color: #2b4456;
+    font-size: 0.9rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
     text-decoration: none;
+    transition: background-color 0.15s ease;
 }
-.mini-cal-day.is-outside { color: #cbd5e1; }
+.mini-cal-day.is-outside { color: #c3ced7; }
 a.mini-cal-day:hover { background: #eef5f9; }
-.mini-cal-day.has-event { font-weight: 800; color: var(--text-dark); }
-.mini-cal-day.is-today { background: var(--orange-primary); color: #fff; box-shadow: 0 2px 8px rgba(246, 133, 31, 0.32); }
-a.mini-cal-day.is-today:hover { background: #e06a0c; }
+.mini-cal-day.has-event { color: var(--navy); font-weight: 700; }
+/* Today in navy (identity), so orange keeps meaning « replay » and turquoise « live ». */
+.mini-cal-day.is-today { background: var(--navy); color: #fff; font-weight: 700; }
+a.mini-cal-day.is-today:hover { background: #024766; }
 .mini-cal-dots { position: absolute; bottom: 3px; left: 50%; display: flex; gap: 2px; transform: translateX(-50%); }
-.mini-cal-day.is-today .dot { box-shadow: 0 0 0 1.5px #fff; }
+.mini-cal-day.is-today .dot { box-shadow: 0 0 0 1.5px var(--navy); }
 .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; }
-.dot-live { background: #2563eb; }
-.dot-replay { background: #f6851f; }
-.dot-today { background: #fff; box-shadow: inset 0 0 0 2px var(--orange-primary); }
+.dot-live { background: var(--teal); }
+.dot-replay { background: var(--orange-primary); }
+.dot-today { background: var(--navy); }
 .mini-cal-legend {
     display: flex;
     flex-wrap: wrap;
-    justify-content: center;
-    gap: 0.4rem 1rem;
-    margin-top: 0.9rem;
-    padding-top: 0.8rem;
+    gap: 0.4rem 1.1rem;
+    margin-top: 0.85rem;
+    padding-top: 0.75rem;
     border-top: 1px solid var(--line);
     color: var(--text-muted);
-    font-size: 0.75rem;
-    font-weight: 600;
+    font-size: 0.8rem;
+    font-weight: 500;
 }
-.mini-cal-legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.mini-cal-legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
 
-/* ── À venir + Replays récents: same row style (time or play tile · title · course) ── */
-#events-list,
-#replay-list { display: flex; flex-direction: column; gap: 0.55rem; }
+/* ── Lists: Replays récents + À venir (rows with dividers, the whole row is the link) ── */
+.dash-list { display: flex; flex-direction: column; margin: 0 -0.5rem; }
+.dash-list > .dash-empty, .dash-list > .loading-state { margin: 0 0.5rem; width: auto; }
 .up-item {
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 0.8rem;
-    padding: 0.65rem 0.75rem;
-    border: 1px solid transparent;
+    gap: 0.85rem;
+    min-height: 56px;
+    padding: 0.55rem 0.5rem;
     border-radius: var(--radius-md);
-    background: #f8fafc;
     color: inherit;
     text-decoration: none;
-    transition: border-color 0.2s ease, background 0.2s ease;
+    transition: background-color 0.15s ease;
 }
-.up-item:hover { border-color: #fdd1aa; background: #fff6ed; }
+.up-item + .up-item::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0.5rem;
+    left: 0.5rem;
+    border-top: 1px solid var(--line);
+}
+.up-item:hover { background: #f5f8fb; }
+.up-item:hover::before, .up-item:hover + .up-item::before { opacity: 0; }
+.up-info { display: flex; flex: 1; flex-direction: column; gap: 0.12rem; min-width: 0; }
+.up-info small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Titles get two lines before being cut: series names like « … Matrices | Part 3 » stay readable in a half-width card. */
+.up-info strong {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--text-dark);
+    font-size: 0.96rem;
+    font-weight: 700;
+    line-height: 1.3;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+.up-info small { color: var(--text-muted); font-size: 0.84rem; }
+
+/* Replays: a small video-shaped play button that turns orange on hover — the row reads as « play ». */
+.replay-play {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 56px;
+    height: 36px;
+    border-radius: 8px;
+    background: var(--navy);
+    color: #fff;
+    font-size: 0.72rem;
+    transition: background-color 0.15s ease, transform 0.2s var(--ease-out);
+}
+.replay-play i { margin-left: 2px; }
+.replay-item:hover .replay-play { background: var(--orange-primary); transform: scale(1.05); }
+.replay-date { flex: none; color: var(--text-muted); font-size: 0.82rem; font-weight: 500; white-space: nowrap; }
+
+/* Upcoming: the date and time are the information, in the « live » turquoise. */
 .up-time {
     display: flex;
     flex: none;
     flex-direction: column;
     align-items: center;
+    justify-content: center;
     min-width: 64px;
-    padding: 0.35rem 0.4rem;
-    border-radius: 10px;
-    background: #fff;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    padding: 0.35rem 0.45rem;
+    border-radius: var(--radius-md);
+    background: #ecf8fb;
 }
-.up-time strong { color: #2563eb; font-size: 0.92rem; font-weight: 800; }
-.up-time small { color: var(--text-muted); font-size: 0.68rem; font-weight: 600; white-space: nowrap; }
-.up-info { display: flex; flex: 1; flex-direction: column; gap: 0.1rem; min-width: 0; }
-.up-info strong, .up-info small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.up-info strong { color: var(--text-dark); font-size: 0.9rem; font-weight: 700; }
-.up-info small { color: var(--text-muted); font-size: 0.78rem; }
-.up-icon {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 34px;
-    height: 34px;
-    border-radius: 10px;
-    background: #e7f0ff;
-    color: #2563eb;
-    font-size: 0.85rem;
-}
+.up-time small { color: #1a7f99; font-size: 0.72rem; font-weight: 700; white-space: nowrap; }
+.up-time strong { color: var(--navy); font-size: 1.02rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.up-go { flex: none; color: #a7b6c2; font-size: 0.72rem; transition: transform 0.15s ease, color 0.15s ease; }
+.up-item:hover .up-go { color: var(--orange-primary); transform: translateX(2px); }
 .up-live {
     display: inline-flex;
     flex: none;
@@ -693,23 +764,11 @@ a.mini-cal-day.is-today:hover { background: #e06a0c; }
     border-radius: 999px;
     background: #fef2f2;
     color: #dc2626;
-    font-size: 0.72rem;
-    font-weight: 800;
+    font-size: 0.76rem;
+    font-weight: 700;
 }
 .up-live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #ef4444; animation: dash-pulse 1.5s infinite; }
-.up-item.is-live { border-color: #fecaca; background: #fff; }
-.replay-play {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 40px;
-    height: 40px;
-    border-radius: 12px;
-    background: #feead5;
-    color: #e06a0c;
-    font-size: 0.85rem;
-}
-.replay-play i { margin-left: 2px; }
+.up-item.is-live .up-time { background: #fef2f2; }
 .dash-retry {
     margin-left: 0.4rem;
     min-height: 34px;
@@ -726,60 +785,116 @@ a.mini-cal-day.is-today:hover { background: #e06a0c; }
     50% { opacity: 0.5; transform: scale(1.2); }
 }
 
-/* ── Quick access ── */
-/* Wrapping row: every line is filled, so an odd last link stretches instead of sitting alone. */
-.quick-grid {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.55rem;
-}
+/* ── Accès rapide: a balanced list on desktop (any number of links), an app-style icon row on phones ── */
+.quick-grid { display: flex; flex-direction: column; margin: 0 -0.5rem; }
 .quick-btn {
-    flex: 1 1 112px;
-    box-sizing: border-box;
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 0.6rem;
+    gap: 0.75rem;
     min-height: 48px;
-    padding: 0.4rem 0.75rem 0.4rem 0.4rem;
-    border: 1px solid var(--line);
+    box-sizing: border-box;
+    padding: 0.4rem 0.5rem;
     border-radius: var(--radius-md);
-    background: #fff;
-    text-decoration: none;
     color: var(--text-dark);
-    font-size: 0.86rem;
+    font-size: 0.96rem;
     font-weight: 600;
-    transition: border-color 0.2s ease, background 0.2s ease;
+    text-decoration: none;
+    transition: background-color 0.15s ease;
 }
-.quick-btn:hover { border-color: #fbb174; background: #fff6ed; }
-.quick-icon {
-    flex-shrink: 0;
-    width: 36px;
-    height: 36px;
-    border-radius: 10px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.15rem;
+.quick-btn + .quick-btn::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0.5rem;
+    left: 3.6rem;
+    border-top: 1px solid var(--line);
 }
-.bg-orange { background: var(--orange-gradient); }
-.bg-dark { background: #013047; }
+.quick-btn::after {
+    content: "\f054";
+    margin-left: auto;
+    color: #a7b6c2;
+    font-family: "Font Awesome 6 Free";
+    font-size: 0.68rem;
+    font-weight: 900;
+    transition: transform 0.15s ease, color 0.15s ease;
+}
+.quick-btn:hover { background: #f5f8fb; }
+.quick-btn:hover::after { color: var(--orange-primary); transform: translateX(2px); }
+.quick-btn:active .quick-icon { transform: scale(0.94); }
+.quick-icon { width: 36px; height: 36px; border-radius: 9px; font-size: 0.95rem; transition: transform 0.12s ease; }
 
-/* ── Phones: Bugi stays beside the greeting, smaller, still resting on the card's bottom edge;
-      the progress bar and Continuer stack so the button keeps a full-width tap target. ── */
+/* ── Phones ── */
 @media (max-width: 640px) {
-    .greeting-card { min-height: 150px; gap: 0.5rem; }
-    .greeting-illustration { flex-basis: clamp(112px, 34vw, 150px); }
-    .greeting-illustration img { max-height: 170px; }
-    .greeting-resume { flex-direction: column; align-items: stretch; gap: 0.65rem; }
+    .dashboard-container { gap: 0.75rem; }
+    .dash-card { padding: 1rem; }
+
+    /* Welcome banner: the label and name sit top-left beside Bugi's face (no empty band above them);
+       the message, progress and button follow right after, over the fade where his desk dissolves. */
+    .greeting-card { display: block; min-height: 0; padding: 1.15rem; }
+    .greeting-card::after {
+        background:
+            linear-gradient(180deg, rgba(var(--navy-rgb), 0) 34%, rgba(var(--navy-rgb), 0.8) 46%, rgb(var(--navy-rgb)) 54%),
+            linear-gradient(90deg, rgba(var(--navy-rgb), 0.85) 0%, rgba(var(--navy-rgb), 0.3) 36%, rgba(var(--navy-rgb), 0) 46%);
+    }
+    .greeting-content { flex: none; max-width: none; }
+    .greeting-track { margin-bottom: 0.65rem; }
+    /* Room for up to three lines of name beside Bugi, so long names never run under his face. */
+    .greeting-title { max-width: 60%; min-height: 5.6rem; font-size: 1.6rem; text-shadow: 0 2px 14px rgba(0, 12, 20, 0.55); }
+    .greeting-subtitle { margin-top: 0.75rem; font-size: 1rem; }
+    .greeting-resume { flex-direction: column; align-items: stretch; gap: 0.85rem; max-width: none; margin-top: 0.9rem; }
+    .greeting-meter-note { padding-bottom: 0; }
     .greeting-cta { width: 100%; }
+    /* Phone crop (face, waving hand, lightbulb) in the top-right corner; its cut bottom dissolves into the navy. */
+    .greeting-illustration { top: 0.35rem; right: -0.4rem; bottom: auto; width: min(60%, 250px); height: auto; aspect-ratio: 520 / 334; }
+    .greeting-illustration img {
+        transform: none;
+        -webkit-mask-image: linear-gradient(180deg, #000 68%, transparent 100%);
+        mask-image: linear-gradient(180deg, #000 68%, transparent 100%);
+    }
+
+    .stat-item { padding: 0.1rem 0.65rem; }
+    .stat-label { font-size: 0.78rem; }
+
+    /* Shortcuts as an app row: five equal tap targets, icon above label. */
+    .quick-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.25rem; margin: 0 -0.25rem; }
+    .quick-btn {
+        flex-direction: column;
+        justify-content: flex-start;
+        gap: 0.4rem;
+        min-height: 0;
+        padding: 0.35rem 0.1rem;
+        font-size: 0.78rem;
+        line-height: 1.2;
+        text-align: center;
+    }
+    .quick-btn::before, .quick-btn::after { display: none; }
+    .quick-icon { width: 46px; height: 46px; border-radius: 13px; font-size: 1.1rem; }
+    .quick-btn:hover { background: none; }
+
+    .replay-play { width: 48px; height: 32px; }
+    .course-row { flex-wrap: wrap; }
+    .course-row .up-info { flex-basis: calc(100% - 60px); }
+    .course-row-progress { flex: 1; width: auto; margin-left: calc(44px + 0.85rem); }
+    .replay-date { display: none; } /* the course line already identifies the replay on small screens */
 }
 
 /* ── Small phones ── */
+@media (max-width: 360px) {
+    /* The label is as wide as the space beside Bugi: lower him so the lightbulb sits beside the name,
+       and start the fade lower so his face stays clear. */
+    .greeting-illustration { top: 2.9rem; }
+    .greeting-card::after {
+        background:
+            linear-gradient(180deg, rgba(var(--navy-rgb), 0) 44%, rgba(var(--navy-rgb), 0.8) 52%, rgb(var(--navy-rgb)) 58%),
+            linear-gradient(90deg, rgba(var(--navy-rgb), 0.85) 0%, rgba(var(--navy-rgb), 0.3) 36%, rgba(var(--navy-rgb), 0) 46%);
+    }
+    .quick-btn { font-size: 0.7rem; letter-spacing: -0.01em; }
+    .quick-icon { width: 42px; height: 42px; }
+}
 @media (max-width: 420px) {
-    .dashboard-container { gap: 0.7rem; }
+    .dashboard-container { gap: 0.7rem; padding: 0.7rem; }
     .continue-course-card { padding: 0.8rem; }
-    .event-item { padding: 0.75rem; }
-    .event-action { padding: 0 0.75rem; }
     .dashboard-first-actions { display: grid; gap: 0.2rem; }
     .dashboard-first-actions .btn-primary { justify-content: center; }
 }
@@ -792,6 +907,8 @@ a.mini-cal-day.is-today:hover { background: #e06a0c; }
     outline: 2px solid var(--orange-primary);
     outline-offset: 3px;
 }
+.greeting-card a:focus-visible { outline-color: #fff; }
 @media (prefers-reduced-motion: reduce) {
     .dashboard-container *, .dashboard-container *::before, .dashboard-container *::after { animation: none; transition: none; }
+    .learn-item:hover, .replay-item:hover .replay-play { transform: none; }
 }

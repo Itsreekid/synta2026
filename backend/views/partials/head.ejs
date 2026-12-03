@@ -40,13 +40,13 @@
 <% } %>
 <!-- Per-page CSS (loaded when a css variable is passed from the view) -->
 <% if (typeof css !== 'undefined' && css) { %>
-<link rel="stylesheet" href="/css/<%= css %>.css<%= css === 'calendar' ? '?v=20261125-premium' : css === 'course-details' ? '?v=20261129-rail1' : css === 'dashboard' ? '?v=20261127-thumbs' : css === 'courses' ? '?v=20261127-mobile3' : css === 'paiement' ? '?v=20261127-copy1' : css === 'profile' ? '?v=2' : '' %>" data-turbo-track="reload">
+<link rel="stylesheet" href="/css/<%= css %>.css<%= css === 'calendar' ? '?v=20261125-premium' : css === 'course-details' ? '?v=20261129-rail1' : css === 'dashboard' ? '?v=20261203-bugi-art5' : css === 'courses' ? '?v=20261203-catalog1' : css === 'paiement' ? '?v=20261127-copy1' : css === 'profile' ? '?v=2' : '' %>" data-turbo-track="reload">
 <% } %>
 <!-- Extra head content -->
 <%- (typeof extraHead !== 'undefined' && extraHead) ? extraHead : '' %>
 <!-- Student design system (Tailwind + Preline, built by `npm run build:css`). Loaded last so its
      equal-specificity rules win over legacy CSS without !important. -->
-<link rel="stylesheet" href="/css/student-ui.css?v=20261129-profile1" data-turbo-track="reload">
+<link rel="stylesheet" href="/css/student-ui.css?v=20261203-dash1" data-turbo-track="reload">
 <% if (typeof profile !== 'undefined' && profile && ((profile.social && profile.social.enabled) || (profile.avatars && profile.avatars.enabled))) { %>
 <%# Camarades or personal avatars (flagged, per student): shared avatar component + picker. Not loaded while both are off. %>
 <link rel="stylesheet" href="/css/social.css?v=6" data-turbo-track="reload">

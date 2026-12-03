@@ -21,6 +21,7 @@ import * as emailService from "../services/email.js";
 import * as accountStatus from "../services/account-status.js";
 import * as depositRequests from "../services/deposit-requests.js";
 import * as notify from "../services/notify.js";
+import * as courseCatalog from "../services/course-catalog.js";
 
 const SECRET = "local-test-secret";
 const USER = "10000000-0000-0000-0000-000000000001";
@@ -93,6 +94,8 @@ async function loadRoute(name, doubles, env = {}) {
     "../services/activity.js": { touchStudentActivity: () => {} },
     "../utils/offerAccess.js": offerAccess,
     "../utils/learnerProfile.js": learnerProfile,
+    // Personalized catalogue: real SQL builders and validation; readiness comes from the route's database double.
+    "../services/course-catalog.js": courseCatalog,
     ...doubles,
   };
   const file = new URL(`../routes/${name}.js`, import.meta.url);

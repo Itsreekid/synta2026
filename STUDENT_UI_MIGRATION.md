@@ -56,6 +56,8 @@ them directly, which keeps markup in one place.
       on hover), mobile overlay, focus rings. Markup unchanged.
 - [x] 3. Dashboard: tokens aligned to the brand palette (orange, navy, turquoise tiles), borders, shadows, radii,
       focus color. Grid, sections and positions unchanged. (`dashboard.css` is shared with Code Pratique.)
+      2026-12-03: dashboard design evolution — `dashboard.css` now owns the whole dashboard design; the
+      `.dashboard-container …` overrides were removed from `styles/student-ui.css` (they conflicted).
 - [x] 4. Courses catalog: banner moved from generic blue to brand navy→turquoise, chips/search/cards hover/focus,
       brand orange. Structure unchanged.
 - [x] 5. Calendar: **no CSS change** (recent premium design, covered by `calendar-design.test.js`); gets the shell only.

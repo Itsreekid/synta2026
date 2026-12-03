@@ -10,6 +10,7 @@ import { createR2UploadUrl, deleteFromR2, listRecentR2Objects, readR2ObjectMetad
 import { LESSON_THUMBNAIL_MAX_BYTES, LESSON_THUMBNAIL_TYPE, isLessonId, lessonThumbnailExists, lessonThumbnailKey, lessonVideoReadUrl } from "../services/lesson-thumbnails.js";
 import { offerEntitlement, legacyOfferEntitlement, matchesOfferTarget } from "../utils/offerAccess.js";
 import { liveFeatures } from "../services/live-features.js";
+import { CatalogInputError, courseCatalogReady, listCourseCategories, parseCourseAudience, saveCourseAudience } from "../services/course-catalog.js";
 import { revokeAllUserSessions } from "../services/sessions.js";
 import { accountDeactivationReady, deleteStudentSafely, setStudentActive } from "../services/account-status.js";
 
@@ -573,15 +574,23 @@ router.post("/api/admin/student/:id/pay-debt", requireAdmin, async (req, res) =>
  */
 router.get("/api/admin/courses", requireAdmin, async (req, res) => {
   try {
-    const result = await pool.query(
+    const ready = await courseCatalogReady(pool);
+    // « Public cible » (migration 202612030001): audience_type NULL = to classify (flagged in the admin list).
+    const audience = ready ? `,
+              c.audience_type,
+              COALESCE((SELECT json_agg(json_build_object('class', ca.class, 'branch', ca.branch) ORDER BY ca.class, ca.branch NULLS FIRST)
+                        FROM course_audiences ca WHERE ca.course_id = c.id), '[]'::json) AS audiences,
+              (SELECT l.category_id FROM course_category_links l WHERE l.course_id = c.id AND l.kind = 'subject' LIMIT 1) AS subject_id,
+              COALESCE((SELECT array_agg(l.category_id) FROM course_category_links l WHERE l.course_id = c.id AND l.kind = 'training'), '{}') AS training_category_ids` : "";
+    const [result, categories] = await Promise.all([pool.query(
       `SELECT c.id, c.title, c.description, c.category, c.level, c.price, c.is_free, c.is_published, c.thumbnail_url, c.created_at,
-              COALESCE(array_agg(oc.offer_id) FILTER (WHERE oc.offer_id IS NOT NULL), '{}') AS offers_ids
+              COALESCE(array_agg(oc.offer_id) FILTER (WHERE oc.offer_id IS NOT NULL), '{}') AS offers_ids${audience}
        FROM courses c
        LEFT JOIN offer_courses oc ON oc.course_id = c.id
        GROUP BY c.id
        ORDER BY c.created_at DESC`
-    );
-    return res.json({ success: true, data: result.rows });
+    ), ready ? listCourseCategories(pool) : []]);
+    return res.json({ success: true, data: result.rows, catalog: { ready, categories } });
   } catch (err) {
     console.error("Error fetching courses:", err.message);
     return res.status(500).json({ success: false, error: "Internal server error" });
@@ -628,25 +637,49 @@ router.post("/api/admin/courses", requireAdmin, async (req, res) => {
       return res.status(400).json({ success: false, error: "Le titre est requis" });
     }
 
-    let courseId = id;
+    // « Public cible »: null when the body does not send audience_type (older clients keep the stored audience).
+    let audience;
+    try { audience = parseCourseAudience(req.body); }
+    catch (error) {
+      if (error instanceof CatalogInputError) return res.status(400).json({ success: false, error: error.message });
+      throw error;
+    }
+    if (audience?.type && !(await courseCatalogReady(pool))) {
+      return res.status(503).json({ success: false, error: "Le public cible sera disponible après la migration du catalogue." });
+    }
+    if (audience && !audience.type && !(await courseCatalogReady(pool))) audience = null;
 
-    if (id) {
-      // Update existing course
-      await pool.query(
-        `UPDATE courses
-         SET title=$1, description=$2, category=$3, level=$4, price=$5,
-             is_free=$6, is_published=$7, thumbnail_url=$8
-         WHERE id=$9`,
-        [title, description, category, level, parseFloat(price) || 0, !!is_free, !!is_published, thumbnail_url, id]
-      );
-    } else {
-      // Create new course
-      const result = await pool.query(
-        `INSERT INTO courses (title, description, category, level, price, is_free, is_published, thumbnail_url)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-        [title, description, category, level, parseFloat(price) || 0, !!is_free, !!is_published, thumbnail_url]
-      );
-      courseId = result.rows[0].id;
+    let courseId = id;
+    // The course row and its audience are written together; offers below keep their existing behavior.
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      if (id) {
+        // Update existing course
+        await client.query(
+          `UPDATE courses
+           SET title=$1, description=$2, category=$3, level=$4, price=$5,
+               is_free=$6, is_published=$7, thumbnail_url=$8
+           WHERE id=$9`,
+          [title, description, category, level, parseFloat(price) || 0, !!is_free, !!is_published, thumbnail_url, id]
+        );
+      } else {
+        // Create new course
+        const result = await client.query(
+          `INSERT INTO courses (title, description, category, level, price, is_free, is_published, thumbnail_url)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+          [title, description, category, level, parseFloat(price) || 0, !!is_free, !!is_published, thumbnail_url]
+        );
+        courseId = result.rows[0].id;
+      }
+      if (audience) await saveCourseAudience(client, courseId, audience);
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      if (error instanceof CatalogInputError) return res.status(400).json({ success: false, error: error.message });
+      throw error;
+    } finally {
+      client.release();
     }
 
     // Update associated offers
@@ -690,7 +723,7 @@ router.post("/api/admin/courses", requireAdmin, async (req, res) => {
       }
     }
 
-    return res.json({ success: true });
+    return res.json({ success: true, id: courseId });
   } catch (err) {
     console.error("Error managing course:", err.message);
     return res.status(500).json({ success: false, error: err.message });

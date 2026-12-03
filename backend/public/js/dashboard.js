@@ -140,10 +140,19 @@ function renderGreetingResume(course) {
             ' de ', Object.assign(document.createElement('strong'), { textContent: title }), '. Continue là où tu t’es arrêté.');
     }
     const cta = !started ? 'Commencer' : progress >= 100 ? 'Revoir' : 'Continuer';
-    resume.innerHTML = `
-        <div class="greeting-progress" role="progressbar" aria-label="Progression de la formation" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}">
-            <span style="width:${progress}%"></span>
-        </div>
+    // Real counts from /api/courses/user/my-courses; an empty 0 % bar would read as broken, so a
+    // course not started yet shows its size instead.
+    const total = Number(course.total_lessons) || 0;
+    const done = Math.min(total, Number(course.completed_lessons) || 0);
+    const meter = !started
+        ? (total ? `<p class="greeting-meter-note">${total} leçon${total > 1 ? 's' : ''} à découvrir</p>` : '')
+        : `<div class="greeting-meter">
+            <div class="greeting-meter-top"><strong>${progress} %</strong>${total ? `<span>${done} / ${total} leçons</span>` : ''}</div>
+            <div class="greeting-progress" role="progressbar" aria-label="Progression de la formation" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}">
+                <span style="width:${progress}%"></span>
+            </div>
+        </div>`;
+    resume.innerHTML = `${meter}
         <a class="btn-primary dashboard-course-link greeting-cta" href="/app/course-details?id=${encodeURIComponent(course.course_id)}">
             <i class="fas fa-play" aria-hidden="true"></i> ${cta}
         </a>`;
@@ -172,8 +181,8 @@ function renderLockedContinueState(continueSection) {
     continueSection.innerHTML = `
         <div class="dashboard-first-steps">
             <div class="dashboard-first-actions">
-                <a href="/app/courses">Explorer les cours et les aperçus &rarr;</a>
-                <a href="/app/offers">Découvrir les offres &rarr;</a>
+                <a href="/app/courses">Explorer les cours et les aperçus</a>
+                <a href="/app/offers">Découvrir les offres</a>
             </div>
             <p data-dashboard-recommendation hidden></p>
         </div>
@@ -190,24 +199,25 @@ function renderLockedContinueState(continueSection) {
     });
 }
 
-function renderContinueCourseCard(course, { featured = false } = {}) {
+/** Another course of the student: one row (icon · title · progress · action), like the replays; the
+    banner keeps the page's only big orange button. */
+function renderContinueCourseCard(course) {
     const progress = Math.round(Math.max(0, Math.min(100, Number(course.progress) || 0)));
     const started = courseActivityDate(course) > 0 || progress > 0 || (Number(course.completed_lessons) || 0) > 0;
-    const cta = started ? (progress >= 100 ? 'Revoir la formation' : 'Continuer') : 'Commencer';
+    const cta = started ? (progress >= 100 ? 'Revoir' : 'Continuer') : 'Commencer';
     const category = String(course.category || 'Formation');
 
-    return `<article class="continue-course-card${featured ? ' is-featured' : ''}">
-        <div class="course-logo">${courseIconFor(course)}</div>
-        <div class="course-details">
-            <h4>${escapeDashboardHtml(course.title || 'Formation')}</h4>
-            <p>${escapeDashboardHtml(category)}${started ? '' : ' · Pas encore commencé'}</p>
-            <div class="course-progress-container">
-                <div class="progress-bar-bg"><div class="progress-bar-fill" style="width:${progress}%"></div></div>
-                <span class="course-progress-text">${progress}%</span>
-            </div>
-        </div>
-        <a class="btn-primary dashboard-course-link" href="/app/course-details?id=${encodeURIComponent(course.course_id)}">${cta} &rarr;</a>
-    </article>`;
+    return `<a class="up-item course-row dashboard-course-link" href="/app/course-details?id=${encodeURIComponent(course.course_id)}">
+        <span class="course-logo" aria-hidden="true">${courseIconFor(course)}</span>
+        <span class="up-info">
+            <strong dir="auto">${escapeDashboardHtml(course.title || 'Formation')}</strong>
+            <small>${escapeDashboardHtml(category)}${started ? '' : ' · pas encore commencée'}</small>
+        </span>
+        <span class="course-row-progress" role="img" aria-label="Progression ${progress} %">
+            <span class="course-row-bar"><span style="width:${progress}%"></span></span>${progress} %
+        </span>
+        <span class="course-row-cta">${cta}</span>
+    </a>`;
 }
 
 
@@ -245,9 +255,14 @@ function courseLessonList(modules) {
     });
 }
 
-function renderLearnMessage(html) {
+/** Empty or error state: an icon, what is happening, and what to do (never just a grey box). */
+function dashEmpty(icon, html) {
+    return `<div class="dash-empty"><span class="dash-empty-icon" aria-hidden="true"><i class="${icon}"></i></span><p>${html}</p></div>`;
+}
+
+function renderLearnMessage(html, icon = 'fas fa-book-open') {
     const grid = document.getElementById('learn-grid');
-    if (grid) grid.innerHTML = `<div class="dash-empty learn-empty">${html}</div>`;
+    if (grid) grid.innerHTML = dashEmpty(icon, html).replace('class="dash-empty"', 'class="dash-empty learn-empty"');
 }
 
 /** Chapter strip: one segment per chapter, filled with its progress, and the current chapter named. */
@@ -299,7 +314,7 @@ function renderLearn(course, modules, completedIds) {
     if (cta && upNext[0]) cta.href = lessonCourseUrl(course.course_id, upNext[0].id);
 
     if (!upNext.length) {
-        renderLearnMessage(`Bravo, toutes les leçons sont terminées. <a href="${lessonCourseUrl(course.course_id)}">Revoir le cours &rarr;</a>`);
+        renderLearnMessage(`Bravo, toutes les leçons sont terminées. <a href="${lessonCourseUrl(course.course_id)}">Revoir le cours</a>`, 'fas fa-trophy');
         return;
     }
     grid.innerHTML = upNext.map((lesson, index) => {
@@ -308,7 +323,7 @@ function renderLearn(course, modules, completedIds) {
         const isPdf = lesson.type === 'pdf';
         return `
         <a class="learn-item" href="${lessonCourseUrl(course.course_id, lesson.id)}">
-            <div class="learn-thumb tone-${lesson.chapterIndex % 4}" data-thumb-lesson="${escapeDashboardHtml(lesson.id)}">
+            <div class="learn-thumb tone-${lesson.chapterIndex % 4}" data-thumb-lesson="${escapeDashboardHtml(lesson.id)}" data-chapter="${String(lesson.chapterIndex + 1).padStart(2, '0')}">
                 <span class="learn-badge${index === 0 ? ' is-next' : ''}">${index === 0 ? 'Prochaine leçon' : 'Ensuite'}</span>
                 <span class="learn-thumb-icon" aria-hidden="true"><i class="fas ${isPdf ? 'fa-file-lines' : 'fa-play'}"></i></span>
                 ${duration ? `<span class="learn-duration"><i class="far fa-clock" aria-hidden="true"></i> ${duration}</span>` : ''}
@@ -384,7 +399,7 @@ function loadCoursePath() {
         if (continueCard) continueCard.hidden = otherCourses.length === 0;
         if (continueSection) {
             continueSection.innerHTML = otherCourses.length
-                ? `<div class="continue-course-grid">${otherCourses.map(course => renderContinueCourseCard(course)).join('')}</div>` : '';
+                ? `<div class="dash-list">${otherCourses.map(course => renderContinueCourseCard(course)).join('')}</div>` : '';
         }
 
         const courseId = encodeURIComponent(activeCourse.course_id);
@@ -479,7 +494,7 @@ function renderUpcomingList(events) {
     const eventsList = document.getElementById('events-list');
     if (!eventsList) return;
     if (!events.length) {
-        eventsList.innerHTML = '<div class="dash-empty">Aucune séance prévue pour le moment.</div>';
+        eventsList.innerHTML = dashEmpty('far fa-calendar', '<strong>Aucune séance prévue.</strong> Les prochaines séances live de tes formations s’afficheront ici.');
         return;
     }
     const now = Date.now();
@@ -495,12 +510,12 @@ function renderUpcomingList(events) {
         const time = start.toLocaleTimeString('fr-FR', { timeZone: DASH_TZ, hour: '2-digit', minute: '2-digit' });
         return `
             <a class="up-item dashboard-event-link${live ? ' is-live' : ''}" href="/app/calendar?date=${key}">
-                <span class="up-time"><strong>${time}</strong><small>${escapeDashboardHtml(day)}</small></span>
+                <span class="up-time"><small>${escapeDashboardHtml(day)}</small><strong>${time}</strong></span>
                 <span class="up-info">
                     <strong dir="auto">${escapeDashboardHtml(event.title || 'Séance')}</strong>
                     <small dir="auto">${escapeDashboardHtml(event.course?.title || event.course_title || 'Séance live')}</small>
                 </span>
-                ${live ? '<span class="up-live">En direct</span>' : '<span class="up-icon" aria-hidden="true"><i class="fas fa-video"></i></span>'}
+                ${live ? '<span class="up-live">En direct</span>' : '<span class="up-go" aria-hidden="true"><i class="fas fa-chevron-right"></i></span>'}
             </a>`;
     }).join('');
 }
@@ -512,7 +527,7 @@ function loadReplays() {
         dashboardSessions.replays = Array.isArray(replays) ? replays : [];
         renderMiniCalendar();
         if (!dashboardSessions.replays.length) {
-            list.innerHTML = '<div class="dash-empty">Les enregistrements publiés par ton enseignant apparaîtront ici.</div>';
+            list.innerHTML = dashEmpty('fas fa-video', '<strong>Pas encore de replay.</strong> Les enregistrements publiés par ton enseignant apparaîtront ici.');
             return;
         }
         list.innerHTML = dashboardSessions.replays.slice(0, 3).map(replay => {
@@ -520,18 +535,19 @@ function loadReplays() {
                 : '/app/calendar?' + new URLSearchParams({ replay: replay.id });
             const date = new Date(replay.scheduled_at).toLocaleDateString('fr-FR', { timeZone: DASH_TZ, day: 'numeric', month: 'short' });
             return `
-            <a class="up-item replay-item dashboard-course-link" href="${href}">
+            <a class="up-item replay-item dashboard-course-link" href="${href}" aria-label="Regarder le replay : ${escapeDashboardHtml(replay.title || 'Replay')}">
                 <span class="replay-play" aria-hidden="true"><i class="fas fa-play"></i></span>
                 <span class="up-info">
                     <strong dir="auto">${escapeDashboardHtml(replay.title || 'Replay')}</strong>
-                    <small dir="auto">${escapeDashboardHtml(replay.course?.title || 'Formation')} · ${escapeDashboardHtml(date)}</small>
+                    <small dir="auto">${escapeDashboardHtml(replay.course?.title || 'Formation')}</small>
                 </span>
+                <time class="replay-date" datetime="${escapeDashboardHtml(replay.scheduled_at || '')}">${escapeDashboardHtml(date)}</time>
             </a>`;
         }).join('');
     }, () => {
         dashboardSessions.replays = [];
         renderMiniCalendar();
-        list.innerHTML = '<div class="dash-empty">Impossible de charger les replays.</div>';
+        list.innerHTML = dashEmpty('fas fa-wifi', 'Impossible de charger les replays. Vérifie ta connexion puis recharge la page.');
     });
 }
 
@@ -557,7 +573,7 @@ function loadEvents() {
         renderUpcomingList(sorted);
     }, () => {
         const eventsList = document.getElementById('events-list');
-        if (eventsList) eventsList.innerHTML = '<div class="dash-empty">Connexion impossible. <button type="button" class="dash-retry" onclick="loadEvents()">Réessayer</button></div>';
+        if (eventsList) eventsList.innerHTML = dashEmpty('fas fa-wifi', 'Connexion impossible. <button type="button" class="dash-retry" onclick="loadEvents()">Réessayer</button>');
     });
 }
 

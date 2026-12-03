@@ -22,6 +22,7 @@ import * as courseImages from '../utils/courseImages.js';
 import * as onboarding from '../services/learner-onboarding.js';
 import * as depositRequests from '../services/deposit-requests.js';
 import * as notify from '../services/notify.js';
+import * as courseCatalog from '../services/course-catalog.js';
 import { loginUrlFor } from '../utils/returnPath.js';
 import { withTimedOfferBrowser } from './timed-offer-browser.js';
 
@@ -127,6 +128,9 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
       // Added with lesson thumbnails (content.js, 2026-11-27); thumbnails are not exercised by this suite.
       // Pure helpers are the real ones; the storage probe reports "no thumbnail" instead of calling R2.
       '../services/lesson-thumbnails.js':{...lessonThumbnails,lessonThumbnailExists:async()=>false},
+      // Personalized catalogue (courses.js, 2026-12-03): real module; this database has no catalogue tables, so
+      // courses keep the pre-migration visibility rule.
+      '../services/course-catalog.js':courseCatalog,
     };
     dependencies['../utils/r2Utils.js'].deleteFromR2=async()=>{};
     const load=async (file,directory='routes')=>{

@@ -1,12 +1,19 @@
 // =====================================================
-// Courses Page — REST API version (replaces Supabase SDK calls)
+// Courses Page — personalized catalogue
+// The server decides which courses this student may see and in which section (catalog_section):
+//   school   → « Mes cours scolaires » for the student's level (owned and available together)
+//   training → general training open to every learner (« Développe tes compétences » / « Explore nos formations »)
+//   other    → not-yet-classified courses, and owned courses outside the student's current level (access kept)
+// This page only groups, filters (subjects / training categories present in the data) and renders.
 // =====================================================
 
-let currentCategory = '';
 let catalogRequest = 0;
+let catalogCourses = [];
+let catalogEnrollments = new Map();
+const sectionFilters = { school: '', training: '' };
 
 function courseCardText(value) {
-    return String(value ?? '').replace(/[&<>]/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[character]));
+    return String(value ?? '').replace(/[&<>"]/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[character]));
 }
 
 function initCoursesPage() {
@@ -14,11 +21,11 @@ function initCoursesPage() {
     if (!coursesList) return; // Prevent running on other pages
 
     setupFilters();
-    applyFilters();
+    loadCourses();
 }
 
 window.addEventListener('pageshow', event => {
-    if (event.persisted) applyFilters({ keepCards: true });
+    if (event.persisted) loadCourses({ keepCards: true });
 });
 
 if (document.readyState === 'loading') {
@@ -28,158 +35,31 @@ if (document.readyState === 'loading') {
 }
 
 /**
- * Load courses from the REST API
+ * Load the visible catalogue and the student's enrollments, then render.
  */
-async function loadCourses(filters = {}, { keepCards = false } = {}) {
+async function loadCourses({ keepCards = false } = {}) {
     const coursesList = document.getElementById('courses-list');
     if (!coursesList) return;
     const request = ++catalogRequest;
     const hasCards = keepCards && Boolean(coursesList.querySelector('.course-card-link'));
 
     try {
-        // Show loading state
         if (!hasCards) coursesList.innerHTML = courseSkeletons();
 
-        // Build query string
-        const params = new URLSearchParams();
-        if (filters.category) params.append('category', filters.category);
-        if (filters.level) params.append('level', filters.level);
-
-        // Fetch published courses from backend
-        const coursesResp = await fetch(`/api/courses?${params.toString()}`, {
-            credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(12000)
-        });
+        const [coursesResp, enrollments] = await Promise.all([
+            fetch('/api/courses', { credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(12000) }),
+            fetch('/api/courses/user/my-courses', { credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(6000) })
+                .then(response => response.ok ? response.json() : [])
+                .catch(() => []) // Not logged in or error — continue without enrollment data
+        ]);
         if (!coursesResp.ok) throw new Error(`HTTP ${coursesResp.status}`);
-        let courses = await coursesResp.json();
+        const courses = await coursesResp.json();
         if (request !== catalogRequest) return;
         if (!Array.isArray(courses)) throw new Error('Réponse du catalogue invalide');
 
-        if (filters.search) {
-            const q = filters.search.toLowerCase();
-            courses = courses.filter(c =>
-                c.title.toLowerCase().includes(q) ||
-                (c.description || '').toLowerCase().includes(q) ||
-                (c.category || '').toLowerCase().includes(q)
-            );
-        }
-
-        if (!courses || courses.length === 0) {
-            coursesList.innerHTML = filters.search || filters.category
-                ? '<div class="no-courses"><i class="fas fa-search" aria-hidden="true"></i><strong>Aucun cours ne correspond à ta recherche.</strong><button type="button" class="clear-filters-btn sa-btn sa-btn--secondary sa-btn--sm" onclick="clearCourseFilters()">Effacer les filtres</button></div>'
-                : '<div class="no-courses"><i class="fas fa-book-open" aria-hidden="true"></i><strong>Aucun cours disponible pour le moment</strong></div>';
-            return;
-        }
-
-        // Fetch user enrollments if logged in
-        let enrollments = [];
-        try {
-            const enrollResp = await fetch('/api/courses/user/my-courses', {
-                credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(3000)
-            });
-            if (enrollResp.ok) {
-                const result = await enrollResp.json();
-                if (Array.isArray(result)) enrollments = result;
-            }
-        } catch (err) {
-            // Not logged in or error — continue without enrollment data
-        }
-        if (request !== catalogRequest) return;
-
-        // Render courses
-        let activeCourseHtml = '';
-        let regularCoursesHtml = '';
-        
-        courses.forEach((course, index) => {
-            const enrollment = enrollments.find(e => e.course_id === course.id);
-            const isEnrolled = enrollment ? enrollment.is_enrolled : false;
-            const progress = Math.round(Math.max(0, Math.min(100, Number(enrollment?.progress) || 0)));
-
-            // Use real stats from the database
-            const lessonsCount = Number(course.lessons_count) || 0;
-            const quizzesCount = Number(course.quizzes_count) || 0;
-            const livesCount = Number(course.lives_count) || 0;
-
-            const ctaText = isEnrolled ? (progress > 0 ? 'Continuer' : 'Commencer') : 'Découvrir le cours';
-            const statusLabel = isEnrolled ? (progress >= 100 ? 'Terminé' : 'En cours') : 'Disponible';
-            const statusClass = isEnrolled ? (progress >= 100 ? 'is-done' : 'is-active') : 'is-open';
-            const plural = (count, word) => `${count} ${word}${count > 1 ? 's' : ''}`;
-            const initial = courseCardText(String(course.title || '?').trim().charAt(0).toUpperCase());
-
-            const cardHtml = `
-                <a class="course-card course-card-link${isEnrolled ? ' is-enrolled' : ''}" href="/app/course-details?id=${encodeURIComponent(course.id)}">
-                    <div class="course-thumbnail">
-                        <span class="course-thumbnail-fallback" aria-hidden="true">${initial}</span>
-                        <img data-thumbnail-index="${index}" alt="" decoding="async" ${index > 2 ? 'loading="lazy"' : ''}>
-                        <span class="course-status ${statusClass}">${statusLabel}</span>
-                    </div>
-                    <div class="course-info">
-                        ${course.category ? `<span class="course-card-category">${courseCardText(formatCategory(course.category))}</span>` : ''}
-                        <h3 class="course-card-title">${courseCardText(course.title)}</h3>
-                        <div class="course-card-description" dir="auto" data-description-index="${index}"></div>
-                        ${isEnrolled ? `
-                        <div class="course-card-progress" aria-label="Progression : ${progress} %">
-                            <div class="course-card-progress-track"><span style="width: ${progress}%"></span></div>
-                            <span class="course-card-progress-value">${progress} %</span>
-                        </div>` : ''}
-                        <ul class="course-card-stats">
-                            <li><i class="fas fa-play-circle" aria-hidden="true"></i> ${plural(lessonsCount, 'leçon')}</li>
-                            <li><i class="fas fa-bolt" aria-hidden="true"></i> ${quizzesCount} quiz</li>
-                            <li><i class="fas fa-video" aria-hidden="true"></i> ${livesCount} live</li>
-                        </ul>
-                        <span class="course-card-action${isEnrolled ? ' is-enrolled' : ''}">${ctaText} <i class="fas fa-arrow-right" aria-hidden="true"></i></span>
-                    </div>
-                </a>
-            `;
-
-            if (isEnrolled) {
-                activeCourseHtml += cardHtml;
-            } else {
-                regularCoursesHtml += cardHtml;
-            }
-        });
-
-        const resumeSection = document.getElementById('resume-learning-section');
-        if (resumeSection) {
-            resumeSection.hidden = true;
-        }
-
-        if (!regularCoursesHtml && !activeCourseHtml) {
-            coursesList.innerHTML = '<div class="no-courses"><i class="fas fa-search" aria-hidden="true"></i><strong>Aucun cours trouvé.</strong><button type="button" class="clear-filters-btn sa-btn sa-btn--secondary sa-btn--sm" onclick="clearCourseFilters()">Effacer les filtres</button></div>';
-        } else {
-            // Enrolled courses first, under their own heading, then the rest of the catalogue.
-            const group = (title, icon, count, html) => `
-                <section class="courses-group" aria-label="${title}">
-                    <h2 class="courses-group-title"><i class="fas fa-${icon}" aria-hidden="true"></i> ${title} <span>${count}</span></h2>
-                    <div class="courses-grid">${html}</div>
-                </section>`;
-            const count = html => (html.match(/class="course-card /g) || []).length;
-            coursesList.innerHTML =
-                (activeCourseHtml ? group('Mes cours', 'graduation-cap', count(activeCourseHtml), activeCourseHtml) : '') +
-                (regularCoursesHtml ? group(activeCourseHtml ? 'Découvrir d’autres cours' : 'Tous les cours', 'compass', count(regularCoursesHtml), regularCoursesHtml) : '');
-            for (const description of coursesList.querySelectorAll('[data-description-index]')) {
-                description.textContent = CourseMarkdown.preview(courses[Number(description.dataset.descriptionIndex)].description);
-            }
-            for (const image of coursesList.querySelectorAll('[data-thumbnail-index]')) {
-                const course = courses[Number(image.dataset.thumbnailIndex)];
-                const source = resolveCourseImage(course.thumbnail_url);
-                if (!source) { image.remove(); continue; }
-                image.addEventListener('load', () => {
-                    const frame = image.closest('.course-thumbnail');
-                    if (!frame) return;
-                    // 16:9 frame: artwork close to 16:9 fills it; any other shape is shown whole
-                    // (contain) over a soft, blurred copy of itself instead of being cropped.
-                    const ratio = image.naturalWidth / Math.max(1, image.naturalHeight);
-                    if (Math.abs(ratio - 16 / 9) > 0.12) {
-                        frame.style.setProperty('--thumb', 'url("' + image.currentSrc.replace(/["\\\n\r]/g, encodeURIComponent) + '")');
-                        frame.classList.add('is-contained');
-                    }
-                    frame.classList.add('has-image');
-                }, { once: true });
-                image.addEventListener('error', () => image.remove(), { once: true });
-                image.src = source;
-            }
-        }
-
+        catalogCourses = courses;
+        catalogEnrollments = new Map((Array.isArray(enrollments) ? enrollments : []).map(e => [e.course_id, e]));
+        renderCatalogue();
     } catch (error) {
         if (request !== catalogRequest || hasCards) return;
         console.error('Erreur lors du chargement des cours:', error);
@@ -188,7 +68,7 @@ async function loadCourses(filters = {}, { keepCards = false } = {}) {
                 <i class="fas fa-wifi" aria-hidden="true"></i>
                 <strong>Impossible de charger les cours pour le moment.</strong>
                 <span>Vérifie ta connexion puis réessaie.</span>
-                <button type="button" onclick="applyFilters()">Réessayer</button>
+                <button type="button" onclick="loadCourses()">Réessayer</button>
             </div>
         `;
     }
@@ -199,74 +79,191 @@ function courseSkeletons() {
     return `<div class="courses-grid" role="status" aria-label="Chargement des cours…">${card.repeat(3)}</div>`;
 }
 
+/** Filter options of a course: its subject (school) or its training categories (training). */
+function courseFilterTerms(course, section) {
+    if (section === 'school') return course.subject ? [course.subject] : [];
+    if (section === 'training') return Array.isArray(course.training_categories) ? course.training_categories : [];
+    return [];
+}
+
+function courseLabel(course) {
+    if (course.audience_type === 'academic' && course.subject) return course.subject.label;
+    if (course.audience_type === 'general' && course.training_categories?.length) {
+        return course.training_categories.slice(0, 2).map(item => item.label).join(', ');
+    }
+    return course.audience_type ? '' : formatCategory(course.category);
+}
+
+function matchesSearch(course, query) {
+    if (!query) return true;
+    const haystack = [course.title, course.description, courseLabel(course), course.subject?.label,
+        ...(course.training_categories || []).map(item => item.label)].join(' ').toLowerCase();
+    return haystack.includes(query);
+}
+
+/** Sections in display order, already search-filtered; empty sections are dropped. */
+function catalogueSections() {
+    const list = document.getElementById('courses-list');
+    const academic = list?.dataset.academic === '1';
+    const levelLabel = list?.dataset.academicLabel || '';
+    const query = (document.getElementById('search-courses')?.value || '').trim().toLowerCase();
+    const indexed = catalogCourses.map((course, index) => ({ course, index }))
+        .filter(item => matchesSearch(item.course, query));
+    const by = section => indexed.filter(item => (item.course.catalog_section || 'other') === section);
+    const others = by('other');
+    const sections = [
+        { key: 'school', title: 'Mes cours scolaires', level: levelLabel, icon: 'graduation-cap', items: by('school'),
+          allLabel: 'Toutes les matières', filterLabel: 'Filtrer par matière' },
+        { key: 'training', title: academic ? 'Développe tes compétences' : 'Explore nos formations', icon: 'compass', items: by('training'),
+          allLabel: 'Toutes les formations', filterLabel: 'Filtrer par catégorie de formation' },
+        { key: 'other', icon: 'book-open', items: others },
+    ].filter(section => section.items.length);
+    const other = sections.find(section => section.key === 'other');
+    if (other) {
+        const allOwned = others.every(item => catalogEnrollments.has(item.course.id));
+        other.title = sections.length === 1 ? 'Tous les cours' : allOwned ? 'Tes autres cours' : 'Autres cours';
+        // Owned school courses outside the current level: say that access is kept.
+        if (others.some(item => item.course.audience_type === 'academic' && catalogEnrollments.has(item.course.id))) {
+            other.note = 'Tu gardes l’accès aux cours que tu as déjà achetés, même s’ils ne correspondent plus à ton niveau.';
+        }
+    }
+    return { sections, query };
+}
+
+function renderCatalogue() {
+    const coursesList = document.getElementById('courses-list');
+    if (!coursesList) return;
+    const { sections, query } = catalogueSections();
+
+    if (!sections.length) {
+        coursesList.innerHTML = query
+            ? '<div class="no-courses"><i class="fas fa-search" aria-hidden="true"></i><strong>Aucun cours ne correspond à ta recherche.</strong><button type="button" class="clear-filters-btn sa-btn sa-btn--secondary sa-btn--sm" onclick="clearCourseFilters()">Effacer la recherche</button></div>'
+            : '<div class="no-courses"><i class="fas fa-book-open" aria-hidden="true"></i><strong>Aucun cours disponible pour le moment</strong></div>';
+        return;
+    }
+
+    coursesList.innerHTML = sections.map(section => {
+        // Dynamic filters: only the subjects / categories present in this section, shown when there is a choice.
+        const terms = new Map();
+        for (const { course } of section.items) for (const term of courseFilterTerms(course, section.key)) terms.set(term.id, term);
+        const options = [...terms.values()].sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0) || String(a.label).localeCompare(String(b.label), 'fr'));
+        if (sectionFilters[section.key] && !terms.has(sectionFilters[section.key])) sectionFilters[section.key] = '';
+        const active = sectionFilters[section.key] || '';
+        const items = active ? section.items.filter(({ course }) => courseFilterTerms(course, section.key).some(term => term.id === active)) : section.items;
+        const chip = (id, label) => `<button class="chip${active === id ? ' active' : ''}" type="button" data-section-filter="${section.key}" data-term="${courseCardText(id)}" aria-pressed="${active === id}">${courseCardText(label)}</button>`;
+        const filters = options.length > 1
+            ? `<div class="filter-chips courses-section-filters" role="group" aria-label="${section.filterLabel}">${chip('', section.allLabel)}${options.map(term => chip(term.id, term.label)).join('')}</div>`
+            : '';
+        const headingId = 'courses-section-' + section.key;
+        return `
+            <section class="courses-group" data-catalog-section="${section.key}" aria-labelledby="${headingId}">
+                <div class="courses-group-head">
+                    <h2 class="courses-group-title" id="${headingId}"><i class="fas fa-${section.icon}" aria-hidden="true"></i> ${courseCardText(section.title)}${section.level ? `<span class="visually-hidden"> — </span><em class="courses-group-level">${courseCardText(section.level)}</em>` : ''} <span>${items.length}</span></h2>
+                    ${section.note ? `<p class="courses-group-note">${courseCardText(section.note)}</p>` : ''}
+                </div>
+                ${filters}
+                <div class="courses-grid">${items.map(({ course, index }) => courseCard(course, index)).join('')}</div>
+            </section>`;
+    }).join('');
+
+    hydrateCards(coursesList);
+}
+
+function courseCard(course, index) {
+    const enrollment = catalogEnrollments.get(course.id);
+    const isEnrolled = enrollment ? enrollment.is_enrolled : false;
+    const progress = Math.round(Math.max(0, Math.min(100, Number(enrollment?.progress) || 0)));
+    const lessonsCount = Number(course.lessons_count) || 0;
+    const quizzesCount = Number(course.quizzes_count) || 0;
+    const livesCount = Number(course.lives_count) || 0;
+
+    const ctaText = isEnrolled ? (progress > 0 ? 'Continuer' : 'Commencer') : 'Découvrir le cours';
+    const statusLabel = isEnrolled ? (progress >= 100 ? 'Terminé' : 'En cours') : 'Disponible';
+    const statusClass = isEnrolled ? (progress >= 100 ? 'is-done' : 'is-active') : 'is-open';
+    const plural = (count, word) => `${count} ${word}${count > 1 ? 's' : ''}`;
+    const initial = courseCardText(String(course.title || '?').trim().charAt(0).toUpperCase());
+    const label = courseLabel(course);
+
+    return `
+        <a class="course-card course-card-link${isEnrolled ? ' is-enrolled' : ''}" href="/app/course-details?id=${encodeURIComponent(course.id)}">
+            <div class="course-thumbnail">
+                <span class="course-thumbnail-fallback" aria-hidden="true">${initial}</span>
+                <img data-thumbnail-index="${index}" alt="" decoding="async" ${index > 2 ? 'loading="lazy"' : ''}>
+                <span class="course-status ${statusClass}">${statusLabel}</span>
+            </div>
+            <div class="course-info">
+                ${label ? `<span class="course-card-category">${courseCardText(label)}</span>` : ''}
+                <h3 class="course-card-title">${courseCardText(course.title)}</h3>
+                <div class="course-card-description" dir="auto" data-description-index="${index}"></div>
+                ${isEnrolled ? `
+                <div class="course-card-progress" aria-label="Progression : ${progress} %">
+                    <div class="course-card-progress-track"><span style="width: ${progress}%"></span></div>
+                    <span class="course-card-progress-value">${progress} %</span>
+                </div>` : ''}
+                <ul class="course-card-stats">
+                    <li><i class="fas fa-play-circle" aria-hidden="true"></i> ${plural(lessonsCount, 'leçon')}</li>
+                    <li><i class="fas fa-bolt" aria-hidden="true"></i> ${quizzesCount} quiz</li>
+                    <li><i class="fas fa-video" aria-hidden="true"></i> ${livesCount} live</li>
+                </ul>
+                <span class="course-card-action${isEnrolled ? ' is-enrolled' : ''}">${ctaText} <i class="fas fa-arrow-right" aria-hidden="true"></i></span>
+            </div>
+        </a>
+    `;
+}
+
+function hydrateCards(root) {
+    for (const description of root.querySelectorAll('[data-description-index]')) {
+        description.textContent = CourseMarkdown.preview(catalogCourses[Number(description.dataset.descriptionIndex)].description);
+    }
+    for (const image of root.querySelectorAll('[data-thumbnail-index]')) {
+        const course = catalogCourses[Number(image.dataset.thumbnailIndex)];
+        const source = resolveCourseImage(course.thumbnail_url);
+        if (!source) { image.remove(); continue; }
+        image.addEventListener('load', () => {
+            const frame = image.closest('.course-thumbnail');
+            if (!frame) return;
+            // 16:9 frame: artwork close to 16:9 fills it; any other shape is shown whole
+            // (contain) over a soft, blurred copy of itself instead of being cropped.
+            const ratio = image.naturalWidth / Math.max(1, image.naturalHeight);
+            if (Math.abs(ratio - 16 / 9) > 0.12) {
+                frame.style.setProperty('--thumb', 'url("' + image.currentSrc.replace(/["\\\n\r]/g, encodeURIComponent) + '")');
+                frame.classList.add('is-contained');
+            }
+            frame.classList.add('has-image');
+        }, { once: true });
+        image.addEventListener('error', () => image.remove(), { once: true });
+        image.src = source;
+    }
+}
 
 /**
- * Setup filter functionality
+ * Search (all sections) and per-section subject / category chips. Both work on the loaded catalogue.
  */
 function setupFilters() {
-    const categoryFilter = document.getElementById('category-filter');
-    const levelFilter = document.getElementById('level-filter');
     const searchInput = document.getElementById('search-courses');
-
-    if (categoryFilter) {
-        categoryFilter.addEventListener('change', applyFilters);
-    }
-
-    if (levelFilter) {
-        levelFilter.addEventListener('change', applyFilters);
-    }
-
     if (searchInput) {
         let searchTimeout;
         searchInput.addEventListener('input', () => {
             clearTimeout(searchTimeout);
-            searchTimeout = setTimeout(applyFilters, 500);
+            searchTimeout = setTimeout(renderCatalogue, 200);
         });
     }
-}
-
-window.applyCategoryFilter = function(category) {
-    currentCategory = category;
-    
-    // Update active class on chips
-    document.querySelectorAll('.filter-chips .chip').forEach(chip => {
-        const isActive = (chip.dataset.category || '') === category;
-        chip.setAttribute('aria-pressed', String(isActive));
-        chip.classList.toggle('active', isActive);
+    document.getElementById('courses-list')?.addEventListener('click', event => {
+        const chip = event.target.closest('[data-section-filter]');
+        if (!chip) return;
+        sectionFilters[chip.dataset.sectionFilter] = chip.dataset.term || '';
+        renderCatalogue();
+        document.querySelector(`[data-section-filter="${chip.dataset.sectionFilter}"][data-term="${CSS.escape(chip.dataset.term || '')}"]`)?.focus();
     });
-    
-    applyFilters();
-};
+}
 
 window.clearCourseFilters = function() {
     const searchInput = document.getElementById('search-courses');
     if (searchInput) searchInput.value = '';
-    window.applyCategoryFilter('');
+    sectionFilters.school = '';
+    sectionFilters.training = '';
+    renderCatalogue();
 };
-
-/**
- * Apply current filters
- */
-function applyFilters(options) {
-    const filters = {};
-
-    const levelFilter = document.getElementById('level-filter');
-    const searchInput = document.getElementById('search-courses');
-
-    if (currentCategory) {
-        filters.category = currentCategory;
-    }
-
-    if (levelFilter && levelFilter.value) {
-        filters.level = levelFilter.value;
-    }
-
-    if (searchInput && searchInput.value.trim()) {
-        filters.search = searchInput.value.trim();
-    }
-
-    loadCourses(filters, options);
-}
 
 /**
  * Enroll in a course

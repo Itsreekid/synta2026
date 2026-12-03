@@ -440,6 +440,37 @@
 
         .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
 
+        /* ── « Public cible » ── */
+        .audience-block { border: 1px solid var(--border); border-radius: 12px; padding: .85rem .9rem .75rem; }
+        .audience-block legend { padding: 0 .35rem; font-weight: 700; font-size: .9rem; }
+        .audience-types { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+        .audience-type { display: flex !important; gap: .5rem; align-items: flex-start; padding: .6rem .65rem; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; }
+        .audience-type:has(input:checked) { background: #fff7ed; border-color: #fdba74; }
+        .audience-type input { width: 16px !important; height: 16px; margin-top: .15rem; flex: none; }
+        .audience-type strong { display: block; font-size: .85rem; }
+        .audience-type small { display: block; color: var(--text-muted); font-size: .74rem; line-height: 1.35; }
+        .audience-subhead { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin: .85rem 0 .4rem; font-weight: 600; font-size: .85rem; }
+        .audience-block [hidden] { display: none !important; }
+        .audience-levels { display: flex; flex-direction: column; gap: .5rem; }
+        .audience-level-row { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); align-items: start; gap: .5rem; }
+        .audience-level-name { padding-top: .4rem; font-weight: 600; font-size: .82rem; }
+        .audience-pills { display: flex; flex-wrap: wrap; gap: .35rem; }
+        .audience-pill { display: inline-flex !important; align-items: center; gap: .3rem; min-height: 32px; padding: .2rem .6rem; border: 1px solid var(--border); border-radius: 999px; font-size: .8rem; cursor: pointer; }
+        .audience-pill:has(input:checked) { background: #fff7ed; border-color: #fdba74; }
+        .audience-pill:has(input:disabled) { opacity: .65; cursor: default; }
+        .audience-pill.is-all { font-weight: 600; }
+        .audience-pill input { width: 15px !important; height: 15px; margin: 0; flex: none; }
+        .audience-select { width: 100%; padding: .65rem .8rem; border: 1px solid var(--border); border-radius: 8px; font: inherit; font-size: .9rem; }
+        .audience-manager { margin-top: .75rem; padding: .7rem; border: 1px dashed #cbd5e1; border-radius: 10px; background: #f8fafc; }
+        .audience-manager-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: .5rem; font-size: .85rem; }
+        .audience-manager-list { list-style: none; margin: 0 0 .6rem; padding: 0; display: flex; flex-direction: column; gap: .35rem; }
+        .audience-manager-list li { display: flex; align-items: center; gap: .5rem; }
+        .audience-manager-list input, .audience-manager-add input { flex: 1; min-width: 0; padding: .5rem .65rem; border: 1px solid var(--border); border-radius: 8px; font: inherit; font-size: .85rem; }
+        .audience-manager-add { display: flex; gap: .5rem; }
+        .target-audience { display: block; margin-top: .2rem; font-size: .75rem; font-weight: 600; color: #0f766e; }
+        .target-audience.is-unclassified { display: inline-block; padding: .1rem .5rem; border-radius: 999px; background: #fef3c7; color: #92400e; }
+        @media (max-width: 640px) { .audience-types { grid-template-columns: 1fr; } }
+
         .toggle-row {
             display: flex; align-items: center; justify-content: space-between;
             background: #f8fafc; padding: 0.75rem 1rem;
@@ -492,7 +523,7 @@
     </style>
     <link rel="stylesheet" href="/admin/admin.css">
 <link rel="stylesheet" href="/admin/css/catalog-filters.css?v=1">
-<script src="/admin/js/catalog-filters.js?v=2"></script>
+<script src="/admin/js/catalog-filters.js?v=3"></script>
 </head>
 
 <body class="admin-page admin-courses">
@@ -546,7 +577,7 @@
                 <tr>
                     <th>Aperçu</th>
                     <th>Titre & Catégorie</th>
-                    <th>Niveau</th>
+                    <th>Difficulté</th>
                     <th>Prix</th>
                     <th>Statut</th>
                     <th>Créé le</th>
@@ -585,6 +616,29 @@
                     <small>Formatage accepté : **gras**, *italique*, paragraphes séparés par une ligne vide, listes avec - ou 1.</small>
                 </div>
 
+                <fieldset class="form-group audience-block" id="audienceBlock" hidden>
+                    <legend>Public cible</legend>
+                    <div class="audience-types" role="radiogroup" aria-label="Public cible">
+                        <label class="audience-type"><input type="radio" name="audience_type" value="academic"> <span><strong>Cours scolaire</strong><small>Pour un ou plusieurs niveaux scolaires</small></span></label>
+                        <label class="audience-type"><input type="radio" name="audience_type" value="general"> <span><strong>Formation libre</strong><small>Ouverte à tous les apprenants</small></span></label>
+                        <label class="audience-type"><input type="radio" name="audience_type" value=""> <span><strong>À classer</strong><small>Visibilité actuelle (offres associées)</small></span></label>
+                    </div>
+                    <p class="offer-picker-hint" id="audienceUnclassifiedHint">Ce cours n’est pas encore classé : il reste visible selon ses offres associées et apparaît dans « Autres cours » côté élève.</p>
+                    <div id="audienceAcademic" hidden>
+                        <div class="audience-subhead"><span>Niveaux scolaires</span></div>
+                        <div id="audienceLevels" class="audience-levels" role="group" aria-label="Niveaux scolaires"></div>
+                        <div class="audience-subhead"><label for="audienceSubject">Matière</label><button type="button" class="offer-picker-clear" data-manage-kind="subject">Gérer les matières</button></div>
+                        <select id="audienceSubject" class="audience-select"></select>
+                        <small id="audienceSubjectHint" class="offer-picker-hint" role="status"></small>
+                    </div>
+                    <div id="audienceGeneral" hidden>
+                        <div class="audience-subhead"><span>Catégories de formation</span><button type="button" class="offer-picker-clear" data-manage-kind="training">Gérer les catégories</button></div>
+                        <div id="audienceTraining" class="audience-pills" role="group" aria-label="Catégories de formation"></div>
+                    </div>
+                    <div id="audienceManager" class="audience-manager" hidden></div>
+                    <small class="offer-picker-hint">Les élèves déjà inscrits gardent toujours leur accès, même si le public cible change. Public visible ≠ cours gratuit : le prix et les offres restent inchangés.</small>
+                </fieldset>
+
                 <div class="grid-2">
                     <div class="form-group">
                         <label>Catégorie</label>
@@ -597,14 +651,14 @@
                         </select>
                     </div>
                     <div class="form-group">
-                        <label>Niveau</label>
+                        <label for="level">Difficulté</label>
                         <select id="level">
                             <option value="">-- Choisir --</option>
                             <option value="beginner">Débutant</option>
                             <option value="intermediate">Intermédiaire</option>
                             <option value="advanced">Avancé</option>
                         </select>
-                        <small class="offer-picker-hint">Le niveau indique la difficulté du cours.</small>
+                        <small class="offer-picker-hint">Difficulté du cours (pas la classe de l’élève : la classe se choisit dans « Public cible »).</small>
                     </div>
                 </div>
 
@@ -641,7 +695,7 @@
                         </div>
                         <div class="offer-options" id="offers-list" role="group" aria-label="Sélection des offres"></div>
                     </div>
-                    <small class="offer-picker-hint">Les offres associées définissent les classes et sections qui peuvent découvrir ce cours. Sans offre associée, un cours publié est visible par tous, y compris les utilisateurs hors lycée. Les élèves déjà inscrits gardent leurs accès existants.</small>
+                    <small class="offer-picker-hint">Cours à classer : les offres associées définissent les classes et sections qui peuvent découvrir ce cours (sans offre associée, il est visible par tous). Cours classé : c’est le public cible qui décide qui le découvre ; une offre inactive ou expirée le masque toujours. Les élèves déjà inscrits gardent leurs accès existants.</small>
                 </div>
 
                 <div style="display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 1.1rem;">
@@ -714,6 +768,7 @@
     <script src="../js/admin-auth.js"></script>
     <script src="../js/admin-render.js"></script>
     <script src="/js/offers-config.js"></script>
+    <script src="../js/course-audience.js?v=3"></script>
     <script>
         let allCourses = [];
         let allOffers = [];
@@ -811,7 +866,9 @@
                 const data = await resp.json();
                 if (!data.success) throw new Error(data.error || 'Erreur serveur');
                 allCourses = data.data || [];
+                CourseAudience.setCatalog(data.catalog);
                 updateStats(allCourses);
+                if (CourseAudience.isReady()) buildAudienceFilter();
                 if (!window.courseCatalogFilter) window.courseCatalogFilter = AdminCatalogFilters.create({ root: document.getElementById('catalogFilters'), kind: 'courses', offers: () => allOffers, onChange: applyFilter, extra: ['searchInput','categoryFilter','statusFilter'] });
                 applyFilter();
             } catch (err) {
@@ -826,6 +883,22 @@
             } finally {
                 showLoader(false);
             }
+        }
+
+        // ── « Public cible » filter (replaces the old fixed category list after the migration) ──
+        function buildAudienceFilter() {
+            const select = document.getElementById('categoryFilter');
+            const previous = select.value;
+            const group = (label, items) => items.length
+                ? `<optgroup label="${escHtml(label)}">${items.map(item => `<option value="cat:${escHtml(item.id)}">${escHtml(item.label)}</option>`).join('')}</optgroup>` : '';
+            select.innerHTML = '<option value="">Tout public cible</option>'
+                + '<option value="aud:academic">Cours scolaires</option><option value="aud:general">Formations libres</option>'
+                + `<option value="aud:none">À classer (${allCourses.filter(c => !c.audience_type).length})</option>`
+                + group('Matières', CourseAudience.categories('subject')) + group('Catégories de formation', CourseAudience.categories('training'));
+            select.value = [...select.options].some(option => option.value === previous) ? previous : '';
+            select.setAttribute('aria-label', 'Public cible');
+            const label = select.closest('label');
+            if (label?.firstChild?.nodeType === Node.TEXT_NODE) label.firstChild.textContent = 'Public cible';
         }
 
         // ── Stats ──────────────────────────────────────
@@ -873,8 +946,8 @@
                     <tr>
                         <td data-course-thumbnail><div class="course-thumb-placeholder"><i class="fas fa-image"></i></div></td>
                         <td class="course-title-cell">
-                            <strong>${escHtml(course.title)}</strong><span class="catalog-audience">${adminText(AdminCatalogFilters.courseLabel(course,allOffers))}</span>
-                            ${course.category ? `<span><span class="badge badge-category">${adminText(categoryLabels[course.category] || course.category)}</span></span>` : ''}
+                            <strong>${escHtml(course.title)}</strong>${(() => { const target = CourseAudience.summary(course); return target ? `<span class="target-audience is-${target.kind}">${escHtml(target.text)}</span>` : ''; })()}<span class="catalog-audience">${adminText(AdminCatalogFilters.courseLabel(course,allOffers))}</span>
+                            ${course.category && !CourseAudience.isReady() ? `<span><span class="badge badge-category">${adminText(categoryLabels[course.category] || course.category)}</span></span>` : ''}
                         </td>
                         <td>${adminText(levelLabels[course.level] || course.level || '–')}</td>
                         <td>
@@ -1489,7 +1562,14 @@
 
             const filtered = (window.courseCatalogFilter?.filter(allCourses) || allCourses).filter(c => {
                 const matchSearch = !q || c.title.toLowerCase().includes(q) || (c.description || '').toLowerCase().includes(q);
-                const matchCat = !cat || c.category === cat;
+                // After the catalogue migration this select filters by « Public cible » / matière / formation,
+                // before it the old fixed category list is kept.
+                const matchCat = !cat
+                    || (cat === 'aud:academic' && c.audience_type === 'academic')
+                    || (cat === 'aud:general' && c.audience_type === 'general')
+                    || (cat === 'aud:none' && !c.audience_type)
+                    || (cat.startsWith('cat:') && (c.subject_id === cat.slice(4) || (c.training_category_ids || []).includes(cat.slice(4))))
+                    || (!CourseAudience.isReady() && c.category === cat);
                 const matchStatus = !status
                     || (status === 'published' && c.is_published)
                     || (status === 'draft' && !c.is_published);
@@ -1533,6 +1613,7 @@
             setCourseImage('');
 
             renderOfferPicker([]);
+            CourseAudience.fill(null);
 
             document.getElementById('courseModal').style.display = 'flex';
         }
@@ -1555,6 +1636,7 @@
             document.getElementById('is_published').checked = !!course.is_published;
 
             renderOfferPicker(course.offers_ids || []);
+            CourseAudience.fill(course);
 
             document.getElementById('courseModal').style.display = 'flex';
         }
@@ -1776,9 +1858,12 @@
         document.getElementById('courseForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             if (courseImageUploading) return;
+            const audienceError = CourseAudience.validate();
+            if (audienceError) { showToast(audienceError, 'error'); return; }
             showLoader(true);
 
             const payload = {
+                ...CourseAudience.collect(),
                 id: document.getElementById('courseId').value || null,
                 title: document.getElementById('title').value.trim(),
                 description: document.getElementById('description').value.trim(),

@@ -385,21 +385,8 @@ body { background: var(--sa-canvas); color: var(--sa-text); }
 :is(.important-actions button, #event-modal .modal-btn):active:not(:disabled) { transform: translateY(1px); }
 :is(.important-actions button, #event-modal button):focus-visible { outline-color: var(--sa-orange); }
 
-/* Dashboard (dashboard.css stays the source of its layout). */
-.dashboard-container .card-header h3 { color: var(--sa-navy); letter-spacing: -0.01em; }
-.dashboard-container .stat-item { background: #fff; border: 1px solid var(--sa-line); }
-.dashboard-container .stat-info strong { color: var(--sa-navy); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
-.dashboard-container .greeting-track { letter-spacing: 0.01em; }
-.dashboard-container .link-view-all { transition: background-color var(--sa-fast) ease, color var(--sa-fast) ease; }
-.dashboard-container .link-view-all:hover { color: #b9520c; background: var(--sa-orange-50); }
-.dashboard-container :is(.progress-bar-fill, .greeting-progress span, .learn-progress span) { transition: width 300ms var(--sa-ease); }
-.dashboard-container .quick-btn { transition: border-color var(--sa-fast) ease, background-color var(--sa-fast) ease, transform var(--sa-fast) ease; }
-.dashboard-container .quick-btn:active { transform: translateY(1px); }
-.dashboard-container .mini-cal-arrow { transition: border-color var(--sa-fast) ease, color var(--sa-fast) ease, background-color var(--sa-fast) ease; }
-.dashboard-container .mini-cal-arrow:hover { background: var(--sa-orange-50); }
-.dashboard-container .dash-empty { border: 1px dashed var(--sa-line-strong); background: #fafcfd; }
-.dashboard-container .dash-retry { transition: background-color var(--sa-fast) ease; }
-.dashboard-container .dash-retry:hover { background: var(--sa-orange-50); }
+/* Dashboard: public/css/dashboard.css owns its whole design (layout, states, motion, reduced motion)
+   since the 2026-12-03 dashboard evolution; no overrides here, so the two files cannot fight. */
 
 /* Courses catalogue */
 .courses-container .courses-group-title span {
@@ -477,9 +464,7 @@ body { background: var(--sa-canvas); color: var(--sa-text); }
   .sa-btn, .sa-card--interactive, .sa-tab, .sa-progress__bar, .sa-skeleton,
   #app-header-top .dropdown-menu, #app-sidebar, #app-sidebar .nav-links a, .sidebar-overlay.active,
   .mobile-menu-toggle span, .wallet-modal, .wallet-modal-backdrop,
-  .dashboard-container :is(.progress-bar-fill, .greeting-progress span, .learn-progress span),
   .courses-container .course-card-progress-track span { transition: none; animation: none; }
-  #app-header-top .notification-icon:active, #app-header-top .profile-picture:active,
-  .dashboard-container .quick-btn:active { transform: none; }
+  #app-header-top .notification-icon:active, #app-header-top .profile-picture:active { transform: none; }
   .sa-card--interactive:hover, .sa-btn:active:not(:disabled) { transform: none; }
 }
