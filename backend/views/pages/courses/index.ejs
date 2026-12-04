@@ -1,41 +1,40 @@
 <!DOCTYPE html>
 <html lang="fr" dir="ltr">
 <head>
-    <%- include('../../partials/head', { turboReload: true, title: 'Tous les Cours', css: 'courses',
-        extraHead: '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">' }) %>
+    <%- include('../../partials/head', { turboReload: true, title: 'Tous les Cours', css: 'courses' }) %>
     <link rel="stylesheet" href="/css/course-markdown.css?v=2">
 </head>
 <body>
     <div id="global-hydration-overlay"><div class="spinner"></div></div>
     <%- include('../../partials/header') %>
 
+    <% const viewer = (typeof catalogViewer !== 'undefined' && catalogViewer) || { academic: false, label: '' }; %>
     <div class="content-wrapper">
         <%- include('../../partials/sidebar', { active: 'courses' }) %>
 
         <section id="main-section" class="main-section courses-page">
             <div class="courses-container">
 
-                <!-- ══ MAIN BANNER ══ -->
+                <!-- ══ BANNER: who the catalogue is for + search (subject / category filters are per section, below) ══ -->
                 <header class="courses-banner">
                     <div class="courses-banner-text">
-                        <h1>Explore nos cours et <span>progresse à ton rythme</span></h1>
-                        <p><%= (typeof catalogViewer !== 'undefined' && catalogViewer && !catalogViewer.academic) ? "Des cours clairs et des vidéos courtes pour apprendre de nouvelles compétences." : "Des cours clairs et des vidéos courtes pour t'aider à réussir ton bac." %></p>
+                        <% if (viewer.academic) { %>
+                        <span class="courses-banner-track"><i class="fas fa-graduation-cap" aria-hidden="true"></i> <%= viewer.label || 'Mon niveau' %></span>
+                        <h1>Tes cours et formations</h1>
+                        <p>Les matières de ta classe d’abord, puis d’autres formations pour aller plus loin.</p>
+                        <% } else { %>
+                        <span class="courses-banner-track"><i class="fas fa-compass" aria-hidden="true"></i> Apprentissage libre</span>
+                        <h1>Apprends à ton rythme</h1>
+                        <p>Des formations pratiques en vidéos courtes, avec quiz et replays, sans prérequis scolaire.</p>
+                        <% } %>
+                        <div class="search-bar">
+                            <i class="fas fa-search" aria-hidden="true"></i>
+                            <input type="search" id="search-courses" aria-label="Rechercher un cours" placeholder="Rechercher un cours, une matière…" autocomplete="off" enterkeyhint="search">
+                        </div>
                     </div>
-                    <div class="courses-banner-mascot" aria-hidden="true">
-                        <span class="mascot-bubble bubble-1"></span>
-                        <span class="mascot-bubble bubble-2"></span>
-                        <span class="mascot-bubble bubble-3"></span>
-                        <img src="/source/Robot%20for%20web.webp" alt="" width="240" height="240">
-                    </div>
+                    <%# Mascot slot: the Study Mini Bugi (holding his book) replaces this image when the owner supplies it. %>
+                    <img class="courses-banner-art" src="/source/study-mini-bugi.webp" alt="" width="395" height="440" decoding="async" fetchpriority="low">
                 </header>
-
-                <!-- ══ SEARCH (subject / category filters are generated per section from the courses shown) ══ -->
-                <div class="courses-toolbar">
-                    <div class="search-bar">
-                        <i class="fas fa-search" aria-hidden="true"></i>
-                        <input type="search" id="search-courses" aria-label="Rechercher un cours" placeholder="Rechercher un cours…" autocomplete="off">
-                    </div>
-                </div>
 
                 <!-- ══ RESUME LEARNING ══ -->
                 <div id="resume-learning-section" hidden>
@@ -43,7 +42,6 @@
                 </div>
 
                 <!-- ══ COURSE GRID ══ -->
-                <% const viewer = (typeof catalogViewer !== 'undefined' && catalogViewer) || { academic: false, label: '' }; %>
                 <div class="courses-list" id="courses-list" aria-live="polite"
                      data-academic="<%= viewer.academic ? '1' : '0' %>" data-academic-label="<%= viewer.label %>">
                     <div class="loading" role="status">Chargement des cours…</div>
@@ -59,6 +57,6 @@
     <script src="/js/api-client.js"></script>
     <script src="/js/course-image.js"></script>
     <script src="/js/course-markdown.js?v=2"></script>
-    <script src="/js/courses.js?v=12"></script>
+    <script src="/js/courses.js?v=14"></script>
 </body>
 </html>

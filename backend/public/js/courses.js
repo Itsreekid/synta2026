@@ -73,7 +73,7 @@ async function loadCourses({ keepCards = false } = {}) {
 
 function courseSkeletons() {
     const card = '<div class="course-card course-card-skeleton" aria-hidden="true"><div class="course-thumbnail"></div><div class="course-info"><span></span><span></span><span></span></div></div>';
-    return `<div class="courses-grid" role="status" aria-label="Chargement des cours…">${card.repeat(3)}</div>`;
+    return `<div class="courses-grid" role="status" aria-label="Chargement des cours…">${card.repeat(4)}</div>`;
 }
 
 /** Filter options of a course: its subject (school) or its training categories (training). */
@@ -118,14 +118,16 @@ function catalogueSections() {
     const indexed = catalogCourses.map((course, index) => ({ course, index }))
         .filter(item => matchesSearch(item.course, query))
         .sort((a, b) => Number(isEnrolled(b)) - Number(isEnrolled(a)));
+    // « Mes cours scolaires » holds school courses only: owned non-training courses first, then the class's
+    // available subjects. Trainings (owned first, the list is already sorted that way) stay in their own section.
+    const isSchoolCourse = item => matchesClass(item) || (isEnrolled(item) && item.course.catalog_section !== 'training');
     const myCourses = academic ? [
-        ...indexed.filter(isEnrolled),
+        ...indexed.filter(item => isEnrolled(item) && isSchoolCourse(item)),
         ...indexed.filter(item => !isEnrolled(item) && matchesClass(item)).sort(compareCourseSubjects),
     ] : [];
-    const hasOtherEnrollments = myCourses.some(item => !matchesClass(item));
-    const discover = academic ? indexed.filter(item => !matchesClass(item) && !isEnrolled(item)) : indexed;
+    const discover = academic ? indexed.filter(item => !isSchoolCourse(item)) : indexed;
     const sections = [
-        { key: 'school', title: hasOtherEnrollments ? 'Mes cours' : 'Mes cours scolaires', level: hasOtherEnrollments ? '' : levelLabel,
+        { key: 'school', title: 'Mes cours scolaires', level: levelLabel,
           icon: 'graduation-cap', items: myCourses,
           allLabel: 'Toutes les matières', filterLabel: 'Filtrer par matière' },
         { key: 'training', title: academic ? 'Autres formations' : 'Toutes les formations', icon: 'compass', items: discover,
@@ -162,10 +164,10 @@ function renderCatalogue() {
         return `
             <section class="courses-group" data-catalog-section="${section.key}" aria-labelledby="${headingId}">
                 <div class="courses-group-head">
-                    <h2 class="courses-group-title" id="${headingId}"><i class="fas fa-${section.icon}" aria-hidden="true"></i> ${courseCardText(section.title)}${section.level ? `<span class="visually-hidden"> — </span><em class="courses-group-level">${courseCardText(section.level)}</em>` : ''} <span>${items.length}</span></h2>
+                    <h2 class="courses-group-title" id="${headingId}"><i class="fas fa-${section.icon}" aria-hidden="true"></i> ${courseCardText(section.title)}${section.level ? `<span class="visually-hidden"> — </span><em class="courses-group-level">${courseCardText(section.level)}</em>` : ''} <span class="courses-group-count">${items.length}</span></h2>
                     ${section.note ? `<p class="courses-group-note">${courseCardText(section.note)}</p>` : ''}
+                    ${filters}
                 </div>
-                ${filters}
                 <div class="courses-grid">${items.map(({ course, index }) => courseCard(course, index)).join('')}</div>
             </section>`;
     }).join('');
@@ -181,18 +183,25 @@ function courseCard(course, index) {
     const quizzesCount = Number(course.quizzes_count) || 0;
     const livesCount = Number(course.lives_count) || 0;
 
-    const ctaText = isEnrolled ? (progress > 0 ? 'Continuer' : 'Commencer') : 'Découvrir le cours';
-    const statusLabel = isEnrolled ? (progress >= 100 ? 'Terminé' : 'En cours') : 'Disponible';
-    const statusClass = isEnrolled ? (progress >= 100 ? 'is-done' : 'is-active') : 'is-open';
+    const isDone = isEnrolled && progress >= 100;
+    // « le cours » is dropped visually on two-column phones (courses.css); the link text stays complete.
+    const ctaText = isEnrolled ? (isDone ? 'Revoir<span class="course-cta-extra"> le cours</span>' : progress > 0 ? 'Continuer' : 'Commencer')
+        : 'Découvrir<span class="course-cta-extra"> le cours</span>';
+    const statusLabel = isEnrolled ? (isDone ? 'Terminé' : 'En cours') : 'Disponible';
+    const statusClass = isEnrolled ? (isDone ? 'is-done' : 'is-active') : 'is-open';
     const plural = (count, word) => `${count} ${word}${count > 1 ? 's' : ''}`;
-    const initial = courseCardText(String(course.title || '?').trim().charAt(0).toUpperCase());
     const label = courseLabel(course);
+    const stats = [
+        `<li><i class="fas fa-play" aria-hidden="true"></i> ${plural(lessonsCount, 'leçon')}</li>`,
+        quizzesCount ? `<li><i class="fas fa-bolt" aria-hidden="true"></i> ${quizzesCount} quiz</li>` : '',
+        livesCount ? `<li><i class="fas fa-video" aria-hidden="true"></i> ${livesCount} <span class="course-stat-word">séance${livesCount > 1 ? 's' : ''} </span>live</li>` : '',
+    ].join('');
 
     return `
-        <a class="course-card course-card-link${isEnrolled ? ' is-enrolled' : ''}" href="/app/course-details?id=${encodeURIComponent(course.id)}">
+        <a class="course-card course-card-link${isEnrolled ? ' is-enrolled' : ''}${isDone ? ' is-done' : ''}" href="/app/course-details?id=${encodeURIComponent(course.id)}">
             <div class="course-thumbnail">
-                <span class="course-thumbnail-fallback" aria-hidden="true">${initial}</span>
-                <img data-thumbnail-index="${index}" alt="" decoding="async" ${index > 2 ? 'loading="lazy"' : ''}>
+                ${courseCover(course, label)}
+                <img data-thumbnail-index="${index}" alt="" decoding="async" ${index > 3 ? 'loading="lazy"' : ''}>
                 <span class="course-status ${statusClass}">${statusLabel}</span>
             </div>
             <div class="course-info">
@@ -200,19 +209,30 @@ function courseCard(course, index) {
                 <h3 class="course-card-title">${courseCardText(course.title)}</h3>
                 <div class="course-card-description" dir="auto" data-description-index="${index}"></div>
                 ${isEnrolled ? `
-                <div class="course-card-progress" aria-label="Progression : ${progress} %">
+                <div class="course-card-progress" role="img" aria-label="Progression : ${progress} %">
                     <div class="course-card-progress-track"><span style="width: ${progress}%"></span></div>
                     <span class="course-card-progress-value">${progress} %</span>
                 </div>` : ''}
-                <ul class="course-card-stats">
-                    <li><i class="fas fa-play-circle" aria-hidden="true"></i> ${plural(lessonsCount, 'leçon')}</li>
-                    <li><i class="fas fa-bolt" aria-hidden="true"></i> ${quizzesCount} quiz</li>
-                    <li><i class="fas fa-video" aria-hidden="true"></i> ${livesCount} live</li>
-                </ul>
-                <span class="course-card-action${isEnrolled ? ' is-enrolled' : ''}">${ctaText} <i class="fas fa-arrow-right" aria-hidden="true"></i></span>
+                <ul class="course-card-stats">${stats}</ul>
+                <span class="course-card-action${isEnrolled ? ' is-enrolled' : ''}">${ctaText}</span>
             </div>
         </a>
     `;
+}
+
+/**
+ * Cover shown until (or instead of) the course picture: a deep brand tone chosen from the subject or
+ * training category, a faint notebook grid and the subject name, so a course without artwork still says what it is.
+ */
+function courseCover(course, label) {
+    const key = String(course.subject?.id || course.training_categories?.[0]?.id || label || course.title || '');
+    let hash = 0;
+    for (const character of key) hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
+    const icon = course.audience_type === 'general' ? 'compass' : course.audience_type === 'academic' ? 'graduation-cap' : 'book-open';
+    const name = label.split(',')[0].trim() || String(course.title || '').trim();
+    return `<span class="course-thumbnail-fallback tone-${hash % 4}" aria-hidden="true">
+                    <i class="fas fa-${icon}"></i><span>${courseCardText(name)}</span>
+                </span>`;
 }
 
 function hydrateCards(root) {

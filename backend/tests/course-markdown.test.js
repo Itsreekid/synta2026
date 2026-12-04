@@ -32,7 +32,9 @@ test('safe course Markdown, compatible plain text and responsive card/detail lay
                 assert.ok(await evaluate("!/[\\n*]/.test(document.querySelector('.course-card-description').textContent)"));
                 assert.equal(await evaluate("getComputedStyle(document.querySelector('.course-card-description')).webkitLineClamp"),'3');
                 assert.ok(await evaluate("(()=>{const el=document.querySelector('.course-card-description');return el.clientHeight<=parseFloat(getComputedStyle(el).lineHeight)*3+1;})()"));
-                assert.ok(await evaluate("(()=>{const heights=[...document.querySelectorAll('.course-card-link')].map(el=>el.getBoundingClientRect().height);return Math.max(...heights)-Math.min(...heights)<1;})()"));
+                // Cards that share a grid row keep one height; on phones the summary is hidden (catalogue mobile pass)
+                // but keeps its three-line clamp, so the clamp checks above still hold at 360 and 390.
+                if(width>=600) assert.ok(await evaluate("(()=>{const heights=[...document.querySelectorAll('.course-card-link')].map(el=>el.getBoundingClientRect().height);return Math.max(...heights)-Math.min(...heights)<1;})()"));
                 assert.equal(await evaluate("document.querySelectorAll('.course-card-description')[1].textContent"),'Une description existante, sans formatage.');
                 assert.equal(await evaluate('document.documentElement.scrollWidth>innerWidth'),false);
                 if(process.env.COURSE_MARKDOWN_SCREENSHOTS)await screenshot(process.env.COURSE_MARKDOWN_SCREENSHOTS+'-cards-'+width+'.png');

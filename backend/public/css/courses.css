@@ -1,7 +1,16 @@
 /* =====================================================
    COURSES CATALOGUE — /app/courses
-   Phones: compact header, search, scrollable filters, one full-width
-   vertical card per row. 600px and up: card grid that fills the width (2 to 4 columns).
+   Design plan (frontend-design skill, 2026-12-04), following the approved dashboard:
+   - One bold element: the compact navy banner (who the catalogue is for, search, Mini Bugi).
+     Everything below is white and quiet; its height is set by its content, never by the screen.
+   - Colour roles: navy #013047 = identity/headings, orange #F6851F = the one action colour
+     (owned-course buttons, progress), turquoise #219EBC = discovery / availability, green = finished.
+   - Type: Tajawal (loaded by the shell, French + Arabic) for the whole page, like the dashboard.
+   - Sections: title + level + count, then that section's own subject / category filters.
+   - Cards: picture (or a subject cover when there is none), subject, title, two-line summary,
+     progress for owned courses, only the counts that exist, one action.
+   - Phones (2026-12-04 mobile pass): two compact cards per row from 300px (incl. 320), one below; no summary.
+     600px and up: auto-fill grid (2 to 5 columns), unchanged.
    ===================================================== */
 :root {
     /* Brand palette (student design system, styles/student-ui.css). */
@@ -9,143 +18,173 @@
     --c-orange-dark: #b9520c;
     --c-orange-soft: #fff6ed;
     --c-navy: #013047;
+    --c-teal: #1a7f99;
     --c-text: #0f2b3d;
-    --c-muted: #64798a;
+    --c-muted: #5f7485;
     --c-line: #e3e9ef;
     --c-bg: #f5f8fb;
     --c-card: #ffffff;
-    --c-shadow: 0 1px 2px rgba(1, 48, 71, 0.04), 0 2px 8px rgba(1, 48, 71, 0.05);
+    --c-green: #15803d;
+    --c-shadow: 0 1px 2px rgba(1, 48, 71, 0.05);
+    --c-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .courses-page {
     background-color: var(--c-bg);
-    padding: clamp(0.75rem, 2.5vw, 1.5rem) !important;
+    padding: clamp(0.75rem, 1.8vw, 1.5rem) !important;
 }
 
 .courses-container {
     width: 100%;
-    max-width: 1280px;
+    max-width: 1560px;
     margin: 0 auto;
     display: flex;
     flex-direction: column;
-    gap: 1.1rem;
-    font-family: 'Inter', 'Tajawal', system-ui, sans-serif;
+    gap: clamp(1.1rem, 1.6vw, 1.5rem);
+    font-family: 'Tajawal', 'Segoe UI', system-ui, sans-serif;
     color: var(--c-text);
 }
 
 .courses-container * { min-width: 0; }
 
-/* ── Banner ── */
+/* ── Banner: same gradient family as the dashboard welcome banner ── */
+/* Study Mini Bugi reads in a soft pool of light: a turquoise halo centred on him (--halo-x from the right edge)
+   and a faint warm glint at the book, over the dashboard's navy → teal gradient. */
 .courses-banner {
+    --halo-x: clamp(6rem, 9vw, 8rem);
     position: relative;
+    isolation: isolate;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    min-height: 132px;
-    padding: 1.25rem 1.4rem;
     overflow: hidden;
-    border-radius: 16px;
-    background: linear-gradient(100deg, #012437 0%, #013047 48%, #0d4f70 78%, #1a7f99 100%);
-    box-shadow: 0 2px 4px rgba(1, 48, 71, 0.06), 0 10px 24px rgba(1, 48, 71, 0.1);
+    padding: clamp(1.15rem, 2vw, 1.5rem) clamp(1.15rem, 2.4vw, 1.75rem);
+    border-radius: 14px;
+    background:
+        radial-gradient(circle at calc(100% - var(--halo-x)) 74%, rgba(255, 170, 90, 0.16), transparent 88px),
+        radial-gradient(circle at calc(100% - var(--halo-x)) 52%, rgba(80, 196, 212, 0.5), rgba(51, 169, 188, 0.16) 120px, transparent 210px),
+        radial-gradient(ellipse 46% 120% at 86% 60%, rgba(51, 169, 188, 0.3), transparent 70%),
+        radial-gradient(ellipse 40% 90% at 100% 0%, #153b69, transparent 72%),
+        linear-gradient(120deg, #061f34 30%, #0a334e 66%, #0d5864);
+    box-shadow: 0 1px 2px rgba(1, 48, 71, 0.12), 0 14px 30px -18px rgba(1, 48, 71, 0.55);
+    color: #fff;
 }
 
-.courses-banner-text { position: relative; z-index: 2; max-width: 34rem; }
-
-.courses-banner h1 {
-    margin: 0 0 0.45rem;
-    color: #f8fafc;
-    font-size: clamp(1.25rem, 1rem + 1.2vw, 1.75rem);
-    font-weight: 800;
-    line-height: 1.2;
-    letter-spacing: -0.02em;
-}
-
-.courses-banner h1 span { display: block; color: #f8953f; }
-
-.courses-banner p {
-    margin: 0;
-    color: #d0eef5;
-    font-size: 0.92rem;
-    line-height: 1.45;
-}
-
-.courses-banner-mascot {
+.courses-banner::after {
+    content: "";
     position: absolute;
-    right: 1rem;
-    bottom: 0;
+    inset: 0;
     z-index: 1;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px rgba(158, 234, 244, 0.14);
+    pointer-events: none;
 }
 
-.courses-banner-mascot img {
-    display: block;
-    width: clamp(120px, 18vw, 210px);
-    height: auto;
-    transform: translateY(12%);
-}
-
-@keyframes floatBubble {
-    0% { transform: translateY(0) scale(1); opacity: 0; }
-    50% { opacity: 0.6; transform: translateY(-20px) scale(1.1); }
-    100% { transform: translateY(-40px) scale(1); opacity: 0; }
-}
-
-.mascot-bubble {
-    position: absolute;
-    border-radius: 50%;
-    background: linear-gradient(135deg, #6fc4dc, #219ebc);
-    animation: floatBubble 3s infinite ease-in-out;
-    opacity: 0;
-}
-
-.bubble-1 { width: 12px; height: 12px; left: -24px; bottom: 60px; }
-.bubble-2 { width: 8px; height: 8px; left: -40px; bottom: 100px; animation-delay: 1.2s; }
-.bubble-3 { width: 14px; height: 14px; left: -10px; bottom: 30px; animation-delay: 2.5s; }
-
-/* ── Search + filters ── */
-.courses-toolbar {
+.courses-banner-text {
+    position: relative;
+    z-index: 2;
     display: flex;
     flex-direction: column;
-    gap: 0.7rem;
+    align-items: flex-start;
+    width: min(100%, 560px);
 }
 
-.search-bar { position: relative; }
+.courses-banner-track {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 0.55rem;
+    padding: 0.25rem 0.7rem;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #d3e6ef;
+    font-size: 0.8rem;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.courses-banner-track i { color: var(--c-orange); }
+
+.courses-banner h1 {
+    margin: 0;
+    color: #fff;
+    font-size: clamp(1.45rem, 1.1rem + 1vw, 1.95rem);
+    font-weight: 700;
+    line-height: 1.15;
+}
+
+.courses-banner p {
+    max-width: 46ch;
+    margin: 0.35rem 0 0;
+    color: #bcd2de;
+    font-size: clamp(0.95rem, 0.9rem + 0.2vw, 1.04rem);
+    font-weight: 500;
+    line-height: 1.5;
+}
+
+/* Sized from the banner (equal room above the head and below the feet), so the art never makes the banner taller. */
+.courses-banner-art {
+    position: absolute;
+    z-index: 0;
+    right: var(--halo-x);
+    bottom: 0.6rem;
+    transform: translateX(50%); /* his centre sits on the halo */
+    width: auto;
+    height: calc(100% - 1.2rem);
+    max-height: 200px;
+    max-width: 36%;
+    object-fit: contain;
+    object-position: center bottom;
+    filter: drop-shadow(0 12px 18px rgba(3, 20, 40, 0.42));
+    pointer-events: none;
+}
+
+/* ── Search (inside the banner) ── */
+.search-bar {
+    position: relative;
+    width: 100%;
+    max-width: 440px;
+    margin-top: 0.95rem;
+}
 
 .search-bar i {
     position: absolute;
-    left: 1rem;
+    left: 0.95rem;
     top: 50%;
     transform: translateY(-50%);
-    color: #94a3b8;
+    color: #7f95a5;
+    font-size: 0.9rem;
     pointer-events: none;
 }
 
 .search-bar input {
     width: 100%;
     min-height: 46px;
-    padding: 0 1rem 0 2.6rem;
-    border: 1px solid var(--c-line);
+    padding: 0 1rem 0 2.55rem;
+    border: 1px solid transparent;
     border-radius: 10px;
-    background: var(--c-card);
+    background: #fff;
     color: var(--c-text);
     font: inherit;
     font-size: 1rem;
-    box-shadow: var(--c-shadow);
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    box-shadow: 0 2px 8px rgba(3, 19, 32, 0.22);
+    transition: box-shadow 0.15s ease;
 }
 
-.search-bar input:hover { border-color: #cfd9e2; }
+.search-bar input::placeholder { color: #7f95a5; }
 
 .search-bar input:focus {
     outline: none;
-    border-color: #f8953f;
-    box-shadow: 0 0 0 3px rgba(246, 133, 31, 0.22);
+    box-shadow: 0 0 0 3px rgba(246, 133, 31, 0.55), 0 2px 8px rgba(3, 19, 32, 0.22);
 }
 
+/* ── Section filters ── */
 .filter-chips {
     display: flex;
-    gap: 0.45rem;
+    gap: 0.4rem;
     overflow-x: auto;
-    padding: 0.1rem 0.1rem 0.3rem;
+    margin: 0 -0.1rem;
+    padding: 0.1rem 0.1rem 0.25rem;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
     scroll-snap-type: x proximity;
@@ -155,14 +194,14 @@
 
 .chip {
     flex: none;
-    min-height: 40px;
-    padding: 0 1rem;
+    min-height: 44px;
+    padding: 0 0.95rem;
     border: 1px solid var(--c-line);
     border-radius: 999px;
     background: var(--c-card);
     color: var(--c-muted);
     font: inherit;
-    font-size: 0.88rem;
+    font-size: 0.9rem;
     font-weight: 600;
     white-space: nowrap;
     cursor: pointer;
@@ -170,65 +209,68 @@
     transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
-.chip:hover { color: var(--c-navy); border-color: #aecfe0; background: #eef5f9; }
+.chip:hover { color: var(--c-navy); border-color: #b9cfdc; }
 
 .chip.active {
-    background: var(--c-orange);
-    border-color: var(--c-orange);
-    color: #ffffff;
+    background: var(--c-navy);
+    border-color: var(--c-navy);
+    color: #fff;
 }
 
-.chip.active:hover { background: #e06a0c; border-color: #e06a0c; color: #ffffff; }
+.chip:focus-visible { outline: 2px solid var(--c-orange); outline-offset: 2px; }
 
-/* ── Groups and grid ── */
+/* Mouse and trackpad: a slimmer row (touch keeps 44px targets). */
+@media (pointer: fine) {
+    .chip { min-height: 36px; padding: 0 0.85rem; font-size: 0.88rem; }
+}
+
+/* ── Sections and grid ── */
 .courses-list {
     display: flex;
     flex-direction: column;
-    gap: 1.6rem;
+    gap: clamp(1.6rem, 2.4vw, 2.2rem);
+}
+
+.courses-group-head {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    margin: 0 0 0.9rem;
 }
 
 .courses-group-title {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
-    margin: 0 0 0.75rem;
+    margin: 0;
     color: var(--c-navy);
-    font-size: 1.05rem;
-    font-weight: 800;
+    font-size: 1.2rem;
+    font-weight: 700;
+    line-height: 1.3;
 }
 
-.courses-group-title i { color: var(--c-orange); }
+.courses-group-title i { color: var(--c-orange); font-size: 0.95rem; }
 
-.courses-group-title span {
-    padding: 0.1rem 0.5rem;
+.courses-group-count {
+    min-width: 1.6rem;
+    padding: 0.05rem 0.45rem;
     border-radius: 999px;
-    background: #eef5f9;
-    color: #013f5c;
-    font-size: 0.75rem;
+    background: #e8f0f5;
+    color: #36556a;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
 }
-
-.courses-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.75rem;
-}
-
-/* ── Personalized catalogue sections: title, the student's level, optional note, own filters ── */
-.courses-group-head {
-    display: flex;
-    flex-direction: column;
-    gap: 0.3rem;
-    margin: 0 0 0.75rem;
-}
-
-.courses-group-head .courses-group-title { flex-wrap: wrap; margin: 0; }
 
 .courses-group-level {
-    padding: 0.18rem 0.65rem;
+    padding: 0.12rem 0.6rem;
+    border: 1px solid #cfdde6;
     border-radius: 999px;
-    background: var(--c-navy);
-    color: #ffffff;
-    font-size: 0.8rem;
+    background: #fff;
+    color: var(--c-navy);
+    font-size: 0.82rem;
     font-style: normal;
     font-weight: 700;
 }
@@ -247,33 +289,68 @@
     max-width: 65ch;
     margin: 0;
     color: var(--c-muted);
-    font-size: 0.88rem;
+    font-size: 0.9rem;
     line-height: 1.45;
 }
 
-.courses-section-filters { margin: 0 0 0.85rem; }
+/* Phones: each card is as tall as its content (course-markdown.css makes rows equal for the grid). */
+.courses-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.9rem;
+}
+.courses-list .courses-grid { grid-auto-rows: auto; }
 
-/* ── Card (base; layout continues in the "vertical at every width" block below) ── */
+@media (min-width: 600px) {
+    .courses-grid {
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 252px), 1fr));
+        gap: clamp(0.9rem, 1.2vw, 1.15rem);
+    }
+    .courses-list .courses-grid { grid-auto-rows: 1fr; }
+}
+
+/* ── Card ── */
 .course-card {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
     overflow: hidden;
     border: 1px solid var(--c-line);
-    border-radius: 16px;
+    border-radius: 14px;
     background: var(--c-card);
     box-shadow: var(--c-shadow);
-    transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.25s var(--c-ease);
 }
 
 .course-card.course-card-link { color: inherit; text-decoration: none; }
-.course-card-link:hover { border-color: #fbb174; box-shadow: 0 2px 4px rgba(1, 48, 71, 0.05), 0 10px 24px rgba(1, 48, 71, 0.08); transform: translateY(-2px); }
+
+.course-card-link:hover {
+    border-color: #cbd9e3;
+    box-shadow: 0 2px 4px rgba(1, 48, 71, 0.04), 0 12px 26px -12px rgba(1, 48, 71, 0.22);
+    transform: translateY(-2px);
+}
+
+.course-card-link:active { transform: translateY(0) scale(0.995); }
 .course-card-link:focus-visible { outline: 3px solid var(--c-orange); outline-offset: 3px; }
 
+/* Picture: 16:9; artwork of another shape is shown whole over a blurred copy of itself. */
 .course-thumbnail {
     position: relative;
     overflow: hidden;
-    background: linear-gradient(135deg, #0d4f70, #012437);
+    aspect-ratio: 16 / 9;
+    background: #0d2f45;
 }
+
+.course-thumbnail::before {
+    content: "";
+    position: absolute;
+    inset: -16px;
+    background: var(--thumb, none) center / cover;
+    filter: blur(16px) saturate(1.1);
+    opacity: 0;
+}
+
+.course-thumbnail.is-contained::before { opacity: 0.6; }
 
 .course-thumbnail img {
     position: absolute;
@@ -282,70 +359,145 @@
     height: 100%;
     object-fit: cover;
     opacity: 0;
-    transition: opacity 0.25s;
+    transition: opacity 0.25s ease, transform 0.4s var(--c-ease);
 }
 
+.course-thumbnail.is-contained img { object-fit: contain; }
 .course-thumbnail.has-image img { opacity: 1; }
+.course-card-link:hover .course-thumbnail.has-image:not(.is-contained) img { transform: scale(1.03); }
 
+/* Subject cover (no picture): deep brand tone, notebook grid, subject name. */
 .course-thumbnail-fallback {
+    --tone: #013047;
+    --tone-2: #0b5577;
     position: absolute;
     inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: flex-start;
+    gap: 0.35rem;
+    padding: 0.9rem 1rem;
+    background:
+        repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.06) 0 1px, transparent 1px 18px),
+        repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.06) 0 1px, transparent 1px 18px),
+        linear-gradient(145deg, var(--tone) 0%, var(--tone-2) 100%);
+    color: #fff;
+}
+
+.course-thumbnail-fallback.tone-1 { --tone: #0b6a82; --tone-2: #219ebc; }
+.course-thumbnail-fallback.tone-2 { --tone: #23415c; --tone-2: #4a6f91; }
+.course-thumbnail-fallback.tone-3 { --tone: #2f3a7a; --tone-2: #4f5fb0; }
+
+.course-thumbnail-fallback i {
     display: grid;
     place-items: center;
-    color: rgba(255, 255, 255, 0.9);
-    font-size: 2rem;
-    font-weight: 800;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.14);
+    font-size: 0.9rem;
+}
+
+.course-thumbnail-fallback > span {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: clamp(1.3rem, 1.1rem + 0.6vw, 1.6rem);
+    font-weight: 700;
+    line-height: 1.1;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .course-thumbnail.has-image .course-thumbnail-fallback { display: none; }
 
+/* Ownership: a light pill readable over any picture, its dot carries the state colour. */
 .course-status {
     position: absolute;
-    left: 0.45rem;
-    top: 0.45rem;
-    padding: 0.15rem 0.5rem;
+    z-index: 1;
+    left: 0.7rem;
+    top: 0.7rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.22rem 0.6rem 0.22rem 0.5rem;
     border-radius: 999px;
-    color: #ffffff;
-    font-size: 0.65rem;
+    background: rgba(255, 255, 255, 0.94);
+    color: var(--c-text);
+    font-size: 0.76rem;
     font-weight: 700;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+    line-height: 1.3;
+    box-shadow: 0 1px 4px rgba(3, 19, 32, 0.22);
 }
 
-.course-status.is-active { background: var(--c-orange); }
-.course-status.is-done { background: #059669; }
-.course-status.is-open { background: #1a7f99; }
+.course-status::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    flex: none;
+    border-radius: 50%;
+    background: currentColor;
+}
 
+.course-status.is-active::before { background: var(--c-orange); }
+.course-status.is-done { color: var(--c-green); }
+.course-status.is-done::before { background: var(--c-green); }
+.course-status.is-open::before { background: #219ebc; }
+
+/* Text */
 .course-info {
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
-    padding: 0.75rem 0.85rem;
+    gap: 0.45rem;
+    padding: 0.95rem 1.05rem 1.05rem;
 }
 
 .course-card-category {
-    color: var(--c-muted);
-    font-size: 0.68rem;
+    overflow: hidden;
+    color: var(--c-teal);
+    font-size: 0.84rem;
     font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .course-card-title {
+    display: -webkit-box;
     margin: 0;
+    overflow: hidden;
     color: var(--c-navy);
-    font-size: 0.98rem;
+    font-size: 1.08rem;
     font-weight: 700;
     line-height: 1.3;
-    display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
+}
+
+/* Three-line summary (as before); course-markdown.css (loaded later) sets a fixed box height, the catalogue sizes it here. */
+.course-info .course-card-description {
+    display: -webkit-box;
+    height: auto;
     overflow: hidden;
+    color: var(--c-muted);
+    font-size: 0.92rem;
+    line-height: 1.5;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    -webkit-box-orient: vertical;
+}
+
+/* Rows of cards stay aligned: every title keeps a two-line box and every summary a three-line box. */
+@media (min-width: 600px) {
+    .course-card-title { min-height: 2.6em; }
+    .course-info .course-card-description { min-height: 4.5em; }
 }
 
 .course-card-progress {
     display: flex;
     align-items: center;
-    gap: 0.55rem;
+    gap: 0.6rem;
+    margin-top: 0.15rem;
 }
 
 .course-card-progress-track {
@@ -353,46 +505,80 @@
     height: 6px;
     overflow: hidden;
     border-radius: 99px;
-    background: #f1f5f9;
+    background: #edf2f6;
 }
 
 .course-card-progress-track span {
     display: block;
     height: 100%;
     border-radius: inherit;
-    background: var(--c-orange);
+    background: linear-gradient(90deg, #f6851f, #ffa148);
 }
+
+.course-card.is-done .course-card-progress-track span { background: #16a34a; }
 
 .course-card-progress-value {
     color: var(--c-text);
-    font-size: 0.78rem;
+    font-size: 0.84rem;
     font-weight: 700;
+    font-variant-numeric: tabular-nums;
 }
 
 .course-card-stats {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.25rem 0.8rem;
-    margin: 0;
-    padding: 0;
+    gap: 0.25rem 0.9rem;
+    margin: auto 0 0;
+    padding: 0.6rem 0 0;
+    border-top: 1px solid #eef2f6;
     list-style: none;
     color: var(--c-muted);
-    font-size: 0.76rem;
+    font-size: 0.84rem;
     font-weight: 500;
 }
 
-.course-card-stats i { color: #94a3b8; margin-right: 0.15rem; }
+.course-card-stats li { display: inline-flex; align-items: center; gap: 0.35rem; }
+.course-card-stats i { color: #9aacb9; font-size: 0.72rem; }
 
+/* One action per card. Owned: orange (the page's action colour). Finished: quiet green. Not owned: outline. */
 .course-card-action {
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
-    margin-top: auto;
-    padding-top: 0.2rem;
-    color: var(--c-orange-dark);
-    font-size: 0.85rem;
+    justify-content: center;
+    min-height: 44px;
+    margin-top: 0.35rem;
+    padding: 0 1rem;
+    border: 1px solid #cfdde6;
+    border-radius: 10px;
+    background: #fff;
+    color: var(--c-navy);
+    font-size: 0.95rem;
     font-weight: 700;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
+
+/* « le cours » is its own flex item (hidden on two-column phones); keep its leading space. */
+.course-cta-extra { white-space: pre; }
+
+.course-card-link:hover .course-card-action { border-color: var(--c-navy); }
+
+.course-card-action.is-enrolled {
+    border-color: transparent;
+    background: linear-gradient(180deg, #ffa148, #f6851f);
+    color: #172a36;
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.28);
+}
+
+.course-card-link:hover .course-card-action.is-enrolled { border-color: transparent; background: linear-gradient(180deg, #ffad5b, #fa8c2b); }
+
+.course-card.is-done .course-card-action.is-enrolled {
+    border-color: #bbe5c8;
+    background: #effaf2;
+    color: var(--c-green);
+    box-shadow: none;
+}
+
+.course-card.is-done:hover .course-card-action.is-enrolled { border-color: #86cf9f; background: #e4f6ea; }
 
 /* ── States ── */
 .loading,
@@ -403,169 +589,187 @@
     align-items: center;
     gap: 0.5rem;
     padding: 2.5rem 1rem;
-    border: 1px dashed var(--c-line);
-    border-radius: 16px;
+    border: 1px dashed #d3dee6;
+    border-radius: 14px;
     background: var(--c-card);
     color: var(--c-muted);
     text-align: center;
 }
 
 .no-courses i,
-.error-message i { color: #fdba74; font-size: 1.6rem; }
+.error-message i { color: #9aacb9; font-size: 1.5rem; }
 .no-courses strong,
-.error-message strong { color: var(--c-text); }
+.error-message strong { color: var(--c-text); font-size: 1.02rem; }
 
 .clear-filters-btn,
 .error-message button {
     min-height: 44px;
     margin-top: 0.25rem;
     padding: 0 1.1rem;
-    border: 1px solid #fed7aa;
-    border-radius: 12px;
-    background: var(--c-orange-soft);
-    color: var(--c-orange-dark);
+    border: 1px solid #cfdde6;
+    border-radius: 10px;
+    background: #fff;
+    color: var(--c-navy);
     font: inherit;
     font-weight: 700;
     cursor: pointer;
 }
 
+.clear-filters-btn:hover,
+.error-message button:hover { border-color: var(--c-navy); }
+
 .course-card-skeleton .course-thumbnail,
 .course-card-skeleton .course-info span {
-    background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+    background: linear-gradient(90deg, #eef2f6 25%, #e2e9ef 50%, #eef2f6 75%);
     background-size: 200% 100%;
     animation: courseShimmer 1.2s infinite linear;
 }
 
-.course-card-skeleton .course-thumbnail { min-height: 96px; }
 .course-card-skeleton .course-info span { height: 0.75rem; border-radius: 6px; }
 .course-card-skeleton .course-info span:nth-child(2) { width: 80%; height: 1rem; }
 .course-card-skeleton .course-info span:nth-child(3) { width: 55%; }
 
 @keyframes courseShimmer { to { background-position: -200% 0; } }
 
-/* ── Phones: keep the banner text clear of the mascot ── */
+/* ── Phones: Bugi sits in the top-right corner and fades into the navy below the title ── */
 @media (max-width: 599px) {
-    /* Bugi becomes part of the banner background: large, anchored bottom-right, its left edge
-       (pointer and arm) fading into the navy so the text can sit in front of it. Face stays sharp. */
-    .courses-banner { min-height: 172px; padding: 1.15rem 1.1rem 1.25rem; align-items: flex-start; }
-    .courses-banner::after {
-        content: "";
-        position: absolute;
-        right: -40px;
-        bottom: -70px;
-        width: 240px;
-        height: 240px;
-        border-radius: 50%;
-        background: radial-gradient(circle, rgba(33, 158, 188, 0.38) 0%, rgba(33, 158, 188, 0.12) 45%, transparent 70%);
-        pointer-events: none;
+    .courses-banner {
+        display: block;
+        padding: 1.1rem 1rem 1rem;
+        background:
+            radial-gradient(circle at 84% 48%, rgba(255, 170, 90, 0.14), transparent 50px),
+            radial-gradient(circle at 84% 36%, rgba(80, 196, 212, 0.46), rgba(51, 169, 188, 0.14) 70px, transparent 125px),
+            radial-gradient(ellipse 70% 60% at 88% 18%, rgba(66, 174, 188, 0.24), transparent 72%),
+            radial-gradient(ellipse at 96% 0%, #204b76, transparent 70%),
+            linear-gradient(151deg, #082840 18%, #123c59 62%, #0f5362);
     }
-    .courses-banner-text { max-width: 64%; }
-    .courses-banner h1 { font-size: clamp(1.2rem, 5.4vw, 1.45rem); text-shadow: 0 1px 14px rgba(1, 24, 42, 0.6); }
-    .courses-banner p { font-size: 0.85rem; text-shadow: 0 1px 10px rgba(1, 24, 42, 0.7); }
-    .courses-banner-mascot { right: -14px; bottom: 0; z-index: 1; line-height: 0; }
-    .courses-banner-mascot img {
-        width: clamp(250px, 78vw, 320px);
+    .courses-banner-text { width: 100%; }
+    .courses-banner-track,
+    .courses-banner h1,
+    .courses-banner p { max-width: 60%; }
+    .courses-banner h1 { font-size: clamp(1.3rem, 6vw, 1.5rem); text-wrap: balance; }
+    /* Compact on phones (owner request: the banner must stay well under a third of the screen):
+       chip + title + search only; the subtitle is for wider screens. */
+    .courses-banner p { display: none; }
+    /* Study Mini Bugi: large in the top-right, behind the text column; face and book stay clear,
+       only his feet fade where they meet the search field. */
+    .courses-banner-art {
+        top: 0.4rem;
+        bottom: auto;
+        right: max(0.1rem, calc(50% - 14rem));
+        transform: none;
+        width: min(31%, 124px);
+        height: auto;
         max-width: none;
-        transform: translateY(14%);
-        -webkit-mask-image: linear-gradient(to right, transparent 0%, rgba(0, 0, 0, 0.18) 26%, rgba(0, 0, 0, 0.75) 42%, #000 52%);
-        mask-image: linear-gradient(to right, transparent 0%, rgba(0, 0, 0, 0.18) 26%, rgba(0, 0, 0, 0.75) 42%, #000 52%);
+        max-height: none;
+        object-position: right top;
+        -webkit-mask-image: linear-gradient(#000 80%, transparent 99%);
+        mask-image: linear-gradient(#000 80%, transparent 99%);
     }
-    .mascot-bubble { display: none; }
+    .search-bar { max-width: none; margin-top: 0.85rem; }
+
+    /* Section title, level and count stay on one line down to 360px. */
+    .courses-group-title { gap: 0.4rem; font-size: 1.06rem; }
+    .courses-group-title i { font-size: 0.85rem; }
+    .courses-group-level { padding: 0.08rem 0.5rem; font-size: 0.74rem; }
+    .courses-group-count { font-size: 0.74rem; }
+
+    /* Cards: picture, subject, title, progress, counts, action. The summary is for wider screens
+       (it stays a three-line clamp in the markup and reappears from 600px). */
+    .course-info { gap: 0.35rem; padding: 0.75rem 0.85rem 0.85rem; }
+    .course-info .course-card-description { display: none; }
+    .course-card-title { font-size: 1rem; line-height: 1.28; }
+    .course-card-stats { gap: 0.2rem 0.75rem; padding-top: 0.5rem; font-size: 0.8rem; }
+    .course-card-action { margin-top: 0.2rem; }
 }
+
+/* ── Phones (300–599px): two cards per row. Cards in a row share one height, titles keep a
+      two-line box and the action sits at the bottom, so the buttons of a row line up. ── */
+@media (min-width: 300px) and (max-width: 599px) {
+    .courses-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; }
+    .course-card { border-radius: 12px; }
+    .course-status { left: 0.45rem; top: 0.45rem; gap: 0.3rem; padding: 0.14rem 0.45rem 0.14rem 0.38rem; font-size: 0.7rem; }
+    .course-status::before { width: 6px; height: 6px; }
+    .course-thumbnail-fallback { gap: 0.25rem; padding: 0.55rem 0.65rem; }
+    .course-thumbnail-fallback i { width: 24px; height: 24px; border-radius: 7px; font-size: 0.7rem; }
+    .course-thumbnail-fallback > span { font-size: 1rem; }
+    .course-info { gap: 0.3rem; padding: 0.6rem 0.65rem 0.7rem; }
+    .course-card-category { font-size: 0.76rem; }
+    .course-card-title { min-height: 2.56em; font-size: 0.92rem; }
+    .course-card-progress { gap: 0.4rem; margin-top: 0; }
+    .course-card-progress-track { height: 5px; }
+    .course-card-progress-value { font-size: 0.76rem; }
+    .course-card-stats { gap: 0.15rem 0.55rem; padding-top: 0.45rem; font-size: 0.76rem; }
+    .course-card-stats i { font-size: 0.64rem; }
+    .course-stat-word,
+    .course-cta-extra { display: none; }
+    .course-card-action { padding: 0 0.5rem; border-radius: 9px; font-size: 0.88rem; }
+}
+
+/* ── Small phones (under 360px, cards ≈144px wide at 320): still two columns. Space comes from padding and
+      gaps, not from the type: titles stay 14px, meta text ≥ 11.5px, actions 44px. ── */
 @media (max-width: 359px) {
-    .courses-banner-text { max-width: 70%; }
-    .courses-banner-mascot { right: -36px; }
+    .courses-banner-track,
+    .courses-banner h1 { max-width: 66%; }
+    .courses-banner-art { width: 30%; }
+    .courses-grid { gap: 0.5rem; }
+    .course-card { border-radius: 11px; }
+    .course-status { left: 0.35rem; top: 0.35rem; padding: 0.1rem 0.4rem 0.1rem 0.32rem; font-size: 0.68rem; }
+    .course-thumbnail-fallback { padding: 0.45rem 0.5rem; }
+    .course-thumbnail-fallback i { width: 22px; height: 22px; font-size: 0.66rem; }
+    .course-thumbnail-fallback > span { font-size: 0.92rem; }
+    .course-info { gap: 0.28rem; padding: 0.5rem 0.5rem 0.55rem; }
+    .course-card-category { font-size: 0.72rem; }
+    .course-card-title { font-size: 0.875rem; line-height: 1.26; }
+    .course-card-progress-value,
+    .course-card-stats { font-size: 0.72rem; }
+    .course-card-stats { gap: 0.1rem 0.45rem; padding-top: 0.4rem; }
+    .course-card-action { padding: 0 0.35rem; border-radius: 8px; font-size: 0.84rem; }
+    /* The banner chip already names the level; screen readers still hear it in the heading. */
+    .courses-container .courses-group-level { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 
-/* ── 600px and up: cards in a grid (2 to 4 columns) ── */
-@media (min-width: 600px) {
-    .courses-grid {
-        grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
-        gap: 1rem;
-    }
+/* Fold-type screens under 300px: one card per row (two would drop under ~130px). */
+@media (max-width: 299px) {
+    .courses-grid { gap: 0.65rem; }
+    .course-card-title { font-size: 0.95rem; }
 }
 
-/* ── Card: vertical at every width. Phones get one full-width card per row with the whole
-      16:9 artwork on top (the old 112px side strip cropped it), then title, description,
-      progress, stats and a full-width action. ── */
-@media all {
-    .courses-grid { gap: 1rem; }
-
-    .course-thumbnail::before {
-        content: "";
-        position: absolute;
-        inset: -16px;
-        background: var(--thumb, none) center / cover;
-        filter: blur(16px) saturate(1.1);
-        opacity: 0;
-    }
-    .course-thumbnail.is-contained::before { opacity: 0.6; }
-    .course-thumbnail.is-contained img { object-fit: contain; }
-
-    .course-info .course-card-description { height: auto; max-height: 4.95em; }
-
-    .course-card {
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: auto 1fr;
-    }
-
-    .course-thumbnail { aspect-ratio: 16 / 9; }
-
-    .course-status { left: 0.75rem; top: 0.75rem; padding: 0.25rem 0.65rem; font-size: 0.72rem; }
-
-    .course-info { gap: 0.55rem; padding: 1rem 1.1rem 1.1rem; }
-
-    .course-card-title { font-size: 1.05rem; -webkit-line-clamp: 3; }
-
-    .course-card-stats {
-        padding-top: 0.65rem;
-        border-top: 1px solid #f1f5f9;
-    }
-
-    .course-card-action {
-        justify-content: center;
-        min-height: 44px;
-        margin-top: auto;
-        padding: 0 1rem;
-        border: 1px solid #fdd1aa;
-        border-radius: 10px;
-        background: var(--c-orange-soft);
-        transition: background-color 0.15s ease, border-color 0.15s ease;
-    }
-
-    .course-card-action.is-enrolled {
-        border-color: var(--c-orange);
-        background: var(--c-orange);
-        color: #ffffff;
-    }
-
-    .course-card-link:hover .course-card-action.is-enrolled { background: #e06a0c; border-color: #e06a0c; }
-
-    .course-card-skeleton .course-thumbnail { min-height: 0; }
-    .course-card-action i { transition: transform 0.15s ease; }
-    .course-card-link:hover .course-card-action i { transform: translateX(2px); }
-    .course-card-link:active { transform: scale(0.99); }
-}
-@media (min-width: 600px) {
-    /* Grid rows stay aligned: every description keeps the same three-line box. */
-    .course-info .course-card-description { height: 4.95em; }
-}
-
-/* ── 1200px and up: search and filters share one row ── */
-@media (min-width: 1200px) {
-    .courses-toolbar {
-        flex-direction: row-reverse;
+/* ── Laptops and desktops: search moves beside the message so the banner stays one short band
+      (about 150px) however wide the screen is; Bugi keeps the right end. ── */
+@media (min-width: 1100px) {
+    .courses-banner-text {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(260px, 380px);
+        column-gap: clamp(1.25rem, 3vw, 3rem);
         align-items: center;
-        justify-content: space-between;
+        width: min(calc(100% - var(--halo-x) * 2 - 1.5rem), 1240px);
     }
+    .courses-banner {
+        --halo-x: clamp(7rem, 8vw, 9.5rem);
+        min-height: 164px;
+        background:
+            radial-gradient(circle at calc(100% - var(--halo-x)) 76%, rgba(255, 170, 90, 0.17), transparent 100px),
+            radial-gradient(circle at calc(100% - var(--halo-x)) 50%, rgba(80, 196, 212, 0.52), rgba(51, 169, 188, 0.18) 140px, transparent 260px),
+            radial-gradient(ellipse 46% 120% at 86% 60%, rgba(51, 169, 188, 0.26), transparent 70%),
+            radial-gradient(ellipse 40% 90% at 100% 0%, #153b69, transparent 72%),
+            linear-gradient(120deg, #061f34 30%, #0a334e 66%, #0d5864);
+    }
+    .courses-banner-track,
+    .courses-banner h1,
+    .courses-banner p { grid-column: 1; justify-self: start; }
+    .search-bar { grid-column: 2; grid-row: 1 / span 3; max-width: none; margin: 0; }
+    .courses-banner p { max-width: 60ch; }
+    .courses-banner-art { height: calc(100% - 1rem); bottom: 0.5rem; max-height: 180px; }
+}
 
-    .search-bar { flex: 0 1 320px; }
-    .filter-chips { flex: 1 1 auto; padding-bottom: 0.1rem; }
-    /* Wide screens: section filters wrap instead of scrolling sideways. */
+/* ── Wide screens: section filters wrap instead of scrolling sideways ── */
+@media (min-width: 1024px) {
     .courses-section-filters { flex-wrap: wrap; overflow: visible; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .mascot-bubble, .course-card-skeleton .course-thumbnail, .course-card-skeleton .course-info span { animation: none; }
-    .course-card, .course-card-link:hover { transition: none; transform: none; }
+    .course-card-skeleton .course-thumbnail, .course-card-skeleton .course-info span { animation: none; }
+    .course-card, .course-card-link:hover, .course-card-link:active { transition: none; transform: none; }
+    .course-card-link:hover .course-thumbnail img { transform: none; }
 }

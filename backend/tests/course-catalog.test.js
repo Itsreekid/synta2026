@@ -29,8 +29,11 @@ test("course catalogue: migration safety, audience matching, admin « Public cib
     await db.query(await readFile(new URL("schema_postgres.sql", root), "utf8"));
     const files = new Map();
     for (const file of (await readdir(new URL("migrations/", root))).sort()) if (file.endsWith(".sql")) files.set(file, await readFile(new URL("migrations/" + file, root), "utf8"));
-    assert.ok(!files.has(PENDING), "catalogue migration is still held in pending-migrations");
-    const pendingSql = await readFile(new URL("pending-migrations/" + PENDING, root), "utf8");
+    // Promoted to migrations/ on 2026-12-03 (owner approval). The test still starts from the inventory
+    // without it, so « before the migration » keeps covering a deployment that has not applied it yet.
+    assert.ok(files.has(PENDING), "catalogue migration is promoted to database/migrations/");
+    const pendingSql = files.get(PENDING);
+    files.delete(PENDING);
     assert.equal((await runMigrations(db, files)).code, 0);
 
     Object.assign(process.env, {
@@ -328,12 +331,13 @@ test("course catalogue: migration safety, audience matching, admin « Public cib
             actions: [...section.querySelectorAll('.course-card-action')].map(item => item.textContent.trim()),
           }))`);
           const ready = () => until(async () => evaluate("document.querySelectorAll('[data-catalog-section]').length > 0"), "catalogue");
-          for (const width of [1280, 390]) {
+          for (const width of [1280, 390, 320]) {
             await open("/app/courses", token(bacInfo), width);
             await ready();
             const sections = await state();
             assert.deepEqual(sections.map(section => section.key), ["school", "training"]);
-            assert.equal(sections[0].title, "Mes cours 3");
+            // Owned out-of-level academic course (Programmation 2ème) stays a school course: the section keeps its name and level.
+            assert.equal(sections[0].title, "Mes cours scolaires — Bac Informatique 3");
             assert.ok(sections[0].chips.includes("STI"));
             assert.deepEqual(sections[0].cards.slice(0, 2).sort(), ["Algorithmique — révision", "Programmation 2ème"], "active enrollments come before discoverable class courses");
             assert.deepEqual(sections[0].actions.sort(), ["Commencer", "Continuer", "Découvrir le cours"]);
@@ -341,8 +345,12 @@ test("course catalogue: migration safety, audience matching, admin « Public cib
             assert.deepEqual(sections[1].chips, ["Toutes les formations", "Marketing", "UI/UX", "E-commerce & vente"]);
             assert.ok(!sections[1].cards.includes("Programmation 2ème"));
             const columns = await evaluate("getComputedStyle(document.querySelector('[data-catalog-section=\"training\"] .courses-grid')).gridTemplateColumns.split(' ').length");
-            if (width === 390) assert.equal(columns, 1, "mobile: one vertical card per row");
+            if (width < 600) assert.equal(columns, 2, "phones down to 320px: two compact cards per row");
             else assert.ok(columns >= 3, "desktop uses the width: " + columns + " columns");
+            if (width < 600) {
+              assert.ok(await evaluate("[...document.querySelectorAll('.course-card-description')].every(item => getComputedStyle(item).display === 'none')"), "summaries hidden on phones");
+              assert.ok(await evaluate("[...document.querySelectorAll('.course-card-action')].every(item => item.getBoundingClientRect().height >= 44)"), "44px actions");
+            } else assert.ok(await evaluate("getComputedStyle(document.querySelector('.course-card-description')).display !== 'none'"), "summaries shown on desktop");
             assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth"), "no horizontal page overflow at " + width);
             if (shots) await screenshot(`${shots}bac-info_${width}.png`);
           }
