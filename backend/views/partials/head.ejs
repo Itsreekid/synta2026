@@ -1,7 +1,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <%# Sidebar preference applied before first paint (no layout jump); see SyntaRail in partials/sidebar.ejs. %>
-<script>try{if(localStorage.getItem('synta:sidebar-collapsed')==='1')document.documentElement.classList.add('sa-rail');}catch(e){}</script>
+<%# Turbo reads this to give the scripts it re-runs on page changes the same CSP nonce. %>
+<meta name="csp-nonce" content="<%= locals.cspNonce %>">
+<script nonce="<%= locals.cspNonce %>">try{if(localStorage.getItem('synta:sidebar-collapsed')==='1')document.documentElement.classList.add('sa-rail');}catch(e){}</script>
 <title><%= title %> - Synta Academy</title>
 <% if (typeof turboReload !== 'undefined' && turboReload) { %>
 <%# Page scripts declare top-level let/const and start on DOMContentLoaded, so a Turbo re-render would re-run them and throw. %>
@@ -10,7 +12,7 @@
 <!-- Turbo SPA -->
 <script src="https://cdn.jsdelivr.net/npm/@hotwired/turbo@8.0.5/dist/turbo.es2017-umd.js"></script>
 <!-- Turbo: configure progress bar + prefetch for instant-feel navigation -->
-<script>
+<script nonce="<%= locals.cspNonce %>">
   // Show progress bar after 100ms (not immediately — avoids flash on fast connections)
   Turbo.setProgressBarDelay(100);
 
@@ -40,7 +42,7 @@
 <% } %>
 <!-- Per-page CSS (loaded when a css variable is passed from the view) -->
 <% if (typeof css !== 'undefined' && css) { %>
-<link rel="stylesheet" href="/css/<%= css %>.css<%= css === 'calendar' ? '?v=20261204-agenda3' : css === 'course-details' ? '?v=20261204-overview1' : css === 'dashboard' ? '?v=20261203-mini-bugi-compact' : css === 'courses' ? '?v=20261204-catalog-mobile3' : css === 'paiement' ? '?v=20261204-recharge1' : css === 'profile' ? '?v=20261204-account2' : '' %>" data-turbo-track="reload">
+<link rel="stylesheet" href="/css/<%= css %>.css<%= css === 'calendar' ? '?v=20261204-agenda3' : css === 'course-details' ? '?v=20261204-overview1' : css === 'dashboard' ? '?v=20261203-mini-bugi-compact' : css === 'courses' ? '?v=20261204-coming-soon1' : css === 'paiement' ? '?v=20261204-recharge1' : css === 'profile' ? '?v=20261204-account2' : '' %>" data-turbo-track="reload">
 <% } %>
 <!-- Extra head content -->
 <%- (typeof extraHead !== 'undefined' && extraHead) ? extraHead : '' %>
@@ -60,7 +62,7 @@
      Pre-hydrates the global app state so client scripts
      can read the profile immediately — no async fetch.
      ===================================================== -->
-<script id="__SYNTA_CONFIG__">
+<script id="__SYNTA_CONFIG__" nonce="<%= locals.cspNonce %>">
   <% if (typeof profile !== 'undefined' && profile) { %>
   <%
     const profileFields = ['id', 'email', 'full_name', 'firstName', 'initial', 'phone', 'user_class', 'user_branch', 'balance'];
@@ -110,7 +112,7 @@
 <noscript>
     <style>#global-hydration-overlay { display: none !important; }</style>
 </noscript>
-<script>
+<script nonce="<%= locals.cspNonce %>">
     // Fail-safe to remove the overlay after 5 seconds if initialization hangs
     setTimeout(function() {
         var overlay = document.getElementById('global-hydration-overlay');

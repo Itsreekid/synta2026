@@ -102,7 +102,9 @@ Login, sessions, rate limiting, admin protection, purchase rules, password lengt
   - Write it to the admin audit log.
 - **Note:** a single-use store needs a table, so propose the migration first (`database/pending-migrations/`) and wait for owner approval.
 
-**4. Content-Security-Policy is off** (`backend/server.js:129`, `contentSecurityPolicy: false`).
+**4. Content-Security-Policy.** ✅ *Report-only phase started on 2026-12-04, after this audit (see CHANGELOG).*
+- Status: the policy now reports violations to `/api/csp-report`. What remains is to read a week of production reports, fix them, and then enforce it.
+- The original finding, kept for reference: the policy was off (`backend/server.js:129`, `contentSecurityPolicy: false`).
 - **Problem:** many pages build HTML from strings in JavaScript, so a CSP is the safety net if an escape is missed.
 - **Fix:**
   - Start with `Content-Security-Policy-Report-Only`.

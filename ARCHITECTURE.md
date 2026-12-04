@@ -338,15 +338,25 @@ Located at `admin/`. Entirely **static HTML + vanilla JS**, no server-side rende
 
 ### Request Lifecycle
 ```
-Request → CORS → Helmet → cookieParser → Zoom webhook (raw body) → static/admin page guard → Logger
+Request → CORS → Helmet → CSP report-only header (no nonce) → cookieParser → Zoom webhook (raw body)
+       → static/admin page guard → Logger
+       → CSP nonce (GET pages only: per-browser httpOnly cookie synta_csp → res.locals.cspNonce,
+         header re-sent with 'nonce-…'; middleware/contentSecurityPolicy.js)
        → session renewal → JSON body (middleware/bodyLimits.js: 1 MB; 28 MB only for
          POST /api/user/transactions receipts and /api/admin/* with an admin token)
+       → cspReportRoutes (POST /api/csp-report, public, rate-limited, logs distinct violations)
        → authApiRoutes → googleAuthRoutes → userApiRoutes
        → /api/content → /api/courses → /api/enrollment → /api/purchase
        → /api/offers → /api/live → /api/tracking → /api/ai
        → adminApiRoutes → /api/session
        → pageRoutes (EJS)
        → 404 handler → error handler
+
+Content-Security-Policy (since 2026-12-04, REPORT-ONLY, nothing is blocked): every inline
+<script> in EJS views carries nonce="<%= locals.cspNonce %>"; head.ejs exposes <meta name="csp-nonce">
+for Turbo. 'unsafe-eval'/'wasm-unsafe-eval' only on /app/code-pratique and /pyodide-runner.html.
+Before enforcing: move inline onclick=… handlers into scripts, hash or move the inline scripts of the
+static pages (index.html, Accueil.html, admin/*.html), and nonce the deferred Web preview.
 ```
 
 ### Route Files
@@ -354,6 +364,7 @@ Request → CORS → Helmet → cookieParser → Zoom webhook (raw body) → sta
 |------------|-----------|---------------|
 | `auth-api.js` | `/api/auth/*` | Mixed (login/register = public) |
 | `google-auth.js` | `/api/auth/google` | Public |
+| `csp-report.js` | `POST /api/csp-report` | Public by design (browsers send reports without a session); rate-limited per IP, 16 KB bodies, returns 204 only |
 | `user-api.js` | `/api/user/*`, `/api/events` | Required |
 | `content.js` | `/api/content/*` | Required |
 | `courses.js` | `/api/courses/*` | Mixed |

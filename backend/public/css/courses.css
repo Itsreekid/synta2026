@@ -443,6 +443,25 @@
 .course-status.is-done { color: var(--c-green); }
 .course-status.is-done::before { background: var(--c-green); }
 .course-status.is-open::before { background: #219ebc; }
+.course-status.is-soon { color: #9a4d06; }
+.course-status.is-soon::before { background: var(--c-orange); }
+
+/* « Bientôt disponible »: a teaser for a course with no content yet. Same card, full-colour picture (it sells
+   the course), but no link, no hover lift and no button: the footer says what is coming instead. */
+.course-card.is-soon { cursor: default; }
+.course-card-soon {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 44px;
+    margin: auto 0 0;
+    padding: 0.6rem 0 0;
+    border-top: 1px solid #eef2f6;
+    color: #9a4d06;
+    font-size: 0.9rem;
+    font-weight: 700;
+}
+.course-card-soon i { color: var(--c-orange); font-size: 0.9rem; }
 
 /* Text */
 .course-info {

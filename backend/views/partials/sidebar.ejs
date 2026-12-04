@@ -50,7 +50,7 @@
     </button>
 </aside>
 
-<script>
+<script nonce="<%= locals.cspNonce %>">
 // SyntaRail — global collapsible sidebar (desktop). The saved preference applies on every page; the lesson
 // cinema mode can collapse the menu temporarily (cinema(true)) and restores the preference on exit or navigation.
 (function () {
@@ -99,7 +99,7 @@
 })();
 </script>
 
-<script>
+<script nonce="<%= locals.cspNonce %>">
 (function () {
     // Map of href prefixes to which link href should be highlighted
     const routeMap = {

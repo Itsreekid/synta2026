@@ -195,7 +195,7 @@
 <button class="button primary" id="btn-confirm-password">Créer mon compte et réserver</button>
 </form>
 </dialog>
-<script>window.__SESSION__=<%- JSON.stringify(campaign ? {slug:campaign.slug,member:Boolean(viewer&&viewer.isStudent),preview:Boolean(viewer&&!viewer.isStudent),hasPlacement:Boolean(locals.hasPlacement)}:null).replace(/</g,'\\u003c') %>;</script>
+<script nonce="<%= locals.cspNonce %>">window.__SESSION__=<%- JSON.stringify(campaign ? {slug:campaign.slug,member:Boolean(viewer&&viewer.isStudent),preview:Boolean(viewer&&!viewer.isStudent),hasPlacement:Boolean(locals.hasPlacement)}:null).replace(/</g,'\\u003c') %>;</script>
 <% if(campaign) { %>
 <script src="/js/session.js?v=10" defer>
 </script>

@@ -874,7 +874,8 @@ function renderModulesAndLessons(modules, hasAccess, courseProgress) {
     const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 
     if (!modules || modules.length === 0) {
-        container.innerHTML = '<p class="modules-empty">Aucun module disponible pour ce cours.</p>';
+        // Same wording as the catalogue's « Bientôt disponible » card (a direct link can still reach an empty course).
+        container.innerHTML = '<p class="modules-empty">Bientôt disponible : les leçons de ce cours arrivent bientôt.</p>';
         return;
     }
 

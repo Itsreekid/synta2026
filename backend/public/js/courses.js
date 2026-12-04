@@ -133,6 +133,8 @@ function catalogueSections() {
         { key: 'training', title: academic ? 'Autres formations' : 'Toutes les formations', icon: 'compass', items: discover,
           allLabel: 'Toutes les formations', filterLabel: 'Filtrer par catégorie de formation' },
     ].filter(section => section.items.length);
+    // Ready courses first; « Bientôt disponible » teasers close each section (stable: other ordering kept).
+    for (const section of sections) section.items.sort((a, b) => Number(isComingSoon(a.course)) - Number(isComingSoon(b.course)));
     return { sections, query };
 }
 
@@ -175,7 +177,35 @@ function renderCatalogue() {
     hydrateCards(coursesList);
 }
 
+/**
+ * A published course with nothing inside yet (no lesson, quiz or live session) is a teaser: it is shown for
+ * marketing (« Bientôt disponible ») but cannot be opened. It opens by itself once the first lesson is added.
+ */
+function isComingSoon(course) {
+    return (Number(course.lessons_count) || 0) + (Number(course.quizzes_count) || 0) + (Number(course.lives_count) || 0) === 0;
+}
+
+function comingSoonCard(course, index) {
+    const label = courseLabel(course);
+    return `
+        <article class="course-card is-soon" aria-label="${courseCardText(course.title)} — bientôt disponible">
+            <div class="course-thumbnail">
+                ${courseCover(course, label)}
+                <img data-thumbnail-index="${index}" alt="" decoding="async" ${index > 3 ? 'loading="lazy"' : ''}>
+                <span class="course-status is-soon">Bientôt disponible</span>
+            </div>
+            <div class="course-info">
+                ${label ? `<span class="course-card-category">${courseCardText(label)}</span>` : ''}
+                <h3 class="course-card-title">${courseCardText(course.title)}</h3>
+                <div class="course-card-description" dir="auto" data-description-index="${index}"></div>
+                <p class="course-card-soon"><i class="far fa-clock" aria-hidden="true"></i> Les leçons arrivent bientôt</p>
+            </div>
+        </article>
+    `;
+}
+
 function courseCard(course, index) {
+    if (isComingSoon(course)) return comingSoonCard(course, index);
     const enrollment = catalogEnrollments.get(course.id);
     const isEnrolled = enrollment ? enrollment.is_enrolled : false;
     const progress = Math.round(Math.max(0, Math.min(100, Number(enrollment?.progress) || 0)));

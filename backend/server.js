@@ -17,6 +17,8 @@ import { fileURLToPath } from "url";
 import { createHomepageDelivery, setPublicAssetCache } from "./utils/homepageDelivery.js";
 import { configureAccountChecks, sessionRenewal } from "./middleware/requireAuth.js";
 import { isUploadRequest, JSON_BODY_LIMIT, UPLOAD_JSON_BODY_LIMIT } from "./middleware/bodyLimits.js";
+import { contentSecurityPolicyHeader, contentSecurityPolicyNonce } from "./middleware/contentSecurityPolicy.js";
+import cspReportRoutes from "./routes/csp-report.js";
 
 // Import routes
 import contentRoutes from "./routes/content.js";
@@ -125,9 +127,11 @@ app.use(cors((req, callback) => {
 app.use(helmet({
   crossOriginResourcePolicy: { policy: "cross-origin" },
   crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" },
-  // Allow inline scripts needed by EJS templates and CDN scripts
+  // Helmet's enforcing CSP stays off: our own policy runs in report-only mode first
+  // (middleware/contentSecurityPolicy.js, reports to /api/csp-report).
   contentSecurityPolicy: false,
 }));
+app.use(contentSecurityPolicyHeader());
 
 // Cookie parser — must be before routes that read cookies
 app.use(cookieParser());
@@ -164,6 +168,9 @@ app.use((req, res, next) => {
   next();
 });
 
+// Server-rendered pages get a CSP nonce for their inline scripts (after static files: no cookie on cached files).
+app.use(contentSecurityPolicyNonce());
+
 // Renew expired access tokens from the rotating refresh token before any route checks auth.
 app.use(renewSession);
 
@@ -187,6 +194,9 @@ configureAccountChecks(pool);
 app.get("/health", (req, res) => {
   res.json({ status: "healthy", timestamp: new Date().toISOString() });
 });
+
+// Browser CSP violation reports (public, rate-limited, logs only)
+app.use(cspReportRoutes);
 
 // Auth cookie routes (must come before page routes)
 app.use(authApiRoutes);

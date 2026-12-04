@@ -1,3 +1,20 @@
+### 2026-12-04 — Content-Security-Policy in report-only mode
+
+- New `middleware/contentSecurityPolicy.js`: a `Content-Security-Policy-Report-Only` header on every response, covering the sources the site uses:
+  - Turbo/Pyodide on jsDelivr, CodeMirror and Font Awesome on cdnjs, Google Fonts and sign-in, Skulpt;
+  - YouTube-nocookie, Vimeo and Drive replays; R2 links;
+  - the collaborative relay and runner when configured.
+- Also sets `object-src 'none'`, `base-uri 'self'` and `frame-ancestors 'self'`.
+- Browsers block nothing; they report.
+- Server-rendered pages get a nonce kept per browser (httpOnly cookie `synta_csp`), so Turbo page changes keep the same one. Every inline `<script>` in the EJS views (head, sidebar, free-session page, Code Pratique) carries it, and `<meta name="csp-nonce">` is added for Turbo.
+- `'unsafe-eval'` and `'wasm-unsafe-eval'` are allowed only on `/app/code-pratique` and `/pyodide-runner.html` (Skulpt and Pyodide).
+- New `POST /api/csp-report` (`routes/csp-report.js`):
+  - accepts both report formats;
+  - limited to 120 reports per 10 minutes per IP and 16 KB bodies;
+  - logs each distinct violation once, without query strings;
+  - answers 204.
+- Tests: `tests/content-security-policy.test.js` (added to `npm test`).
+
 ### 2026-12-04 — Profile page (« Mon profil ») account pass
 
 - The empty « Calendrier » box is now a next-session card linking to `/app/calendar` (from `/api/live/upcoming`: « En direct maintenant », relative day in Africa/Tunis time, or « Aucune séance prévue »).
