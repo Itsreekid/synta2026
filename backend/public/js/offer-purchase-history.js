@@ -98,6 +98,9 @@
             more.textContent = 'Voir plus';
             more.hidden = !cursor;
             status.textContent = list.children.length ? '' : 'Aucun achat d’offre.';
+            // Wallet page: a student who never bought an offer does not need an empty section.
+            const section = list.closest('.wallet-offers');
+            if (section) section.hidden = list.children.length === 0;
         } catch {
             status.textContent = 'Impossible de charger les achats.';
             more.textContent = 'Réessayer';

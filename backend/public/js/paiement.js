@@ -131,12 +131,17 @@ async function loadTransactions() {
             amount: tx.amount,
             date: tx.created_at,
             status: tx.status,
-            payment_method: tx.payment_method || (tx.type === 'purchase' ? 'Achat' : 'N/A')
+            // Deposit requests are filed without a method; the admin sets it on confirmation.
+            payment_method: tx.payment_method === 'En attente de confirmation' ? 'Non précisé'
+                : tx.payment_method || (tx.type === 'purchase' ? 'Achat' : 'Non précisé')
         })).sort((a, b) => new Date(b.date) - new Date(a.date));
 
-        // The "add" action lives in the history header, so the rows are only transactions.
+        renderPendingDeposits(allTransactions);
+        tbody.closest('table')?.classList.toggle('is-empty', allTransactions.length === 0);
+
+        // The "add" action lives in the balance card, so the rows are only transactions.
         if (allTransactions.length === 0) {
-            tbody.innerHTML = walletStateRow('Aucune transaction pour le moment');
+            tbody.innerHTML = walletStateRow('Aucune opération pour l’instant. Vos recharges et vos achats apparaîtront ici.');
         } else {
             tbody.innerHTML = allTransactions.map(tx => {
                 const date = new Date(tx.date).toLocaleDateString('fr-FR');
@@ -146,10 +151,10 @@ async function loadTransactions() {
 
                 return `
                 <tr class="${tx.status === 'pending' ? 'pending-transaction' : ''}">
-                    <td data-label="Code">${esc(code)}</td>
-                    <td data-label="Méthode de paiement">${esc(tx.payment_method)}</td>
-                    <td data-label="Montant">${parseFloat(tx.amount).toFixed(2)} <img src="../../source/dt.png" alt="DT" class="dt-currency-icon-table"></td>
-                    <td data-label="Date">${date}</td>
+                    <td data-label="Référence"><span>${esc(code)}</span></td>
+                    <td data-label="Moyen de paiement"><span>${esc(tx.payment_method)}</span></td>
+                    <td data-label="Montant"><span>${parseFloat(tx.amount).toFixed(2)} DT</span></td>
+                    <td data-label="Date"><span>${date}</span></td>
                     <td data-label="Statut"><span class="status-badge status-${esc(statusInfo.class)}">${esc(statusInfo.text)}</span></td>
                 </tr>
             `;
@@ -157,8 +162,12 @@ async function loadTransactions() {
         }
 
 
-        // Update pagination
-        document.getElementById('pagination-info').textContent = `1 / 1 de ${allTransactions.length}`;
+        // Everything is shown on one page: a plain count, hidden when there is nothing to count.
+        const count = document.getElementById('pagination-info');
+        if (count) {
+            count.textContent = allTransactions.length === 1 ? '1 opération' : `${allTransactions.length} opérations`;
+            count.hidden = allTransactions.length === 0;
+        }
 
     } catch (error) {
         console.error('Error loading transactions:', error);
@@ -166,6 +175,20 @@ async function loadTransactions() {
             tbody.innerHTML = walletStateRow(`Erreur lors du chargement de l'historique: ${error.message || 'Erreur inconnue'}`, true);
         }
     }
+}
+
+/**
+ * Under the balance: deposit requests still waiting for an admin check (not yet in the balance).
+ */
+function renderPendingDeposits(transactions) {
+    const line = document.getElementById('wallet-pending');
+    if (!line) return;
+    const pending = transactions.filter(tx => tx.type === 'deposit' && tx.status === 'pending');
+    const total = pending.reduce((sum, tx) => sum + (parseFloat(tx.amount) || 0), 0);
+    line.textContent = pending.length
+        ? `${total.toFixed(2)} DT en cours de vérification (${pending.length === 1 ? '1 demande' : pending.length + ' demandes'})`
+        : '';
+    line.hidden = pending.length === 0;
 }
 
 /**
@@ -206,159 +229,234 @@ function getTransactionStatus(status) {
 /**
  * Show add transaction popup
  */
+// Receipts the server accepts (utils/courseImages.js decodeReceiptDataUrl): raster images up to 20 MB.
+const RECEIPT_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'];
+const RECEIPT_MAX_BYTES = 20 * 1024 * 1024;
+
+/** "12,5" or "12.50" → "12.50"; anything else → null. The server re-validates. */
+function normalizeDepositAmount(raw) {
+    const value = String(raw ?? '').trim().replace(/\s/g, '').replace(',', '.');
+    if (!/^\d{1,7}(\.\d{1,2})?$/.test(value) || Number(value) <= 0) return null;
+    return Number(value).toFixed(2);
+}
+
+/**
+ * « Recharger mon solde »: declares a payment already sent. It only files a pending request;
+ * the balance is credited by an admin after checking the receipt.
+ * A bottom sheet on phones; Android/browser Back closes it (one history entry while open).
+ */
 window.showAddTransactionPopup = function (trigger = null) {
+    if (document.querySelector('.wallet-modal-backdrop')) return;
     const previousFocus = trigger || document.activeElement;
     const popup = document.createElement('div');
     popup.className = 'wallet-modal-backdrop';
     popup.innerHTML = `
-        <div class="wallet-modal" role="dialog" aria-modal="true" aria-labelledby="transaction-modal-title">
-            <h2 id="transaction-modal-title">Nouvelle transaction</h2>
-            <p class="wallet-modal-lead">Entrez le montant que vous souhaitez ajouter à votre solde.</p>
+        <form class="wallet-modal" role="dialog" aria-modal="true" aria-labelledby="transaction-modal-title" aria-describedby="transaction-modal-lead" novalidate>
+            <div class="wallet-modal-head">
+                <h2 id="transaction-modal-title">Recharger mon solde</h2>
+                <button type="button" class="wallet-modal-close" aria-label="Fermer"><i class="fas fa-xmark" aria-hidden="true"></i></button>
+            </div>
+            <p class="wallet-modal-lead" id="transaction-modal-lead">Déclarez le paiement que vous avez envoyé par D17, carte E-Dinar ou virement. Votre solde sera crédité après vérification.</p>
+
+            <div class="wallet-field">
+                <label for="transaction-amount">Montant envoyé</label>
+                <div class="wallet-amount-input">
+                    <input type="text" id="transaction-amount" inputmode="decimal" autocomplete="off" placeholder="0.00" aria-describedby="transaction-amount-hint">
+                    <span class="wallet-amount-suffix" aria-hidden="true">DT</span>
+                </div>
+                <p class="wallet-field-hint" id="transaction-amount-hint">Le montant exact indiqué sur votre reçu.</p>
+            </div>
+
+            <div class="wallet-field">
+                <span class="wallet-field-label" id="transaction-receipt-label">Photo du reçu <span class="wallet-field-tag">Recommandé</span></span>
+                <label class="wallet-receipt-drop" for="transaction-receipt">
+                    <i class="fas fa-camera" aria-hidden="true"></i>
+                    <span><strong>Ajouter la photo du reçu</strong><small>JPG, PNG ou WebP · 20 Mo max</small></span>
+                </label>
+                <input type="file" id="transaction-receipt" class="wallet-receipt-file" accept="${RECEIPT_TYPES.join(',')}" aria-labelledby="transaction-receipt-label">
+                <div class="wallet-receipt-chosen" hidden>
+                    <img alt="Aperçu du reçu" width="56" height="56">
+                    <span class="wallet-receipt-name"></span>
+                    <button type="button" class="wallet-receipt-remove">Retirer</button>
+                </div>
+                <p class="wallet-field-hint">Avec le reçu, la vérification est plus rapide.</p>
+            </div>
 
             <p class="wallet-modal-error" id="transaction-error" role="alert" hidden></p>
 
-            <div class="wallet-field">
-                <label for="transaction-amount">Montant (DT)</label>
-                <div class="wallet-amount-input">
-                    <img src="../../source/dt.png" alt="" width="16" height="16">
-                    <input type="number" id="transaction-amount" min="1" step="0.01" placeholder="0.00" inputmode="decimal">
-                </div>
-            </div>
-
-            <div class="wallet-field">
-                <label for="transaction-receipt">Photo du reçu (optionnel)</label>
-                <input type="file" id="transaction-receipt" accept="image/*" class="wallet-receipt-input">
-                <p class="wallet-field-hint">Ajoutez une capture ou une photo de votre paiement pour accélérer la vérification.</p>
-            </div>
-
             <div class="wallet-modal-actions">
-                <button id="confirmTransactionBtn" type="button">Confirmer</button>
+                <button id="confirmTransactionBtn" type="submit">Envoyer la demande</button>
                 <button id="cancelTransactionBtn" type="button">Annuler</button>
             </div>
-        </div>
+        </form>
     `;
 
     document.body.appendChild(popup);
     document.querySelector('.content-wrapper')?.setAttribute('inert', '');
 
-    const amountInput = document.getElementById('transaction-amount');
-    const errorBox = document.getElementById('transaction-error');
-    const confirmBtn = document.getElementById('confirmTransactionBtn');
+    const form = popup.querySelector('form');
+    const amountInput = popup.querySelector('#transaction-amount');
+    const errorBox = popup.querySelector('#transaction-error');
+    const confirmBtn = popup.querySelector('#confirmTransactionBtn');
+    const fileInput = popup.querySelector('#transaction-receipt');
+    const drop = popup.querySelector('.wallet-receipt-drop');
+    const chosen = popup.querySelector('.wallet-receipt-chosen');
+    const preview = chosen.querySelector('img');
+    let receiptFile = null;
+    let previewUrl = null;
+    let sending = false;
+    let closed = false;
 
-    const showError = message => {
+    const showError = (message, field = null) => {
         errorBox.textContent = message;
         errorBox.hidden = false;
+        amountInput.toggleAttribute('aria-invalid', field === amountInput);
+        field?.focus();
     };
 
-    const close = () => {
+    const setReceipt = file => {
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        previewUrl = null;
+        receiptFile = file;
+        fileInput.value = '';
+        drop.hidden = Boolean(file);
+        chosen.hidden = !file;
+        if (file) {
+            previewUrl = URL.createObjectURL(file);
+            preview.src = previewUrl;
+            chosen.querySelector('.wallet-receipt-name').textContent = file.name;
+        }
+    };
+
+    const teardown = () => {
+        if (closed) return;
+        closed = true;
         document.removeEventListener('keydown', onKey);
+        window.removeEventListener('popstate', onPop);
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
         popup.remove();
         document.querySelector('.content-wrapper')?.removeAttribute('inert');
         previousFocus?.focus?.();
     };
-
+    // Closing from the page drops the sheet's history entry so Back is not "used up".
+    const close = () => {
+        if (sending || closed) return;
+        if (history.state?.walletSheet) history.back(); else teardown();
+    };
+    // Same pattern as the course player (course-details.js): keep Turbo's state on the extra entry.
+    const onPop = () => { if (!sending) teardown(); else history.pushState({ ...history.state, walletSheet: true }, ''); };
     const onKey = event => {
         if (event.key === 'Escape') close();
+        // Keep Tab inside the dialog.
+        if (event.key === 'Tab') {
+            const items = [...form.querySelectorAll('button:not([disabled]), input:not([type=file]), label[for]')].filter(el => !el.closest('[hidden]'));
+            const first = items[0], last = items[items.length - 1];
+            if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+            else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+        }
     };
     document.addEventListener('keydown', onKey);
+    history.pushState({ ...history.state, walletSheet: true }, '');
+    window.addEventListener('popstate', onPop);
 
-    // Focus on input
-    setTimeout(() => amountInput.focus(), 100);
-
-    // Add event listeners
-    confirmBtn.onclick = async () => {
-        const amount = parseFloat(amountInput.value);
-        if (!amount || amount <= 0) {
-            showError('Veuillez entrer un montant valide.');
-            amountInput.focus();
+    // The file picker is opened from the label; make it reachable from the keyboard too.
+    drop.tabIndex = 0;
+    drop.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); fileInput.click(); }
+    });
+    fileInput.addEventListener('change', () => {
+        const file = fileInput.files?.[0];
+        if (!file) return;
+        if (!RECEIPT_TYPES.includes(file.type)) {
+            fileInput.value = '';
+            showError('Ce fichier n’est pas accepté. Choisissez une photo JPG, PNG ou WebP (pas de PDF ni de photo HEIC).');
+            return;
+        }
+        if (file.size > RECEIPT_MAX_BYTES) {
+            fileInput.value = '';
+            showError('Cette image dépasse 20 Mo. Envoyez une capture d’écran ou une photo plus légère.');
             return;
         }
         errorBox.hidden = true;
+        setReceipt(file);
+    });
+    chosen.querySelector('.wallet-receipt-remove').addEventListener('click', () => { setReceipt(null); drop.focus(); });
+    amountInput.addEventListener('input', () => amountInput.removeAttribute('aria-invalid'));
 
-        const btn = confirmBtn;
-        btn.disabled = true;
-        btn.textContent = 'En cours...';
+    setTimeout(() => amountInput.focus(), 100);
 
-        const fileInput = document.getElementById('transaction-receipt');
-        let receiptBase64 = null;
+    const readReceipt = file => new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('Impossible de lire le reçu. Choisissez une autre image.'));
+        reader.readAsDataURL(file);
+    });
 
-        if (fileInput.files && fileInput.files[0]) {
-            const file = fileInput.files[0];
-            const reader = new FileReader();
-
-            reader.onload = async (e) => {
-                receiptBase64 = e.target.result;
-                close();
-                await createPendingTransaction(amount, receiptBase64);
-            };
-            reader.onerror = () => {
-                btn.disabled = false;
-                btn.textContent = 'Confirmer';
-                showError('Impossible de lire le reçu. Choisissez une autre image.');
-            };
-
-            reader.readAsDataURL(file);
-        } else {
-            close();
-            await createPendingTransaction(amount, null);
+    // The sheet stays open while sending, so an error keeps what the student typed.
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (sending) return;
+        const amount = normalizeDepositAmount(amountInput.value);
+        if (!amount) {
+            showError('Indiquez le montant envoyé, par exemple 50 ou 25.50.', amountInput);
+            return;
         }
-    };
+        errorBox.hidden = true;
+        sending = true;
+        form.setAttribute('aria-busy', 'true');
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = 'Envoi en cours…';
+        try {
+            const receipt = receiptFile ? await readReceipt(receiptFile) : null;
+            await createPendingTransaction(amount, receipt);
+            sending = false;
+            close();
+            showMessage(`Demande de ${amount} DT envoyée. Votre solde sera crédité après vérification.`, 'success');
+            loadTransactions();
+        } catch (error) {
+            sending = false;
+            showError(error.message || 'La demande n’a pas pu être envoyée. Réessayez.');
+        } finally {
+            form.removeAttribute('aria-busy');
+            confirmBtn.disabled = false;
+            confirmBtn.textContent = 'Envoyer la demande';
+        }
+    });
 
-    document.getElementById('cancelTransactionBtn').onclick = close;
-
-    // Close on background click
-    popup.onclick = (e) => {
-        if (e.target === popup) close();
-    };
+    popup.querySelector('#cancelTransactionBtn').onclick = close;
+    popup.querySelector('.wallet-modal-close').onclick = close;
+    popup.addEventListener('click', event => { if (event.target === popup) close(); });
 };
 
 /**
- * Create a pending transaction
+ * File a pending deposit request. Throws with the server's message when it is refused.
  */
 async function createPendingTransaction(amount, receiptBase64 = null) {
+    let res;
     try {
-        const user = await window.SyntaAPI.getCurrentUser();
-        if (!user) {
-            showMessage('Utilisateur non connecté', 'error');
-            return;
-        }
-
-        const transactionCode = 'TXN-' + Date.now();
-
-        // Insert transaction via REST API
-        const res = await fetch('/api/user/transactions', {
+        res = await fetch('/api/user/transactions', {
             method: 'POST',
             credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                amount: parseFloat(amount),
+                amount,
                 type: 'deposit',
                 status: 'pending',
                 payment_method: 'En attente de confirmation',
-                transaction_code: transactionCode,
+                transaction_code: 'TXN-' + Date.now(),
                 description: 'Demande de dépôt',
                 receipt_url: receiptBase64
             })
         });
-
-        if (!res.ok) {
-            const err = await res.json().catch(() => ({}));
-            throw new Error(err.error || 'Erreur serveur');
-        }
-
-        const data = await res.json();
-        console.log('Transaction created:', data);
-
-        // Reload transactions to show the new one
-        await loadTransactions();
-
-        // Show success message
-        showMessage('Transaction créée avec succès! Elle sera traitée prochainement.', 'success');
-
-    } catch (error) {
-        console.error('Error creating pending transaction:', error);
-        showMessage('Erreur lors de la création de la transaction: ' + (error.message || 'Erreur inconnue'), 'error');
+    } catch {
+        throw new Error('Connexion impossible. Vérifiez votre connexion internet et réessayez.');
     }
+    if (res.status === 401) throw new Error('Votre session a expiré. Reconnectez-vous.');
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || 'La demande n’a pas pu être envoyée. Réessayez.');
+    }
+    return res.json();
 }
 
 /**

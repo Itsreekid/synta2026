@@ -43,43 +43,182 @@
     color: var(--wallet-text);
 }
 
-.wallet-header h1 {
-    margin: 0;
-    color: var(--wallet-navy);
-    font-size: clamp(1.45rem, 1.1rem + 1.2vw, 1.9rem);
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    line-height: 1.2;
+.wallet-container [hidden] {
+    display: none !important;
 }
 
-.wallet-subtitle {
-    margin: 0.3rem 0 0;
-    color: var(--wallet-muted);
-    font-size: 0.95rem;
+/* --- Balance card (page header): same navy → teal family as the dashboard and calendar --- */
+.wallet-balance {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1.25rem 1.25rem 1.3rem;
+    border-radius: 18px;
+    color: #ffffff;
+    background:
+        radial-gradient(ellipse 70% 80% at 100% 0%, rgba(51, 169, 188, 0.42), transparent 68%),
+        radial-gradient(ellipse 60% 60% at 0% 100%, rgba(21, 59, 105, 0.7), transparent 70%),
+        linear-gradient(150deg, #061f34 18%, #0a334e 60%, #0d5864);
+    box-shadow: 0 1px 2px rgba(1, 48, 71, 0.12), 0 14px 30px -18px rgba(1, 48, 71, 0.55);
+}
+
+.wallet-balance::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px rgba(158, 234, 244, 0.14);
+    pointer-events: none;
+}
+
+.wallet-balance h1 {
+    margin: 0 0 0.85rem;
+    color: #d6e6ee;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.wallet-balance-label {
+    margin: 0;
+    color: #9fc0cf;
+    font-size: 0.9rem;
+    font-weight: 500;
+}
+
+.wallet-balance-amount {
+    margin: 0.1rem 0 0;
+    color: #ffffff;
+    font-size: clamp(2.2rem, 1.7rem + 2vw, 3rem);
+    font-weight: 700;
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+}
+
+.wallet-balance-currency {
+    color: #ffb36b;
+    font-size: 0.5em;
+    font-weight: 700;
+    letter-spacing: 0;
+}
+
+.wallet-pending {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin: 0.7rem 0 0;
+    padding: 0.3rem 0.7rem;
+    border-radius: 12px;
+    background: rgba(255, 179, 107, 0.14);
+    color: #ffd2a8;
+    font-size: 0.85rem;
+    font-weight: 700;
+}
+
+.wallet-pending::before {
+    content: "";
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #f6851f;
+}
+
+.wallet-balance-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+}
+
+.wallet-balance-actions .wallet-add-button {
+    width: 100%;
+    min-height: 48px;
+    font-size: 1rem;
+    background: linear-gradient(180deg, #ff9a3d, #f6851f);
+    box-shadow: 0 10px 22px -10px rgba(246, 133, 31, 0.8);
+}
+
+.wallet-balance-actions .wallet-add-button:hover {
+    background: linear-gradient(180deg, #f6851f, #e07012);
+}
+
+.wallet-balance-actions .wallet-add-button:focus-visible {
+    outline: 3px solid #9eeaf4;
+    outline-offset: 2px;
+}
+
+.wallet-balance-hint {
+    margin: 0;
+    color: #a9c4d1;
+    font-size: 0.82rem;
     line-height: 1.5;
 }
 
-.wallet-content {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1.25rem;
-    width: 100%;
-    min-width: 0;
-}
-
-.left-column,
-.right-column {
+/* --- Where to send money --- */
+.wallet-methods {
     display: flex;
     flex-direction: column;
     gap: 1rem;
     min-width: 0;
-    width: 100%;
 }
 
-/* --- Account cards (where to send money) --- */
+.wallet-methods-intro h2,
+.history-header h2 {
+    margin: 0;
+    color: var(--wallet-navy);
+    font-size: clamp(1.1rem, 1rem + 0.5vw, 1.3rem);
+    font-weight: 800;
+    letter-spacing: -0.01em;
+}
+
+/* A real sequence (pay, keep the receipt, declare), so the steps are numbered. */
+.wallet-steps {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0.75rem 0 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: wallet-step;
+}
+
+.wallet-steps li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+    color: var(--wallet-body);
+    font-size: 0.92rem;
+    line-height: 1.45;
+    counter-increment: wallet-step;
+}
+
+.wallet-steps li::before {
+    content: counter(wallet-step);
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--wallet-orange-soft);
+    color: var(--wallet-orange-dark);
+    font-size: 0.78rem;
+    font-weight: 800;
+}
+
+.wallet-accounts {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+}
+
 .account-card {
     min-width: 0;
-    padding: 1.1rem 1.1rem 1.25rem;
+    padding: 1rem 1rem 1.05rem;
     border: 1px solid var(--wallet-line);
     border-radius: 16px;
     background: var(--wallet-card);
@@ -87,78 +226,109 @@
 }
 
 .account-card h3 {
-    margin: 0 0 0.75rem;
-    padding-bottom: 0.7rem;
-    border-bottom: 1px solid var(--wallet-line-soft);
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0 0 0.6rem;
     color: var(--wallet-navy);
-    font-size: 1.02rem;
+    font-size: 1rem;
     font-weight: 800;
-    letter-spacing: -0.01em;
+}
+
+.account-card h3 img {
+    flex: none;
+    width: 36px;
+    height: 36px;
+    padding: 3px;
+    border: 1px solid var(--wallet-line);
+    border-radius: 10px;
+    background: #ffffff;
+    object-fit: contain;
 }
 
 .account-details {
     display: flex;
     flex-direction: column;
-    gap: 0.7rem;
 }
 
 .detail-row {
     display: flex;
     justify-content: space-between;
-    align-items: baseline;
+    align-items: center;
     gap: 0.75rem;
     min-width: 0;
+    min-height: 44px;
+    border-top: 1px dashed var(--wallet-line);
 }
 
-.account-copy-value { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
-.account-copy-button { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 36px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--wallet-muted); cursor: pointer; font-size: 14px; }
-.account-copy-button:hover { color: var(--wallet-orange-dark); background: var(--wallet-orange-soft); }
-.account-copy-button:focus-visible { outline: 2px solid var(--wallet-orange); outline-offset: 2px; }
+.detail-row:first-child {
+    border-top: 0;
+}
+
+.account-copy-value { display: inline-flex; align-items: center; gap: 2px; min-width: 0; margin-inline-end: -10px; }
+.account-copy-button { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--wallet-orange-dark); cursor: pointer; font-size: 15px; }
+.account-copy-button:hover { background: var(--wallet-orange-soft); }
+.account-copy-button:focus-visible { outline: 2px solid var(--wallet-orange); outline-offset: -2px; }
 .account-copy-button.is-copied { color: var(--wallet-green); }
 
+/* Numbers stay on one line (they are read and typed digit by digit); the label wraps instead. */
 .detail-row .label {
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
     color: var(--wallet-muted);
     font-size: 0.86rem;
     font-weight: 500;
+    line-height: 1.3;
 }
 
 .detail-row .value {
     min-width: 0;
     color: var(--wallet-text);
-    font-size: 0.92rem;
+    font-size: 0.95rem;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
-    overflow-wrap: anywhere;
+    white-space: nowrap;
     text-align: right;
 }
 
-/* --- D17 card with QR code --- */
-.qr-text {
-    margin: 1rem 0 0.75rem;
-    color: var(--wallet-muted);
-    font-size: 0.86rem;
-    line-height: 1.5;
-    text-align: center;
+.detail-row > .value,
+.account-copy-value {
+    flex: none;
 }
 
-.qr-code-container {
+.account-note {
+    margin: 0.35rem 0 0;
+    color: var(--wallet-muted);
+    font-size: 0.84rem;
+}
+
+/* --- D17: the QR code sits beside the number (small on phones, where it is rarely scanned) --- */
+.qr-block {
     display: flex;
-    justify-content: center;
-    padding: 0.25rem;
+    align-items: center;
+    gap: 0.85rem;
+    margin-top: 0.5rem;
+    padding-top: 0.75rem;
+    border-top: 1px dashed var(--wallet-line);
 }
 
 .qr-code-image {
-    width: 100%;
-    max-width: 180px;
-    height: auto;
-    border: 6px solid var(--wallet-card);
-    border-radius: 12px;
-    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.08);
+    flex: none;
+    width: 96px;
+    height: 96px;
+    border: 4px solid var(--wallet-card);
+    border-radius: 10px;
+    box-shadow: 0 0 0 1px var(--wallet-line);
 }
 
-/* --- Sections (payment methods, offers, history) --- */
-.payment-methods-section,
+.qr-text {
+    margin: 0;
+    color: var(--wallet-muted);
+    font-size: 0.86rem;
+    line-height: 1.5;
+}
+
+/* --- Sections (offers, history) --- */
 .history-section {
     box-sizing: border-box;
     width: 100%;
@@ -168,53 +338,6 @@
     border-radius: 16px;
     background: var(--wallet-card);
     box-shadow: var(--wallet-shadow);
-}
-
-.payment-methods-section h2,
-.history-header h2 {
-    margin: 0;
-    color: var(--wallet-navy);
-    font-size: clamp(1.1rem, 1rem + 0.5vw, 1.3rem);
-    font-weight: 800;
-    letter-spacing: -0.01em;
-}
-
-.payment-methods-section h2 {
-    margin-bottom: 1rem;
-}
-
-.payment-methods-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.75rem;
-}
-
-/* Static tiles: these show the accepted methods, they are not buttons */
-.payment-method {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 0.6rem;
-    min-height: 112px;
-    padding: 1rem 0.75rem;
-    border: 1px solid var(--wallet-line);
-    border-radius: 14px;
-    background: #fbfdff;
-}
-
-.payment-method img {
-    width: 48px;
-    height: 48px;
-    object-fit: contain;
-}
-
-.payment-method span {
-    color: var(--wallet-text);
-    font-size: 0.85rem;
-    font-weight: 700;
-    text-align: center;
-    line-height: 1.3;
 }
 
 /* --- History header: title, count and the add button --- */
@@ -317,10 +440,16 @@
     overflow-wrap: anywhere;
 }
 
-.history-table td:first-child {
+/* References are codes; the loading, empty and error rows are sentences in the page font. */
+.history-table td:first-child:not(.wallet-table-state) {
     color: var(--wallet-muted);
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 0.8rem;
+}
+
+/* No column headers above an empty history. */
+.history-table table.is-empty thead {
+    display: none;
 }
 
 .history-table td:nth-child(3) {
@@ -347,7 +476,9 @@
 
 /* Loading, empty and error rows */
 .wallet-table-state {
-    padding: 1.5rem 1rem !important;
+    padding: 1.75rem 1rem !important;
+    border-bottom: 0 !important;
+    line-height: 1.5;
     color: var(--wallet-muted) !important;
     font-size: 0.92rem;
     text-align: center;
@@ -532,7 +663,7 @@
     padding: clamp(0.75rem, 3vw, 2rem);
     overflow-y: auto;
     background: rgba(4, 31, 46, 0.6);
-    font-family: 'Inter', 'Tajawal', sans-serif;
+    font-family: 'Tajawal', sans-serif;
 }
 
 .wallet-modal {
@@ -547,75 +678,239 @@
     box-shadow: 0 24px 70px rgba(4, 31, 46, 0.35);
 }
 
+.wallet-modal {
+    margin: 0;
+}
+
+.wallet-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin: -0.35rem -0.6rem 0.35rem 0;
+}
+
 .wallet-modal h2 {
-    margin: 0 0 0.4rem;
+    margin: 0;
     color: var(--wallet-navy);
-    font-size: 1.35rem;
+    font-size: 1.3rem;
     font-weight: 800;
+}
+
+.wallet-modal-close {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--wallet-muted);
+    font-size: 1.15rem;
+    cursor: pointer;
+}
+
+.wallet-modal-close:hover {
+    background: var(--wallet-line-soft);
+    color: var(--wallet-navy);
 }
 
 .wallet-modal-lead {
     margin: 0 0 1.25rem;
     color: var(--wallet-muted);
-    font-size: 0.95rem;
+    font-size: 0.93rem;
     line-height: 1.55;
 }
 
 .wallet-field {
-    margin-bottom: 1.1rem;
+    margin-bottom: 1.15rem;
 }
 
-.wallet-field label {
-    display: block;
+.wallet-field > label,
+.wallet-field-label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
     margin-bottom: 0.45rem;
     color: var(--wallet-body);
-    font-size: 0.88rem;
+    font-size: 0.9rem;
     font-weight: 700;
 }
 
-.wallet-amount-input {
-    position: relative;
-    display: flex;
-    align-items: center;
+.wallet-field-tag {
+    padding: 0.1rem 0.5rem;
+    border-radius: 999px;
+    background: var(--wallet-orange-soft);
+    color: var(--wallet-orange-dark);
+    font-size: 0.72rem;
+    font-weight: 800;
 }
 
-.wallet-amount-input img {
+/* Amount: the one number that matters, large, with the currency inside the field */
+.wallet-amount-input {
+    display: flex;
+    align-items: center;
+    border: 1.5px solid var(--wallet-line);
+    border-radius: 14px;
+    background: #ffffff;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.wallet-amount-input:focus-within {
+    border-color: var(--wallet-orange);
+    box-shadow: 0 0 0 3px rgba(246, 133, 31, 0.2);
+}
+
+.wallet-amount-input:has(input[aria-invalid]) {
+    border-color: var(--wallet-red);
+}
+
+/* form.… outranks the generic field rule in student-ui.css (loaded later); the wrapper owns the border. */
+form.wallet-modal .wallet-amount-input input {
+    box-sizing: border-box;
+    flex: 1;
+    min-width: 0;
+    min-height: 58px;
+    padding: 0.5rem 0.5rem 0.5rem 1rem;
+    border: 0;
+    border-radius: 14px;
+    background: transparent;
+    color: var(--wallet-navy);
+    font: inherit;
+    font-size: 1.6rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    box-shadow: none;
+}
+
+form.wallet-modal .wallet-amount-input input:focus,
+form.wallet-modal .wallet-amount-input input:focus-visible {
+    outline: none;
+    box-shadow: none;
+}
+
+.wallet-amount-input input::placeholder {
+    color: #b7c4ce;
+}
+
+.wallet-amount-suffix {
+    padding-inline-end: 1rem;
+    color: var(--wallet-orange-dark);
+    font-size: 1rem;
+    font-weight: 800;
+}
+
+/* Receipt: a real target instead of the browser's « Choose File » control */
+.wallet-receipt-file {
     position: absolute;
-    inset-inline-start: 1rem;
-    width: 16px;
-    height: 16px;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
     pointer-events: none;
 }
 
-.wallet-amount-input input,
-.wallet-receipt-input {
-    box-sizing: border-box;
-    width: 100%;
-    min-height: 48px;
-    border: 1.5px solid var(--wallet-line);
+.wallet-receipt-drop {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    min-height: 64px;
+    padding: 0.75rem 1rem;
+    border: 1.5px dashed #c9d6df;
+    border-radius: 14px;
+    background: #f8fbfd;
+    color: var(--wallet-body);
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.wallet-receipt-drop:hover {
+    border-color: var(--wallet-orange);
+    background: var(--wallet-orange-soft);
+}
+
+.wallet-receipt-drop:focus-visible {
+    outline: 3px solid var(--wallet-orange);
+    outline-offset: 2px;
+}
+
+.wallet-receipt-drop > i {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 40px;
+    height: 40px;
     border-radius: 12px;
     background: #ffffff;
-    color: var(--wallet-text);
+    color: var(--wallet-orange);
+    font-size: 1.05rem;
+    box-shadow: 0 0 0 1px var(--wallet-line);
+}
+
+.wallet-receipt-drop strong {
+    display: block;
+    color: var(--wallet-navy);
+    font-size: 0.95rem;
+}
+
+.wallet-receipt-drop small {
+    display: block;
+    margin-top: 0.1rem;
+    color: var(--wallet-muted);
+    font-size: 0.8rem;
+}
+
+.wallet-receipt-drop[hidden],
+.wallet-receipt-chosen[hidden] {
+    display: none;
+}
+
+.wallet-receipt-chosen {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0.5rem 0.5rem 0.6rem;
+    border: 1.5px solid #b9e4d2;
+    border-radius: 14px;
+    background: var(--wallet-green-soft);
+}
+
+.wallet-receipt-chosen img {
+    flex: none;
+    width: 56px;
+    height: 56px;
+    border-radius: 10px;
+    object-fit: cover;
+    background: #ffffff;
+}
+
+.wallet-receipt-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--wallet-navy);
+    font-size: 0.88rem;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wallet-receipt-remove {
+    flex: none;
+    min-height: 44px;
+    padding: 0 0.85rem;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: #991b1b;
     font: inherit;
-    font-size: 1rem;
+    font-size: 0.88rem;
+    font-weight: 700;
+    cursor: pointer;
 }
 
-.wallet-amount-input input {
-    padding: 0.7rem 1rem 0.7rem 2.6rem;
-}
-
-.wallet-receipt-input {
-    padding: 0.5rem;
-    background: var(--wallet-line-soft);
-    border-style: dashed;
-    font-size: 0.9rem;
-}
-
-.wallet-amount-input input:focus,
-.wallet-receipt-input:focus {
-    outline: none;
-    border-color: var(--wallet-orange);
-    box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.2);
+.wallet-receipt-remove:hover {
+    background: var(--wallet-red-soft);
 }
 
 .wallet-field-hint {
@@ -632,22 +927,24 @@
     color: #991b1b;
     font-size: 0.9rem;
     font-weight: 600;
+    line-height: 1.45;
 }
 
 .wallet-modal-error[hidden] {
     display: none;
 }
 
+/* Primary action first and full width; « Annuler » is the quiet way out. */
 .wallet-modal-actions {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.75rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.4rem;
 }
 
 .wallet-modal-actions button {
-    min-height: 48px;
+    min-height: 50px;
     border: 0;
-    border-radius: 12px;
+    border-radius: 14px;
     font: inherit;
     font-size: 1rem;
     font-weight: 800;
@@ -655,26 +952,30 @@
 }
 
 .wallet-modal-actions button:disabled {
-    opacity: 0.6;
-    cursor: default;
+    opacity: 0.7;
+    cursor: progress;
 }
 
 #confirmTransactionBtn {
-    background: var(--wallet-green);
+    background: linear-gradient(180deg, #ff9a3d, #f6851f);
     color: #ffffff;
+    box-shadow: 0 10px 22px -12px rgba(246, 133, 31, 0.85);
 }
 
 #confirmTransactionBtn:hover:not(:disabled) {
-    background: #047857;
+    background: linear-gradient(180deg, #f6851f, #e07012);
 }
 
 #cancelTransactionBtn {
-    background: var(--wallet-line-soft);
-    color: var(--wallet-text);
+    min-height: 44px;
+    background: transparent;
+    color: var(--wallet-muted);
+    font-weight: 700;
 }
 
 #cancelTransactionBtn:hover:not(:disabled) {
-    background: var(--wallet-line);
+    background: var(--wallet-line-soft);
+    color: var(--wallet-navy);
 }
 
 .wallet-modal button:focus-visible,
@@ -698,7 +999,7 @@
     border-radius: 12px;
     background: var(--wallet-navy);
     color: #ffffff;
-    font-family: 'Inter', 'Tajawal', sans-serif;
+    font-family: 'Tajawal', sans-serif;
     font-size: 0.92rem;
     font-weight: 700;
     line-height: 1.45;
@@ -722,34 +1023,46 @@
         padding: 1.5rem 1.5rem 2.5rem;
     }
 
-    .left-column {
+    /* Balance left, action right */
+    .wallet-balance {
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: minmax(0, 1fr) minmax(220px, 300px);
+        align-items: end;
+        gap: 1.5rem;
+        padding: 1.5rem 1.75rem 1.6rem;
+    }
+
+    .wallet-steps {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 1rem;
     }
 
+    .wallet-accounts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    /* Tablets: D17 runs full width with its QR code on the right, E-Dinar and bank share the next row. */
     .account-card--d17 {
         grid-column: 1 / -1;
         display: grid;
-        grid-template-columns: minmax(0, 1fr) 180px;
-        grid-template-areas:
-            "title qr"
-            "details qr"
-            "text qr";
-        align-content: start;
-        column-gap: 1.25rem;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 260px);
+        column-gap: 1.5rem;
+        align-items: start;
     }
 
-    .account-card--d17 h3 { grid-area: title; }
-    .account-card--d17 .account-details { grid-area: details; }
-    .account-card--d17 .qr-text { grid-area: text; margin: 0.9rem 0 0; text-align: start; }
-    .account-card--d17 .qr-code-container { grid-area: qr; align-self: center; padding: 0; }
-
-    .payment-methods-grid {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+    .account-card--d17 > h3,
+    .account-card--d17 > .account-details {
+        grid-column: 1;
     }
 
-    .payment-methods-section,
+    .account-card--d17 .qr-block {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+        margin: 0;
+        padding: 0;
+        border: 0;
+    }
+
     .history-section {
         padding: 1.5rem;
     }
@@ -771,8 +1084,25 @@
     .wallet-modal {
         width: 100%;
         max-height: 92dvh;
-        padding: 1.25rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom));
+        padding: 1.6rem 1.25rem calc(1rem + env(safe-area-inset-bottom));
         border-radius: 22px 22px 0 0;
+    }
+
+    /* Bottom-sheet grip (visual only; Back, « Annuler » and the backdrop close it). */
+    .wallet-modal::before {
+        content: "";
+        position: absolute;
+        top: 0.55rem;
+        left: 50%;
+        width: 40px;
+        height: 4px;
+        margin-left: -20px;
+        border-radius: 999px;
+        background: #d5dee5;
+    }
+
+    .wallet-modal {
+        position: relative;
     }
 
     .wallet-modal-actions {
@@ -821,6 +1151,11 @@
 
     .history-table tr.pending-transaction {
         border-inline-start: 3px solid #fbbf24;
+    }
+
+    /* The card border already marks pending rows. */
+    .history-table tr.pending-transaction td:first-child {
+        box-shadow: none;
     }
 
     .history-table tr:not(.wallet-table-state-row) td {
@@ -873,29 +1208,28 @@
         padding: 2rem 2.5rem 3rem;
     }
 
-    .wallet-content {
-        grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
-        gap: 1.5rem;
-        align-items: start;
-    }
-
-    .left-column {
-        position: sticky;
-        top: 1.5rem;
-        display: flex;
-        flex-direction: column;
-        gap: 1rem;
+    /* Three ways to pay side by side; D17 shows a scannable QR code. */
+    .wallet-accounts {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        align-items: stretch;
     }
 
     .account-card--d17 {
+        grid-column: auto;
         display: block;
     }
 
-    .account-card--d17 .qr-text {
-        margin: 1rem 0 0.75rem;
+    .account-card--d17 .qr-block {
+        margin-top: 0.5rem;
+        padding-top: 0.75rem;
+        border-top: 1px dashed var(--wallet-line);
     }
 
-    .payment-methods-section,
+    .qr-code-image {
+        width: 112px;
+        height: 112px;
+    }
+
     .history-section {
         padding: 1.75rem;
     }

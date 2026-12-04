@@ -209,7 +209,7 @@ function renderCalendar() {
                 dayEventsContainer.appendChild(eventElement);
             });
         } else {
-            dayEventsContainer.innerHTML = '<div class="empty-state-card"><i class="fas fa-calendar-day"></i><p>Aucune session prévue ce jour</p></div>';
+            dayEventsContainer.innerHTML = '<div class="empty-state-card"><i class="fas fa-calendar-day"></i><p>Aucune séance prévue ce jour</p></div>';
         }
 
         dayColumn.appendChild(dayEventsContainer);
@@ -246,7 +246,7 @@ function renderCalendar() {
                 cardEventsContainer.appendChild(eventElement);
             });
         } else {
-            cardEventsContainer.innerHTML = '<div class="empty-state-card"><i class="fas fa-calendar-day"></i><p>Aucune session prévue ce jour</p></div>';
+            cardEventsContainer.append(emptyDayState(selectedDayData.dateObj));
         }
 
         expandedCard.appendChild(cardEventsContainer);
@@ -255,16 +255,17 @@ function renderCalendar() {
 
     // Update event count
     if (totalEventsCount === 0) {
-        eventCountElement.textContent = 'Aucun événement cette semaine';
+        eventCountElement.textContent = 'Aucune séance cette semaine';
     } else if (totalEventsCount === 1) {
-        eventCountElement.textContent = '1 événement cette semaine';
+        eventCountElement.textContent = '1 séance cette semaine';
     } else {
-        eventCountElement.textContent = `${totalEventsCount} événements cette semaine`;
+        eventCountElement.textContent = `${totalEventsCount} séances cette semaine`;
     }
 
     // Store allDaysData globally for updateExpandedCard function
     window.calendarDaysData = allDaysData;
     layoutWeekTimetable(allDaysData);
+    renderAgenda(allDaysData);
     calendarDataRevision=calendarRevision(window.upcomingEvents||[]);
 }
 
@@ -304,13 +305,18 @@ function layoutWeekTimetable(days) {
                 item.lane = lane;
             }
             for (const item of group) {
-                item.element.style.setProperty('--event-top', (item.start - firstHour * 60) * 1.5 + 'px');
-                item.element.style.setProperty('--event-height', (item.end - item.start) * 1.5 - 4 + 'px');
-                item.element.style.setProperty('--event-left', item.lane / lanes.length * 100 + '%');
-                item.element.style.setProperty('--event-width', 100 / lanes.length + '%');
+                item.element.style.setProperty('--event-top', (item.start - firstHour * 60) * CAL_MINUTE_PX + 'px');
+                item.element.style.setProperty('--event-height', (item.end - item.start) * CAL_MINUTE_PX - 4 + 'px');
+                // Overlaps cascade (later sessions offset and layered on top) instead of splitting a narrow
+                // day column into unreadable slivers; the earlier session keeps its time and title visible above.
+                const offset = lanes.length > 1 ? Math.min(34, 68 / (lanes.length - 1)) : 0;
+                item.element.style.setProperty('--event-left', item.lane * offset + '%');
+                item.element.style.setProperty('--event-width', 100 - (lanes.length - 1) * offset + '%');
+                item.element.style.zIndex = String(1 + item.lane);
                 item.element.dataset.overlap=String(lanes.length>1);
-                item.element.classList.toggle('is-short',item.end-item.start<55);
-                item.element.classList.toggle('is-compact',item.end-item.start<90);
+                // At 60px per hour: up to 1 h shows time + one title line, up to 1 h 30 two title lines.
+                item.element.classList.toggle('is-short',item.end-item.start<=60);
+                item.element.classList.toggle('is-compact',item.end-item.start<=90);
                 item.element.classList.toggle('is-tiny',item.end-item.start<30);
             }
         };
@@ -321,9 +327,34 @@ function layoutWeekTimetable(days) {
         }
         commit();
     });
+    // « Now » line on today's column (refreshed every minute by tickCalendar).
+    calendarTimetableStart = firstHour * 60;
+    calendarTimetableEnd = lastHour * 60;
+    const todayIndex = days.findIndex(day => sameDay(day.dateObj, new Date()));
+    if (todayIndex >= 0) {
+        const line = document.createElement('div');
+        line.className = 'calendar-now';
+        line.setAttribute('aria-hidden', 'true');
+        grid.querySelector(`[data-day-index="${todayIndex}"] .day-events`).append(line);
+        placeNowLine();
+    }
+    // Open on what matters (students mostly meet in the evening): every session still to come this week
+    // when they fit on screen together, otherwise the next one; then the current time; then the evening.
     if (window.matchMedia('(min-width: 1200px)').matches) {
-        const focusMinute = events.length ? Math.min(...events.map(minutes)) : firstHour * 60;
-        grid.parentElement.scrollTop = Math.max(0, (focusMinute - firstHour * 60 - 60) * 1.5);
+        const scroller = grid.parentElement;
+        const visibleMinutes = (scroller.clientHeight - 76) / CAL_MINUTE_PX;
+        const pending = events.filter(event => calendarSessionState(event).key !== 'ended');
+        const next = nextSession();
+        const nextInWeek = next && pending.includes(next) ? next : pending[0];
+        const nowMinute = new Date().getHours() * 60 + new Date().getMinutes();
+        let focusMinute;
+        if (pending.length) {
+            const first = Math.min(...pending.map(minutes));
+            const last = Math.max(...pending.map(event => minutes(event) + (Number(event.duration_minutes) || 60)));
+            focusMinute = last - first + 60 <= visibleMinutes ? first - 30 : minutes(nextInWeek) - 60;
+        } else if (events.length) focusMinute = Math.min(...events.map(minutes)) - 60;
+        else focusMinute = (todayIndex >= 0 ? nowMinute : 17 * 60) - 60;
+        scroller.scrollTop = Math.max(0, (focusMinute - firstHour * 60) * CAL_MINUTE_PX);
     }
 }
 
@@ -377,7 +408,7 @@ function updateExpandedCard(dayIndex) {
             cardEventsContainer.appendChild(eventElement);
         });
     } else {
-        cardEventsContainer.innerHTML = '<div class="empty-state-card"><i class="fas fa-calendar-day"></i><p>Aucune session prévue ce jour</p></div>';
+        cardEventsContainer.append(emptyDayState(selectedDay.dateObj));
     }
 }
 
@@ -392,22 +423,22 @@ function getEventsForDate(date) {
     const day = String(date.getDate()).padStart(2, '0');
     const dateString = `${year}-${month}-${day}`;
 
-    return upcomingEvents.filter(event => {
-        if (event.date !== dateString) return false;
+    return upcomingEvents.filter(event => event.date === dateString && eventVisible(event));
+}
 
-        // Apply targeting filter
-        const matchesClass = !event.target_classes ||
-            event.target_classes.length === 0 ||
-            event.target_classes.includes('all') ||
-            (userClass && event.target_classes.includes(userClass));
+// Targeting filter (class / branch), shared by the week and the agenda.
+function eventVisible(event) {
+    const matchesClass = !event.target_classes ||
+        event.target_classes.length === 0 ||
+        event.target_classes.includes('all') ||
+        (userClass && event.target_classes.includes(userClass));
 
-        const matchesBranch = !event.target_branches ||
-            event.target_branches.length === 0 ||
-            event.target_branches.includes('all') ||
-            (userBranch && event.target_branches.includes(userBranch));
+    const matchesBranch = !event.target_branches ||
+        event.target_branches.length === 0 ||
+        event.target_branches.includes('all') ||
+        (userBranch && event.target_branches.includes(userBranch));
 
-        return matchesClass && matchesBranch;
-    });
+    return matchesClass && matchesBranch;
 }
 
 function calendarSessionState(event,now=Date.now()){
@@ -462,21 +493,7 @@ function createEventElement(event, date) {
     eventElement.title = [event.time,event.title,typeof event.description==='string'?event.description:'',state.label,event.duration_minutes?event.duration_minutes+' min':''].filter(Boolean).join(' · ');
 
     // FIX #7: Use addEventListener instead of onclick attribute (prevents attribute injection)
-    const openDetails = async () => {
-        const request = ++sessionDetailsRequest;
-        if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(event.id || '')) {
-            showEventDetails(event, date);
-            return;
-        }
-        try {
-            const response = await fetch('/api/live/session/' + encodeURIComponent(event.id), { credentials: 'include' });
-            const details = await response.json();
-            if (!response.ok) throw new Error(details.error || 'Séance indisponible.');
-            if (request === sessionDetailsRequest) showEventDetails({ ...event, ...details, zoomLink: details.join_url }, date);
-        } catch (error) {
-            if (request === sessionDetailsRequest) document.getElementById('event-count-text').textContent = error.message || 'Séance indisponible.';
-        }
-    };
+    const openDetails = () => openSessionDetails(event, date);
     eventElement.addEventListener('click', openDetails);
     eventElement.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -544,6 +561,205 @@ function formatWeekRange(start, end, monthNames) {
     }
     const startYear = start.getFullYear() === end.getFullYear() ? '' : ` ${start.getFullYear()}`;
     return `${start.getDate()} ${monthNames[start.getMonth()]}${startYear} – ${end.getDate()} ${monthNames[end.getMonth()]} ${end.getFullYear()}`;
+}
+
+// Opens the existing session popup with the session's full, authorized details.
+async function openSessionDetails(event, date) {
+    const request = ++sessionDetailsRequest;
+    if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(event.id || '')) {
+        showEventDetails(event, date);
+        return;
+    }
+    try {
+        const response = await fetch('/api/live/session/' + encodeURIComponent(event.id), { credentials: 'include' });
+        const details = await response.json();
+        if (!response.ok) throw new Error(details.error || 'Séance indisponible.');
+        if (request === sessionDetailsRequest) showEventDetails({ ...event, ...details, zoomLink: details.join_url }, date);
+    } catch (error) {
+        if (request === sessionDetailsRequest) document.getElementById('event-count-text').textContent = error.message || 'Séance indisponible.';
+    }
+}
+
+/* ── Agenda (2026-12-04): next session card, this week's list, empty-week guidance, « now » line ──
+   All text goes through textContent; nothing from the API is parsed as HTML. */
+var CAL_MINUTE_PX = 1; // timetable scale: 60px per hour (calendar.css)
+var calendarTimetableStart = 0;
+var calendarTimetableEnd = 0;
+var calendarClock = null;
+
+function calendarNode(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text != null) node.textContent = text;
+    return node;
+}
+
+function sessionStart(event) {
+    return new Date(event.scheduled_at || event.date + 'T' + event.time + ':00');
+}
+
+function cleanSessionTitle(title) {
+    return String(title || 'Séance').replace(/^\s*(?:🔴\s*)?LIVE\s*[|:–-]\s*/i, '').replace(/^\s*🔴\s*/, '');
+}
+
+function nextSession() {
+    const now = Date.now();
+    return (window.upcomingEvents || []).filter(eventVisible)
+        .filter(event => calendarSessionState(event, now).key !== 'ended')
+        .sort((a, b) => sessionStart(a) - sessionStart(b))[0] || null;
+}
+
+function relativeDay(date) {
+    const day = new Date(date); day.setHours(0, 0, 0, 0);
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const diff = Math.round((day - today) / 86400000);
+    if (diff === 0) return 'Aujourd’hui';
+    if (diff === 1) return 'Demain';
+    const label = date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+    return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+function startsIn(event) {
+    if (calendarSessionState(event).key === 'live') return 'En direct maintenant';
+    const minutes = Math.max(1, Math.round((sessionStart(event) - Date.now()) / 60000));
+    if (minutes < 60) return 'Commence dans ' + minutes + ' min';
+    if (minutes < 1440) {
+        const hours = Math.floor(minutes / 60), rest = minutes % 60;
+        return 'Commence dans ' + hours + ' h' + (rest ? ' ' + String(rest).padStart(2, '0') : '');
+    }
+    const days = Math.round(minutes / 1440);
+    return 'Dans ' + days + ' jour' + (days > 1 ? 's' : '');
+}
+
+function goToSession(event) {
+    const date = sessionStart(event);
+    selectedDate = new Date(date); selectedDate.setHours(0, 0, 0, 0);
+    currentWeekStart = getWeekStart(date);
+    renderCalendar();
+}
+
+// Phones: an empty day points to the next session instead of ending the conversation.
+function emptyDayState(date) {
+    const box = calendarNode('div', 'empty-state-card');
+    box.innerHTML = '<i class="fas fa-calendar-day" aria-hidden="true"></i>';
+    box.append(calendarNode('p', null, 'Aucune séance prévue ce jour'));
+    const next = nextSession();
+    if (next && !sameDay(sessionStart(next), date)) {
+        const jump = calendarNode('button', 'calendar-next-jump', 'Prochaine séance : ' + relativeDay(sessionStart(next)).toLowerCase() + ' · ' + next.time);
+        jump.type = 'button';
+        jump.addEventListener('click', () => goToSession(next));
+        box.append(jump);
+    }
+    return box;
+}
+
+function renderAgenda(days) {
+    const next = nextSession();
+    const card = document.getElementById('calendar-next');
+    if (card) {
+        card.replaceChildren();
+        const live = Boolean(next) && calendarSessionState(next).key === 'live';
+        card.classList.toggle('is-empty', !next);
+        card.classList.toggle('is-live', live);
+        card.append(calendarNode('p', 'calendar-next-label', live ? 'En direct' : 'Prochaine séance'));
+        if (next) {
+            const date = sessionStart(next);
+            const course = typeof next.description === 'string' ? next.description : '';
+            const meta = [course, Number(next.duration_minutes) > 0 ? next.duration_minutes + ' min' : ''].filter(Boolean).join(' · ');
+            card.append(calendarNode('p', 'calendar-next-when', relativeDay(date) + ' · ' + next.time),
+                calendarNode('h3', 'calendar-next-title', cleanSessionTitle(next.title)));
+            if (meta) card.append(calendarNode('p', 'calendar-next-meta', meta));
+            const countdown = calendarNode('p', 'calendar-next-countdown', startsIn(next));
+            countdown.id = 'calendar-next-countdown';
+            const actions = calendarNode('div', 'calendar-next-actions');
+            const open = calendarNode('button', 'calendar-next-open', live ? 'Rejoindre la séance' : 'Voir la séance');
+            open.type = 'button';
+            open.addEventListener('click', () => openSessionDetails(next, date));
+            actions.append(open);
+            if (!isDateInWeek(date, currentWeekStart)) {
+                const jump = calendarNode('button', 'calendar-next-week', isDateInWeek(date, getWeekStart(new Date())) ? 'Revenir à cette semaine' : 'Voir la semaine');
+                jump.type = 'button';
+                jump.addEventListener('click', () => goToSession(next));
+                actions.append(jump);
+            }
+            card.append(countdown, actions);
+        } else {
+            card.append(calendarNode('h3', 'calendar-next-title', 'Aucune séance programmée'),
+                calendarNode('p', 'calendar-next-meta', 'Les nouvelles séances de tes cours apparaîtront ici et dans tes notifications.'));
+        }
+    }
+
+    const list = document.getElementById('calendar-agenda-list');
+    if (list) {
+        list.replaceChildren();
+        let total = 0;
+        const today = new Date();
+        for (const day of days) {
+            if (!day.events.length) continue;
+            total += day.events.length;
+            const item = calendarNode('li', 'calendar-agenda-day' + (sameDay(day.dateObj, today) ? ' is-today' : ''));
+            const head = calendarNode('p', 'calendar-agenda-date');
+            head.append(calendarNode('span', null, day.dayAbbr), calendarNode('strong', null, String(day.date)));
+            const rows = calendarNode('ul', 'calendar-agenda-rows');
+            for (const event of [...day.events].sort((a, b) => sessionStart(a) - sessionStart(b))) {
+                const state = calendarSessionState(event);
+                const row = calendarNode('button', 'calendar-agenda-row state-' + state.key);
+                row.type = 'button';
+                row.dataset.sessionId = event.id || '';
+                row.append(calendarNode('span', 'calendar-agenda-time', event.time), calendarNode('span', 'calendar-agenda-title', cleanSessionTitle(event.title)));
+                if (state.key !== 'upcoming') row.append(calendarNode('span', 'calendar-agenda-state', state.label));
+                row.addEventListener('click', () => openSessionDetails(event, day.dateObj));
+                const li = calendarNode('li');
+                li.append(row);
+                rows.append(li);
+            }
+            item.append(head, rows);
+            list.append(item);
+        }
+        if (!total) list.append(calendarNode('li', 'calendar-agenda-empty', 'Aucune séance cette semaine.'));
+        const count = document.getElementById('calendar-agenda-count');
+        if (count) count.textContent = total ? String(total) : '';
+    }
+
+    const overlay = document.getElementById('calendar-empty-week');
+    if (overlay) {
+        const empty = !days.some(day => day.events.length);
+        overlay.hidden = !empty;
+        overlay.replaceChildren();
+        if (empty) {
+            const box = calendarNode('div', 'calendar-empty-card');
+            box.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M8 2v4m8-4v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14H3V6a2 2 0 0 1 2-2"/></svg>';
+            box.append(calendarNode('p', 'calendar-empty-title', 'Aucune séance cette semaine'));
+            if (next && !isDateInWeek(sessionStart(next), currentWeekStart)) {
+                box.append(calendarNode('p', 'calendar-empty-text', 'Ta prochaine séance : ' + relativeDay(sessionStart(next)).toLowerCase() + ' à ' + next.time + '.'));
+                const jump = calendarNode('button', 'calendar-empty-jump', isDateInWeek(sessionStart(next), getWeekStart(new Date())) ? 'Revenir à cette semaine' : 'Voir la semaine de cette séance');
+                jump.type = 'button';
+                jump.addEventListener('click', () => goToSession(next));
+                box.append(jump);
+            } else if (!next) {
+                box.append(calendarNode('p', 'calendar-empty-text', 'Aucune séance n’est programmée pour le moment. Les nouvelles séances apparaîtront ici.'));
+            }
+            overlay.append(box);
+        }
+    }
+
+    clearInterval(calendarClock);
+    calendarClock = setInterval(tickCalendar, 30000);
+}
+
+function placeNowLine() {
+    const line = document.querySelector('.calendar-now');
+    if (!line) return;
+    const now = new Date(), minute = now.getHours() * 60 + now.getMinutes();
+    line.hidden = minute < calendarTimetableStart || minute > calendarTimetableEnd;
+    line.style.setProperty('--now-top', (minute - calendarTimetableStart) * CAL_MINUTE_PX + 'px');
+}
+
+function tickCalendar() {
+    if (!document.getElementById('calendar-grid')) { clearInterval(calendarClock); return; }
+    placeNowLine();
+    const next = nextSession(), countdown = document.getElementById('calendar-next-countdown');
+    if (countdown && next) countdown.textContent = startsIn(next);
 }
 
 // Reuse the existing authorized reminder refresh instead of adding calendar polling.

@@ -1,8 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr" dir="ltr">
 <head>
-    <%- include('../../partials/head', { turboReload: true, title: 'Mon Portefeuille', css: 'paiement',
-        extraHead: '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">' }) %>
+    <%- include('../../partials/head', { turboReload: true, title: 'Mon Portefeuille', css: 'paiement' }) %>
 </head>
 <body>
     <div id="global-hydration-overlay"><div class="spinner"></div></div>
@@ -13,35 +12,71 @@
 
         <section id="main-section" class="main-section">
             <main class="wallet-container">
-                <header class="wallet-header">
-                    <h1>Mon portefeuille</h1>
-                    <p class="wallet-subtitle">Dépôts, achats et historique de vos transactions.</p>
+                <!-- Balance first: what the student has, and the one action that changes it -->
+                <header class="wallet-balance" aria-labelledby="wallet-title">
+                    <div class="wallet-balance-main">
+                        <h1 id="wallet-title">Mon portefeuille</h1>
+                        <p class="wallet-balance-label">Solde disponible</p>
+                        <p class="wallet-balance-amount"><span id="wallet-balance-value"><%= (typeof profile !== 'undefined' && profile) ? profile.balance : '0.00' %></span> <span class="wallet-balance-currency">DT</span></p>
+                        <p class="wallet-pending" id="wallet-pending" role="status" hidden></p>
+                    </div>
+                    <div class="wallet-balance-actions">
+                        <button type="button" class="wallet-add-button" id="add-transaction-button">
+                            <i class="fas fa-plus" aria-hidden="true"></i> Recharger mon solde
+                        </button>
+                        <p class="wallet-balance-hint">Le solde sert à acheter les offres. Il est crédité après vérification de votre reçu.</p>
+                    </div>
                 </header>
 
-                <div class="wallet-content">
-                    <!-- Left Column: where to send money -->
-                    <aside class="left-column" aria-label="Comptes de dépôt et virement">
-                        <!-- E-dinar Account -->
-                        <article class="account-card">
-                            <h3>E-dinar Compte</h3>
+                <!-- Where to send money -->
+                <section class="wallet-methods" aria-labelledby="wallet-methods-title">
+                    <div class="wallet-methods-intro">
+                        <h2 id="wallet-methods-title">Comment recharger</h2>
+                        <ol class="wallet-steps">
+                            <li>Envoyez le montant par D17, carte E-Dinar ou virement.</li>
+                            <li>Gardez le reçu ou une capture du paiement.</li>
+                            <li>Cliquez sur « Recharger mon solde » et ajoutez la photo du reçu.</li>
+                        </ol>
+                    </div>
+
+                    <div class="wallet-accounts">
+                        <!-- D17 Account -->
+                        <article class="account-card account-card--d17">
+                            <h3><img src="/source/portoflio/d17.png" alt="" width="40" height="40"> D17</h3>
                             <div class="account-details">
                                 <div class="detail-row">
-                                    <span class="label">Compte</span>
+                                    <span class="label">Numéro de téléphone</span>
+                                    <span class="account-copy-value"><span class="value" id="d17-number">27 131 431</span><button type="button" class="account-copy-button" data-copy-account="d17-number" aria-label="Copier les coordonnées et instructions D17" title="Copier"><i class="far fa-copy" aria-hidden="true"></i></button></span>
+                                </div>
+                            </div>
+                            <div class="qr-block">
+                                <img src="/source/portoflio/QR code.jpg" alt="Code QR D17" class="qr-code-image" width="180" height="180" loading="lazy">
+                                <p class="qr-text">Ou scannez ce code QR depuis l’application D17.</p>
+                            </div>
+                        </article>
+
+                        <!-- E-dinar Account -->
+                        <article class="account-card">
+                            <h3><img src="/source/portoflio/poste.jpg" alt="" width="40" height="40"> Carte E-Dinar</h3>
+                            <div class="account-details">
+                                <div class="detail-row">
+                                    <span class="label">Titulaire</span>
                                     <span class="value" id="edinar-account">Ahmed Abidi</span>
                                 </div>
                                 <div class="detail-row">
-                                    <span class="label">Nombre</span>
-                                    <span class="account-copy-value"><button type="button" class="account-copy-button" data-copy-account="edinar-number" aria-label="Copier les coordonnées et instructions E-dinar" title="Copier"><i class="far fa-copy" aria-hidden="true"></i></button><span class="value" id="edinar-number">5359 4014 2650 9168</span></span>
+                                    <span class="label">Numéro de carte</span>
+                                    <span class="account-copy-value"><span class="value" id="edinar-number">5359 4014 2650 9168</span><button type="button" class="account-copy-button" data-copy-account="edinar-number" aria-label="Copier les coordonnées et instructions E-dinar" title="Copier"><i class="far fa-copy" aria-hidden="true"></i></button></span>
                                 </div>
                             </div>
+                            <p class="account-note">Versement dans un bureau de poste.</p>
                         </article>
 
                         <!-- Bank Account -->
                         <article class="account-card">
-                            <h3>Compte bancaire</h3>
+                            <h3><img src="/source/portoflio/bank.jpg" alt="" width="40" height="40"> Virement bancaire</h3>
                             <div class="account-details">
                                 <div class="detail-row">
-                                    <span class="label">Nom</span>
+                                    <span class="label">Titulaire</span>
                                     <span class="value" id="bank-name">Ahmed Abidi</span>
                                 </div>
                                 <div class="detail-row">
@@ -50,90 +85,46 @@
                                 </div>
                                 <div class="detail-row">
                                     <span class="label">RIB</span>
-                                    <span class="account-copy-value"><button type="button" class="account-copy-button" data-copy-account="bank-rib" aria-label="Copier les coordonnées et instructions bancaires" title="Copier"><i class="far fa-copy" aria-hidden="true"></i></button><span class="value" id="bank-rib">12121000013314243557</span></span>
+                                    <span class="account-copy-value"><span class="value" id="bank-rib">12121000013314243557</span><button type="button" class="account-copy-button" data-copy-account="bank-rib" aria-label="Copier les coordonnées et instructions bancaires" title="Copier"><i class="far fa-copy" aria-hidden="true"></i></button></span>
                                 </div>
                             </div>
                         </article>
+                    </div>
+                </section>
 
-                        <!-- D17 Account -->
-                        <article class="account-card account-card--d17">
-                            <h3>D17</h3>
-                            <div class="account-details">
-                                <div class="detail-row">
-                                    <span class="label">Nombre</span>
-                                    <span class="account-copy-value"><button type="button" class="account-copy-button" data-copy-account="d17-number" aria-label="Copier les coordonnées et instructions D17" title="Copier"><i class="far fa-copy" aria-hidden="true"></i></button><span class="value" id="d17-number">27 131 431</span></span>
-                                </div>
-                            </div>
-                            <p class="qr-text">Vous pouvez utiliser ce code QR pour transférer directement de l'argent</p>
-                            <div class="qr-code-container">
-                                <img src="/source/portoflio/QR code.jpg" alt="Code QR D17" class="qr-code-image" width="180" height="180" loading="lazy">
-                            </div>
-                        </article>
-                    </aside>
+                <section class="history-section wallet-offers" aria-labelledby="offer-purchases-title">
+                    <header class="history-header"><h2 id="offer-purchases-title">Achats d’offres</h2></header>
+                    <p id="offer-purchases-status" role="status"></p>
+                    <ul id="offer-purchases-list"></ul>
+                    <button type="button" id="offer-purchases-more" hidden>Voir plus</button>
+                </section>
 
-                    <!-- Right Column: how to add money, offers and history -->
-                    <section class="right-column" aria-label="Méthodes de dépôt et historique des transactions">
-                        <!-- Payment Methods -->
-                        <section class="payment-methods-section" aria-labelledby="payment-methods-title">
-                            <h2 id="payment-methods-title">Méthodes de paiement</h2>
-                            <div class="payment-methods-grid">
-                                <article class="payment-method">
-                                    <img src="/source/portoflio/poste.jpg" alt="" width="48" height="48">
-                                    <span>E-dinar</span>
-                                </article>
-                                <article class="payment-method">
-                                    <img src="/source/portoflio/d17.png" alt="" width="48" height="48">
-                                    <span>D17</span>
-                                </article>
-                                <article class="payment-method">
-                                    <img src="/source/portoflio/enligne.jpg" alt="" width="48" height="48">
-                                    <span>Paiement en ligne</span>
-                                </article>
-                                <article class="payment-method">
-                                    <img src="/source/portoflio/bank.jpg" alt="" width="48" height="48">
-                                    <span>Virement bancaire</span>
-                                </article>
-                            </div>
-                        </section>
-
-                        <section class="history-section" aria-labelledby="offer-purchases-title">
-                            <header class="history-header"><h2 id="offer-purchases-title">Achats d’offres</h2></header>
-                            <p id="offer-purchases-status" role="status"></p>
-                            <ul id="offer-purchases-list"></ul>
-                            <button type="button" id="offer-purchases-more" hidden>Voir plus</button>
-                        </section>
-
-                        <!-- Transaction History -->
-                        <section class="history-section history-ledger" aria-labelledby="transactions-title">
-                            <header class="history-header">
-                                <div class="history-title-group">
-                                    <h2 id="transactions-title">Historique</h2>
-                                    <span class="pagination sa-badge sa-badge--neutral" id="pagination-info">1 / 1 de 1</span>
-                                </div>
-                                <button type="button" class="wallet-add-button sa-btn sa-btn--primary" id="add-transaction-button">
-                                    <i class="fas fa-plus" aria-hidden="true"></i> Ajouter une nouvelle transaction
-                                </button>
-                            </header>
-                            <div class="history-table">
-                                <table>
-                                    <caption>Historique de vos dépôts et transactions</caption>
-                                    <thead>
-                                        <tr>
-                                            <th scope="col">Code</th>
-                                            <th scope="col">Méthode de paiement</th>
-                                            <th scope="col">Montant</th>
-                                            <th scope="col">Date</th>
-                                            <th scope="col">Statut</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="transaction-history">
-                                        <!-- Transactions loaded by paiement.js -->
-                                    </tbody>
-                                </table>
-                            </div>
-                        </section>
-                    </section>
-                </div>
+                <!-- Transaction History -->
+                <section class="history-section history-ledger" aria-labelledby="transactions-title">
+                    <header class="history-header">
+                        <div class="history-title-group">
+                            <h2 id="transactions-title">Historique</h2>
+                            <span class="pagination" id="pagination-info" hidden></span>
+                        </div>
+                    </header>
+                    <div class="history-table">
+                        <table>
+                            <caption>Historique de vos dépôts et transactions</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Référence</th>
+                                    <th scope="col">Moyen de paiement</th>
+                                    <th scope="col">Montant</th>
+                                    <th scope="col">Date</th>
+                                    <th scope="col">Statut</th>
+                                </tr>
+                            </thead>
+                            <tbody id="transaction-history">
+                                <!-- Transactions loaded by paiement.js -->
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
             </main>
         </section>
     </div>
@@ -142,7 +133,7 @@
     <script src="/js/authentication.js"></script>
     <script src="/js/user.js?v=20261129-menu2"></script>
     <script src="/js/api-client.js"></script>
-    <script src="/js/paiement.js?v=7"></script>
-    <script src="/js/offer-purchase-history.js?v=2"></script>
+    <script src="/js/paiement.js?v=10"></script>
+    <script src="/js/offer-purchase-history.js?v=3"></script>
 </body>
 </html>

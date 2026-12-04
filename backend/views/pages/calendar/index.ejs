@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr" dir="ltr">
 <head>
-    <%- include('../../partials/head', { turboReload: true, title: 'Calendrier des Sessions', css: 'calendar' }) %>
+    <%- include('../../partials/head', { turboReload: true, title: 'Calendrier des séances', css: 'calendar' }) %>
 <link rel="stylesheet" href="/css/learning-player.css?v=3">
 <link rel="stylesheet" href="/vendor/videojs/10.6.0/global.css">
 </head>
@@ -17,8 +17,8 @@
                 <!-- Header -->
                 <div class="calendar-header">
                     <div class="calendar-heading">
-                        <h1><svg class="calendar-heading-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M8 2v4m8-4v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14H3V6a2 2 0 0 1 2-2"/></svg> Calendrier des Sessions</h1>
-                        <p id="event-count-text">Aucun événement cette semaine</p>
+                        <h1><svg class="calendar-heading-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M8 2v4m8-4v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14H3V6a2 2 0 0 1 2-2"/></svg> Calendrier des séances</h1>
+                        <p id="event-count-text">Aucune séance cette semaine</p>
                     </div>
                     <div class="header-controls">
                         <button type="button" class="nav-btn" onclick="previousWeek()" aria-label="Semaine précédente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg><span class="nav-label">Précédente</span></button>
@@ -28,11 +28,24 @@
                     </div>
                 </div>
 
-                <!-- Week Calendar -->
-                <div class="week-calendar">
-                    <div id="calendar-grid" class="calendar-grid">
-                        <!-- Days generated dynamically by calendar.js -->
+                <div class="calendar-body">
+                    <!-- Week Calendar -->
+                    <div class="week-calendar">
+                        <div id="calendar-grid" class="calendar-grid">
+                            <!-- Days generated dynamically by calendar.js -->
+                        </div>
                     </div>
+                    <!-- Desktop: shown over an empty week (calendar.js) -->
+                    <div id="calendar-empty-week" class="calendar-empty-week" hidden></div>
+
+                    <!-- Agenda: next session (tablet + desktop) and this week's list (desktop) -->
+                    <aside class="calendar-rail" aria-label="Agenda">
+                        <section id="calendar-next" class="calendar-next" aria-live="polite"></section>
+                        <section class="calendar-agenda" aria-labelledby="calendar-agenda-heading">
+                            <h2 id="calendar-agenda-heading">Cette semaine <span id="calendar-agenda-count" class="calendar-agenda-count"></span></h2>
+                            <ol id="calendar-agenda-list" class="calendar-agenda-list"></ol>
+                        </section>
+                    </aside>
                 </div>
 
 
@@ -47,6 +60,6 @@
     <script src="/js/user.js?v=20261129-menu2"></script>
     <script src="/js/learning-player.js?v=4"></script>
     <script src="/js/replay-player.js"></script>
-    <script src="/js/calendar.js?v=20261126-shared"></script>
+    <script src="/js/calendar.js?v=20261204-agenda3"></script>
 </body>
 </html>

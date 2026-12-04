@@ -32,7 +32,7 @@ test('calendar premium desktop timetable and familiar mobile agenda preserve int
  for(const width of [320,375,390,430,768,1024,1280,1440]){
  await open('/app/calendar','synthetic',width);try{await until(()=>evaluate("document.querySelectorAll('.calendar-grid>.day-column').length===7 && Boolean(window.calendarDaysData)"),'calendar');}catch(error){throw Error(error.message+' '+JSON.stringify(await evaluate("({text:document.body.textContent,scripts:[...document.scripts].map(s=>s.src)})"))+' '+errors.join('|'));}
  assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'),'page overflow '+width);
- assert.match(await evaluate("document.querySelector('#event-count-text').textContent"),/5 événements/);
+ assert.match(await evaluate("document.querySelector('#event-count-text').textContent"),/5 séances/);
  const index=await evaluate('new Date().getDay()===0?6:new Date().getDay()-1');
  if(width<700){assert.equal(await evaluate("getComputedStyle(document.querySelector('#expanded-card')).display"),'block');assert.equal(await evaluate("getComputedStyle(document.querySelector('.calendar-grid>.day-column .day-events')).display"),'none');
  const other=(index+1)%7;await evaluate('document.querySelector('+JSON.stringify('[data-day-index="'+other+'"] .day-header')+').focus()');await pressKey('Enter',13);
@@ -42,13 +42,20 @@ test('calendar premium desktop timetable and familiar mobile agenda preserve int
  if(width>=1200){assert.ok(await evaluate("document.querySelector('.main-section').scrollHeight<=document.querySelector('.main-section').clientHeight+1"),'single calendar scroller');assert.equal(await evaluate("getComputedStyle(document.querySelector('.calendar-grid')).gridTemplateColumns.split(' ').length"),8);
  const selector=n=>JSON.stringify('.calendar-grid [data-day-index="'+index+'"] [data-session-id="'+sessions[n].id+'"]');
  const positions=await evaluate('(()=>{const a=document.querySelector('+selector(0)+'),b=document.querySelector('+selector(1)+');return a&&b?{topA:parseFloat(a.style.getPropertyValue("--event-top")),topB:parseFloat(b.style.getPropertyValue("--event-top")),leftA:a.style.getPropertyValue("--event-left"),leftB:b.style.getPropertyValue("--event-left")}:null;})()');
- assert.ok(positions);assert.equal(positions.topB-positions.topA,45);assert.notEqual(positions.leftA,positions.leftB);
+ // 60px per hour (agenda pass 2026-12-04): 30 minutes apart = 30px; overlapping sessions cascade (different offsets).
+ assert.ok(positions);assert.equal(positions.topB-positions.topA,30);assert.notEqual(positions.leftA,positions.leftB);
+ // Agenda column: next session card with one action, this week's list mirrors the timetable.
+ assert.ok(await evaluate("Boolean(document.querySelector('#calendar-next .calendar-next-open'))"),'next session action');
+ assert.equal(await evaluate("document.querySelectorAll('#calendar-agenda-list .calendar-agenda-row').length"),5);
+ assert.ok(await evaluate("Boolean(document.querySelector('.calendar-grid .day-column.today .calendar-now'))"),'now line on today');
  }
  assert.ok(await evaluate("Boolean(document.querySelector('.state-live'))"));assert.ok(await evaluate("Boolean(document.querySelector('.state-ended'))"));
  const eventSelector=(width<700?'#expanded-card':'.calendar-grid')+' .calendar-event[data-session-id="'+sessions[0].id+'"]';
  await evaluate('document.querySelector('+JSON.stringify(eventSelector)+').click()');await until(()=>evaluate("Boolean(document.querySelector('#event-modal[open]'))"),'existing popup');
  assert.match(await evaluate("document.querySelector('#modal-body').textContent"),/Ajouter à calendrier/);await evaluate('closeModal()');
- const range=await evaluate("document.querySelector('#current-week-range').textContent");await evaluate('nextWeek()');assert.notEqual(await evaluate("document.querySelector('#current-week-range').textContent"),range);assert.match(await evaluate("document.querySelector('#event-count-text').textContent"),/Aucun événement/);await evaluate('previousWeek()');assert.equal(await evaluate("document.querySelector('#current-week-range').textContent"),range);await evaluate('goToToday()');
+ const range=await evaluate("document.querySelector('#current-week-range').textContent");await evaluate('nextWeek()');assert.notEqual(await evaluate("document.querySelector('#current-week-range').textContent"),range);assert.match(await evaluate("document.querySelector('#event-count-text').textContent"),/Aucune séance/);
+ if(width>=1200)assert.equal(await evaluate("document.querySelector('#calendar-empty-week').hidden"),false,'empty week guidance');
+ await evaluate('previousWeek()');assert.equal(await evaluate("document.querySelector('#current-week-range').textContent"),range);await evaluate('goToToday()');
  const refreshed=sessions.filter(row=>row.id!==sessions[3].id).map(row=>row.id===sessions[0].id?{...row,scheduled_at:new Date(Date.parse(row.scheduled_at)+2700000).toISOString()}:row);
  await evaluate('document.dispatchEvent(new CustomEvent("synta:live-sessions",{detail:'+JSON.stringify(refreshed)+'}))');
  assert.equal(await evaluate('document.querySelector('+JSON.stringify('.calendar-event[data-session-id="'+sessions[0].id+'"] .event-time')+').textContent'),'19:15');
