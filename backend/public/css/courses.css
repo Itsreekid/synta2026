@@ -677,7 +677,7 @@
         bottom: auto;
         right: max(0.1rem, calc(50% - 14rem));
         transform: none;
-        width: min(31%, 124px);
+        width: min(35%, 140px);
         height: auto;
         max-width: none;
         max-height: none;
@@ -730,7 +730,7 @@
 @media (max-width: 359px) {
     .courses-banner-track,
     .courses-banner h1 { max-width: 66%; }
-    .courses-banner-art { width: 30%; }
+    .courses-banner-art { width: 33%; }
     .courses-grid { gap: 0.5rem; }
     .course-card { border-radius: 11px; }
     .course-status { left: 0.35rem; top: 0.35rem; padding: 0.1rem 0.4rem 0.1rem 0.32rem; font-size: 0.68rem; }
@@ -779,7 +779,7 @@
     .courses-banner p { grid-column: 1; justify-self: start; }
     .search-bar { grid-column: 2; grid-row: 1 / span 3; max-width: none; margin: 0; }
     .courses-banner p { max-width: 60ch; }
-    .courses-banner-art { height: calc(100% - 1rem); bottom: 0.5rem; max-height: 180px; }
+    .courses-banner-art { height: calc(100% - 0.25rem); bottom: 0.125rem; max-height: 200px; }
 }
 
 /* ── Wide screens: section filters wrap instead of scrolling sideways ── */
