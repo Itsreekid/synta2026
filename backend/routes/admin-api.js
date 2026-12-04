@@ -5,6 +5,7 @@ import express from "express";
 import pool from "../config/db.js";
 import { requireAdmin } from "../middleware/requireAdmin.js";
 import bcrypt from "bcrypt";
+import { passwordProblem } from "../utils/passwordPolicy.js";
 import jwt from "jsonwebtoken";
 import { createR2UploadUrl, deleteFromR2, listRecentR2Objects, readR2ObjectMetadata, uploadToR2 } from "../utils/r2Utils.js";
 import { LESSON_THUMBNAIL_MAX_BYTES, LESSON_THUMBNAIL_TYPE, isLessonId, lessonThumbnailExists, lessonThumbnailKey, lessonVideoReadUrl } from "../services/lesson-thumbnails.js";
@@ -280,9 +281,9 @@ router.get("/api/admin/students", requireAdmin, async (req, res) => {
 router.post("/api/admin/change-student-password", requireAdmin, async (req, res) => {
   try {
     const { studentId, newPassword } = req.body;
-    if (!studentId || typeof newPassword !== "string" || newPassword.length < 6 || Buffer.byteLength(newPassword) > 72) {
-      return res.status(400).json({ success: false, error: "Invalid parameters" });
-    }
+    if (!studentId) return res.status(400).json({ success: false, error: "Invalid parameters" });
+    const weakPassword = passwordProblem(newPassword);
+    if (weakPassword) return res.status(400).json({ success: false, error: weakPassword });
     const hash = await bcrypt.hash(newPassword, SALT_ROUNDS);
     const result = await pool.query(
       `UPDATE users SET password_hash = $1, verification_token = NULL, token_expires_at = NULL,

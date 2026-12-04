@@ -133,29 +133,7 @@ router.get("/my-enrollments", authApiMiddleware, async (req, res) => {
   }
 });
 
-/**
- * GET /api/enrollment/offers
- */
-router.get("/offers", async (req, res) => {
-  try {
-    const offersResult = await pool.query(
-      `SELECT o.*, array_agg(
-         json_build_object('id', c.id, 'title', c.title, 'price', c.price, 'thumbnail_url', c.thumbnail_url)
-       ) AS courses
-       FROM offers o
-       LEFT JOIN offer_courses oc ON oc.offer_id = o.id
-       LEFT JOIN courses c ON c.id = oc.course_id
-       WHERE o.is_active = true
-         AND (o.valid_until IS NULL OR o.valid_until > NOW())
-       GROUP BY o.id
-       ORDER BY o.created_at DESC`
-    );
-
-    res.json(offersResult.rows);
-  } catch (error) {
-    console.error("Error fetching offers:", error);
-    res.status(500).json({ error: "Internal server error" });
-  }
-});
+// GET /api/enrollment/offers was removed on 2026-12-04 (security audit): it was public, unused by
+// any page, and returned every offer column. Students get their offers from GET /api/offers (signed in).
 
 export default router;

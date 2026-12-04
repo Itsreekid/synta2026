@@ -163,7 +163,7 @@ Two roles exist: `user` (student) and `admin`.
 | Behavior | Status | Evidence |
 |----------|--------|----------|
 | Student registers with email, password, name, phone, class, branch | ✅ | `auth-api.js` POST /api/auth/register |
-| Password must be ≥ 6 characters | ✅ | `auth-api.js` |
+| New passwords must be ≥ 8 characters and ≤ 72 bytes (raised from 6 on 2026-12-04; existing passwords still log in) | ✅ | `utils/passwordPolicy.js` — register, password reset, free-session account, admin reset |
 | Email is lowercased before storage | ✅ | `auth-api.js` |
 | Duplicate email is rejected (409) | ✅ | `auth-api.js` |
 | Verification email is sent on registration | ✅ | `services/email.js` via Resend |

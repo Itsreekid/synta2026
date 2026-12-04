@@ -7,8 +7,9 @@
 .pf-page { width: 100%; max-width: 1180px; margin: 0 auto; }
 .pf-page .pf-head { margin: 0 0 20px; }
 
-/* Phones: identity, sections, then quick facts + progression. Desktop: identity and facts on the left. */
-.pf-page .pf-layout { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "id" "main" "extra"; gap: 16px; align-items: start; }
+/* Phones: identity, next session + progression (short, useful at a glance), then the sections.
+   Desktop: identity and facts on the left. */
+.pf-page .pf-layout { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "id" "extra" "main"; gap: 16px; align-items: start; }
 .pf-page .pf-aside--id { grid-area: id; }
 .pf-page .pf-aside--extra { grid-area: extra; }
 .pf-page .pf-main { grid-area: main; }
@@ -28,25 +29,70 @@
 .pf-page .pf-id__meta { margin: 10px 0 0; color: var(--sa-muted); font-size: 0.85rem; }
 .pf-page .pf-id__action { margin-top: 16px; min-height: 44px; width: 100%; max-width: 240px; }
 
-/* Quick facts */
-.pf-page .pf-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.pf-page .pf-stat { display: flex; flex-direction: column; gap: 4px; min-height: 44px; padding: 14px 16px; border: 1px solid var(--sa-line);
-  border-radius: var(--sa-radius); background: var(--sa-surface); box-shadow: var(--sa-shadow-card); text-decoration: none;
-  transition: border-color var(--sa-fast) ease, box-shadow var(--sa-fast) ease; }
-.pf-page .pf-stat:hover { border-color: var(--sa-line-strong); box-shadow: var(--sa-shadow-raised); }
-.pf-page .pf-stat:focus-visible { outline: none; box-shadow: var(--sa-ring); }
-.pf-page .pf-stat__label { color: var(--sa-muted); font-size: 0.82rem; font-weight: 700; }
-.pf-page .pf-stat__value { color: var(--sa-ink); font-size: 1.5rem; font-weight: 700; line-height: 1.1; }
-.pf-page .pf-stat__value--icon { color: var(--sa-teal); font-size: 1.25rem; }
+/* Next live session — navy, like the calendar's « Prochaine séance » card */
+.pf-page .pf-next { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; gap: 14px; min-height: 44px;
+  padding: 16px 16px 16px 18px; border-radius: var(--sa-radius-lg); color: #fff; text-decoration: none;
+  background: radial-gradient(ellipse 80% 80% at 100% 0%, rgba(51, 169, 188, .42), transparent 68%),
+              linear-gradient(150deg, #061f34 18%, #0a334e 60%, #0d5864);
+  box-shadow: 0 1px 2px rgba(1, 48, 71, .12), 0 14px 30px -18px rgba(1, 48, 71, .55); }
+.pf-page .pf-next:focus-visible { outline: 3px solid var(--sa-orange); outline-offset: 2px; }
+.pf-page .pf-next__icon { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px;
+  background: rgba(255, 255, 255, .1); color: #ffb36b; font-size: 1.1rem; }
+.pf-page .pf-next__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pf-page .pf-next__label { color: #9fc0cf; font-size: .8rem; font-weight: 600; }
+.pf-page .pf-next__when { color: #ffb36b; font-size: 1rem; font-weight: 700; line-height: 1.3; }
+.pf-page .pf-next__title { color: #fff; font-size: .9rem; font-weight: 500; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-page .pf-next__title:empty { display: none; }
+.pf-page .pf-next__go { flex: none; color: #9fc0cf; font-size: .85rem; transition: transform var(--sa-fast) ease; }
+.pf-page .pf-next:hover .pf-next__go { transform: translateX(2px); color: #fff; }
+.pf-page .pf-next.is-live .pf-next__label { color: #ffc2b8; }
+.pf-page .pf-next.is-live .pf-next__icon { color: #ff8a7d; }
+.pf-page .pf-next.is-empty .pf-next__when { color: #fff; }
+.pf-page .pf-next.is-empty .pf-next__title { color: #9fc0cf; }
 
-/* Progression — reserved slot for the gamification phase */
-.pf-page .pf-soon { padding: 16px 18px; border: 1.5px dashed var(--sa-line-strong); border-radius: var(--sa-radius-lg); background: var(--sa-canvas); }
-.pf-page .pf-soon__title { margin: 0 0 12px; display: flex; align-items: center; gap: 8px; color: var(--sa-ink); font-weight: 700; }
-.pf-page .pf-soon__title i { color: var(--sa-orange); }
-.pf-page .pf-soon__badges { display: flex; gap: 8px; margin-bottom: 12px; }
-.pf-page .pf-soon__badges span { width: 34px; height: 34px; border-radius: 50%; background: var(--sa-surface); border: 1px solid var(--sa-line); }
-.pf-page .pf-soon__bar { height: 8px; border-radius: 999px; background: var(--sa-line); margin-bottom: 10px; }
-.pf-page .pf-soon__text { margin: 0; color: var(--sa-muted); font-size: 0.85rem; }
+/* Progression: real counts now; badges, rank and XP will join this card (gamification phase). */
+.pf-page .pf-progress { padding: 18px; border: 1px solid var(--sa-line); border-radius: var(--sa-radius-lg); background: var(--sa-surface); box-shadow: var(--sa-shadow-card); }
+.pf-page .pf-progress__title { margin: 0 0 14px; display: flex; align-items: center; gap: 8px; color: var(--sa-ink); font-size: 1rem; font-weight: 700; }
+.pf-page .pf-progress__title i { color: var(--sa-orange); }
+.pf-page .pf-progress__facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.pf-page .pf-fact { display: flex; flex-direction: column; gap: 2px; min-height: 44px; padding: 10px 12px; border-radius: var(--sa-radius);
+  background: var(--sa-canvas); text-decoration: none; }
+.pf-page a.pf-fact:hover { background: #eef3f6; }
+.pf-page a.pf-fact:focus-visible { outline: none; box-shadow: var(--sa-ring); }
+.pf-page .pf-fact__value { color: var(--sa-ink); font-size: 1.5rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.pf-page .pf-fact__label { color: var(--sa-muted); font-size: .82rem; font-weight: 600; }
+.pf-page .pf-progress__bar { height: 8px; border-radius: 999px; background: var(--sa-line); overflow: hidden; }
+.pf-page .pf-progress__bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f6851f, #ffa94d); transition: width .4s ease; }
+.pf-page .pf-progress__bar[hidden] { display: none; }
+.pf-page .pf-progress__text { margin: 8px 0 0; color: var(--sa-text); font-size: .88rem; }
+.pf-page .pf-progress__soon { margin: 12px 0 0; padding-top: 10px; border-top: 1px dashed var(--sa-line); color: var(--sa-muted); font-size: .8rem; }
+
+/* Account & security */
+.pf-page .pf-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 14px 0; border-top: 1px solid var(--sa-line); }
+.pf-page .pf-row:first-of-type { border-top: 0; }
+.pf-page .pf-row__text { flex: 1 1 240px; min-width: 0; }
+.pf-page .pf-row__title { margin: 0; color: var(--sa-ink); font-weight: 700; }
+.pf-page .pf-row__desc { margin: 2px 0 0; color: var(--sa-muted); font-size: .88rem; line-height: 1.45; overflow-wrap: anywhere; }
+.pf-page .pf-row__desc.is-ok { color: #067647; font-weight: 600; }
+.pf-page .pf-row .sa-btn { min-height: 44px; }
+.pf-page .pf-logout { color: #b42318; }
+.pf-page .pf-logout:hover { background: #fef3f2; color: #912018; }
+
+/* Save: a short hint explains why the button is off until something changes. */
+.pf-page .pf-form-actions { flex-direction: column; align-items: stretch; gap: 10px; }
+@media (min-width: 640px) { .pf-page .pf-form-actions { flex-direction: row; align-items: center; } }
+.pf-page .pf-save-hint { margin: 0; color: var(--sa-muted); font-size: .85rem; }
+.pf-page .pf-save-hint[hidden] { display: none; }
+.pf-page .save-btn:disabled { opacity: .55; cursor: default; box-shadow: none; }
+
+/* Toast (appended to <body>) */
+.profile-message { position: fixed; top: 20px; right: 20px; z-index: 10000; max-width: min(340px, calc(100vw - 40px)); padding: 14px 18px;
+  border-radius: 12px; background: #013047; color: #fff; font-family: 'Tajawal', sans-serif; font-weight: 700; line-height: 1.45;
+  box-shadow: 0 12px 32px rgba(1, 48, 71, .14); animation: pf-toast-in .25s cubic-bezier(.22, 1, .36, 1); }
+.profile-message.is-success { background: #059669; }
+.profile-message.is-error { background: #dc2626; }
+@keyframes pf-toast-in { from { transform: translateY(-6px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .profile-message { animation: none; } .pf-page .pf-progress__bar span { transition: none; } }
 
 /* Tabs (real links: each tab is a history entry, so Android back returns to the previous tab) */
 .pf-page .pf-tabs { display: flex; gap: 4px; padding: 6px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
@@ -95,7 +141,7 @@
 
 @media (min-width: 640px) {
   .pf-page .pf-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .pf-page .pf-form-actions .sa-btn { width: auto; padding: 0 24px; }
+  .pf-page .pf-form-actions .sa-btn { width: auto; padding: 0 24px; margin-left: auto; }
 }
 
 /* Desktop: identity card and quick facts on the left, sections on the right. */

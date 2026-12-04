@@ -13,6 +13,7 @@ import express from "express";
 import {findActiveCampaign, slugAliasesReady, campaignPublicPolicy, publishedCampaignOccurrence, SLUG_PATTERN, RESERVED_SLUGS, CAMPAIGN_COLUMNS} from "../services/free-campaigns.js";
 export {findActiveCampaign, SLUG_PATTERN, RESERVED_SLUGS};
 import { normalizeTunisianPhone, validateLearnerProfile } from "../utils/learnerProfile.js";
+import { passwordProblem } from "../utils/passwordPolicy.js";
 import * as funnel from '../services/free-session-funnel.js';
 import pool from "../config/db.js";
 import bcrypt from "bcrypt";
@@ -337,9 +338,8 @@ router.post("/submit", requirePlacement, async (req, res) => {
 router.post("/set-password", authRateLimit(10), requirePlacement, activateRegistration);
 async function activateRegistration(req, res) {
   const { password } = req.body || {};
-  if (typeof password !== "string" || password.length < 6 || Buffer.byteLength(password) > 72) {
-    return res.status(400).json({ error: "Le mot de passe doit contenir au moins 6 caractères et au plus 72 octets." });
-  }
+  const weakPassword = passwordProblem(password);
+  if (weakPassword) return res.status(400).json({ error: weakPassword });
 
   let client;
   try {

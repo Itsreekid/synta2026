@@ -7,6 +7,7 @@
 import express from "express";
 import { authRateLimit } from "../middleware/authRateLimit.js";
 import { normalizeTunisianPhone, validateLearnerProfile } from "../utils/learnerProfile.js";
+import { passwordProblem } from "../utils/passwordPolicy.js";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import pool from "../config/db.js";
@@ -35,13 +36,8 @@ router.post("/api/auth/register", authRateLimit(10), async (req, res) => {
     if (![email, password, name].every(value => typeof value === "string" && value.trim())) {
       return res.status(400).json({ error: "email, password, and name are required" });
     }
-    if (password.length < 6) {
-      return res.status(400).json({ error: "Password must be at least 6 characters" });
-    }
-
-    if (Buffer.byteLength(password) > 72) {
-      return res.status(400).json({ error: "Le mot de passe est trop long." });
-    }
+    const weakPassword = passwordProblem(password);
+    if (weakPassword) return res.status(400).json({ error: weakPassword });
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || email.length > 254 || name.trim().length > 150) {
       return res.status(400).json({ error: "Vérifie ton nom et ton adresse e-mail." });
     }
@@ -250,12 +246,6 @@ const FORGOT_REPLY = {
   success: true,
   message: "Si un compte existe avec cette adresse, tu vas recevoir un lien pour choisir un nouveau mot de passe.",
 };
-
-function passwordProblem(password) {
-  if (typeof password !== "string" || password.length < 6) return "Choisis un mot de passe d’au moins 6 caractères.";
-  if (Buffer.byteLength(password) > 72) return "Le mot de passe est trop long.";
-  return null;
-}
 
 /**
  * POST /api/auth/forgot-password  { email }

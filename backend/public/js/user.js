@@ -352,13 +352,13 @@ async function logout() {
         if (window.auth) {
             const result = await window.auth.signOut();
             if (result.success) {
-                showAuthMessage('تم تسجيل الخروج بنجاح...');
+                showAuthMessage('Déconnexion…');
                 setTimeout(() => {
                     redirectToLogin();
-                }, 2000);
+                }, 600);
             } else {
                 console.error('Logout failed:', result.error);
-                showAuthMessage('حدث خطأ أثناء تسجيل الخروج. يرجى المحاولة مرة أخرى.');
+                showAuthMessage('La déconnexion n’a pas abouti. Réessaie.');
             }
         } else {
             // If auth is not available, just redirect
@@ -366,7 +366,7 @@ async function logout() {
         }
     } catch (error) {
         console.error('Logout error:', error);
-        showAuthMessage('حدث خطأ أثناء تسجيل الخروج. يرجى المحاولة مرة أخرى.');
+        showAuthMessage('La déconnexion n’a pas abouti. Réessaie.');
     }
 }
 

@@ -9,6 +9,7 @@ import ejs from "ejs";
 import { authRateLimit } from "../middleware/authRateLimit.js";
 import * as offerAccess from "../utils/offerAccess.js";
 import * as learnerProfile from "../utils/learnerProfile.js";
+import * as passwordPolicy from "../utils/passwordPolicy.js";
 import * as courseImages from "../utils/courseImages.js";
 import * as offerUpgrades from "../services/offer-upgrades.js";
 import * as timedOffers from "../services/timed-offers.js";
@@ -94,6 +95,8 @@ async function loadRoute(name, doubles, env = {}) {
     "../services/activity.js": { touchStudentActivity: () => {} },
     "../utils/offerAccess.js": offerAccess,
     "../utils/learnerProfile.js": learnerProfile,
+    // Shared password rule (security audit 2026-12-04): real module.
+    "../utils/passwordPolicy.js": passwordPolicy,
     // Personalized catalogue: real SQL builders and validation; readiness comes from the route's database double.
     "../services/course-catalog.js": courseCatalog,
     ...doubles,

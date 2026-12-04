@@ -9,7 +9,6 @@
     const french = document.documentElement.lang === 'fr';
     const frenchErrors = {
         'email, password, and name are required': 'Renseigne ton nom, ton adresse e-mail et ton mot de passe.',
-        'Password must be at least 6 characters': 'Choisis un mot de passe d’au moins 6 caractères.',
         'An account with this email already exists': 'Un compte utilise déjà cette adresse. Connecte-toi ou utilise une autre adresse.',
         'Internal server error': 'Le service est momentanément indisponible. Réessaie dans un instant.',
         'Le mot de passe est trop long.': 'Ce mot de passe est trop long. Choisis un mot de passe plus court.',
@@ -73,7 +72,7 @@
             if (!response.ok) {
                 const arabicErrors = {
                     'email, password, and name are required': 'يرجى ملء جميع الحقول المطلوبة',
-                    'Password must be at least 6 characters': 'يجب أن تكون كلمة المرور 6 أحرف على الأقل',
+                    'Choisis un mot de passe d’au moins 8 caractères.': 'يجب أن تكون كلمة المرور 8 أحرف على الأقل',
                     'An account with this email already exists': 'يوجد حساب بهذا البريد الإلكتروني مسبقاً',
                     'Internal server error': 'حدث خطأ في الخادم. يرجى المحاولة لاحقاً.'
                 };

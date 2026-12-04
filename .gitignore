@@ -35,6 +35,9 @@ dist/
 build/
 coverage/
 
+# Local AI-agent handoff notes (stay on the owner's machine)
+/NEXT_AGENT_HANDOFF.local.md
+
 # Temporary files
 /Replays Zoom/
 *.tmp

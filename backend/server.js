@@ -16,6 +16,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { createHomepageDelivery, setPublicAssetCache } from "./utils/homepageDelivery.js";
 import { configureAccountChecks, sessionRenewal } from "./middleware/requireAuth.js";
+import { isUploadRequest, JSON_BODY_LIMIT, UPLOAD_JSON_BODY_LIMIT } from "./middleware/bodyLimits.js";
 
 // Import routes
 import contentRoutes from "./routes/content.js";
@@ -134,9 +135,6 @@ app.use(cookieParser());
 // Zoom signs the raw request body, so this route reads it before JSON parsing.
 app.use(zoomWebhookRoutes);
 
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ limit: '50mb', extended: true }));
-
 // =====================================================
 // EJS VIEW ENGINE
 // =====================================================
@@ -168,6 +166,16 @@ app.use((req, res, next) => {
 
 // Renew expired access tokens from the rotating refresh token before any route checks auth.
 app.use(renewSession);
+
+// Request bodies (security audit 2026-12-04, was 50 MB everywhere): 1 MB by default. Only the routes
+// that receive images inside JSON accept more — the student deposit receipt (≤ 20 MB image ≈ 27 MB of
+// base64) and admin uploads (course pictures, avatars, payment receipts) from an admin session.
+// Parsed after session renewal so an admin whose access token just expired is still recognized.
+const defaultJsonBody = express.json({ limit: JSON_BODY_LIMIT });
+const uploadJsonBody = express.json({ limit: UPLOAD_JSON_BODY_LIMIT });
+app.use((req, res, next) => (isUploadRequest(req) ? uploadJsonBody : defaultJsonBody)(req, res, next));
+app.use(express.urlencoded({ limit: JSON_BODY_LIMIT, extended: true }));
+
 // Every protected route also rejects deactivated accounts immediately, even with a valid token.
 configureAccountChecks(pool);
 
@@ -235,6 +243,9 @@ app.use((error, req, res, next) => {
   const clientError = error.status >= 400 && error.status < 500;
   if (!clientError) console.error("Server error:", error);
   if (req.path.startsWith("/api/")) {
+    if (error.type === "entity.too.large") {
+      return res.status(413).json({ error: "La requête est trop volumineuse. Pour une image, envoyez un fichier plus léger." });
+    }
     if (clientError) {
       return res.status(error.status).json({ error: error.expose ? error.message : "Invalid request" });
     }

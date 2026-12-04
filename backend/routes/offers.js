@@ -78,36 +78,8 @@ router.get("/", authMiddleware, async (req, res) => {
   }
 });
 
-/**
- * GET /api/offers/:offerId
- */
-router.get("/:offerId", async (req, res) => {
-  try {
-    const { offerId } = req.params;
-
-    const result = await pool.query(
-      `SELECT o.*,
-         COALESCE(
-           json_agg(c.*) FILTER (WHERE c.id IS NOT NULL),
-           '[]'
-         ) AS courses
-       FROM offers o
-       LEFT JOIN offer_courses oc ON oc.offer_id = o.id
-       LEFT JOIN courses c ON c.id = oc.course_id
-       WHERE o.id = $1
-       GROUP BY o.id`,
-      [offerId]
-    );
-
-    if (result.rowCount === 0) {
-      return res.status(404).json({ error: "Offer not found" });
-    }
-
-    res.json(result.rows[0]);
-  } catch (error) {
-    console.error("Error fetching offer:", error);
-    res.status(500).json({ error: "Internal server error" });
-  }
-});
+// GET /api/offers/:offerId was removed on 2026-12-04 (security audit): it was public, unused by any
+// page, and returned every column of any offer (inactive ones included) and of its courses
+// (unpublished ones included). Offer details reach students only through GET /api/offers above.
 
 export default router;

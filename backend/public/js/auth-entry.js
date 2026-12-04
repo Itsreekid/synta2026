@@ -64,7 +64,7 @@
         if (!value) error = input.tagName === 'SELECT' ? 'Choisis une option pour continuer.' : 'Ce champ est nécessaire.';
         else if (input.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) error = 'Vérifie ton adresse e-mail.';
         else if (input.id === 'phone' && !/^[24579][0-9]{7}$/.test(value)) error = 'Indique 8 chiffres, commençant par 2, 4, 5, 7 ou 9.';
-        else if (input.id === 'password' && register && value.length < 6) error = 'Choisis un mot de passe d’au moins 6 caractères.';
+        else if (input.id === 'password' && register && value.length < 8) error = 'Choisis un mot de passe d’au moins 8 caractères.';
         else if (input.id === 'password' && register && new TextEncoder().encode(value).length > 72) error = 'Ce mot de passe est trop long. Utilise au maximum 72 octets.';
         else if (input.id === 'confirmPassword' && value !== byId('password').value) error = 'Les deux mots de passe doivent être identiques.';
         fieldError(input, error);

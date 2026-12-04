@@ -158,7 +158,7 @@
         const password = byId('password');
         const confirm = byId('confirmPassword');
         let invalid = null;
-        if (password.value.length < 6) { fieldError(password, 'Choisis un mot de passe d’au moins 6 caractères.'); invalid ??= password; }
+        if (password.value.length < 8) { fieldError(password, 'Choisis un mot de passe d’au moins 8 caractères.'); invalid ??= password; }
         else if (new TextEncoder().encode(password.value).length > 72) { fieldError(password, 'Ce mot de passe est trop long. Utilise au maximum 72 octets.'); invalid ??= password; }
         if (confirm.value !== password.value) { fieldError(confirm, 'Les deux mots de passe doivent être identiques.'); invalid ??= confirm; }
         if (invalid) { invalid.focus(); return; }

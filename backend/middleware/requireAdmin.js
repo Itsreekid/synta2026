@@ -79,6 +79,16 @@ export function createAdminPageGuard({ featureGates = {} } = {}) {
 
 export const requireAdminPage = createAdminPageGuard();
 
+/**
+ * Cheap pre-check, no database: does the request carry a valid access token whose claims say admin?
+ * Used only to choose the request-body size limit (server.js). It never grants access: every admin
+ * route still runs requireAdmin, which re-reads the current role from the database.
+ */
+export function hasAdminToken(req) {
+  const payload = sessionPayload(req, { allowBearer: true });
+  return Boolean(payload && isAdminIdentity(payload.role, payload.email));
+}
+
 export async function requireAdmin(req, res, next) {
   const hasToken = Boolean(req.cookies?.synta_access || req.headers.authorization?.startsWith("Bearer "));
   if (!hasToken) {

@@ -41,7 +41,6 @@ npm start
 - `POST /api/enrollment/enroll` - Enroll in course
 - `POST /api/enrollment/free-enroll/:id` - Free course enrollment
 - `GET /api/enrollment/my-enrollments` - User enrollments
-- `GET /api/enrollment/offers` - Active offers
 
 ## 🔒 Security
 

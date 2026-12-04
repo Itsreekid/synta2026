@@ -69,26 +69,30 @@
 
                     <%# Quick facts + progression: left column on desktop, after the sections on phones. %>
                     <div class="pf-aside pf-aside--extra">
-                        <% if (stats) { %>
-                        <div class="pf-stats">
-                            <a class="pf-stat" href="/app/courses">
-                                <span class="pf-stat__label">Mes cours</span>
-                                <span class="pf-stat__value"><%= stats.courses %></span>
-                            </a>
-                            <a class="pf-stat" href="/app/calendar">
-                                <span class="pf-stat__label">Calendrier</span>
-                                <span class="pf-stat__value pf-stat__value--icon"><i class="fas fa-calendar-days" aria-hidden="true"></i></span>
-                            </a>
-                        </div>
-                        <% } %>
+                        <%# Next live session (filled by profile.js from /api/live/upcoming; same list as the calendar). %>
+                        <a class="pf-next" href="/app/calendar" data-pf-next aria-live="polite">
+                            <span class="pf-next__icon" aria-hidden="true"><i class="fas fa-calendar-days"></i></span>
+                            <span class="pf-next__body">
+                                <span class="pf-next__label" data-pf-next-label>Prochaine séance</span>
+                                <span class="pf-next__when" data-pf-next-when>Chargement…</span>
+                                <span class="pf-next__title" data-pf-next-title></span>
+                            </span>
+                            <i class="fas fa-chevron-right pf-next__go" aria-hidden="true"></i>
+                        </a>
 
-                        <%# Reserved for the gamification phase (badges, rank, XP). Nothing is computed yet. %>
-                        <div class="pf-soon" aria-label="Progression, bientôt disponible">
-                            <p class="pf-soon__title"><i class="fas fa-trophy" aria-hidden="true"></i> Progression</p>
-                            <div class="pf-soon__badges" aria-hidden="true"><span></span><span></span><span></span></div>
-                            <div class="pf-soon__bar" aria-hidden="true"></div>
-                            <p class="pf-soon__text">Badges, rang et XP arrivent bientôt.</p>
-                        </div>
+                        <%# Progression: real lesson/course counts (/api/user/stats). Badges, rank and XP will live here later. %>
+                        <section class="pf-progress" aria-labelledby="pf-progress-title" data-pf-progress>
+                            <h2 class="pf-progress__title" id="pf-progress-title"><i class="fas fa-trophy" aria-hidden="true"></i> Ma progression</h2>
+                            <div class="pf-progress__facts">
+                                <% if (stats) { %>
+                                <a class="pf-fact" href="/app/courses"><span class="pf-fact__value"><%= stats.courses %></span><span class="pf-fact__label"><%= stats.courses === 1 ? 'cours ouvert' : 'cours ouverts' %></span></a>
+                                <% } %>
+                                <div class="pf-fact"><span class="pf-fact__value" data-pf-lessons>–</span><span class="pf-fact__label" data-pf-lessons-label>leçons terminées</span></div>
+                            </div>
+                            <div class="pf-progress__bar" role="progressbar" aria-label="Progression moyenne dans mes cours" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-pf-bar><span style="width:0%"></span></div>
+                            <p class="pf-progress__text" data-pf-progress-text>Progression moyenne dans tes cours</p>
+                            <p class="pf-progress__soon">Badges, rang et XP s’afficheront ici.</p>
+                        </section>
                     </div>
 
                     <div class="pf-main">
@@ -188,10 +192,30 @@
                                     <p class="form-hint sa-hint pf-span pf-lock" id="school-locked-hint"><i class="fas fa-lock" aria-hidden="true"></i>Pour changer de niveau ou de branche, contacte l'équipe Synta.</p>
                                     <% } %>
                                     <div class="pf-span pf-form-actions">
-                                        <button type="button" class="save-btn sa-btn sa-btn--primary" onclick="saveProfile()">Enregistrer les modifications</button>
+                                        <p class="pf-save-hint" data-pf-save-hint aria-live="polite">Modifie ton nom ou ton téléphone pour enregistrer.</p>
+                                        <button type="button" class="save-btn sa-btn sa-btn--primary" onclick="saveProfile()" disabled>Enregistrer les modifications</button>
                                     </div>
                                 </div>
                             </div>
+
+                            <%# Account & security: password change by e-mail link (same flow as « Mot de passe oublié »), logout. %>
+                            <section class="profile-section sa-card sa-card--pad pf-security" aria-labelledby="pf-security-title">
+                                <h2 class="sa-card__title tw-mb-2" id="pf-security-title"><i class="fas fa-shield-alt" aria-hidden="true"></i> Compte et sécurité</h2>
+                                <div class="pf-row">
+                                    <div class="pf-row__text">
+                                        <p class="pf-row__title">Mot de passe</p>
+                                        <p class="pf-row__desc" data-pf-password-status>Reçois un lien par e-mail pour choisir un nouveau mot de passe.</p>
+                                    </div>
+                                    <button type="button" class="sa-btn sa-btn--secondary" data-pf-password>Changer mon mot de passe</button>
+                                </div>
+                                <div class="pf-row">
+                                    <div class="pf-row__text">
+                                        <p class="pf-row__title">Session</p>
+                                        <p class="pf-row__desc">Ta session est ouverte sur cet appareil.</p>
+                                    </div>
+                                    <button type="button" class="sa-btn sa-btn--ghost pf-logout" onclick="logout()"><i class="fas fa-arrow-right-from-bracket" aria-hidden="true"></i> Se déconnecter</button>
+                                </div>
+                            </section>
                         </div>
 
                         <% if (avatarPanel) { %>
@@ -218,8 +242,8 @@
 
     <!-- Scripts -->
     <script src="/js/authentication.js"></script>
-    <script src="/js/user.js?v=20261129-menu2"></script>
-    <script src="/js/profile.js?v=2"></script>
+    <script src="/js/user.js?v=20261204-logout1"></script>
+    <script src="/js/profile.js?v=3"></script>
 <script src="/js/email-verification-reminder.js?v=1" defer></script>
 <%# Tabs first: they reveal the panel a deep link points to before the section scripts focus inside it. %>
 <script src="/js/profile-tabs.js?v=2" defer></script>

@@ -338,7 +338,9 @@ Located at `admin/`. Entirely **static HTML + vanilla JS**, no server-side rende
 
 ### Request Lifecycle
 ```
-Request → CORS → Helmet → cookieParser → express.json → Logger
+Request → CORS → Helmet → cookieParser → Zoom webhook (raw body) → static/admin page guard → Logger
+       → session renewal → JSON body (middleware/bodyLimits.js: 1 MB; 28 MB only for
+         POST /api/user/transactions receipts and /api/admin/* with an admin token)
        → authApiRoutes → googleAuthRoutes → userApiRoutes
        → /api/content → /api/courses → /api/enrollment → /api/purchase
        → /api/offers → /api/live → /api/tracking → /api/ai
