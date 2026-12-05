@@ -1,3 +1,20 @@
+### 2026-12-06 — « Activité de l'étudiant »: lives, replays, e-mail confirmation
+
+- New migration `202612060001_live_session_activity.sql` (additive table `live_session_activity`; runs on the next deploy).
+- Joining a live through Synta's « Rejoindre » button (`GET /api/live/:id/join`) records a `join` row. Starting a replay records a `replay` row through the new `POST /api/live/:id/replay-view` (auth + live access required). Logic is in `services/live-attendance.js`: fire-and-forget, and skipped until the migration is applied.
+- `public/js/replay-player.js` reports the replay on first playback (`<video>`) or on open (Drive/YouTube/Vimeo). Calendar and course pages pass the session id.
+- Admin popup (`admin/pages/students.html`, `services/student-activity.js`) now shows:
+  - an « E-mail confirmé / non confirmé » badge, with a warning when the e-mail is not confirmed;
+  - a « Dernier live » stat;
+  - a « Séances live récentes » list (Rejoint / Absent / En cours / Non suivi, plus « Replay vu »);
+  - « Live rejoint », « Replay » and « Inscription » events in the timeline.
+- Students list: a red « E-mail non confirmé » badge under the e-mail, plus a new filter « Tous les e-mails / E-mail non confirmé / E-mail confirmé ». It uses `verifiedFilter` on `GET /api/admin/students`, which now also returns `email_verified`; any other value gets a 400.
+
+### 2026-12-04 — « Bientôt disponible » teaser courses
+
+- A published course with no lesson, quiz or live session yet now shows in the catalogue as a teaser: full-colour card with « Bientôt disponible », a « Les leçons arrivent bientôt » footer, no link, no button. Teasers are placed after the ready courses in each section. The card becomes a normal one by itself when the first lesson is added; no admin setting and no schema change (`public/js/courses.js`, `public/css/courses.css`).
+- A direct link to such a course shows « Bientôt disponible » in the chapters panel instead of a blank page (`public/js/course-details.js`, `course-details.css`).
+
 ### 2026-12-04 — Content-Security-Policy in report-only mode
 
 - New `middleware/contentSecurityPolicy.js`: a `Content-Security-Policy-Report-Only` header on every response, covering the sources the site uses:

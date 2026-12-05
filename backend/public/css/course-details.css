@@ -472,6 +472,11 @@ button.lesson-icon.quiz:focus-visible { outline: 2px solid #6d28d9; outline-offs
     text-align: center;
 }
 
+/* Course with no content yet: same « Bientôt disponible » wording as the catalogue teaser card. */
+.modules-empty.is-soon { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; }
+.modules-empty.is-soon i { color: var(--c-orange, #f6851f); font-size: 1.6rem; }
+.modules-empty.is-soon strong { color: #9a4d06; font-size: 1.05rem; }
+
 /* Chapter list beside / under a player */
 .player-chapters-heading {
     display: flex;

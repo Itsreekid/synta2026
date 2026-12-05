@@ -25,7 +25,7 @@ function showEventDetails(event,date,options={}){
  const description=document.createElement('div');description.className='modal-event-description';description.textContent=automatic?'':typeof event.description==='object'?[event.description?.line1,event.description?.line2].filter(Boolean).join(' '):event.description||'';
  const actions=document.createElement('div');actions.className='modal-actions';
  if(event.replay_url){const play=button('Regarder le replay',true,()=>{
-  let player;try{player=window.createSessionReplayPlayer(event.replay_url,event.title);}catch(error){play.textContent=error.message;return;}
+  let player;try{player=window.createSessionReplayPlayer(event.replay_url,event.title,event.id);}catch(error){play.textContent=error.message;return;}
   const frame=document.createElement('div');frame.className='calendar-replay-frame';frame.append(player);body.querySelector('.calendar-replay-frame')?.remove();body.prepend(frame);modal.classList.add('has-replay');
   if(player instanceof HTMLVideoElement)window.enhanceLearningPlayer?.(player,{autoplay:true,storageKey:event.id?event.id+':0':''});
  });actions.append(play);}

@@ -72,6 +72,15 @@ Indexes: unique partial `academic_change_requests_one_pending (user_id) WHERE st
 
 `users.last_active_at` TIMESTAMPTZ NULL (202611300003) + partial index `idx_users_last_active (last_active_at DESC NULLS LAST) WHERE role='user'`. Written by the auth middleware for students at most every 5 minutes; read only by admin endpoints (through `to_jsonb`, so the code runs before the migration). One-time backfill in the migration from existing activity (latest of: refresh_tokens created/used, lesson_progress.updated_at, enrollments.last_accessed, student Bugi messages, student_presence, deposit transactions; missing tables skipped). The admin list shows `GREATEST(last_active_at, created_at)` (sign-up counts as the first visit). Rollback: `ALTER TABLE users DROP COLUMN last_active_at;`.
 
+### 2026-12-06 (owner request) — live attendance and replay views, 202612060001
+
+`live_session_activity`:
+- Columns: `user_id` UUID FK users ON DELETE CASCADE; `live_session_id` UUID FK live_sessions ON DELETE CASCADE; `kind` TEXT CHECK in ('join','replay'); `first_at` / `last_at` TIMESTAMPTZ default NOW(); `open_count` INTEGER ≥ 1, default 1.
+- Primary key `(user_id, live_session_id, kind)`; index `(live_session_id, kind)`.
+- Written fire-and-forget by `services/live-attendance.js`: `join` from the `/api/live/:id/join` redirect, `replay` from `POST /api/live/:id/replay-view`. Repeat opens within 5 minutes are ignored.
+- Read only by the admin « Activité de l'étudiant » endpoint. The applied_at value for this file in `schema_migrations` marks when tracking started.
+- Rollback: `DROP TABLE live_session_activity;`.
+
 ### PROMOTED 2026-11-30 (owner approval) — personal student avatar, 202611300001
 
 `database/migrations/202611300001_student_avatar_choices.sql` (applied automatically at the next deploy) adds one table, used by `SOCIAL_AVATARS_ENABLED` (private avatar without Camarades):

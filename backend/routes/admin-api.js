@@ -184,7 +184,12 @@ router.post("/api/admin/offers", requireAdmin, async (req, res) => {
  */
 router.get("/api/admin/students", requireAdmin, async (req, res) => {
   try {
-    const { page = 1, pageSize = 10, searchTerm = "", classFilter = "", branchFilter = "", sourceFilter = "", activityFilter = "" } = req.query;
+    const { page = 1, pageSize = 10, searchTerm = "", classFilter = "", branchFilter = "", sourceFilter = "", activityFilter = "", verifiedFilter = "" } = req.query;
+    // E-mail confirmation (users.email_verified): students who never clicked the link are easy to find and call.
+    const verifiedConditions = { unverified: " AND NOT u.email_verified", verified: " AND u.email_verified" };
+    if (verifiedFilter && !Object.hasOwn(verifiedConditions, verifiedFilter)) {
+      return res.status(400).json({ success: false, error: "Filtre invalide" });
+    }
     // Last time the student used the platform (migration 202611300003, back-filled from earlier activity).
     // Sign-up counts as the first visit, so every student has a date. Read through to_jsonb so the list keeps
     // working before the migration is applied.
@@ -209,9 +214,13 @@ router.get("/api/admin/students", requireAdmin, async (req, res) => {
                 WHERE p.user_id = u.id), '[]'::json) AS free_sessions` : "";
     
     let queryStr = `SELECT u.id, u.name as fullname, u.email, u.phone as number, u.class, u.branch, u.balance, u.created_at,
-      to_jsonb(u)->>'deactivated_at' AS deactivated_at, ${lastActive} AS last_active_at${freeColumns}
+      u.email_verified, to_jsonb(u)->>'deactivated_at' AS deactivated_at, ${lastActive} AS last_active_at${freeColumns}
       FROM users u WHERE u.role = 'user'`;
     let countStr = `SELECT count(*) FROM users u WHERE u.role = 'user'`;
+    if (verifiedFilter) {
+      queryStr += verifiedConditions[verifiedFilter];
+      countStr += verifiedConditions[verifiedFilter];
+    }
     if (activityFilter) {
       queryStr += activityConditions[activityFilter];
       countStr += activityConditions[activityFilter];

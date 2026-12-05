@@ -1,5 +1,16 @@
+// Tells the server once per page that the student started this replay (admin « Activité de l'étudiant »).
+// Global functions only: this classic script can be evaluated again on Turbo visits.
+window.reportReplayView = function (sessionId) {
+    const reportedReplays = window.__syntaReportedReplays ||= new Set();
+    if (!sessionId || reportedReplays.has(sessionId)) return;
+    reportedReplays.add(sessionId);
+    fetch(`/api/live/${encodeURIComponent(sessionId)}/replay-view`, { method: 'POST', credentials: 'same-origin', keepalive: true })
+        .catch(() => reportedReplays.delete(sessionId));
+};
+
 // Shared embedded media creation for course and standalone session replays.
-window.createSessionReplayPlayer = function (source, title) {
+// sessionId (optional): reported on first playback (<video>) or on open (embedded Drive/YouTube/Vimeo player).
+window.createSessionReplayPlayer = function (source, title, sessionId) {
     const url = new URL(source, window.location.href);
     if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) throw new Error('Lien du replay invalide.');
     let embed;
@@ -30,6 +41,10 @@ window.createSessionReplayPlayer = function (source, title) {
         player.controls = true;
         player.autoplay = true;
         player.playsInline = true;
+    }
+    if (sessionId) {
+        if (embed) window.reportReplayView(sessionId);
+        else player.addEventListener('playing', () => window.reportReplayView(sessionId), { once: true });
     }
     return player;
 };

@@ -334,7 +334,8 @@ document.addEventListener('keydown', event => {
 
 function setCourseContentTab(selected) {
     const visibleTabs = [...document.querySelectorAll('[data-course-tab]:not([hidden])')];
-    if (!visibleTabs.some(tab => tab.dataset.courseTab === selected)) selected = visibleTabs[0]?.dataset.courseTab;
+    // With no visible tab (empty course) the requested panel is still shown, alone.
+    if (visibleTabs.length && !visibleTabs.some(tab => tab.dataset.courseTab === selected)) selected = visibleTabs[0].dataset.courseTab;
     document.querySelectorAll('[data-course-tab]').forEach(button => {
         const active = button.dataset.courseTab === selected;
         button.classList.toggle('is-active', active);
@@ -354,7 +355,9 @@ function configureCourseTabs(modules, sessions, hasAccess) {
     chapters.hidden = modules.length === 0;
     replays.hidden = sessions?.length === 0;
     document.querySelector('.course-content-tabs').hidden = chapters.hidden && replays.hidden;
-    setCourseContentTab(chapters.hidden ? 'live' : 'chapters');
+    // A course with nothing yet (« Bientôt disponible ») keeps the chapters panel and its message, not an empty replay list.
+    const nothingYet = chapters.hidden && replays.hidden;
+    setCourseContentTab(chapters.hidden && !nothingYet ? 'live' : 'chapters');
     if (!hasAccess) return;
     const scope = document.querySelector('.course-content-tabs')?.dataset.viewer;
     if (!scope) return;
@@ -764,7 +767,7 @@ function openReplayPlayer(replayUrl, title, resources = [], sessionId = '', { pa
     try { parsed = new URL(replayUrl, window.location.href); } catch { return showError('Lien du replay invalide'); }
     if (!['http:', 'https:'].includes(parsed.protocol)) return showError('Lien du replay invalide');
     let player;
-    try { player = window.createSessionReplayPlayer(parsed.href, title); }
+    try { player = window.createSessionReplayPlayer(parsed.href, title, sessionId); }
     catch (error) { return showError(error.message); }
     player.className = 'course-replay-player';
     if (player instanceof HTMLVideoElement) player.setAttribute('controlsList', 'nodownload');
@@ -875,7 +878,7 @@ function renderModulesAndLessons(modules, hasAccess, courseProgress) {
 
     if (!modules || modules.length === 0) {
         // Same wording as the catalogue's « Bientôt disponible » card (a direct link can still reach an empty course).
-        container.innerHTML = '<p class="modules-empty">Bientôt disponible : les leçons de ce cours arrivent bientôt.</p>';
+        container.innerHTML = '<div class="modules-empty is-soon"><i class="far fa-clock" aria-hidden="true"></i><strong>Bientôt disponible</strong><span>Les leçons de ce cours arrivent bientôt.</span></div>';
         return;
     }
 

@@ -307,6 +307,19 @@
         .act-date { color: #94a3b8; font-size: 0.78rem; }
         .act-empty, .act-note { color: #64748b; font-size: 0.85rem; }
         .act-note { margin-top: 0.75rem; }
+        .act-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; flex-wrap: wrap; }
+        .act-chip { display: inline-flex; align-items: center; gap: 0.35rem; padding: 3px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; white-space: nowrap; }
+        .act-stat .act-chip { white-space: normal; align-self: flex-start; max-width: 100%; }
+        .act-chip--ok { background: #dcfce7; color: #166534; }
+        .act-chip--bad { background: #fee2e2; color: #b42318; }
+        .act-chip--muted { background: #f1f5f9; color: #475569; }
+        .act-chip--live { background: #fff1e6; color: #b4510a; }
+        .act-warn { margin: 0.75rem 0 0; padding: 0.6rem 0.75rem; border-radius: 10px; background: #fef2f2; border: 1px solid #fecaca; color: #b42318; font-size: 0.85rem; }
+        .act-lives { list-style: none; margin: 0 0 1rem; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+        .act-live { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.6rem 0.75rem; border: 1px solid #e2e8f0; border-radius: 10px; flex-wrap: wrap; }
+        .act-live-info { min-width: 0; flex: 1 1 220px; }
+        .act-live-info strong { overflow-wrap: anywhere; }
+        .act-live-tags { display: flex; gap: 0.35rem; flex-wrap: wrap; }
     </style>
     <link rel="stylesheet" href="/admin/admin.css">
     <link rel="stylesheet" href="/css/offer-upgrade-checkout.css">
@@ -363,6 +376,12 @@
             <option value="day">Actifs (24 h)</option>
             <option value="week">Actifs (7 jours)</option>
             <option value="inactive">Inactifs depuis 30 jours</option>
+        </select>
+
+        <select id="verifiedFilter" onchange="filterStudents()" aria-label="Confirmation e-mail">
+            <option value="">Tous les e-mails</option>
+            <option value="unverified">E-mail non confirmé</option>
+            <option value="verified">E-mail confirmé</option>
         </select>
     </div>
 
@@ -456,7 +475,7 @@
     <!-- Supabase Client Library -->
     <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
     <script src="/js/authentication.js"></script>
-    <script src="../js/admin-dashboard.js?v=2"></script>
+    <script src="../js/admin-dashboard.js?v=3"></script>
     <script src="../js/admin-render.js"></script>
     <script src="/js/offer-upgrade-checkout.js?v=3"></script>
     <script src="../js/academic-requests-admin.js?v=1" defer></script>
@@ -489,6 +508,7 @@
             const branchFilter = document.getElementById('branchFilter').value;
             const sourceFilter = document.getElementById('sourceFilter').value;
             const activityFilter = document.getElementById('activityFilter').value;
+            const verifiedFilter = document.getElementById('verifiedFilter').value;
 
             const result = await window.AdminDashboard.loadStudents(
                 currentPage,
@@ -497,7 +517,8 @@
                 classFilter,
                 branchFilter,
                 sourceFilter,
-                activityFilter
+                activityFilter,
+                verifiedFilter
             );
 
             totalCount = result.count;
@@ -568,7 +589,7 @@
                             </div>
                         </div>
                     </td>
-                    <td>${adminText(student.email)}</td>
+                    <td>${adminText(student.email)}${student.email_verified === false ? '<div style="margin-top:0.25rem;"><span title="L’étudiant n’a pas cliqué sur le lien de confirmation reçu par e-mail" style="background:#fee2e2;color:#b42318;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:700;white-space:nowrap;">E-mail non confirmé</span></div>' : ''}</td>
                     <td>${adminText(student.number || '-')}</td>
                     <td><span class="badge badge-class">${adminText(student.class || '-')}</span></td>
                     <td><span class="badge badge-branch">${adminText(student.branch || '-')}</span></td>
@@ -600,8 +621,29 @@
         const ACTIVITY_KINDS = {
             login: ['fa-right-to-bracket', 'Connexion'], lesson: ['fa-book-open', 'Leçon'], course_open: ['fa-door-open', 'Cours'],
             enrollment: ['fa-graduation-cap', 'Accès'], payment: ['fa-cart-shopping', 'Achat'], deposit: ['fa-wallet', 'Rechargement'],
-            bugi: ['fa-robot', 'Bugi'], academic_request: ['fa-user-graduate', 'Niveau']
+            bugi: ['fa-robot', 'Bugi'], academic_request: ['fa-user-graduate', 'Niveau'],
+            live_join: ['fa-video', 'Live rejoint'], replay: ['fa-circle-play', 'Replay'], signup: ['fa-user-plus', 'Inscription']
         };
+        function emailChip(s) {
+            if (s.emailVerified) return `<span class="act-chip act-chip--ok"><i class="fas fa-circle-check" aria-hidden="true"></i> E-mail confirmé${s.googleAccount ? ' (Google)' : ''}</span>`;
+            return '<span class="act-chip act-chip--bad"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> E-mail non confirmé</span>';
+        }
+        function liveStatusChip(live) {
+            if (live.joined) return '<span class="act-chip act-chip--ok"><i class="fas fa-check" aria-hidden="true"></i> Rejoint</span>';
+            if (live.joined === false) return live.inProgress
+                ? '<span class="act-chip act-chip--live">En cours · pas encore rejoint</span>'
+                : '<span class="act-chip act-chip--bad"><i class="fas fa-xmark" aria-hidden="true"></i> Absent</span>';
+            return '<span class="act-chip act-chip--muted" title="Séance terminée avant le suivi des présences">Non suivi</span>';
+        }
+        function renderRecentLives(data) {
+            const lives = data.recentLives || [];
+            if (!lives.length) return '<p class="act-empty">Aucune séance live pour cet étudiant pour le moment.</p>';
+            return `<ul class="act-lives">${lives.map(live => `<li class="act-live">
+                <div class="act-live-info"><strong>${adminText(live.title || 'Séance live')}</strong>
+                    <div class="act-detail">${adminText([live.course, activityDate(live.scheduledAt)].filter(Boolean).join(' · '))}</div></div>
+                <div class="act-live-tags">${liveStatusChip(live)}${live.replayWatchedAt ? `<span class="act-chip act-chip--muted" title="${adminText(activityDate(live.replayWatchedAt))}"><i class="fas fa-circle-play" aria-hidden="true"></i> Replay vu</span>` : ''}</div>
+            </li>`).join('')}</ul>`;
+        }
         function activityDate(value) {
             return value ? new Date(value).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
         }
@@ -625,15 +667,21 @@
                         <div class="act-date">${adminText(activityDate(event.at))}</div></div></li>`;
                 }).join('') : '<li class="act-empty">Aucune activité enregistrée pour le moment.</li>';
                 content.innerHTML = `
-                    <div class="act-head"><div><div class="act-name">${adminText(s.name || 'Étudiant')}</div><div class="act-mail">${adminText(s.email || '')} · ${adminText(s.academic)}</div></div></div>
+                    <div class="act-head"><div><div class="act-name">${adminText(s.name || 'Étudiant')}</div><div class="act-mail">${adminText(s.email || '')} · ${adminText(s.academic)}</div></div>${emailChip(s)}</div>
+                    ${s.emailVerified ? '' : '<p class="act-warn">Cet étudiant n’a pas encore cliqué sur le lien de confirmation reçu par e-mail.</p>'}
                     <div class="act-stats">
                         <div class="act-stat"><span>Dernière activité</span><strong>${lastActivityCell(lastSeen)}</strong><small>${adminText(activityDate(lastSeen))}</small></div>
+                        <div class="act-stat"><span>Dernier live</span><strong>${data.recentLives?.length ? liveStatusChip(data.recentLives[0]) : '—'}</strong><small>${adminText(data.recentLives?.[0]?.title || 'Aucune séance')}</small></div>
                         <div class="act-stat"><span>Leçons terminées</span><strong>${adminText(String(data.summary.lessonsCompleted))}</strong></div>
                         <div class="act-stat"><span>Cours</span><strong>${adminText(String(data.summary.courses))}</strong></div>
                     </div>
+                    <h3 class="act-title">Séances live récentes</h3>
+                    ${renderRecentLives(data)}
                     <h3 class="act-title">Activité récente</h3>
                     <ul class="act-list">${events}</ul>
-                    <p class="act-note">Les séances live rejointes et les replays regardés comptent dans « Dernière activité » depuis le 30/11/2026.</p>`;
+                    <p class="act-note">${data.liveTracking
+                        ? '« Rejoint » = l’étudiant a ouvert la séance avec le bouton Rejoindre de Synta. Un lien Zoom partagé en dehors de Synta n’est pas compté.'
+                        : 'Le suivi des lives rejoints et des replays regardés démarre après la prochaine mise en ligne.'}</p>`;
             } catch (error) {
                 content.innerHTML = `<p style="color: #b42318;">${adminText(error.message)}</p>`;
             }

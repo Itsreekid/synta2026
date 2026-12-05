@@ -13,6 +13,7 @@ import { r2Client, R2_BUCKET } from "../config/r2.js";
 import { liveSessionAccess, offerEntitlement, enrollmentAccess, hasExtendedLiveAccess, sessionCourseMatch } from "../utils/offerAccess.js";
 import { liveFeatures, recordingImportsEnabled, recordingDiagnostics, recordingSchemaState } from "../services/live-features.js";
 import { touchStudentActivity } from "../services/activity.js";
+import { recordLiveActivity } from "../services/live-attendance.js";
 import { recordingStorage, recordingWorker } from "../services/recording-worker.js";
 
 import { lockOccurrence, queueRecordingEvent, resolveOccurrence, requestRecordingDeletion, restoreRecording, recordingLog } from '../services/recording-jobs.js';
@@ -519,11 +520,31 @@ router.get("/:sessionId/join", requireJoinSession, async (req, res) => {
       return joinNotice(res, 403, "La séance n’a pas encore commencé. Le lien s’ouvre 5 minutes avant le début.");
     }
     if (['completed','cancelled'].includes(session.status) || now >= end) return joinNotice(res, 410, "Cette séance est terminée.");
+    recordLiveActivity(pool, req.user, req.params.sessionId, "join");
     res.set("Cache-Control", "private, no-store");
     res.redirect(302, session.zoom_join_url);
   } catch (error) {
     console.error("Error opening live session:", error.code ?? error.name);
     joinNotice(res, 500, "Impossible d’ouvrir la séance. Réessayez.");
+  }
+});
+
+/**
+ * POST /api/live/:sessionId/replay-view — PROTECTED
+ * Sent once when a student starts a replay; shown in the admin « Activité de l'étudiant » timeline.
+ */
+router.post("/:sessionId/replay-view", authApiMiddleware, async (req, res) => {
+  if (!uuidPattern.test(req.params.sessionId)) return res.status(400).json({ error: "Séance invalide." });
+  try {
+    const { rowCount } = await pool.query(
+      `SELECT 1 FROM live_sessions ls WHERE ls.id = $1 AND ls.replay_url IS NOT NULL AND ${liveSessionAccess("$2")}`,
+      [req.params.sessionId, req.user.id]);
+    if (!rowCount) return res.status(404).json({ error: "Replay introuvable." });
+    recordLiveActivity(pool, req.user, req.params.sessionId, "replay");
+    return res.status(204).end();
+  } catch (error) {
+    console.error("Replay view not recorded:", error.code ?? error.name);
+    return res.status(500).json({ error: "Impossible d’enregistrer la lecture." });
   }
 });
 

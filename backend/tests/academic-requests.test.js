@@ -249,6 +249,50 @@ test("class/branch change requests: student request, admin review, notifications
       assert.match(result.body.events.find(e => e.kind === "academic_request").detail, /^3ème Sciences · (annulée|en attente)$/);
     });
 
+    await t.test("admin student activity: live joined/absent, replay watched, e-mail confirmation", async () => {
+      const course = (await db.query("SELECT id FROM courses WHERE title = 'Algo Bac'")).rows[0].id;
+      const live = async (title, startedMinutesAgo, extra = {}) => (await db.query(
+        `INSERT INTO live_sessions(course_id,title,scheduled_at,duration_minutes,status,zoom_join_url,replay_url)
+         VALUES($1,$2,NOW()-make_interval(mins=>$3),60,$4,$5,$6) RETURNING id`,
+        [course, title, startedMinutesAgo, extra.status || "scheduled", extra.join === undefined ? "https://zoom.example.invalid/j/1" : extra.join, extra.replay || null])).rows[0].id;
+      // Tracking started 2 days ago: older lives are « Non suivi » (null), later ones joined true/false.
+      await db.query("UPDATE schema_migrations SET applied_at = NOW() - interval '2 days' WHERE filename = '202612060001_live_session_activity.sql'");
+      await live("Live ancien", 4 * 24 * 60, { status: "completed" });
+      const missed = await live("Live manqué", 24 * 60, { status: "completed", replay: "https://example.invalid/replay.mp4" });
+      const current = await live("Live en cours", 10);
+      // Join through Synta → redirected to Zoom and recorded once (a second click within 5 minutes is not counted).
+      const joined = await api(spam, "GET", `/api/live/${current}/join`);
+      assert.equal(joined.status, 302);
+      await api(spam, "GET", `/api/live/${current}/join`);
+      assert.equal((await api(spam, "POST", `/api/live/${missed}/replay-view`)).status, 204);
+      assert.equal((await api(spam, "POST", `/api/live/${current}/replay-view`)).status, 404, "no replay yet");
+      assert.equal((await api(spam, "POST", "/api/live/not-a-uuid/replay-view")).status, 400);
+      assert.equal((await api(null, "POST", `/api/live/${missed}/replay-view`)).status, 401);
+      await new Promise(resolve => setTimeout(resolve, 150));
+      const rows = (await db.query("SELECT kind, open_count FROM live_session_activity WHERE user_id = $1 ORDER BY kind", [spam])).rows;
+      assert.deepEqual(rows, [{ kind: "join", open_count: 1 }, { kind: "replay", open_count: 1 }]);
+
+      await db.query("UPDATE users SET email_verified = false WHERE id = $1", [spam]);
+      const result = await api(adminId, "GET", `/api/admin/students/${spam}/activity`, null, "admin");
+      assert.equal(result.status, 200);
+      assert.equal(result.body.student.emailVerified, false);
+      assert.equal(result.body.liveTracking, true);
+      const lives = result.body.recentLives.map(item => [item.title, item.joined, item.inProgress, Boolean(item.replayWatchedAt)]);
+      assert.deepEqual(lives.slice(0, 3), [["Live en cours", true, true, false], ["Live manqué", false, false, true], ["Live ancien", null, false, false]]);
+      const kinds = result.body.events.map(event => event.kind);
+      for (const kind of ["live_join", "replay", "signup"]) assert.ok(kinds.includes(kind), kind);
+      assert.equal(result.body.events.find(e => e.kind === "signup").detail, "E-mail non confirmé");
+      assert.ok(!JSON.stringify(result.body).includes("zoom.example.invalid"), "Zoom links are never returned");
+      // Students list: « E-mail non confirmé » filter and flag.
+      const unverified = await api(adminId, "GET", "/api/admin/students?verifiedFilter=unverified&pageSize=50", null, "admin");
+      assert.equal(unverified.status, 200);
+      assert.deepEqual(unverified.body.data.map(row => [row.id, row.email_verified]), [[spam, false]]);
+      const verified = await api(adminId, "GET", "/api/admin/students?verifiedFilter=verified&pageSize=50", null, "admin");
+      assert.ok(verified.body.data.length && verified.body.data.every(row => row.email_verified === true && row.id !== spam));
+      assert.equal((await api(adminId, "GET", "/api/admin/students?verifiedFilter=maybe", null, "admin")).status, 400);
+      await db.query("UPDATE users SET email_verified = true WHERE id = $1", [spam]);
+    });
+
     await t.test("browser: profile « Demander un changement » and the admin review panel", { skip: !process.env.TIMED_QA_CHROME }, async () => {
       await db.query("DELETE FROM academic_change_requests WHERE user_id = $1", [maha]);
       await db.query("UPDATE users SET class = 'bac', branch = 'informatique' WHERE id = $1", [maha]);

@@ -6,6 +6,7 @@
 - Student page sections, empty ones hidden (updated 2026-12-04): « Mes cours scolaires » + level always holds school courses only — owned non-training courses first (class matches, owned courses of another level, owned unclassified courses), then the class's available subjects; « Autres formations » holds trainings (owned first) and the remaining visible courses. Ownership is shown per card (En cours / Terminé / Disponible), not by moving owned trainings into the school section. Independent learners see one « Toutes les formations » section. Paid access is never revoked by an audience or profile change. Subject and training category filters appear when there is a choice.
 - Existing courses are not classified automatically (never guessed from titles); admins classify them (« À classer » in the « Public cible » list filter). Admins create any matière (Algorithmique, STI, Anglais, Français…) and training category, on the « Matières & formations » page or quickly from the course editor; a category used by a course cannot be deleted.
 - A matière is linked to the classes where it is taught (e.g. STI → Bac Informatique; none = every class). A school course may only use a matière taught at all of its levels: the course editor only offers those, and the server refuses other combinations. Re-linking a matière never changes existing courses.
+- « Bientôt disponible » (2026-12-04): a published, visible course with no lesson, quiz or live session yet is shown as a teaser card that cannot be opened (marketing). It turns into a normal card automatically once content is added. To hide a course completely, unpublish it.
 - « Niveau » of a course is its difficulty (Débutant / Intermédiaire / Avancé), shown as « Difficulté »; the student's class is chosen in « Public cible ». The old fixed « Catégorie » list is hidden once the migration is applied (stored values kept).
 - Until migration 202612030001 is applied (promoted 2026-12-03, applied by the next deploy), everything behaves as before (all courses « À classer », admin block hidden).
 
@@ -383,7 +384,7 @@ Two roles exist: `user` (student) and `admin`.
 ### BR-18: Live Session Attendance
 | Behavior | Status | Evidence |
 |----------|--------|----------|
-| Attendance is tracked per student per session | ❌ | No `live_session_attendance` table |
+| Attendance is tracked per student per session | ⚠️ PARTIAL (2026-12-06) | `live_session_activity` (migration `202612060001`): a student counts as « Rejoint » when they open the live through Synta's `/api/live/:id/join` redirect. Joining with a Zoom link shared outside Synta, or time spent in Zoom, is not tracked. Lives that ended before the migration was applied show « Non suivi ». Replays: one `replay` row when the student starts playback (`POST /api/live/:id/replay-view`). Visible to admins only in « Activité de l'étudiant ». |
 | Session status updates (live → completed) | ❌ | `status` column exists but no mechanism to update it |
 | A session stays listed for students until `scheduled_at + duration_minutes` | ✅ | `GET /api/live/upcoming` |
 | Students can join from 5 minutes before the start until the scheduled end (owner decision 2026-11-25) | ✅ | Backend timing metadata drives the shared popup; the server independently enforces this window |
