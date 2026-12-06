@@ -72,6 +72,10 @@ Indexes: unique partial `academic_change_requests_one_pending (user_id) WHERE st
 
 `users.last_active_at` TIMESTAMPTZ NULL (202611300003) + partial index `idx_users_last_active (last_active_at DESC NULLS LAST) WHERE role='user'`. Written by the auth middleware for students at most every 5 minutes; read only by admin endpoints (through `to_jsonb`, so the code runs before the migration). One-time backfill in the migration from existing activity (latest of: refresh_tokens created/used, lesson_progress.updated_at, enrollments.last_accessed, student Bugi messages, student_presence, deposit transactions; missing tables skipped). The admin list shows `GREATEST(last_active_at, created_at)` (sign-up counts as the first visit). Rollback: `ALTER TABLE users DROP COLUMN last_active_at;`.
 
+### HELD — proposal 2026-12-06: welcome sheet closed per account, 202612060002
+
+`database/pending-migrations/202612060002_welcome_dismissed.sql` adds nullable `users.welcome_dismissed_at TIMESTAMPTZ`. It is additive: no existing row changes. It would let the « Bienvenue » sheet stay closed on every device once a student closes it. Today that is remembered per browser, and `lesson_progress` ends the sheet everywhere. It needs owner approval, is not applied anywhere, and no code reads it yet.
+
 ### 2026-12-06 (owner request) — live attendance and replay views, 202612060001
 
 `live_session_activity`:

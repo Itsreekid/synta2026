@@ -3007,7 +3007,15 @@ function boot() {
     showConsoleWelcome();
 }
 
+// « Poser une question à Bugi » on the dashboard welcome sheet (welcome-sheet.js) queues one opening of the chat.
+function openQueuedBugi() {
+    let queued = false;
+    try { queued = sessionStorage.getItem('synta:open-bugi') === '1'; sessionStorage.removeItem('synta:open-bugi'); } catch {}
+    if (queued) toggleAiDrawer(true);
+}
+
 function loadPracticeStarterFile() {
+    openQueuedBugi();
     // Leave the queued file untouched until CodeMirror is ready to receive it.
     if (!pyEditor) return;
     let starter;

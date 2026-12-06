@@ -14,6 +14,7 @@ import { liveSessionAccess, offerEntitlement, enrollmentAccess, hasExtendedLiveA
 import { liveFeatures, recordingImportsEnabled, recordingDiagnostics, recordingSchemaState } from "../services/live-features.js";
 import { touchStudentActivity } from "../services/activity.js";
 import { recordLiveActivity } from "../services/live-attendance.js";
+import { discoverLiveSessions } from "../services/live-discovery.js";
 import { recordingStorage, recordingWorker } from "../services/recording-worker.js";
 
 import { lockOccurrence, queueRecordingEvent, resolveOccurrence, requestRecordingDeletion, restoreRecording, recordingLog } from '../services/recording-jobs.js';
@@ -405,7 +406,8 @@ router.get("/upcoming", authApiMiddleware, async (req, res) => {
       `SELECT ls.id, ls.title, ls.description, ls.scheduled_at, ls.duration_minutes,
               ls.status, ls.zoom_join_url IS NOT NULL AS has_join_link, ls.replay_url,
               ${liveFeatures.freeSessions ? "COALESCE(c.title, CASE WHEN ls.free_session_id IS NOT NULL THEN 'Séance gratuite' END)" : "c.title"} AS course_title,
-              c.thumbnail_url AS course_thumbnail
+              c.thumbnail_url AS course_thumbnail,
+              ${liveFeatures.freeSessions ? "CASE WHEN ls.free_session_id IS NOT NULL THEN 'free' ELSE 'included' END" : "'included'"} AS access
        FROM live_sessions ls
        LEFT JOIN courses c ON c.id = ls.course_id
        WHERE ${liveSessionAccess("$1")}
@@ -425,6 +427,22 @@ router.get("/upcoming", authApiMiddleware, async (req, res) => {
   } catch (error) {
     console.error("Error fetching live sessions:", error);
     res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+/**
+ * GET /api/live/discover — PROTECTED (students). Upcoming sessions for the student's class/branch that they cannot
+ * join yet: premium sessions (access "locked", with the existing offers that open them) and free campaign sessions to
+ * book (access "free"). Public fields only — never a join path, Zoom link, replay or resource (services/live-discovery.js).
+ * Kept apart from /upcoming so the « live is starting » reminder and the join window only ever see joinable sessions.
+ */
+router.get("/discover", authApiMiddleware, async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
+  try {
+    res.json({ sessions: await discoverLiveSessions(pool, req.user.id) });
+  } catch (error) {
+    console.error("Error discovering live sessions:", error.code || error.name);
+    res.status(500).json({ error: "Impossible de charger les séances à découvrir." });
   }
 });
 

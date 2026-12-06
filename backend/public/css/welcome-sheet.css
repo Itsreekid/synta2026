@@ -1,17 +1,24 @@
 /* « Bienvenue » sheet (welcome-sheet.js): bottom sheet on phones, centered card on wider screens.
-   Study Mini Bugi peeks over the top edge on a turquoise « reading light »; one orange action. */
+   Flying Bugi breaks out over the top edge and is the focal point; one orange action, quiet text links under it.
+   The dialog itself never scrolls (Bugi must not be clipped): .welcome-sheet__body scrolls when the screen is short. */
 .welcome-sheet {
     --ws-navy: #013047;
-    --ws-orange: #ff7b1a;
-    --ws-orange-dark: #e8650a;
-    --ws-halo: #d7f5f0;
     --ws-slate: #526173;
     --ws-line: #e3e9f0;
+    --ws-mint: #d7f5f0;
+    --ws-orange: #ff7b1a;
+    --ws-bugi: 212px;        /* mascot width; height follows the image ratio (1312 × 1199) */
+    --ws-overhang: 118px;    /* how far Bugi rises above the card */
+    --ws-head: 80px;         /* room inside the card for the rest of Bugi */
     box-sizing: border-box;
-    width: min(420px, calc(100vw - 32px));
-    max-height: calc(100dvh - 32px);
+    width: min(448px, calc(100vw - 32px));
+    max-width: none;
+    /* Center the card AND the mascot above it: the free space above the card includes the overhang. */
+    inset: var(--ws-overhang) 0 0 0;
+    max-height: calc(100vh - var(--ws-overhang) - 32px);
+    max-height: calc(100dvh - var(--ws-overhang) - 32px);
     margin: auto;
-    padding: 88px 24px 20px;
+    padding: 0;
     border: none;
     border-radius: 28px;
     background: #fff;
@@ -19,31 +26,46 @@
     font-family: 'Tajawal', 'Segoe UI', system-ui, sans-serif;
     text-align: center;
     overflow: visible;
-    box-shadow: 0 24px 60px rgba(1, 48, 71, 0.28);
+    box-shadow: 0 32px 80px -24px rgba(1, 48, 71, 0.5), 0 2px 8px rgba(1, 48, 71, 0.08);
 }
-.welcome-sheet[open] { display: flex; flex-direction: column; align-items: stretch; }
-.welcome-sheet::backdrop { background: rgba(1, 48, 71, 0.55); }
+.welcome-sheet[open] { display: flex; flex-direction: column; }
+.welcome-sheet::backdrop {
+    background: rgba(1, 30, 48, 0.45);
+    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(2px);
+}
 
-/* Flying Bugi (cape, fist up) breaks out over the top edge of the card; it hovers gently (see motion block below). */
+.welcome-sheet__body {
+    box-sizing: border-box;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--ws-head) 28px 22px;
+    border-radius: inherit;
+}
+
+/* Flying Bugi (cape, fist up). No transform on the wrapper so the entrance animation owns it. */
 .welcome-sheet__bugi {
     position: absolute;
-    top: -104px;
+    z-index: 1;
+    top: calc(-1 * var(--ws-overhang));
     left: 50%;
-    width: 172px;
-    transform: translateX(-50%);
+    width: var(--ws-bugi);
+    margin-left: calc(var(--ws-bugi) / -2);
     pointer-events: none;
 }
 .welcome-sheet__bugi img {
     display: block;
     width: 100%;
     height: auto;
-    filter: drop-shadow(0 10px 14px rgba(1, 48, 71, 0.22));
+    filter: drop-shadow(0 12px 16px rgba(1, 48, 71, 0.2));
 }
 
 .welcome-sheet__close {
     position: absolute;
-    top: 10px;
-    right: 10px;
+    z-index: 2;
+    top: 12px;
+    right: 12px;
     width: 44px;
     height: 44px;
     border: none;
@@ -53,22 +75,38 @@
     font-size: 1.1rem;
     cursor: pointer;
 }
-.welcome-sheet__close:hover { background: #f1f5f9; }
+.welcome-sheet__close:hover { background: #f1f5f9; color: var(--ws-navy); }
 
-.welcome-sheet__title { margin: 0 0 6px; font-size: 1.7rem; line-height: 1.15; font-weight: 700; letter-spacing: -0.01em; }
-.welcome-sheet__lead { margin: 0 auto 18px; max-width: 32ch; color: var(--ws-slate); font-size: 1rem; line-height: 1.45; }
+.welcome-sheet__class {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 10px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: #eef4f9;
+    color: var(--ws-navy);
+    font-size: 0.8125rem;
+    font-weight: 700;
+}
+.welcome-sheet__class i { color: var(--ws-orange); font-size: 0.8em; }
 
+.welcome-sheet__title { margin: 0 0 8px; font-size: 1.75rem; line-height: 1.15; font-weight: 700; letter-spacing: -0.015em; }
+.welcome-sheet__lead { margin: 0 auto 18px; max-width: 34ch; color: var(--ws-slate); font-size: 1rem; line-height: 1.5; }
+
+/* First lesson preview */
 .welcome-sheet__lesson {
     display: flex;
     align-items: center;
     gap: 12px;
-    margin-bottom: 16px;
-    padding: 12px 14px;
+    margin-bottom: 14px;
+    padding: 12px 12px 12px 14px;
     border: 1px solid var(--ws-line);
-    border-radius: 16px;
+    border-radius: 18px;
     color: inherit;
     text-align: left;
     text-decoration: none;
+    transition: border-color 0.15s, background-color 0.15s;
 }
 .welcome-sheet__lesson:hover { border-color: #ffc59a; background: #fffaf5; }
 .welcome-sheet__play {
@@ -76,7 +114,7 @@
     width: 44px;
     height: 44px;
     border-radius: 50%;
-    background: var(--ws-halo);
+    background: var(--ws-mint);
     color: var(--ws-navy);
     display: flex;
     align-items: center;
@@ -84,55 +122,105 @@
     font-size: 0.9rem;
 }
 .welcome-sheet__play i { margin-left: 2px; }
-.welcome-sheet__lesson-text { display: flex; flex-direction: column; min-width: 0; }
-.welcome-sheet__course { color: var(--ws-slate); font-size: 0.85rem; }
+.welcome-sheet__lesson-text { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.welcome-sheet__lesson-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--ws-slate); font-size: 0.8125rem; }
+.welcome-sheet__access {
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: #e5f6ec;
+    color: #17663a;
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+.welcome-sheet__access--owned { background: #eef4f9; color: var(--ws-navy); }
 .welcome-sheet__lesson-text strong { font-size: 1.02rem; line-height: 1.3; overflow-wrap: anywhere; }
+.welcome-sheet__chevron { flex: none; color: #94a3b8; font-size: 0.8rem; }
 
+/* Primary action: the brand orange, deepened so white text stays readable (bold 19px = large text, ≥ 3:1). */
 .welcome-sheet__primary {
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: 52px;
+    gap: 10px;
+    min-height: 54px;
+    padding: 0 20px;
     border-radius: 999px;
-    background: var(--ws-orange);
+    background: linear-gradient(135deg, #f2700f 0%, #d9560a 100%);
+    box-shadow: 0 8px 18px -8px rgba(217, 86, 10, 0.7);
     color: #fff;
-    font-size: 1.05rem;
+    font-size: 1.1875rem;
     font-weight: 700;
     text-decoration: none;
+    text-shadow: 0 1px 0 rgba(120, 40, 0, 0.18);
 }
-.welcome-sheet__primary:hover { background: var(--ws-orange-dark); }
-.welcome-sheet__secondary {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 44px;
-    margin-top: 4px;
-    color: var(--ws-navy);
-    font-weight: 700;
-    text-decoration: none;
-}
-.welcome-sheet__secondary:hover { text-decoration: underline; }
-.welcome-sheet a:focus-visible, .welcome-sheet button:focus-visible { outline: 3px solid var(--ws-navy); outline-offset: 2px; }
+.welcome-sheet__primary i { font-size: 0.85em; transition: transform 0.15s; }
+.welcome-sheet__primary:hover { background: linear-gradient(135deg, #e4650a 0%, #c94d06 100%); }
+.welcome-sheet__primary:hover i { transform: translateX(3px); }
 
-/* Phones: a sheet anchored to the bottom, above the virtual keyboard area and the safe-area inset. */
+/* Secondary: discreet text links, wrap onto a second line on narrow screens. */
+.welcome-sheet__more {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0 18px;
+    margin-top: 6px;
+}
+.welcome-sheet__more a, .welcome-sheet__more button {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 44px;
+    padding: 0 4px;
+    border: none;
+    background: none;
+    color: var(--ws-navy);
+    font: inherit;
+    font-size: 0.9375rem;
+    font-weight: 500; /* Tajawal ships 400/500/700 (partials/head.ejs) */
+    text-decoration: none;
+    cursor: pointer;
+}
+.welcome-sheet__more i { color: var(--ws-slate); font-size: 0.9em; }
+.welcome-sheet__more a:hover, .welcome-sheet__more button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.welcome-sheet a:focus-visible, .welcome-sheet button:focus-visible { outline: 3px solid var(--ws-navy); outline-offset: 2px; border-radius: 12px; }
+.welcome-sheet .welcome-sheet__primary:focus-visible { border-radius: 999px; }
+
+/* Phones: a sheet anchored to the bottom, Bugi above it, safe-area aware, content scrolls inside when short. */
 @media (max-width: 600px) {
     .welcome-sheet {
+        --ws-bugi: 168px;
+        --ws-overhang: 96px;
+        --ws-head: 64px;
         width: 100%;
-        max-width: none;
-        margin: auto 0 0;
-        padding: 80px 16px calc(16px + env(safe-area-inset-bottom));
+        inset: auto 0 0 0;
+        margin: 0;
+        max-height: calc(100vh - var(--ws-overhang) - 8px);
+        max-height: calc(100dvh - var(--ws-overhang) - 8px);
         border-radius: 28px 28px 0 0;
     }
+    .welcome-sheet__body { padding: var(--ws-head) 18px calc(14px + env(safe-area-inset-bottom)); }
     .welcome-sheet__title { font-size: 1.5rem; }
+    .welcome-sheet__lead { margin-bottom: 14px; font-size: 0.95rem; }
+    .welcome-sheet__more { gap: 0 14px; }
+}
+@media (max-width: 360px) {
+    .welcome-sheet { --ws-bugi: 148px; --ws-overhang: 84px; --ws-head: 56px; }
+    .welcome-sheet__body { padding-left: 14px; padding-right: 14px; }
+    .welcome-sheet__title { font-size: 1.375rem; }
+    .welcome-sheet__primary { font-size: 1.125rem; gap: 8px; }
 }
 
+/* One coordinated entrance (backdrop → card → Bugi flies in), then a slow 5px hover. Nothing blocks the buttons. */
 @media (prefers-reduced-motion: no-preference) {
-    .welcome-sheet[open] { animation: welcome-sheet-in 0.32s cubic-bezier(.2, .8, .2, 1); }
-    @keyframes welcome-sheet-in { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
-    /* Flying: a slow bob up and down with a slight tilt, like hovering in place. */
-    .welcome-sheet[open] .welcome-sheet__bugi img { animation: welcome-bugi-fly 2.8s ease-in-out infinite; }
-    @keyframes welcome-bugi-fly {
-        0%, 100% { transform: translateY(0) rotate(-2deg); }
-        50% { transform: translateY(-10px) rotate(2deg); }
+    .welcome-sheet[open]::backdrop { animation: welcome-fade 0.2s ease-out; }
+    .welcome-sheet[open] { animation: welcome-sheet-in 0.3s cubic-bezier(.2, .8, .2, 1); }
+    .welcome-sheet[open] .welcome-sheet__bugi { animation: welcome-bugi-in 0.55s cubic-bezier(.2, .9, .25, 1.05) 0.1s both; }
+    .welcome-sheet[open] .welcome-sheet__bugi img { animation: welcome-bugi-hover 3s ease-in-out 0.65s infinite alternate; }
+    @keyframes welcome-fade { from { opacity: 0; } }
+    @keyframes welcome-sheet-in { from { transform: translateY(20px); opacity: 0; } }
+    @keyframes welcome-bugi-in { from { transform: translate(-36px, 30px) rotate(-8deg) scale(0.9); opacity: 0; } }
+    @keyframes welcome-bugi-hover {
+        from { transform: translateY(0) rotate(-1deg); }
+        to { transform: translateY(-5px) rotate(1deg); }
     }
 }

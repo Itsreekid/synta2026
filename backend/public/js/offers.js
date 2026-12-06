@@ -157,7 +157,7 @@ async function initOffers() {
         }
 
         initMobileOfferNav(offersList);
-
+        focusRequestedOffer(offersList);
 
     } catch (error) {
         console.error('Error loading offers:', error);
@@ -386,6 +386,8 @@ function showMessage(message, type = 'info') {
 
 const style = document.createElement('style');
 style.textContent = `
+    .offer-card.is-requested { outline: 3px solid #f2700f; outline-offset: 3px; }
+    .offer-card.is-requested:focus { outline: 3px solid #f2700f; }
     @keyframes slideIn {
         from { transform: translateX(100%); opacity: 0; }
         to { transform: translateX(0); opacity: 1; }
@@ -404,6 +406,21 @@ style.textContent = `
     }
 `;
 document.head.appendChild(style);
+
+// « Découvrir l'offre » on a locked live session links to /app/offers?offer=<id> (GET /api/live/discover):
+// bring that offer into view and mark it. Presentation only; the purchase flow is unchanged.
+function focusRequestedOffer(list) {
+    const id = new URLSearchParams(window.location.search).get('offer');
+    if (!id) return;
+    const card = [...list.querySelectorAll('.offer-card')].find(item => item.dataset.offerId === id);
+    if (!card) return;
+    card.classList.add('is-requested');
+    // Phone carousel: jump to the card; the carousel's own scroll handler updates the counter and dots.
+    if (list.scrollWidth > list.clientWidth + 1) list.scrollLeft = card.offsetLeft;
+    card.scrollIntoView({ block: 'nearest' });
+    card.setAttribute('tabindex', '-1');
+    card.focus({ preventScroll: true });
+}
 
 // Phones (≤600px): the offer list becomes a horizontal scroll-snap carousel, one full card at a time.
 // Swiping is native scrolling; the arrows animate the same scroll position (≈300 ms). Presentation

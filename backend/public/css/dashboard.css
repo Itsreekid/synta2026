@@ -828,6 +828,22 @@ a.mini-cal-day.is-today:hover { background: #024766; }
 }
 .up-live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #ef4444; animation: dash-pulse 1.5s infinite; }
 .up-item.is-live .up-time { background: #fef2f2; }
+/* Sessions to discover (2026-12-06): « Premium » locked or « Gratuit » to book; the row opens its card in the calendar. */
+.up-badge {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+.up-badge i { font-size: 0.68rem; }
+.up-badge--locked { background: #eef2f6; color: #526173; }
+.up-badge--free { background: #e5f6ec; color: #17663a; }
+.up-item.is-locked .up-info strong { color: #3b5266; }
 .dash-retry {
     margin-left: 0.4rem;
     min-height: 34px;

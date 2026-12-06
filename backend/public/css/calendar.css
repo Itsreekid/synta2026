@@ -692,6 +692,18 @@
 .calendar-container .calendar-event.state-live { border-color:#f2dfdb; border-left-color:#d87a70; background:#fff6f4; }
 .calendar-container .state-live .event-status { color:#b6514b; }
 .calendar-container .state-live .event-status::before { background:#d46d62; }
+/* Sessions to discover (2026-12-06): « Premium » locked = cool grey card with a lock; « Gratuit » to book = green edge. */
+.calendar-container .calendar-event.is-locked { border-color:#e3e9f0; border-left-color:#94a3b8; background:#f7f9fb; }
+.calendar-container .calendar-event.is-locked:hover { background:#f1f5f9; }
+.calendar-container .is-locked .event-status { color:#526173; font-weight:700; }
+.calendar-container .is-locked .event-status::before { display:none; }
+.calendar-container .is-locked .event-status i { font-size:10px; }
+.calendar-container .calendar-event.is-free-offer { border-color:#d5efe0; border-left-color:#2f9e5f; background:#f3fbf6; }
+.calendar-container .is-free-offer .event-status { color:#17663a; font-weight:700; }
+.calendar-container .is-free-offer .event-status::before { background:#2f9e5f; }
+.calendar-container .calendar-agenda-row.is-locked .calendar-agenda-state { color:#526173; }
+.calendar-container .calendar-agenda-row.is-locked .calendar-agenda-state i { margin-right:4px; font-size:10px; }
+.calendar-container .calendar-agenda-row.is-free-offer .calendar-agenda-state { color:#17663a; }
 .calendar-container .calendar-event.state-ended { background:#f6f8fa; border-color:#e6ebef; border-left-color:#acbac4; }
 .calendar-container .state-ended .event-status { color:#738492; }
 .calendar-container .state-ended .event-status::before { background:#a6b4bd; }

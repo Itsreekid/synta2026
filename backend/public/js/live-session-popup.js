@@ -10,9 +10,13 @@ function ensureModal(){
 function getSessionEndTime(event,start){return new Date(event.ends_at||start.getTime()+Number(event.duration_minutes||60)*60000);}
 // Decorative SVGs use a fixed path allowlist; no external icon dependency.
 function popupIcon(kind){
- const paths={clock:'M12 8v4l3 2m6-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z',video:'M15 8l6-3v14l-6-3M3 6h12v12H3V6Z',calendar:'M8 2v4m8-4v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14H3V6a2 2 0 0 1 2-2m7 9v5m-2.5-2.5h5',play:'m10 8 6 4-6 4V8Zm11 4a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z'};
+ const paths={lock:'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5V11Z',clock:'M12 8v4l3 2m6-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z',video:'M15 8l6-3v14l-6-3M3 6h12v12H3V6Z',calendar:'M8 2v4m8-4v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14H3V6a2 2 0 0 1 2-2m7 9v5m-2.5-2.5h5',play:'m10 8 6 4-6 4V8Zm11 4a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z'};
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('class','popup-inline-icon');svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.7');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',paths[kind]||paths.clock);svg.append(path);return svg;
 }
+// Discovery links (GET /api/live/discover) are same-site paths to the offers page or a free campaign, nothing else.
+function pathLink(label,href,primary){if(typeof href!=='string'||!/^\/(?:app\/offers|session)(?:[/?]|$)/.test(href))return null;const a=document.createElement('a');a.className='modal-btn '+(primary?'modal-btn-primary':'modal-btn-secondary');a.href=href;a.textContent=label;return a;}
+// « Premium » (locked), « Gratuit » or « Inclus dans ton offre » above the title.
+function accessChip(event){const label={locked:'Premium',free:'Gratuit',included:'Inclus dans ton offre'}[event.access];if(!label)return null;const chip=document.createElement('p');chip.className='modal-access modal-access--'+event.access;chip.textContent=label;if(event.access==='locked')chip.prepend(popupIcon('lock'));return chip;}
 function button(label,primary,action){const b=document.createElement('button');b.type='button';b.className='modal-btn '+(primary?'modal-btn-primary':'modal-btn-secondary');b.textContent=label;const kind={'Rejoindre la séance':'video','Ajouter à calendrier':'calendar','Regarder le replay':'play','Plus tard':'clock'}[label];if(kind)b.prepend(popupIcon(kind));b.onclick=action;return b;}
 function showEventDetails(event,date,options={}){
  const modal=ensureModal();opener=document.activeElement;modalEvent=event;automatic=options.automatic===true;
@@ -24,6 +28,14 @@ function showEventDetails(event,date,options={}){
  const line=document.createElement('div');line.className='modal-event-details';line.textContent=new Intl.DateTimeFormat('fr-FR',{timeZone:'Africa/Tunis',weekday:'long',day:'numeric',month:'long'}).format(start)+' · '+new Intl.DateTimeFormat('fr-FR',{timeZone:'Africa/Tunis',hour:'2-digit',minute:'2-digit'}).format(start);line.prepend(popupIcon('clock'));
  const description=document.createElement('div');description.className='modal-event-description';description.textContent=automatic?'':typeof event.description==='object'?[event.description?.line1,event.description?.line2].filter(Boolean).join(' '):event.description||'';
  const actions=document.createElement('div');actions.className='modal-actions';
+ const chip=automatic?null:accessChip(event); // the « starting now » reminder stays as it was
+ // Locked premium session: what it is and how to open it. The server sends no join path, Zoom link, replay or file.
+ if(event.access==='locked'){
+  const offers=(event.offers||[]).map(offer=>pathLink(offer.title,offer.href,false)).filter(Boolean);
+  const main=pathLink('Découvrir l’offre',event.offers?.[0]?.href,true);if(main)actions.append(main);
+  const hint=document.createElement('p');hint.className='modal-locked-hint';hint.textContent='Cette séance fait partie d’une offre Premium. Le lien de connexion apparaît ici dès que l’offre est active.';description.append(hint);
+  if(offers.length>1){const also=document.createElement('p');also.className='modal-offer-label';also.textContent='Offres qui ouvrent cette séance :';actions.append(also,...offers);}
+ }else if(event.access==='free'&&event.reserve_url){const reserve=pathLink('Réserver ma place',event.reserve_url,true);if(reserve)actions.append(reserve);}
  if(event.replay_url){const play=button('Regarder le replay',true,()=>{
   let player;try{player=window.createSessionReplayPlayer(event.replay_url,event.title,event.id);}catch(error){play.textContent=error.message;return;}
   const frame=document.createElement('div');frame.className='calendar-replay-frame';frame.append(player);body.querySelector('.calendar-replay-frame')?.remove();body.prepend(frame);modal.classList.add('has-replay');
@@ -32,9 +44,9 @@ function showEventDetails(event,date,options={}){
  for(const resource of event.resources||[]){try{if(!resource.url)continue;const url=new URL(resource.url,location.href);if(!['http:','https:'].includes(url.protocol))continue;const link=document.createElement('a');link.href=url.href;link.textContent=resource.file_name||resource.title;link.className='modal-btn modal-btn-secondary';link.target='_blank';link.rel='noopener';actions.append(link);}catch{}}
  let join=null;
  if(event.has_join_link||event.join_url||event.zoomLink){join=button('Rejoindre la séance',true,()=>joinZoomSession(event.join_url||event.zoomLink||'/api/live/'+encodeURIComponent(event.id)+'/join'));join.id='join-btn';actions.append(join);}
- if(!automatic)actions.append(button('Ajouter à calendrier',false,()=>addToCalendar(event.title,start,end)));
+ if(!automatic&&event.access!=='locked'&&!event.reserve_url)actions.append(button('Ajouter à calendrier',false,()=>addToCalendar(event.title,start,end)));
  actions.append(button(automatic?'Plus tard':'Fermer',false,()=>window.closeModal()));
- body.append(icon,title,timer,line,description,actions);
+ body.append(icon,...(chip?[chip]:[]),title,timer,line,description,actions);
  clearInterval(countdownInterval);
  const update=()=>{
   const now=clock(),ended=['completed','cancelled'].includes(event.status)||now>=end.getTime(),live=now>=start.getTime();

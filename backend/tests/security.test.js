@@ -95,6 +95,10 @@ async function loadRoute(name, doubles, env = {}) {
     "../services/live-features.js": {recordingImportsEnabled:()=>false,recordingDiagnostics:()=>({status:"disabled"}),recordingSchemaState:"missing_migration", liveFeatures: { extendedAccess: false, recordingsTable: false } },
     "../services/recording-worker.js": { recordingStorage: {}, recordingWorker: { kick() {} } },
     "../services/activity.js": { touchStudentActivity: () => {} },
+    // Live attendance log (admin student activity, 2026-12-05) and premium discovery (2026-12-06): not exercised here;
+    // live-discovery.test.js and live-multi-audience.test.js cover discovery.
+    "../services/live-attendance.js": { recordLiveActivity: () => {} },
+    "../services/live-discovery.js": { discoverLiveSessions: async () => [] },
     "../utils/offerAccess.js": offerAccess,
     "../utils/learnerProfile.js": learnerProfile,
     // Shared password rule (security audit 2026-12-04): real module.

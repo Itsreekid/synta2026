@@ -455,7 +455,7 @@ function renderMiniCalendar() {
         if (!days.has(key)) days.set(key, { live: false, replay: false, titles: [] });
         const entry = days.get(key);
         entry[kind] = true;
-        entry.titles.push((kind === 'live' ? 'Séance : ' : 'Replay : ') + (session.title || 'Séance'));
+        entry.titles.push((kind === 'live' ? (session.access === 'locked' ? 'Premium : ' : session.reserve_url ? 'Gratuit : ' : 'Séance : ') : 'Replay : ') + (session.title || 'Séance'));
     };
     (dashboardSessions.upcoming || []).forEach(session => add(session, 'live'));
     (dashboardSessions.replays || []).forEach(session => add(session, 'replay'));
@@ -494,30 +494,54 @@ function renderUpcomingList(events) {
     const eventsList = document.getElementById('events-list');
     if (!eventsList) return;
     if (!events.length) {
-        eventsList.innerHTML = dashEmpty('far fa-calendar', '<strong>Aucune séance prévue.</strong> Les prochaines séances live de tes formations s’afficheront ici.');
+        eventsList.innerHTML = dashEmpty('far fa-calendar', '<strong>Aucune séance prévue pour ta classe.</strong> Les nouvelles séances live s’afficheront ici dès qu’elles sont programmées. En attendant, <a href="/app/courses">continue tes cours</a>.');
         return;
     }
     const now = Date.now();
     const todayKey = tunisDayKey(new Date());
     const tomorrowKey = tunisDayKey(new Date(now + 86400000));
-    eventsList.innerHTML = events.slice(0, 4).map(event => {
+    // Joinable sessions keep their place first; sessions to discover fill the remaining rows.
+    const joinable = events.filter(event => !isDiscoveredSession(event));
+    const shown = [...joinable.slice(0, 4), ...events.filter(isDiscoveredSession)].slice(0, 4)
+        .sort((a, b) => Date.parse(a.scheduled_at) - Date.parse(b.scheduled_at));
+    eventsList.innerHTML = shown.map(event => {
         const start = new Date(event.scheduled_at);
         const end = Date.parse(event.ends_at) || start.getTime() + (Number(event.duration_minutes) || 60) * 60000;
-        const live = event.status === 'live' || (start.getTime() <= now && now < end);
+        const discovered = isDiscoveredSession(event);
+        const live = !discovered && (event.status === 'live' || (start.getTime() <= now && now < end));
         const key = tunisDayKey(start);
         const day = key === todayKey ? 'Aujourd’hui' : key === tomorrowKey ? 'Demain'
             : start.toLocaleDateString('fr-FR', { timeZone: DASH_TZ, weekday: 'short', day: 'numeric', month: 'short' });
         const time = start.toLocaleTimeString('fr-FR', { timeZone: DASH_TZ, hour: '2-digit', minute: '2-digit' });
+        // A session to discover opens its card in the calendar (offer or booking link there, never a join link).
+        const href = '/app/calendar?' + new URLSearchParams(discovered ? { date: key, session: event.id } : { date: key });
+        const badge = event.access === 'locked'
+            ? '<span class="up-badge up-badge--locked"><i class="fas fa-lock" aria-hidden="true"></i> Premium</span>'
+            : event.reserve_url ? '<span class="up-badge up-badge--free">Gratuit</span>'
+            : live ? '<span class="up-live">En direct</span>' : '<span class="up-go" aria-hidden="true"><i class="fas fa-chevron-right"></i></span>';
         return `
-            <a class="up-item dashboard-event-link${live ? ' is-live' : ''}" href="/app/calendar?date=${key}">
+            <a class="up-item dashboard-event-link${live ? ' is-live' : ''}${event.access === 'locked' ? ' is-locked' : ''}" href="${href}">
                 <span class="up-time"><small>${escapeDashboardHtml(day)}</small><strong>${time}</strong></span>
                 <span class="up-info">
                     <strong dir="auto">${escapeDashboardHtml(event.title || 'Séance')}</strong>
                     <small dir="auto">${escapeDashboardHtml(event.course?.title || event.course_title || 'Séance live')}</small>
                 </span>
-                ${live ? '<span class="up-live">En direct</span>' : '<span class="up-go" aria-hidden="true"><i class="fas fa-chevron-right"></i></span>'}
+                ${badge}
             </a>`;
     }).join('');
+}
+
+// Sessions the student can see but not join yet (GET /api/live/discover): premium « locked » or free to book.
+function isDiscoveredSession(event) {
+    return event?.access === 'locked' || Boolean(event?.reserve_url);
+}
+async function fetchDiscoveredSessions() {
+    try {
+        const response = await fetch('/api/live/discover', { credentials: 'include', cache: 'no-store' });
+        if (!response.ok) return [];
+        const data = await response.json();
+        return Array.isArray(data.sessions) ? data.sessions : [];
+    } catch { return []; }
 }
 
 function loadReplays() {
@@ -564,8 +588,12 @@ async function fetchUpcomingSessions(callback, errorCallback) {
 
 function loadEvents() {
     renderMiniCalendar();
-    fetchUpcomingSessions((events) => {
-        const sorted = (Array.isArray(events) ? events : [])
+    const discovery = fetchDiscoveredSessions();
+    fetchUpcomingSessions(async (events) => {
+        const joinable = Array.isArray(events) ? events : [];
+        const seen = new Set(joinable.map(event => event.id));
+        const discovered = (await discovery).filter(event => !seen.has(event.id));
+        const sorted = [...joinable, ...discovered]
             .filter(event => Number.isFinite(Date.parse(event.scheduled_at)))
             .sort((a, b) => Date.parse(a.scheduled_at) - Date.parse(b.scheduled_at));
         dashboardSessions.upcoming = sorted;

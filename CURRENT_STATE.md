@@ -1,4 +1,28 @@
-### 2026-12-06 — « Bienvenue » welcome sheet, step 1 of `docs/STUDENT_ACTIVATION_PROMPT.md` (committed, not yet deployed)
+### 2026-12-06 — Premium lives visible but locked (uncommitted, together with the welcome refinement below)
+
+Students now see upcoming premium sessions for their class with a lock, « Premium » and « Découvrir l'offre », and free campaign sessions with « Réserver ma place ». Paid students see « Inclus dans ton offre ». Details: CHANGELOG, BR-17, ARCHITECTURE (live access).
+- New read-only endpoint `GET /api/live/discover` (`services/live-discovery.js`). Access rules are untouched: join, details, replays and resources still use `liveSessionAccess`. No migration, no dependency.
+- Verified:
+  - all changed JS (server, client, tests) passes a syntax check;
+  - `tests/live-discovery.test.js` and `tests/student-welcome.test.js` (18 tests) pass with the real modules in a browser shim of `node:test`/`assert`;
+  - session popup (locked with two offers, free, included) at 375, 420 and 1280px: no overflow, 48px buttons, links only to `/app/offers?offer=…` and `/session/…`.
+- **NOT RUN:** `npm test` under Node (no Node.js here) and the DB subtest in `live-multi-audience.test.js` (needs `BUGI_QA_POSTGRES_PORT`). The discovery SQL has never run on PostgreSQL. Dashboard rows, Calendar colours and the offers-page highlight were not checked visually.
+- Pre-existing break fixed in tests only: since commit 66ec04f, `security.test.js` and `live-multi-audience.test.js` lacked a double for `services/live-attendance.js`, so `npm test` failed on « Missing test dependency ».
+- AGENTS.md conflict (owner override): purchase CTA on learning pages (Dashboard, Calendar). Contained in `pathLink` (`live-session-popup.js`) for a future Android build.
+- Next: run `npm test` and the DB suites on a machine with Node/Postgres, check a real student on staging (3ème and Bac, paid and unpaid), then commit.
+
+### 2026-12-06 — « Bienvenue » sheet refinement (uncommitted)
+
+Premium onboarding pass on the welcome sheet plus an eligibility fix: a course marked free without enrollment is no longer suggested. Details: CHANGELOG, BR-02.
+- Verified in the browser (offline preview with the real CSS and JS):
+  - widths 320, 360, 375, 390, 414, 768, 1024, 1440 and 1920: no horizontal overflow, Bugi not clipped and clear of ×, main button 54px and on screen, touch targets ≥ 44px; at 320×568 the content scrolls inside the sheet;
+  - closing with ×, Escape, backdrop, back and the links all leave no stale history entry, and focus returns to the dashboard heading;
+  - animations only run when motion is allowed.
+- **NOT RUN:** `npm test` (no Node.js here). The lesson-pick SQL has not run on real PostgreSQL. Code Pratique's drawer opening was checked only as an isolated snippet.
+- HELD proposal: `database/pending-migrations/202612060002_welcome_dismissed.sql` for a per-account « closed » flag. Today closing is remembered per browser, and opening a lesson ends the sheet everywhere.
+- Asset: `flying-bugi.webp` is 1312px and 127 KB. No image tool was available to resize it; 640px wide would be enough.
+
+### 2026-12-06 — « Bienvenue » welcome sheet, step 1 of `docs/STUDENT_ACTIVATION_PROMPT.md` (committed c600718, pushed)
 
 The dashboard welcomes new students (under 14 days old, no lesson opened) and points them to one lesson they can open. Details: CHANGELOG, BR-02.
 - Verified: in the browser at 375px (bottom sheet, no horizontal overflow, 52px main button, focus on it) and 1280px (centered 420px card). Closing with ×, Escape, the backdrop and back all work. The three changed or new JS files pass a syntax check.

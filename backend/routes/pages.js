@@ -24,7 +24,7 @@ import { attachUserProfile } from "../middleware/attachUserProfile.js";
 import { enrollmentAccess } from "../utils/offerAccess.js";
 import { academicLabel, academicRequestsReady, getStudentAcademicState } from "../services/academic-requests.js";
 import { isAcademicLearner } from "../services/course-catalog.js";
-import { studentWelcome } from "../services/student-welcome.js";
+import { displayFirstName, studentWelcome, welcomeTrack } from "../services/student-welcome.js";
 import { findActiveCampaign, SLUG_PATTERN } from "./session.js";
 
 const router = express.Router();
@@ -265,10 +265,16 @@ const protect = [requireAuth, attachUserProfile];
 router.get("/dashboard", ...protect, async (req, res) => {
   // « Bienvenue » sheet for new students who have not opened a lesson yet (services/student-welcome.js).
   const welcome = req.user?.role === "user" ? await studentWelcome(pool, req.user.id) : null;
-  const level = welcome && isAcademicLearner(req.userProfile.user_class)
-    ? academicLabel(String(req.userProfile.user_class).trim().toLowerCase(), String(req.userProfile.user_branch || "").trim().toLowerCase())
+  const { user_class: userClass, user_branch: userBranch } = req.userProfile;
+  const level = welcome && isAcademicLearner(userClass)
+    ? academicLabel(String(userClass).trim().toLowerCase(), String(userBranch || "").trim().toLowerCase())
     : "";
-  renderPage(res, "pages/dashboard/index", { user: req.user, profile: req.userProfile, welcome: welcome && { ...welcome, level } });
+  renderPage(res, "pages/dashboard/index", {
+    user: req.user, profile: req.userProfile,
+    welcome: welcome && {
+      ...welcome, level, ...welcomeTrack(level ? userClass : "", userBranch), firstName: displayFirstName(req.userProfile.firstName),
+    },
+  });
 });
 
 router.get("/app/courses", ...protect, (req, res) => {

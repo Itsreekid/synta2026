@@ -57,3 +57,15 @@ body:has(#event-modal[open]) { overflow:hidden; }
 #event-modal .modal-event-icon { color:#f97316; }
 
 .important-notification #important-notification-message strong { font-weight:700; color:#173d54; }
+
+/* Access state of a live session (2026-12-06): locked premium, free, or included in the student's offer. */
+#event-modal .modal-access { display:inline-flex; align-items:center; gap:2px; margin:0 0 10px; padding:4px 12px; border-radius:999px; font-size:13px; font-weight:700; }
+#event-modal .modal-access .popup-inline-icon { width:14px; height:14px; margin-inline-end:4px; vertical-align:-2px; color:currentColor; }
+#event-modal .modal-access--locked { background:#fff4e8; color:#a4490b; }
+#event-modal .modal-access--free { background:#e5f6ec; color:#17663a; }
+#event-modal .modal-access--included { background:#eef4f9; color:#173d54; }
+#event-modal .modal-locked-hint { margin:10px 0 0; font-size:14px; line-height:1.5; color:#738596; }
+#event-modal a.modal-btn { display:flex; align-items:center; justify-content:center; }
+#event-modal a.modal-btn-primary { background:linear-gradient(135deg,#f2700f,#d9560a); border-color:#d9560a; }
+#event-modal a.modal-btn:focus-visible { outline:3px solid #ed9d61; outline-offset:3px; }
+#event-modal .modal-offer-label { margin:6px 0 0; font-size:13px; color:#738596; }

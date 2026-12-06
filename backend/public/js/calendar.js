@@ -11,8 +11,17 @@ document.addEventListener('DOMContentLoaded', function () {
 
 function calendarEventFromSession(ev){
     const d=new Date(ev.scheduled_at),localDate=new Date(d.getTime()-d.getTimezoneOffset()*60000);
-    return {...ev,date:localDate.toISOString().split('T')[0],time:d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}),description:ev.course?.title||ev.course_title||ev.description||'',zoomLink:ev.join_url||''};
+    return {...ev,date:localDate.toISOString().split('T')[0],time:d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}),description:ev.course?.title||ev.course_title||ev.description||'',about:ev.description||'',zoomLink:ev.join_url||''};
 }
+// Sessions the student can see but not join yet (GET /api/live/discover): premium « locked » and free ones to book.
+// They are listed with the joinable ones but never open the join window, and the « next session » card ignores them.
+var discoveredEvents=[];
+function isDiscovered(event){return event.access==='locked'||Boolean(event.reserve_url);}
+async function loadDiscoveredEvents(){
+    try{const res=await fetch('/api/live/discover',{credentials:'include',cache:'no-store'});if(!res.ok)return [];
+        const data=await res.json();return (Array.isArray(data.sessions)?data.sessions:[]).map(calendarEventFromSession);}catch{return [];}
+}
+function withDiscovered(accessible){const seen=new Set(accessible.map(e=>e.id));return [...accessible,...discoveredEvents.filter(e=>!seen.has(e.id))];}
 function calendarRevision(events){return JSON.stringify(events.map(e=>[e.id,e.title,e.description,e.scheduled_at,e.duration_minutes,e.status,calendarSessionState(e).key]));}
 var calendarDataRevision='';
 
@@ -46,6 +55,7 @@ async function initializeCalendar() {
         }
 
         // Fetch events from the server
+        const discovery = loadDiscoveredEvents();
         try {
             // Reuse the live-session reminder's request; fetch directly only if it has no fresh data.
             let apiEvents = null;
@@ -59,11 +69,13 @@ async function initializeCalendar() {
             console.error('Failed to load events', e);
             window.upcomingEvents = [];
         }
+        discoveredEvents = await discovery;
+        window.upcomingEvents = withDiscovered(window.upcomingEvents);
 
         // Render the calendar
         renderCalendar();
         const focusId=urlParams.get('session');
-        if(focusId){const event=window.upcomingEvents.find(item=>item.id===focusId);if(event)showEventDetails(event,new Date(event.scheduled_at));}
+        if(focusId){const event=window.upcomingEvents.find(item=>item.id===focusId);if(event)(isDiscovered(event)?openSessionDetails:showEventDetails)(event,new Date(event.scheduled_at));}
         const replayId = urlParams.get('replay');
         if (replayId) {
             const response = await fetch('/api/live/session/' + encodeURIComponent(replayId), { credentials: 'include' });
@@ -441,6 +453,15 @@ function eventVisible(event) {
     return matchesClass && matchesBranch;
 }
 
+// Label shown on a session: a session to discover says what it is (Premium / Gratuit) until it is over.
+function accessState(event){
+    const state=calendarSessionState(event);
+    if(state.key!=='ended'&&event.access==='locked')return {key:state.key,label:'Premium'};
+    if(state.key!=='ended'&&event.reserve_url)return {key:state.key,label:'Gratuit'};
+    return state;
+}
+function lockIcon(){const icon=document.createElement('i');icon.className='fas fa-lock';icon.setAttribute('aria-hidden','true');return icon;}
+
 function calendarSessionState(event,now=Date.now()){
     const start=Date.parse(event.scheduled_at||event.date+'T'+event.time+':00');
     const end=event.ends_at?Date.parse(event.ends_at):start+(Number(event.duration_minutes)||60)*60000;
@@ -453,8 +474,8 @@ function calendarSessionState(event,now=Date.now()){
 // FIX #7: Build event elements with safe DOM APIs (no innerHTML with user data)
 function createEventElement(event, date) {
     const eventElement = document.createElement('div');
-    const state=calendarSessionState(event);
-    eventElement.className = 'calendar-event state-'+state.key;
+    const state=accessState(event);
+    eventElement.className = 'calendar-event state-'+state.key+(event.access==='locked'?' is-locked':'')+(event.reserve_url?' is-free-offer':'');
     eventElement.dataset.sessionId=event.id||'';
 
     const timeEl = document.createElement('div');
@@ -481,7 +502,9 @@ function createEventElement(event, date) {
     const metaEl = document.createElement('div');
     metaEl.className = 'event-meta';
     metaEl.appendChild(timeEl);
-    const status=document.createElement('span');status.className='event-status';status.textContent=state.label;metaEl.append(status);
+    const status=document.createElement('span');status.className='event-status';status.textContent=state.label;
+    if(event.access==='locked')status.prepend(lockIcon());
+    metaEl.append(status);
 
     eventElement.appendChild(metaEl);
     eventElement.appendChild(titleEl);
@@ -566,6 +589,11 @@ function formatWeekRange(start, end, monthNames) {
 // Opens the existing session popup with the session's full, authorized details.
 async function openSessionDetails(event, date) {
     const request = ++sessionDetailsRequest;
+    // A session to discover has no authorized details to load: show its public card (offer or booking link).
+    if (isDiscovered(event)) {
+        showEventDetails({ ...event, description: event.about || '' }, date);
+        return;
+    }
     if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(event.id || '')) {
         showEventDetails(event, date);
         return;
@@ -604,7 +632,7 @@ function cleanSessionTitle(title) {
 
 function nextSession() {
     const now = Date.now();
-    return (window.upcomingEvents || []).filter(eventVisible)
+    return (window.upcomingEvents || []).filter(eventVisible).filter(event => !isDiscovered(event))
         .filter(event => calendarSessionState(event, now).key !== 'ended')
         .sort((a, b) => sessionStart(a) - sessionStart(b))[0] || null;
 }
@@ -683,6 +711,10 @@ function renderAgenda(days) {
                 actions.append(jump);
             }
             card.append(countdown, actions);
+        } else if (discoveredEvents.length) {
+            // Nothing joinable yet, but sessions for their class exist: say where they are instead of « nothing ».
+            card.append(calendarNode('h3', 'calendar-next-title', 'Aucune séance incluse pour l’instant'),
+                calendarNode('p', 'calendar-next-meta', 'Les séances de ta classe sont dans le calendrier : « Gratuit » se réserve, « Premium » s’ouvre avec une offre.'));
         } else {
             card.append(calendarNode('h3', 'calendar-next-title', 'Aucune séance programmée'),
                 calendarNode('p', 'calendar-next-meta', 'Les nouvelles séances de tes cours apparaîtront ici et dans tes notifications.'));
@@ -702,12 +734,16 @@ function renderAgenda(days) {
             head.append(calendarNode('span', null, day.dayAbbr), calendarNode('strong', null, String(day.date)));
             const rows = calendarNode('ul', 'calendar-agenda-rows');
             for (const event of [...day.events].sort((a, b) => sessionStart(a) - sessionStart(b))) {
-                const state = calendarSessionState(event);
-                const row = calendarNode('button', 'calendar-agenda-row state-' + state.key);
+                const state = accessState(event);
+                const row = calendarNode('button', 'calendar-agenda-row state-' + state.key + (event.access === 'locked' ? ' is-locked' : '') + (event.reserve_url ? ' is-free-offer' : ''));
                 row.type = 'button';
                 row.dataset.sessionId = event.id || '';
                 row.append(calendarNode('span', 'calendar-agenda-time', event.time), calendarNode('span', 'calendar-agenda-title', cleanSessionTitle(event.title)));
-                if (state.key !== 'upcoming') row.append(calendarNode('span', 'calendar-agenda-state', state.label));
+                if (state.key !== 'upcoming' || isDiscovered(event)) {
+                    const label = calendarNode('span', 'calendar-agenda-state', state.label);
+                    if (event.access === 'locked') label.prepend(lockIcon());
+                    row.append(label);
+                }
                 row.addEventListener('click', () => openSessionDetails(event, day.dateObj));
                 const li = calendarNode('li');
                 li.append(row);
@@ -765,7 +801,7 @@ function tickCalendar() {
 // Reuse the existing authorized reminder refresh instead of adding calendar polling.
 document.addEventListener('synta:live-sessions',event=>{
  if(!window.calendarDaysData||!Array.isArray(event.detail))return;
- const next=event.detail.map(calendarEventFromSession);if(calendarRevision(next)===calendarDataRevision)return;
+ const next=withDiscovered(event.detail.map(calendarEventFromSession));if(calendarRevision(next)===calendarDataRevision)return;
  const scroll=document.querySelector('.week-calendar'),top=scroll?.scrollTop||0;
  const active=document.activeElement,day=active?.closest('[data-day-index]')?.dataset.dayIndex,id=active?.dataset.sessionId;
  window.upcomingEvents=next;renderCalendar();

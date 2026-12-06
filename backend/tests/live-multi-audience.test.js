@@ -23,6 +23,7 @@ import * as onboarding from '../services/learner-onboarding.js';
 import * as depositRequests from '../services/deposit-requests.js';
 import * as notify from '../services/notify.js';
 import * as courseCatalog from '../services/course-catalog.js';
+import * as liveDiscovery from '../services/live-discovery.js';
 import { loginUrlFor } from '../utils/returnPath.js';
 import { withTimedOfferBrowser } from './timed-offer-browser.js';
 
@@ -131,6 +132,9 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
       // Personalized catalogue (courses.js, 2026-12-03): real module; this database has no catalogue tables, so
       // courses keep the pre-migration visibility rule.
       '../services/course-catalog.js':courseCatalog,
+      // Live attendance log is not exercised here; premium discovery is the real module (same offerAccess instance).
+      '../services/live-attendance.js':{recordLiveActivity:()=>{}},
+      '../services/live-discovery.js':liveDiscovery,
     };
     dependencies['../utils/r2Utils.js'].deleteFromR2=async()=>{};
     const load=async (file,directory='routes')=>{
@@ -222,6 +226,42 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
       await db.query('INSERT INTO course_modules(course_id,module_id) VALUES($1,$2)',[c1,module]);
       const lesson=(await db.query("INSERT INTO lessons(module_id,title,type,is_preview) VALUES($1,'Paid video','video',false) RETURNING id",[module])).rows[0].id;
       assert.equal((await request('/api/content/lesson/'+lesson,guest)).status,403,'session invitation must not unlock paid lessons');
+    });
+    // Premium lives visible but locked (owner request 2026-12-06): real SQL, real access rule, real route.
+    await t.test('discovery shows locked premium sessions with buyable offers, never access or meeting data',async()=>{
+      assert.equal((await request('/api/live/discover',null)).status,401);
+      const privateId=(await db.query("INSERT INTO live_sessions(course_id,offer_id,title,scheduled_at,audience_student_ids) VALUES($1,$2,'Privée',NOW()+interval '1 day',ARRAY[$3]::uuid[]) RETURNING id",[c1,o1,buyer])).rows[0].id;
+      const discover=async user=>{const response=await request('/api/live/discover',user);assert.equal(response.status,200);
+        assert.match(response.headers.get('cache-control')||'',/no-store/);return (await response.json()).sessions;};
+      for(const user of [stranger,expired]) {
+        const sessions=await discover(user);const byId=new Map(sessions.map(s=>[s.id,s]));
+        assert.ok(byId.has(offerOnly),'offer-only session visible to a non-buyer');
+        assert.deepEqual(byId.get(mixed).offers.map(o=>o.id).sort(),[o1,o2].sort(),'every offer that opens a multi-offer session is listed');
+        assert.ok(sessions.every(s=>s.access==='locked'||s.access==='free'));
+        assert.ok(!byId.has(courseOnly),'no offer sells course c2: nothing to buy, so hidden');
+        assert.ok(!byId.has(privateId),'per-student private sessions stay hidden');
+        const text=JSON.stringify(sessions);
+        for(const leak of ['zoom','join','private-host','replay','resources','password']) assert.ok(!text.toLowerCase().includes(leak),leak);
+        // Visibility never grants access.
+        for(const id of [offerOnly,mixed]) {
+          assert.equal((await request('/api/live/session/'+id,user)).status,404);
+          assert.equal((await request('/api/live/'+id+'/join',user)).status,404);
+        }
+        assert.ok(!(await(await request('/api/live/upcoming',user)).json()).some(s=>s.id===offerOnly||s.id===mixed),'the reminder feed stays access-only');
+      }
+      // Paid / invited students: included sessions are never offered for sale.
+      const bought=new Set((await discover(buyer)).map(s=>s.id));
+      for(const id of [offerOnly,mixed,legacy,privateId]) assert.ok(!bought.has(id),'buyer already has access');
+      const invited=new Set((await discover(guest)).map(s=>s.id));
+      assert.ok(!invited.has(mixed),'an invited student is not sold a session they can join');assert.ok(invited.has(offerOnly));
+      assert.deepEqual(await discover(admin),[],'admins have no discovery feed');
+      // Expired offers are never suggested; a session left with no buyable offer disappears.
+      await db.query("UPDATE offers SET valid_until=NOW()-interval '1 minute' WHERE id=$1",[o2]);
+      assert.deepEqual((await discover(stranger)).find(s=>s.id===mixed).offers.map(o=>o.id),[o1]);
+      await db.query("UPDATE offers SET is_active=false WHERE id=$1",[o1]);
+      assert.ok(!(await discover(stranger)).some(s=>s.id===offerOnly||s.id===mixed));
+      await db.query("UPDATE offers SET is_active=true,valid_until=NULL WHERE id IN ($1,$2)",[o1,o2]);
+      await db.query('DELETE FROM live_sessions WHERE id=$1',[privateId]);
     });
     await t.test('Dashboard, Calendar, join, course replay lists and resources use the same OR authorization',async()=>{
       await db.query("UPDATE live_sessions SET replay_url='live-replays/synthetic.mp4' WHERE id=$1",[mixed]);

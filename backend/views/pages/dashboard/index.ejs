@@ -144,34 +144,66 @@
 
     <% if (typeof welcome !== 'undefined' && welcome) { %>
     <%# « Bienvenue »: new student, no lesson opened yet (services/student-welcome.js). Behaviour: /js/welcome-sheet.js. %>
-    <link rel="stylesheet" href="/css/welcome-sheet.css?v=2">
-    <dialog class="welcome-sheet" id="welcome-sheet" aria-labelledby="welcome-title" data-user="<%= profile.id %>">
+    <link rel="stylesheet" href="/css/welcome-sheet.css?v=3">
+    <% const ask = welcome.subject ? 'Prêt à progresser ' + welcome.subject + ' ?' : 'Prêt à progresser ?'; %>
+    <dialog class="welcome-sheet" id="welcome-sheet" aria-labelledby="welcome-title" aria-describedby="welcome-lead" data-user="<%= profile.id %>">
+        <div class="welcome-sheet__bugi" aria-hidden="true"><img src="/source/flying-bugi.webp" alt="" width="1312" height="1199" decoding="async" fetchpriority="high"></div>
         <button type="button" class="welcome-sheet__close" data-welcome-close aria-label="Fermer"><i class="fas fa-xmark" aria-hidden="true"></i></button>
-        <div class="welcome-sheet__bugi" aria-hidden="true"><img src="/source/flying-bugi.webp" alt="" width="1312" height="1199" decoding="async"></div>
-        <h2 class="welcome-sheet__title" id="welcome-title">Bienvenue <%= profile.firstName || '' %> !</h2>
-        <% if (welcome.lesson) { %>
-        <p class="welcome-sheet__lead"><%= welcome.level ? 'Ton espace ' + welcome.level + ' est prêt.' : 'Ton espace est prêt.' %> Commence par cette leçon, elle est ouverte pour toi.</p>
-        <a class="welcome-sheet__lesson" href="<%= welcome.lesson.href %>" data-welcome-go>
-            <span class="welcome-sheet__play" aria-hidden="true"><i class="fas fa-play"></i></span>
-            <span class="welcome-sheet__lesson-text">
-                <span class="welcome-sheet__course"><%= welcome.lesson.courseTitle %></span>
-                <strong><%= welcome.lesson.lessonTitle %></strong>
-            </span>
-        </a>
-        <a class="welcome-sheet__primary" href="<%= welcome.lesson.href %>" data-welcome-go>Commencer ma première leçon</a>
-        <a class="welcome-sheet__secondary" href="/app/courses" data-welcome-go>Voir tous mes cours</a>
-        <% } else { %>
-        <p class="welcome-sheet__lead"><%= welcome.level ? 'Ton espace ' + welcome.level + ' est prêt.' : 'Ton espace est prêt.' %> Découvre les cours prévus pour ta classe.</p>
-        <a class="welcome-sheet__primary" href="/app/courses" data-welcome-go>Voir les cours de ma classe</a>
-        <a class="welcome-sheet__secondary" href="/app/calendar" data-welcome-go>Voir les prochains lives</a>
-        <% } %>
+        <div class="welcome-sheet__body">
+            <% if (welcome.level) { %><p class="welcome-sheet__class"><i class="fas fa-graduation-cap" aria-hidden="true"></i> <%= welcome.level %></p><% } %>
+            <h2 class="welcome-sheet__title" id="welcome-title">Bienvenue<%= welcome.firstName ? ' ' + welcome.firstName : '' %>&nbsp;!</h2>
+            <% if (welcome.lesson) { %>
+            <p class="welcome-sheet__lead" id="welcome-lead"><%= ask %> Ta première leçon t’attend, et Bugi est là pour t’accompagner&nbsp;!</p>
+            <%# The card repeats the main button for touch and mouse; keyboard users reach the lesson through the button (one stop). %>
+            <a class="welcome-sheet__lesson" href="<%= welcome.lesson.href %>" data-welcome-go tabindex="-1">
+                <span class="welcome-sheet__play" aria-hidden="true"><i class="fas fa-play"></i></span>
+                <span class="welcome-sheet__lesson-text">
+                    <span class="welcome-sheet__lesson-meta">
+                        <span>Ta première leçon</span>
+                        <% if (welcome.lesson.free) { %><span class="welcome-sheet__access">Accès gratuit</span><% } else { %><span class="welcome-sheet__access welcome-sheet__access--owned">Dans tes cours</span><% } %>
+                    </span>
+                    <strong><%= welcome.lesson.lessonTitle %></strong>
+                </span>
+                <i class="fas fa-chevron-right welcome-sheet__chevron" aria-hidden="true"></i>
+            </a>
+            <a class="welcome-sheet__primary" href="<%= welcome.lesson.href %>" data-welcome-go>Commencer ma première leçon <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
+            <% } else if (welcome.freeSession) { %>
+            <% const when = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Africa/Tunis', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date(welcome.freeSession.scheduledAt)); %>
+            <p class="welcome-sheet__lead" id="welcome-lead"><%= ask %> Réserve ta place pour une séance live gratuite, Bugi est là pour t’accompagner&nbsp;!</p>
+            <a class="welcome-sheet__lesson" href="<%= welcome.freeSession.href %>" data-welcome-go tabindex="-1">
+                <span class="welcome-sheet__play" aria-hidden="true"><i class="fas fa-video"></i></span>
+                <span class="welcome-sheet__lesson-text">
+                    <span class="welcome-sheet__lesson-meta">
+                        <span><%= when.charAt(0).toUpperCase() + when.slice(1) %></span>
+                        <span class="welcome-sheet__access">Gratuit</span>
+                    </span>
+                    <strong><%= welcome.freeSession.title %></strong>
+                </span>
+                <i class="fas fa-chevron-right welcome-sheet__chevron" aria-hidden="true"></i>
+            </a>
+            <a class="welcome-sheet__primary" href="<%= welcome.freeSession.href %>" data-welcome-go>Réserver ma séance gratuite <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
+            <% } else { %>
+            <p class="welcome-sheet__lead" id="welcome-lead"><%= ask %> Découvre les cours prévus pour ta classe, Bugi est là pour t’accompagner&nbsp;!</p>
+            <a class="welcome-sheet__primary" href="/app/courses" data-welcome-go>Voir les cours de ma classe <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
+            <% } %>
+            <nav class="welcome-sheet__more" aria-label="Autres façons de commencer">
+                <% if (welcome.coding) { %>
+                <a href="/app/code-pratique" data-welcome-go data-welcome-bugi><i class="fas fa-comment-dots" aria-hidden="true"></i> Poser une question à Bugi</a>
+                <a href="/app/code-pratique" data-welcome-go><i class="fas fa-code" aria-hidden="true"></i> Essayer Code Pratique</a>
+                <% } %>
+                <% if (welcome.hasLives) { %>
+                <a href="/app/calendar" data-welcome-go><i class="fas fa-calendar-days" aria-hidden="true"></i> Voir les prochains lives</a>
+                <% } %>
+                <button type="button" data-welcome-close><i class="fas fa-compass" aria-hidden="true"></i> Explorer mon espace</button>
+            </nav>
+        </div>
     </dialog>
-    <script src="/js/welcome-sheet.js?v=1" defer></script>
+    <script src="/js/welcome-sheet.js?v=2" defer></script>
     <% } %>
 
     <script src="/js/authentication.js?v=2"></script>
     <script src="/js/user.js?v=20261204-logout1"></script>
     <script src="/js/course-image.js"></script>
-    <script src="/js/dashboard.js?v=19"></script>
+    <script src="/js/dashboard.js?v=20"></script>
 </body>
 </html>

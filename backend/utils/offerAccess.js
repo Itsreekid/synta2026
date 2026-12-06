@@ -46,6 +46,7 @@ let extendedLiveAccess = false;
 let multiLiveAccess = false;
 
 export function setMultiLiveAccess(enabled) { multiLiveAccess = Boolean(enabled); }
+export function hasMultiLiveAccess() { return multiLiveAccess; }
 export function sessionCourseMatch(course) {
   return multiLiveAccess ? `(ls.course_id = ${course} OR EXISTS (
     SELECT 1 FROM live_session_courses sc WHERE sc.session_id=ls.id AND sc.course_id=${course}

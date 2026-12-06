@@ -1,3 +1,41 @@
+### 2026-12-06 — Premium lives visible but locked; free sessions to book (BR-17)
+
+- New `GET /api/live/discover` (`services/live-discovery.js`, JWT, students only, `Cache-Control: private, no-store`):
+  - locked premium sessions: upcoming, for courses the student's catalogue shows them (class/branch, multi-class), that `liveSessionAccess` does not open, each with the active offers targeting the student that would open it;
+  - free campaign sessions they can still book, linking to the public `/session/<slug>` page.
+- Visibility never grants access: no Zoom link, join path, replay or resource is returned; descriptions are stripped of links and meeting codes (`publicDescription`); `/session/:id`, `/join`, replays and resources are unchanged and still 404 for locked sessions. Private sessions (per-student audience, invitation-only OR sessions) stay hidden; a locked session with no buyable offer is hidden.
+- `/api/live/upcoming` now tags each joinable session `access: 'included' | 'free'`. The live reminder popup keeps reading `/upcoming` only, so locked sessions never trigger reminders.
+- Session popup (`live-session-popup.js`, `popups.css`): « Premium » / « Gratuit » / « Inclus dans ton offre » chip; locked → lock, short explanation and « Découvrir l'offre » (several offers listed when several apply); free campaign → « Réserver ma place ». No « Ajouter au calendrier » for sessions the student cannot join yet.
+- Dashboard: upcoming list shows joinable sessions first, then discovered ones with a « Premium » lock or « Gratuit » badge (rows open the Calendar on that session); helpful empty state linking to the courses. Calendar: locked events in grey with a lock, free ones in green; « Prochaine séance » counts only included sessions.
+- Offers page: `/app/offers?offer=ID` scrolls to and highlights that offer (`focusRequestedOffer`).
+- Welcome sheet main button: first lesson → else « Réserver ma séance gratuite » → else class courses; « Voir les prochains lives » only when a session exists for the student.
+- AGENTS.md conflict: purchase CTA in Dashboard/Calendar was explicitly requested by the owner; it is contained in one helper (`pathLink`, `/app/offers` and `/session` paths only).
+- Tests: new `tests/live-discovery.test.js` (database double); `student-welcome.test.js` updated; DB suite `live-multi-audience.test.js` gains a discovery subtest (free, paid, invited, expired students, private and course-only sessions, expired/inactive offers, 401, no leaks, 404 on join). Harness fix: `security.test.js` and `live-multi-audience.test.js` were missing `services/live-attendance.js` since commit 66ec04f.
+- No migration, no dependency.
+
+### 2026-12-06 — « Bienvenue » sheet refinement (premium onboarding pass)
+
+- **Fix (eligibility):** the first lesson must be one the lesson access check opens: a free preview lesson (`is_preview`) or an enrolled course. A course flagged `is_free` without enrollment no longer counts, because its lessons answer 403 until the student enrolls.
+- Content order:
+  - class pill (« 2ème Informatique »);
+  - « Bienvenue Melki ! », with the first name capitalised for display only (`displayFirstName`);
+  - subject line (« Prêt à progresser en informatique ? … »);
+  - lesson card with « Ta première leçon », the title, « Accès gratuit » (or « Dans tes cours » when enrolled) and a chevron;
+  - « Commencer ma première leçon → »;
+  - discreet links: « Poser une question à Bugi » and « Essayer Code Pratique » (Informatique branches only, `welcomeTrack`), and « Explorer mon espace » (closes the sheet).
+- Bugi link: opens Code Pratique with Bugi's conversation open, through a one-shot `sessionStorage` flag `synta:open-bugi` (`openQueuedBugi` in `pages/code/index.ejs`, same handoff style as course `.py` files).
+- Layout:
+  - Flying Bugi is 23% larger on desktop (212px), 168px on phones and 148px at 360px or less.
+  - The card is centered together with the mascot. The overlay is navy at 45% with a 2px blur.
+  - Content scrolls inside the sheet on short screens, so Bugi is never clipped. Safe areas and `dvh` are respected, with a `vh` fallback for iOS 15.
+- Motion: backdrop 200ms, card 300ms, Bugi diagonal fly-in 550ms, then a 5px hover over 3s. Everything is off under reduced motion, and the buttons are usable immediately.
+- Main button: the brand orange deepened (`#f2700f → #d9560a`) at 19px bold, so white text keeps ≥ 3:1 contrast. The light `#ff7b1a → #ffa500` gradient fails with white text.
+- Behaviour:
+  - No duplicate history entry.
+  - Links pop the sheet's entry before navigating, so Back from the lesson doesn't hit a stale entry.
+  - Focus returns to the dashboard heading. The lesson card is mouse/touch only (`tabindex=-1`), and keyboard users use the button.
+- Proposed, HELD: `database/pending-migrations/202612060002_welcome_dismissed.sql` (`users.welcome_dismissed_at`) for an « already closed » flag per account. Not applied and not used.
+
 ### 2026-12-06 — « Bienvenue » sheet for new students (activation step 1)
 
 - `/dashboard` opens a welcome sheet for a student whose account is under 14 days old and who has not opened a lesson yet (`services/student-welcome.js`, BR-02).
