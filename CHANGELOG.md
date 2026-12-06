@@ -1,3 +1,11 @@
+### 2026-12-06 — « Bienvenue » sheet for new students (activation step 1)
+
+- `/dashboard` opens a welcome sheet for a student whose account is under 14 days old and who has not opened a lesson yet (`services/student-welcome.js`, BR-02).
+- It shows the flying Bugi (`public/source/flying-bugi.webp`, cape, gentle up-and-down hover that is off under reduced motion), « Bienvenue {prénom} ! », the student's class, and ONE first lesson they can really open, with the orange « Commencer ma première leçon » and « Voir tous mes cours ». With no open lesson: « Voir les cours de ma classe » and « Voir les prochains lives ».
+- Layout: bottom sheet on phones, a centered card on wider screens (`public/css/welcome-sheet.css`). Behaviour is in `public/js/welcome-sheet.js`: closes with ×, Escape, a tap outside, or Android back (a history entry is pushed while it is open), and is remembered per browser.
+- No migration. Database errors hide the sheet and never fail the dashboard.
+- Tests: `tests/student-welcome.test.js` (database double), added to `npm test`.
+
 ### 2026-12-06 — Sign in without confirming the e-mail first
 
 Owner decision: the confirmation step was losing new students (they registered, never confirmed, and could not log in again).

@@ -1,4 +1,11 @@
-### 2026-12-06 — Sign in without confirming the e-mail (uncommitted)
+### 2026-12-06 — « Bienvenue » welcome sheet, step 1 of `docs/STUDENT_ACTIVATION_PROMPT.md` (committed, not yet deployed)
+
+The dashboard welcomes new students (under 14 days old, no lesson opened) and points them to one lesson they can open. Details: CHANGELOG, BR-02.
+- Verified: in the browser at 375px (bottom sheet, no horizontal overflow, 52px main button, focus on it) and 1280px (centered 420px card). Closing with ×, Escape, the backdrop and back all work. The three changed or new JS files pass a syntax check.
+- **NOT RUN:** `npm test`, which includes the new `tests/student-welcome.test.js`. The lesson-pick SQL has not run against real PostgreSQL either: check on staging that a new 3ème/Bac student gets a sensible first lesson.
+- Next: step 2 (free first lesson per class) needs the owner's choice of lessons. After that, step 3 (« Prochaine étape » card).
+
+### 2026-12-06 — Sign in without confirming the e-mail (committed 769f9c2)
 
 Owner decision: unconfirmed students can now sign up, log in and learn. Purchases, deposits, installments, offer upgrades and paid lives require a confirmed e-mail; free-session campaign lives keep their optional confirmation. A « Confirme ton e-mail » banner shows on app pages. Details: CHANGELOG, BR-02.
 - Verified: the banner was checked in the browser at phone and desktop widths, including « Renvoyer le lien » with a stubbed request. All changed JS files pass a syntax check in the browser.

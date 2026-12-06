@@ -142,6 +142,33 @@
         </section>
     </div>
 
+    <% if (typeof welcome !== 'undefined' && welcome) { %>
+    <%# « Bienvenue »: new student, no lesson opened yet (services/student-welcome.js). Behaviour: /js/welcome-sheet.js. %>
+    <link rel="stylesheet" href="/css/welcome-sheet.css?v=2">
+    <dialog class="welcome-sheet" id="welcome-sheet" aria-labelledby="welcome-title" data-user="<%= profile.id %>">
+        <button type="button" class="welcome-sheet__close" data-welcome-close aria-label="Fermer"><i class="fas fa-xmark" aria-hidden="true"></i></button>
+        <div class="welcome-sheet__bugi" aria-hidden="true"><img src="/source/flying-bugi.webp" alt="" width="1312" height="1199" decoding="async"></div>
+        <h2 class="welcome-sheet__title" id="welcome-title">Bienvenue <%= profile.firstName || '' %> !</h2>
+        <% if (welcome.lesson) { %>
+        <p class="welcome-sheet__lead"><%= welcome.level ? 'Ton espace ' + welcome.level + ' est prêt.' : 'Ton espace est prêt.' %> Commence par cette leçon, elle est ouverte pour toi.</p>
+        <a class="welcome-sheet__lesson" href="<%= welcome.lesson.href %>" data-welcome-go>
+            <span class="welcome-sheet__play" aria-hidden="true"><i class="fas fa-play"></i></span>
+            <span class="welcome-sheet__lesson-text">
+                <span class="welcome-sheet__course"><%= welcome.lesson.courseTitle %></span>
+                <strong><%= welcome.lesson.lessonTitle %></strong>
+            </span>
+        </a>
+        <a class="welcome-sheet__primary" href="<%= welcome.lesson.href %>" data-welcome-go>Commencer ma première leçon</a>
+        <a class="welcome-sheet__secondary" href="/app/courses" data-welcome-go>Voir tous mes cours</a>
+        <% } else { %>
+        <p class="welcome-sheet__lead"><%= welcome.level ? 'Ton espace ' + welcome.level + ' est prêt.' : 'Ton espace est prêt.' %> Découvre les cours prévus pour ta classe.</p>
+        <a class="welcome-sheet__primary" href="/app/courses" data-welcome-go>Voir les cours de ma classe</a>
+        <a class="welcome-sheet__secondary" href="/app/calendar" data-welcome-go>Voir les prochains lives</a>
+        <% } %>
+    </dialog>
+    <script src="/js/welcome-sheet.js?v=1" defer></script>
+    <% } %>
+
     <script src="/js/authentication.js?v=2"></script>
     <script src="/js/user.js?v=20261204-logout1"></script>
     <script src="/js/course-image.js"></script>
