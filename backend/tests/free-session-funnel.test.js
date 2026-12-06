@@ -678,7 +678,7 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
       assert.equal((await call('/api/auth/login',jar(),{email:user.email,password:'wrong-password'})).status,401);
       const bcrypt=(await import('bcrypt')).default;
       const regular=await createUser('regular-unverified@example.invalid','user',false);await db.query('UPDATE users SET password_hash=$2 WHERE id=$1',[regular.id,await bcrypt.hash(password,4)]);
-      assert.equal((await call('/api/auth/login',jar(),{email:regular.email,password})).status,403,'normal unverified signup rules are preserved');
+      assert.equal((await call('/api/auth/login',jar(),{email:regular.email,password})).status,200,'unconfirmed accounts sign in since 2026-12-06 (money actions and paid lives wait for confirmation)');
       googlePayload={sub:'deferred-unverified-google',email:user.email,email_verified:true,name:'Different identity'};
       assert.equal((await call('/api/auth/google',jar(),{credential:'mock-google-token'})).status,409,'Google cannot link an unverified local account');
       const strangerAttempt=jar();await call(startPath,strangerAttempt,{slug:c.slug});await call(submitPath,strangerAttempt,{slug:c.slug,answers:{[question]:'b'}});

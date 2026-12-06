@@ -35,7 +35,7 @@ test('annual and monthly grants share course lives while expiry, audience and ca
     Object.assign(process.env, { DATABASE_URL: databaseUrl, DB_SSL: 'false', JWT_SECRET: 'synthetic-shared-course',
       TIMED_OFFER_SALES_ENABLED: 'true', CLOUDFLARE_ACCOUNT_ID: 'synthetic', R2_ACCESS_KEY: 'synthetic',
       R2_SECRET_KEY: 'synthetic', R2_BUCKET: 'synthetic' });
-    const user = async label => (await db.query("INSERT INTO users(email,password_hash,name,balance) VALUES($1,'synthetic',$1,300) RETURNING id", [label + '@example.invalid'])).rows[0].id;
+    const user = async label => (await db.query("INSERT INTO users(email,password_hash,name,balance,email_verified) VALUES($1,'synthetic',$1,300,true) RETURNING id", [label + '@example.invalid'])).rows[0].id;
     const annualBuyer = await user('annual'), monthlyBuyer = await user('monthly'), legacyAnnualBuyer = await user('legacy-annual');
     const stranger = await user('stranger'), otherBuyer = await user('other-course');
     const course = (await db.query("INSERT INTO courses(title) VALUES('Info Progress') RETURNING id")).rows[0].id;

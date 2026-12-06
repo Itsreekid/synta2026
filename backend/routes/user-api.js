@@ -11,13 +11,14 @@ import { createOfferQuote } from "../services/timed-offers.js";
 import { decodeReceiptDataUrl } from "../utils/courseImages.js";
 import { saveLearnerProfile } from '../services/learner-onboarding.js';
 import { insertDepositRequest, precheckDepositLimits, validateDepositInput } from "../services/deposit-requests.js";
-import { requireActiveAccount } from "../services/account-status.js";
+import { requireActiveAccount, requireVerifiedEmail } from "../services/account-status.js";
 import { authRateLimit } from "../middleware/authRateLimit.js";
 import { deleteFromR2 } from "../utils/r2Utils.js";
 import { listUserNotifications } from "../services/notify.js";
 
 const router = express.Router();
 const activeAccount = requireActiveAccount(pool);
+const verifiedEmail = requireVerifiedEmail(pool);
 // Burst guard on top of the pending-request cap (10 attempts per 15 minutes per student).
 const depositRateLimit = authRateLimit(10, 15 * 60 * 1000, req => req.user.id);
 
@@ -337,7 +338,7 @@ router.get("/api/user/transactions", authApiMiddleware, async (req, res) => {
  * POST /api/user/transactions
  * Create a new pending deposit transaction
  */
-router.post("/api/user/transactions", authApiMiddleware, activeAccount, depositRateLimit, async (req, res) => {
+router.post("/api/user/transactions", authApiMiddleware, activeAccount, verifiedEmail, depositRateLimit, async (req, res) => {
   let uploadedKey = null;
   try {
     const userId = req.user.id;

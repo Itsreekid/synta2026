@@ -507,12 +507,19 @@ router.get("/:sessionId/join", requireJoinSession, async (req, res) => {
   if (!uuidPattern.test(req.params.sessionId)) return joinNotice(res, 404, "Séance introuvable.");
   try {
     const { rows: [session] } = await pool.query(
-      `SELECT ls.scheduled_at, ls.duration_minutes, ls.zoom_join_url, ls.status
+      `SELECT ls.scheduled_at, ls.duration_minutes, ls.zoom_join_url, ls.status,
+              ${liveFeatures.freeSessions ? "ls.free_session_id IS NOT NULL" : "false"} AS free_session,
+              (SELECT u.email_verified FROM users u WHERE u.id = $2) AS email_verified
        FROM live_sessions ls
        WHERE ls.id = $1 AND ${liveSessionAccess("$2")}`,
       [req.params.sessionId, req.user.id]
     );
     if (!session?.zoom_join_url) return joinNotice(res, 404, "Séance introuvable ou accès non autorisé.");
+    // Lives need a confirmed e-mail (owner decision 2026-12-06), except free-session campaign lives,
+    // whose sign-up flow already lets students confirm later.
+    if (req.user.role === "user" && session.email_verified !== true && !session.free_session) {
+      return joinNotice(res, 403, "Confirme d’abord ton adresse e-mail pour rejoindre la séance : clique sur le lien reçu par e-mail (pense aux spams). Tu peux le renvoyer depuis le bandeau « Confirme ton e-mail » en haut de la page.");
+    }
     const start = new Date(session.scheduled_at).getTime();
     const end = start + Number(session.duration_minutes || 60) * 60_000;
     const now = Date.now();

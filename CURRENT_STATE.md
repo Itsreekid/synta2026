@@ -1,3 +1,14 @@
+### 2026-12-06 — Sign in without confirming the e-mail (uncommitted)
+
+Owner decision: unconfirmed students can now sign up, log in and learn. Purchases, deposits, installments, offer upgrades and paid lives require a confirmed e-mail; free-session campaign lives keep their optional confirmation. A « Confirme ton e-mail » banner shows on app pages. Details: CHANGELOG, BR-02.
+- Verified: the banner was checked in the browser at phone and desktop widths, including « Renvoyer le lien » with a stubbed request. All changed JS files pass a syntax check in the browser.
+- **NOT RUN:** `npm test` and the DB suites (no Node.js or Postgres on this machine). Run them before deploying. Test fixtures that buy or join lives were updated to confirmed students.
+- Known gaps:
+  - The offers and wallet pages show the server's French message on 403 `EMAIL_NOT_VERIFIED`; they have no dedicated UI.
+  - Bugi (Gemini cost) is open to unconfirmed accounts.
+  - An attacker could register someone else's address. The real owner reclaims it with « mot de passe oublié », which confirms the e-mail and ends all sessions.
+- Next: the growth plan in `docs/STUDENT_ACTIVATION_PROMPT.md` (welcome screen, free first lesson per class, signup funnel).
+
 ### 2026-12-06 — « Activité de l'étudiant »: lives joined, replays watched, e-mail confirmation (uncommitted)
 
 Owner request: the admin popup should show whether a student joined the last lives, which replays they watched, and whether they confirmed their e-mail. Details are in CHANGELOG and BR-18.

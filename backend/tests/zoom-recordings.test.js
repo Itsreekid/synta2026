@@ -154,7 +154,7 @@ test("live access and Zoom recording imports on disposable PostgreSQL", { skip: 
     }
 
     const user = async label => (await db.query(
-      "INSERT INTO users(email,password_hash,name,role) VALUES($1,'synthetic',$2,'user') RETURNING id",
+      "INSERT INTO users(email,password_hash,name,role,email_verified) VALUES($1,'synthetic',$2,'user',true) RETURNING id",
       [label + "@example.invalid", label])).rows[0].id;
     const course = async title => (await db.query("INSERT INTO courses(title) VALUES($1) RETURNING id", [title])).rows[0].id;
     const offer = async (title, courseId) => {

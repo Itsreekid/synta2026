@@ -73,6 +73,8 @@ async function loadRoute(name, doubles, env = {}) {
     "../services/account-status.js": {
       ...accountStatus, isAccountActive: async () => true,
       requireActiveAccount: () => (req, res, next) => next(), accountDeactivationReady: async () => false,
+      // Confirmed e-mail by default; the confirmation gate has its own test below.
+      requireVerifiedEmail: () => (req, res, next) => next(), isEmailVerified: async () => true,
     },
     "../services/deposit-requests.js": depositRequests,
     // Explicit notification projection (2026-11-28): real module, database comes from the route double.
@@ -1346,6 +1348,38 @@ test("login starts a rotating session, logout revokes it, and magic login is not
   const magicToken = jwt.sign({ id: USER, magic: true }, SECRET, { expiresIn: "5m" });
   await call("get /api/auth/magic-login", { query: { token: magicToken }, cookies: { synta_refresh: "admin" } });
   assert.deepEqual(calls.shift(), ["start", USER, { renewable: false, previousRefreshToken: "admin" }]);
+});
+
+test("unconfirmed e-mail: the student signs in and registers into a session, money actions wait for confirmation", async () => {
+  // Sign-in and sign-up are no longer blocked by an unconfirmed address (owner decision 2026-12-06).
+  const started = [];
+  const user = { ...SESSION_USER, password_hash: "stored", email_verified: false };
+  const call = await loadRoute("auth-api", {
+    bcrypt: { default: { hash: async password => `hash:${password}`, compare: async () => true } },
+    "../config/db.js": { default: { query: async sql => sql.includes("INSERT INTO users")
+      ? { rows: [{ id: USER, email: user.email, name: user.name, role: "user" }], rowCount: 1 }
+      : sql.includes("SELECT id FROM users WHERE email") ? { rows: [], rowCount: 0 } : { rows: [user], rowCount: 1 } } },
+    "../services/sessions.js": { startSession: async (pool, res, account) => started.push(account.id), revokeRefreshToken: async () => {},
+      clearSessionCookies() {}, revokeAllUserSessions: async () => true },
+    "../services/email.js": { generateVerificationToken: () => ({ token: "t".repeat(64), expiresAt: new Date() }), async sendVerificationEmail() {},
+      async sendPasswordResetEmail() {}, async sendPasswordChangedEmail() {} },
+  });
+  const login = await call("post /api/auth/login", { body: { email: user.email, password: "local-only" } });
+  assert.equal(login.statusCode, 200);
+  assert.equal(login.body.emailVerified, false);
+  const register = await call("post /api/auth/register", { body: { email: "new@example.test", password: "long-enough-pass", name: "New" } });
+  assert.equal(register.statusCode, 201);
+  assert.deepEqual(started, [USER, USER], "both sign-in and sign-up start a session");
+
+  // The real guard used on purchases, deposits and installments.
+  const gate = accountStatus.requireVerifiedEmail({ query: async (sql, args) => ({ rows: [{ email_verified: args[0] === "confirmed" }] }) });
+  const reply = () => ({ statusCode: 200, body: null, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } });
+  let passed = 0;
+  const blocked = reply();
+  await gate({ user: { id: USER } }, blocked, () => passed++);
+  assert.deepEqual([blocked.statusCode, blocked.body.code, passed], [403, "EMAIL_NOT_VERIFIED", 0]);
+  await gate({ user: { id: "confirmed" } }, reply(), () => passed++);
+  assert.equal(passed, 1);
 });
 
 test("password reset never reveals accounts, uses single-use links and logs out every device", async () => {

@@ -26,8 +26,8 @@ const SALT_ROUNDS = 12;
  *
  * Creates a new email/password account, generates a verification token,
  * persists it, and fires off the verification email via Resend.
- * The user gets a session cookie immediately but email_verified = false
- * until they click the link.
+ * The user gets a session cookie immediately (email_verified = false until they click the link);
+ * purchases, deposits and paid lives wait for the confirmation.
  */
 router.post("/api/auth/register", authRateLimit(10), async (req, res) => {
   try {
@@ -82,6 +82,9 @@ router.post("/api/auth/register", authRateLimit(10), async (req, res) => {
       console.error("[auth/register] Could not send verification email:", err.message);
     });
 
+    // Signed in right away: the student can start learning; confirmation is asked later by a banner.
+    await startSession(pool, res, user, { previousRefreshToken: req.cookies?.synta_refresh });
+
     return res.status(201).json({
       success:          true,
       emailVerified:    false,
@@ -130,11 +133,8 @@ router.post("/api/auth/login", authRateLimit(30), async (req, res) => {
       return res.status(403).json({ error: DEACTIVATED_MESSAGE, deactivated: true });
     }
 
-    const deferredFreeAccount=user.role==='user'&&user.signup_source==='free_session'&&user.signup_free_session_id;
-    if (!user.email_verified&&!deferredFreeAccount) {
-      return res.status(403).json({ error: "يرجى التحقق من بريدك الإلكتروني لتفعيل حسابك قبل تسجيل الدخول.", unverified: true });
-    }
-
+    // Unconfirmed e-mail no longer blocks sign-in (owner decision 2026-12-06): the app shows a
+    // « Confirme ton e-mail » banner, and purchases, deposits and paid lives require confirmation.
     await startSession(pool, res, user, { previousRefreshToken: req.cookies?.synta_refresh });
 
     return res.json({

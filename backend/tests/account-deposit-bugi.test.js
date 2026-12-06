@@ -512,7 +512,7 @@ test("real PostgreSQL: migrations, Bugi eligibility, row-lock concurrency, depos
     await db.query(await sql("migrations/202611260004_bugi_daily_usage.sql"));
     await db.query("ALTER TABLE offers ADD COLUMN IF NOT EXISTS features JSONB DEFAULT '[]'");
 
-    const user = async label => (await db.query("INSERT INTO users(email,password_hash,name) VALUES($1,'x',$1) RETURNING id", [label + "@example.invalid"])).rows[0].id;
+    const user = async label => (await db.query("INSERT INTO users(email,password_hash,name,email_verified) VALUES($1,'x',$1,true) RETURNING id", [label + "@example.invalid"])).rows[0].id;
     const course = (await db.query("INSERT INTO courses(title) VALUES('Python') RETURNING id")).rows[0].id;
     const offer = async features => {
       const id = (await db.query("INSERT INTO offers(title,fixed_price,features) VALUES('Offre',50,$1) RETURNING id", [JSON.stringify(features)])).rows[0].id;

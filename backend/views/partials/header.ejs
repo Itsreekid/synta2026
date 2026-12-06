@@ -117,5 +117,24 @@
         </div>
     </div>
 </div>
+<% if (typeof profile !== 'undefined' && profile && profile.id && profile.emailVerified === false) { %>
+<%# « Confirme ton e-mail »: unconfirmed students can learn; purchases, deposits and paid lives wait for the link.
+    Outside the Turbo-permanent header so it disappears on the next page once the e-mail is confirmed.
+    email-confirm-banner.js moves it to the top of #main-section. %>
+<template id="email-confirm-banner-template">
+    <div class="email-confirm-banner" id="email-confirm-banner" role="status">
+        <span class="email-confirm-banner__icon" aria-hidden="true"><i class="fas fa-envelope"></i></span>
+        <div class="email-confirm-banner__text">
+            <strong>Confirme ton e-mail</strong>
+            <span class="email-confirm-banner__hint" title="Lien envoyé à <%= profile.email %>">pour acheter et rejoindre les lives.</span>
+            <span class="email-confirm-banner__feedback" data-email-confirm-feedback aria-live="polite"></span>
+        </div>
+        <div class="email-confirm-banner__actions">
+            <button type="button" class="email-confirm-banner__send" data-email-confirm-send>Renvoyer</button>
+            <button type="button" class="email-confirm-banner__close" data-email-confirm-close aria-label="Masquer pour le moment"><i class="fas fa-xmark" aria-hidden="true"></i></button>
+        </div>
+    </div>
+</template>
+<% } %>
 <!-- Mobile sidebar overlay (closes sidebar when tapped) -->
 <div class="sidebar-overlay" id="sidebar-overlay" onclick="toggleMobileMenu()"></div>

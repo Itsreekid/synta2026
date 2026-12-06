@@ -49,6 +49,30 @@ export function requireActiveAccount(db) {
   };
 }
 
+export const EMAIL_NOT_VERIFIED_MESSAGE = "Confirme d’abord ton adresse e-mail : clique sur le lien reçu par e-mail (pense aux spams), ou renvoie-le depuis le bandeau en haut de la page.";
+
+/** True when the account exists and has confirmed its e-mail (Google accounts are confirmed at sign-up). */
+export async function isEmailVerified(db, userId) {
+  const result = await db.query("SELECT email_verified FROM users WHERE id = $1", [userId]);
+  return result.rows[0]?.email_verified === true;
+}
+
+/**
+ * Express guard: students may sign in and learn before confirming their e-mail (owner decision 2026-12-06),
+ * but purchases, wallet deposits and paid lives need a confirmed address. Runs after authApiMiddleware.
+ */
+export function requireVerifiedEmail(db) {
+  return async (req, res, next) => {
+    try {
+      if (await isEmailVerified(db, req.user.id)) return next();
+      return res.status(403).json({ error: EMAIL_NOT_VERIFIED_MESSAGE, code: "EMAIL_NOT_VERIFIED" });
+    } catch (error) {
+      console.error("[account-status] E-mail check failed:", error.code || error.name);
+      return res.status(503).json({ error: "Service momentanément indisponible. Réessaie." });
+    }
+  };
+}
+
 /**
  * Every place a deletion would destroy money or audit history. Checked before any delete;
  * tables that are not deployed yet are skipped.

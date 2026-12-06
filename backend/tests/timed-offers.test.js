@@ -140,7 +140,7 @@ test("timed offers on disposable PostgreSQL", { skip: !process.env.BUGI_QA_POSTG
     db = new pg.Pool({ ...connection, database: name });
     await db.query(await readFile(new URL("../../database/schema_postgres.sql", import.meta.url), "utf8"));
     const user = async (label, role = "user") => (await db.query(
-      "INSERT INTO users(email,password_hash,name,role,balance) VALUES($1,'synthetic',$2,$3,300) RETURNING id",
+      "INSERT INTO users(email,password_hash,name,role,balance,email_verified) VALUES($1,'synthetic',$2,$3,300,true) RETURNING id",
       [label + "@example.invalid", label, role])).rows[0].id;
     const learner = await user("student");
     const second = await user("second");

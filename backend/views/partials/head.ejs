@@ -39,6 +39,10 @@
 <% if (typeof embed === 'undefined' || !embed) { %>
 <%# Embedded tools (Code Pratique inside a lesson) must not show live-session popups a second time. %>
 <script defer src="/js/live-session-popup.js?v=20261206-replay-view"></script>
+<% if (typeof profile !== 'undefined' && profile && profile.id && profile.emailVerified === false) { %>
+<link rel="stylesheet" href="/css/email-confirm-banner.css?v=2">
+<script defer src="/js/email-confirm-banner.js?v=2"></script>
+<% } %>
 <% } %>
 <!-- Per-page CSS (loaded when a css variable is passed from the view) -->
 <% if (typeof css !== 'undefined' && css) { %>

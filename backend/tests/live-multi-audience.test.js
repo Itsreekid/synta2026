@@ -63,7 +63,7 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
       assert.equal((await db.query("SELECT to_regclass('popup_rollback_probe') AS probe,to_regclass('users') AS users")).rows[0].probe,null);
       assert.ok((await db.query("SELECT to_regclass('users') AS users")).rows[0].users);
     });
-    const makeUser = async (label,role='user') => (await db.query("INSERT INTO users(email,password_hash,name,role) VALUES($1,'synthetic',$2,$3) RETURNING id",[label+'@example.invalid',label,role])).rows[0].id;
+    const makeUser = async (label,role='user') => (await db.query("INSERT INTO users(email,password_hash,name,role,email_verified) VALUES($1,'synthetic',$2,$3,true) RETURNING id",[label+'@example.invalid',label,role])).rows[0].id;
     const course = async label => (await db.query('INSERT INTO courses(title,is_published) VALUES($1,true) RETURNING id',[label])).rows[0].id;
     const admin=await makeUser('Admin','admin'), buyer=await makeUser('Buyer'), enrolled=await makeUser('Enrolled');
     const guest=await makeUser('Guest'), stranger=await makeUser('Stranger'), expired=await makeUser('Expired');
@@ -123,7 +123,7 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
       'node:crypto':{randomUUID},
       '../services/deposit-requests.js':depositRequests,
       '../services/notify.js':notify,
-      '../services/account-status.js':{requireActiveAccount:()=>(req,res,next)=>next()},
+      '../services/account-status.js':{requireActiveAccount:()=>(req,res,next)=>next(),requireVerifiedEmail:()=>(req,res,next)=>next()},
       '../middleware/authRateLimit.js':{authRateLimit:()=>(req,res,next)=>next()},
       // Added with lesson thumbnails (content.js, 2026-11-27); thumbnails are not exercised by this suite.
       // Pure helpers are the real ones; the storage probe reports "no thumbnail" instead of calling R2.

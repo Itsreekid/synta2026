@@ -1,0 +1,77 @@
+/* « Confirme ton e-mail » banner (email-confirm-banner.js), shown only to students with an unconfirmed address.
+   One compact line on every width; the hint gives way to the send feedback. */
+.email-confirm-banner {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0 0 1rem;
+    padding: 0.2rem 0.3rem 0.2rem 0.8rem;
+    border: 1px solid #fed7aa;
+    border-radius: 999px;
+    background: #fff7ed;
+    color: #013047;
+    font-family: 'Tajawal', 'Segoe UI', system-ui, sans-serif;
+    font-size: 0.9rem;
+    line-height: 1.3;
+}
+.email-confirm-banner__icon { flex: none; color: #ea580c; font-size: 0.95rem; }
+.email-confirm-banner__text {
+    display: flex;
+    align-items: baseline;
+    gap: 0.3rem;
+    min-width: 0;
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+}
+.email-confirm-banner__text strong { flex: none; font-weight: 700; }
+.email-confirm-banner__hint, .email-confirm-banner__feedback { overflow: hidden; text-overflow: ellipsis; color: #475569; }
+.email-confirm-banner__feedback { color: #9a3412; font-weight: 700; }
+.email-confirm-banner__feedback:empty { display: none; }
+.email-confirm-banner__text:has(.email-confirm-banner__feedback:not(:empty)) .email-confirm-banner__hint { display: none; }
+.email-confirm-banner__actions { display: flex; align-items: center; flex: none; }
+/* Small pill, still a 44px touch target (padding on the button, not on the visible pill). */
+.email-confirm-banner__send {
+    position: relative;
+    z-index: 0;
+    min-height: 44px;
+    padding: 0 0.85rem;
+    border: none;
+    background: transparent;
+    color: #fff;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.email-confirm-banner__send::after {
+    content: '';
+    position: absolute;
+    inset: 7px 0;
+    z-index: -1;
+    border-radius: 999px;
+    background: #ff7b1a;
+}
+.email-confirm-banner__send:hover:not(:disabled)::after { background: #ea6a0c; }
+.email-confirm-banner__send:disabled { cursor: default; }
+.email-confirm-banner__send:disabled::after { opacity: 0.65; }
+.email-confirm-banner__close {
+    width: 44px;
+    height: 44px;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: #9a3412;
+    font-size: 0.95rem;
+    cursor: pointer;
+}
+.email-confirm-banner__close:hover { background: #ffedd5; }
+.email-confirm-banner button:focus-visible { outline: 2px solid #013047; outline-offset: -2px; }
+
+/* Phones: main-section has no padding there, so the banner keeps its own side gutter; the hint is dropped. */
+@media (max-width: 768px) {
+    .email-confirm-banner { margin: 0.5rem 0.75rem 0.75rem; font-size: 0.85rem; gap: 0.4rem; padding-left: 0.7rem; }
+    .email-confirm-banner__hint { display: none; }
+    .email-confirm-banner__text:has(.email-confirm-banner__feedback:not(:empty)) strong { display: none; }
+    .email-confirm-banner__send { padding: 0 0.7rem; }
+}

@@ -1,3 +1,16 @@
+### 2026-12-06 — Sign in without confirming the e-mail first
+
+Owner decision: the confirmation step was losing new students (they registered, never confirmed, and could not log in again).
+- `POST /api/auth/register` now signs the student in right away, and the sign-up page goes straight to the dashboard. `POST /api/auth/login` no longer refuses unconfirmed accounts.
+- New guard `requireVerifiedEmail` (`services/account-status.js`) answers 403 `EMAIL_NOT_VERIFIED` on money actions:
+  - `/api/purchase/course` and `/api/purchase/offer` (wallet and timed offers);
+  - offer-upgrade confirm and installment payment;
+  - wallet deposit requests (`POST /api/user/transactions`).
+- Price quotes stay open.
+- `GET /api/live/:id/join` shows a French notice for unconfirmed students, except for free-session campaign lives.
+- New « Confirme ton e-mail » banner on app pages (`partials/header.ejs`, `public/js/email-confirm-banner.js`, `public/css/email-confirm-banner.css`). It is one slim line (≈52px): « Confirme ton e-mail pour acheter et rejoindre les lives. », a « Renvoyer » button and a close button that hides it for the session. Phones show only the title and buttons. `attachUserProfile` now exposes `emailVerified`.
+- Tests: fixtures that buy, deposit or join a live now create confirmed students. Added a new security test, and the free-session login test now expects 200.
+
 ### 2026-12-06 — « Activité de l'étudiant »: lives, replays, e-mail confirmation
 
 - New migration `202612060001_live_session_activity.sql` (additive table `live_session_activity`; runs on the next deploy).

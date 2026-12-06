@@ -61,6 +61,8 @@ function buildProfile(authUser, dbRow) {
     user_class: dbRow?.class || "",
     user_branch: dbRow?.branch || "",
     balance: parseFloat(dbRow?.balance ?? 0).toFixed(2),
+    // Only a confirmed « false » shows the « Confirme ton e-mail » banner (unknown = no banner).
+    emailVerified: dbRow?.email_verified !== false,
     _raw: dbRow ?? null,
   };
 }
@@ -76,7 +78,7 @@ export async function attachUserProfile(req, res, next) {
 
   try {
     const result = await pool.query(
-      `SELECT name, phone, class, branch, balance, to_jsonb(users)->>'deactivated_at' AS deactivated_at
+      `SELECT name, phone, class, branch, balance, email_verified, to_jsonb(users)->>'deactivated_at' AS deactivated_at
        FROM users WHERE id = $1`,
       [req.user.id]
     );

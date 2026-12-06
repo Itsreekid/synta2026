@@ -168,7 +168,9 @@ Two roles exist: `user` (student) and `admin`.
 | Email is lowercased before storage | ✅ | `auth-api.js` |
 | Duplicate email is rejected (409) | ✅ | `auth-api.js` |
 | Verification email is sent on registration | ✅ | `services/email.js` via Resend |
-| Student cannot log in until email is verified | ✅ | `auth-api.js` checks `email_verified` |
+| ~~Student cannot log in until email is verified~~ — replaced 2026-12-06 (owner decision: the confirmation step was losing new students) | ✅ | Sign-up starts a session right away and login no longer checks `email_verified`. Students can browse, follow free courses and lessons, use Bugi and Code Pratique without confirming. |
+| Confirmed e-mail required for money actions and paid lives (2026-12-06) | ✅ | `requireVerifiedEmail` (`services/account-status.js`) on `POST /api/purchase/course`, `/api/purchase/offer` (wallet and timed), offer-upgrade confirm, installment payment, and `POST /api/user/transactions` (deposit). Response: 403 `EMAIL_NOT_VERIFIED`. Price quotes stay open. `GET /api/live/:id/join` shows a French notice for unconfirmed students, except free-session campaign lives (already optional confirmation). |
+| Unconfirmed students see a « Confirme ton e-mail » banner | ✅ | `partials/header.ejs` template + `public/js/email-confirm-banner.js`, at the top of each app page (not Code Pratique); « Renvoyer le lien » uses `POST /api/auth/verification/reminder` (signed-in account only). It can be hidden for the browser session. |
 | Student can resend verification email | ✅ | `POST /api/auth/resend-verification` |
 | Verification token expires in 24 hours | ✅ | `generateVerificationToken()` |
 | French signup separates account information and learning profile | ✅ | Two-step form. School year and section use existing schema values; independent learners use other/other. |

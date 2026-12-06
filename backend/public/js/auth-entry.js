@@ -261,8 +261,9 @@
             } else result = await window.auth.signIn(email, byId('password').value);
 
             if (result.success) {
-                if (register) showVerification(email, true);
-                else { navigating = true; window.location.assign(window.syntaReturnPath?.() || '/dashboard'); }
+                // Sign-up signs the student in right away; the app banner asks to confirm the e-mail later.
+                navigating = true;
+                window.location.assign(window.syntaReturnPath?.() || '/dashboard');
             } else if (result.unverified) showVerification(email, false);
             else message(result.message || 'Impossible de continuer pour le moment. Réessaie dans un instant.');
         } catch {

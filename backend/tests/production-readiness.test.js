@@ -44,7 +44,7 @@ test('production readiness: migration compatibility, financial preservation and 
           await db.query(await readFile(new URL('schema_postgres.sql', root), 'utf8'));
           const before = new Map([...approved].filter(([file]) => !held.has(file) && ![freeFile, customFile, compatibilityFile, aliasFile,'202611250004_free_session_funnel.sql','202611260005_free_campaign_public_occurrence.sql'].includes(file)));
           assert.equal((await runMigrations(db, before)).code, 0);
-          const user = (await db.query("INSERT INTO users(email,password_hash,name,balance) VALUES('readiness@example.invalid','synthetic','Readiness',123.45) RETURNING id")).rows[0].id;
+          const user = (await db.query("INSERT INTO users(email,password_hash,name,balance,email_verified) VALUES('readiness@example.invalid','synthetic','Readiness',123.45,true) RETURNING id")).rows[0].id;
           const course = (await db.query("INSERT INTO courses(title) VALUES('Readiness') RETURNING id")).rows[0].id;
           const offer = (await db.query(`WITH term AS (SELECT current_date+180 AS cutoff)
             INSERT INTO offers(title,fixed_price,access_mode,academic_year_start,access_cutoff_date)
