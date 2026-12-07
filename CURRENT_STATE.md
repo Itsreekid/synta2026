@@ -1,3 +1,28 @@
+### 2026-12-07 — Learning engine Phase 2 (XP) implemented locally — migration HELD, flags off, not pushed
+
+- **Report:** `docs/LEARNING_ENGINE_PHASE2_REPORT.md`. Rules: BR-36.
+- **Built:**
+  - XP ledger, rules and caps;
+  - 100 levels in 10 ranks;
+  - server-graded mini-défis;
+  - video watch evidence;
+  - student XP UI (profile menu, profile panel, history, toasts, practice chip);
+  - admin « XP et niveaux »;
+  - official assets in `public/source/gamification/`.
+- **Migration:** `database/pending-migrations/202612070001_learning_xp.sql` is **HELD**. It needs separate owner approval; never move it without that. It was rehearsed on a disposable staging copy, where only `schema_migrations` changed.
+- **Flags:** `LEARNING_XP_ENABLED`, `LEARNING_QUIZ_SERVER_GRADING`, `LEARNING_LESSON_EVIDENCE` and `LEARNING_PRACTICE_XP_ENABLED` are all off. All of them follow `LEARNING_PILOT_USER_IDS`, and **an empty list means every student**.
+- **Level thresholds** are still a **proposal**: `docs/LEARNING_XP_THRESHOLDS_PROPOSAL.md` (owner approval needed).
+- **Tests:**
+  - `tests/learning-xp.test.js`: 18/18 (now in `npm test`).
+  - Full regression: 424 tests, 417 pass. The 7 failures are the same pre-existing set as the Phase 1 baseline (sidebar rail, catalogue browser, CodeMirror resize, profile-menu keyboard).
+  - Staging results are in the report §2.
+- **Deviation:** no `level.reached` event (it would need a CHECK swap on `learning_events`). `user_xp_totals.celebrated_level` is used instead.
+- **Next:**
+  1. The owner approves the thresholds and the migration.
+  2. Promote the migration unchanged and deploy with the flags off.
+  3. Run a staff pilot.
+  - Phase 3 (challenges, achievements, streaks) is not started.
+
 ### 2026-12-07 — Phase 1 follow-ups committed locally (not pushed); Phase 2 approved for local implementation
 
 - **Phase 1 itself** is in `8be6107` (committed and pushed by the owner). The migration checksum was verified unchanged.

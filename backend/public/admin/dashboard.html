@@ -149,6 +149,10 @@
                         <div class="nav-icon"><i class="fas fa-route"></i></div>
                         <span class="nav-text">Programmes &amp; compétences</span>
                     </a></li>
+                <li id="nav-learning-xp-item" hidden><a href="#" onclick="loadAdminPage('learning-xp')" id="nav-learning-xp">
+                        <div class="nav-icon"><i class="fas fa-bolt"></i></div>
+                        <span class="nav-text">XP et niveaux</span>
+                    </a></li>
                 <li><a href="#" onclick="loadAdminPage('sessions')" id="nav-sessions">
                         <div class="nav-icon"><i class="fas fa-video"></i></div>
                         <span class="nav-text">Séances Live</span>
@@ -204,6 +208,9 @@
                         document.getElementById('nav-learning-bank-item').hidden = false;
                         document.getElementById('nav-learning-programmes-item').hidden = false;
                     })
+                    .catch(() => {});
+                fetch('/api/admin/learning/xp', { credentials: 'same-origin' })
+                    .then(response => { if (response.ok || response.status === 503) document.getElementById('nav-learning-xp-item').hidden = false; })
                     .catch(() => {});
                 fetch('/api/admin/social/reports?limit=1', { credentials: 'same-origin' })
                     .then(response => { if (response.ok || response.status === 503) document.getElementById('nav-moderation-item').hidden = false; })

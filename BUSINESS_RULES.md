@@ -1,3 +1,43 @@
+### BR-36: XP, levels and ranks (Learning engine Phase 2) — implemented locally 2026-12-07, migration HELD, flags off
+
+Owner decisions D1–D6 (2026-12-07). The level thresholds are a **proposal awaiting owner approval** (`docs/LEARNING_XP_THRESHOLDS_PROPOSAL.md`).
+
+**What earns XP.** Only server-verified learning earns XP. Each source rewards a student once, ever:
+- First correct answer to a practice activity: difficulty 1–2 = 5 XP, 3 = 10, 4–5 = 20.
+- A mini-défi passed with at least 2 correct answers out of 3, compared with integers (2/3 passes): 15 XP.
+- A video lesson actually watched (browser evidence: ≥ 80 % of the video covered in real time): 10 XP.
+- Free preview lessons earn XP like the others. The existing access rules are unchanged (a premium lesson still needs an active enrollment).
+- No XP for PDFs, Drive replays, logging in, purchases, Bugi, or browser coding (`activity.practiced` stays inactive until approved). Mini-défis inside those lessons still count.
+
+**Caps.**
+- Per rule: activities 100/day, lessons 60/day, mini-défis 60/day.
+- Global: 150 XP/day, by the Africa/Tunis day.
+- A cap only reduces XP: learning, grading and progress are never blocked. At the cap the student reads « Objectif XP atteint ! Bravo, tu peux continuer à apprendre à ton rythme. »
+- There is no paid multiplier.
+- Amounts, caps, the pass rule, levels and rank labels are editable in Studio « XP et niveaux ». A change applies only to future awards; XP already earned is never recalculated.
+
+**Levels and ranks.**
+- 100 levels in 10 ranks of 10 levels each: Novice, Apprenti, Explorateur, Conquérant, Bâtisseur, Spécialiste, Expert, Maître, Grand Maître, Légende.
+- Labels are localized and drawn by the app over the official badges; ranks not reached yet are greyed out.
+- Nothing decays, there are no streaks, and missing days costs nothing.
+- A level-up and a rank-up are a short note at the bottom of the screen; there is no dialog and no sound, and reduced motion is respected.
+
+**Ledger.**
+- The ledger is append-only.
+- Admins correct XP only with an audited adjustment or reversal (reason 10–300 characters), never by editing a row.
+- The student sees a neutral label (« Bonus de l'équipe Synta », « Ajustement de l'équipe Synta » or « Correction de l'équipe Synta »), never the admin's reason.
+- No backfill: events recorded before the flag was turned on (Phase 1 solves) earn nothing. A pilot reward is given only as an audited adjustment.
+
+**Privacy.** XP, levels and history are visible only to the student and to admins. There is no leaderboard, nothing in Camarades, and nothing on public profiles.
+
+**Mini-défis graded by the server** (`LEARNING_QUIZ_SERVER_GRADING`):
+- the browser no longer receives the answers;
+- each answer is graded once and cannot be changed;
+- the time limit is enforced by the server (10 s grace);
+- the correction is shown after each answer, as before.
+
+**Off** unless `LEARNING_XP_ENABLED` / `LEARNING_QUIZ_SERVER_GRADING` / `LEARNING_LESSON_EVIDENCE` are set and the held migration `202612070001_learning_xp.sql` is approved and applied. `LEARNING_PILOT_USER_IDS` limits all three to the listed students.
+
 ### BR-35: Learning engine Phase 1 — programmes, activity bank, practice (« Entraînement ») — implemented locally 2026-12-06, migration held, flags off
 
 Owner decisions: `docs/LEARNING_ENGINE_PHASE0.md` Part II (Q1–Q7). Phase 1 has **no XP, rank, challenge, achievement or adaptive learning**.

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="XP lightning bolt">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="0.85" y2="1" gradientUnits="objectBoundingBox">
+      <stop offset="0" stop-color="#FFF19A"/>
+      <stop offset=".38" stop-color="#FFCB27"/>
+      <stop offset=".72" stop-color="#FFA20B"/>
+      <stop offset="1" stop-color="#F4770A"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2=".7" y2="1">
+      <stop stop-color="#FFB72B"/><stop offset="1" stop-color="#D85B06"/>
+    </linearGradient>
+  </defs>
+  <path d="M72 9Q77 7 80 12Q82 14 80 19L65 49H99Q106 49 107 55Q108 58 104 63L49 118Q45 122 41 118Q38 115 40 109L52 76H26Q20 76 20 70Q20 67 23 63Z" fill="url(#edge)" stroke="#DA6508" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M72 11L57 48Q55 53 61 53H99Q103 53 101 57L46 113L58 73Q59 69 54 69H26Z" fill="url(#gold)" stroke="#FFB92C" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M68 16L31 63H51" fill="none" stroke="#FFF3B0" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" opacity=".95"/>
+  <path d="M64 57H95" fill="none" stroke="#FFF3B0" stroke-width="2.5" stroke-linecap="round" opacity=".8"/>
+</svg>

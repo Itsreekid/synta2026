@@ -91,7 +91,26 @@
                             </div>
                             <div class="pf-progress__bar" role="progressbar" aria-label="Progression moyenne dans mes cours" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-pf-bar><span style="width:0%"></span></div>
                             <p class="pf-progress__text" data-pf-progress-text>Progression moyenne dans tes cours</p>
+                            <% if (p.xp) { %>
+                            <%# XP (Phase 2): private level, rank and history, filled by /js/xp.js. Never shown to other students. %>
+                            <div class="xp-panel" id="progression" data-xp-panel>
+                                <div class="xp-panel__head">
+                                    <img class="xp-panel__badge" src="/source/gamification/xp-shield-192.webp" width="88" height="88" alt="" data-xp-badge>
+                                    <div>
+                                        <p class="xp-panel__level" data-xp-level>Niveau …</p>
+                                        <p class="xp-panel__rank" data-xp-rank></p>
+                                    </div>
+                                </div>
+                                <div class="xp-panel__bar" role="progressbar" aria-label="Progression vers le niveau suivant" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-xp-bar><span data-xp-fill></span></div>
+                                <p class="xp-panel__next" data-xp-next></p>
+                                <p class="xp-panel__today" data-xp-today></p>
+                                <ol class="xp-ranks" aria-label="Les rangs" data-xp-ranks></ol>
+                                <button type="button" class="xp-panel__history" data-xp-history-open><img src="/source/gamification/xp-bolt.svg" width="18" height="18" alt=""> Historique de mes XP</button>
+                                <p class="xp-panel__private"><i class="fas fa-lock" aria-hidden="true"></i> Visible par toi seulement.</p>
+                            </div>
+                            <% } else { %>
                             <p class="pf-progress__soon">Badges, rang et XP s’afficheront ici.</p>
+                            <% } %>
                         </section>
                     </div>
 

@@ -401,6 +401,25 @@ function switchCoursePlayerTo(panelName, leaveHistory = true) {
     document.querySelector('.course-content-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
+/**
+ * Phase 2 (LEARNING_LESSON_EVIDENCE): remembers the media seconds actually played (continuous playback only; a seek
+ * starts a new segment). The server checks them against wall-clock time. No focus, camera or keystroke tracking.
+ */
+function trackPlayedSegments(video) {
+    video.playedSegments = [];
+    video.lastPlayedAt = null;
+    video.addEventListener('seeking', () => { video.lastPlayedAt = null; });
+    video.addEventListener('timeupdate', () => {
+        if (video.paused || video.seeking) { video.lastPlayedAt = null; return; }
+        const now = video.currentTime;
+        const last = video.lastPlayedAt;
+        const current = video.playedSegments.at(-1);
+        if (last !== null && current && now > last && now - last <= 2 && current[1] === last) current[1] = now;
+        else video.playedSegments.push([now, now]);
+        video.lastPlayedAt = now;
+    });
+}
+
 async function persistLessonVideoPosition(video, force = false) {
     if (!video?.dataset.lessonId || video.readyState < 1 || !Number.isFinite(video.currentTime)) return;
     const position = Math.floor(video.currentTime);
@@ -408,8 +427,16 @@ async function persistLessonVideoPosition(video, force = false) {
     if (!force && Math.abs(position - lastSaved) < 10) return;
     if (video.positionSavePromise) return video.positionSavePromise;
 
-    video.positionSavePromise = window.SyntaAPI.updateVideoPosition(video.dataset.lessonId, position)
-        .then(() => { video.dataset.lastSavedPosition = String(position); })
+    // Phase 2 evidence: the segments actually played since the last save ride along (never when the flag is off).
+    const segments = video.playedSegments ? video.playedSegments.filter(([start, end]) => end - start >= 0.5).slice(-20)
+        .map(([start, end]) => [Math.round(start * 10) / 10, Math.round(end * 10) / 10]) : null;
+    const evidence = segments ? { segments, duration: Number.isFinite(video.duration) ? Math.round(video.duration) : undefined } : null;
+    if (segments) video.playedSegments = video.lastPlayedAt === null ? [] : [[video.lastPlayedAt, video.lastPlayedAt]];
+    video.positionSavePromise = window.SyntaAPI.updateVideoPosition(video.dataset.lessonId, position, evidence)
+        .then(result => {
+            video.dataset.lastSavedPosition = String(position);
+            if (result?.xp) window.SyntaXP?.reward(result.xp);
+        })
         .catch(error => console.warn('Could not save lesson position:', error.message))
         .finally(() => { video.positionSavePromise = null; });
     return video.positionSavePromise;
@@ -1051,6 +1078,7 @@ async function playLesson(lessonId, { autoplay = true } = {}) {
         }
 
         if (request !== lessonRequest) return;
+        lesson.evidence = contentData.evidence === true;
         await showLessonInMainArea(lesson, videoUrl, contentData.pdfUrl, practiceFiles, Boolean(contentData.videoError), autoplay);
 
     } catch (error) {
@@ -1321,6 +1349,7 @@ async function showLessonInMainArea(lesson, videoUrl, pdfUrl, practiceFiles = []
                 const resumeAt = Number(video.dataset.resumePosition) || 0;
                 if (resumeAt > 0 && resumeAt < video.duration) video.currentTime = resumeAt;
             }, { once: true });
+            if (lesson.evidence) trackPlayedSegments(video);
             video.addEventListener('timeupdate', () => persistLessonVideoPosition(video));
             video.addEventListener('pause', () => persistLessonVideoPosition(video, true));
             let lastCompletionAttempt = -Infinity;
@@ -2489,18 +2518,31 @@ async function openQuizLesson(lessonId, loadedContent = null) {
     try {
         const contentData = loadedContent || await window.SyntaAPI.getContentUrl(lessonId);
         const lesson = contentData.lesson || {};
-        const questions = lesson.content?.questions;
+        // Phase 2 (LEARNING_QUIZ_SERVER_GRADING): the payload has no answers; the server grades each answer and the result.
+        const serverGraded = lesson.content?.graded === 'server';
+        let questions = lesson.content?.questions;
         if (!Array.isArray(questions) || questions.length !== 3) {
             showError('Ce quiz est indisponible pour le moment.');
             return;
         }
         if (document.querySelector('.quiz-modal')) return;
+        const configuredTime = lesson.content.timeLimitSeconds;
+        const timeLimit = Number.isInteger(configuredTime) && configuredTime >= 15 && configuredTime <= 3600 ? configuredTime : 90;
+        let attempt = null;
+        if (serverGraded) {
+            attempt = await quizRequest('/api/learning/lesson-quiz/attempts', { lessonId });
+            if (!attempt.ok) {
+                showError(attempt.status === 403 ? 'Cette leçon fait partie d’une offre que tu n’as pas encore.' : 'Impossible d’ouvrir le quiz. Vérifie ta connexion puis réessaie.');
+                return;
+            }
+            attempt = attempt.data;
+            questions = attempt.questions;
+            if (document.querySelector('.quiz-modal')) return;
+        }
         const trigger = document.activeElement;
         const backgroundVideo = document.querySelector('#current-lesson-video, video.course-replay-player');
         backgroundVideo?.pause();
-        const configuredTime = lesson.content.timeLimitSeconds;
-        const timeLimit = Number.isInteger(configuredTime) && configuredTime >= 15 && configuredTime <= 3600 ? configuredTime : 90;
-        const deadline = performance.now() + timeLimit * 1000;
+        const deadline = performance.now() + (attempt ? attempt.remainingMs : timeLimit * 1000);
         let timer;
         let advanceTimer;
         let finished = false;
@@ -2509,6 +2551,13 @@ async function openQuizLesson(lessonId, loadedContent = null) {
         let answeredQuestions = 0;
         let selectedAnswer = null;
         let renderedQuestionIndex = -1;
+        if (attempt) {
+            // Resuming an open attempt (reload, second tab): answered questions stay answered.
+            const answered = Object.entries(attempt.answered || {});
+            answeredQuestions = answered.length;
+            score = answered.filter(([, answer]) => answer.isCorrect).length;
+            while (attempt.answered?.[String(currentQuestionIndex)] && currentQuestionIndex < questions.length - 1) currentQuestionIndex++;
+        }
 
         const modal = document.createElement('div');
         modal.className = 'video-modal quiz-modal';
@@ -2593,7 +2642,7 @@ async function openQuizLesson(lessonId, loadedContent = null) {
             } else if (question.type === 'ordering') {
                 interaction = `<div class="quiz-order-list">${(selectedAnswer || []).map((item,index) => `<div class="quiz-order-item" draggable="true" data-order-index="${index}"><span><i class="fas fa-grip-lines" aria-hidden="true"></i> <bdi>${escapeQuizHtml(item)}</bdi></span><span><button type="button" data-move="up" aria-label="Monter">↑</button><button type="button" data-move="down" aria-label="Descendre">↓</button></span></div>`).join('')}</div>`;
             } else if (question.type === 'matching') {
-                const options = shuffleQuizItems((question.pairs || []).map(pair => pair.right));
+                const options = shuffleQuizItems(question.rights || (question.pairs || []).map(pair => pair.right));
                 interaction = (question.pairs || []).map((pair,index) => `<label class="quiz-match-row"><strong dir="auto">${escapeQuizHtml(pair.left)}</strong><select dir="auto" data-match-index="${index}"><option value="">Choisir…</option>${options.map(option => `<option dir="auto" value="${escapeQuizHtml(option)}">${escapeQuizHtml(option)}</option>`).join('')}</select></label>`).join('');
             }
             const steps = questions.map((_, index) => `<span class="${index < currentQuestionIndex ? 'is-done' : index === currentQuestionIndex ? 'is-current' : ''}"></span>`).join('');
@@ -2667,18 +2716,38 @@ async function openQuizLesson(lessonId, loadedContent = null) {
                 return;
             }
             let isCorrect = false;
-            if (question.type === 'multiple_choice' || question.type === 'code_drag_drop') isCorrect = selectedAnswer === question.answer;
-            else if (question.type === 'true_false') isCorrect = selectedAnswer === question.answer;
-            else if (question.type === 'ordering') isCorrect = selectedAnswer.every((item,index) => item === question.answer[index]);
-            else if (question.type === 'matching') isCorrect = question.pairs.every((pair,index) => selectedAnswer[index] === pair.right);
+            let expected = question;
+            if (attempt) {
+                const check = container.querySelector('#quiz-check-button');
+                const feedbackNode = container.querySelector('#quiz-feedback');
+                check.disabled = true;
+                check.textContent = 'Vérification…';
+                const result = await quizRequest(`/api/learning/lesson-quiz/attempts/${attempt.attemptId}/answers`, { index: currentQuestionIndex, response: selectedAnswer });
+                check.disabled = false;
+                if (result.status === 409) return showResults(true);
+                if (!result.ok) {
+                    check.textContent = 'Vérifier';
+                    feedbackNode.textContent = 'Connexion perdue. Ta réponse n’est pas envoyée : réessaie.';
+                    feedbackNode.className = 'quiz-feedback is-warning';
+                    return;
+                }
+                if (finished || !modal.isConnected) return;
+                isCorrect = result.data.isCorrect;
+                expected = { ...question, ...result.data.correction };
+            } else {
+                if (question.type === 'multiple_choice' || question.type === 'code_drag_drop') isCorrect = selectedAnswer === question.answer;
+                else if (question.type === 'true_false') isCorrect = selectedAnswer === question.answer;
+                else if (question.type === 'ordering') isCorrect = selectedAnswer.every((item,index) => item === question.answer[index]);
+                else if (question.type === 'matching') isCorrect = question.pairs.every((pair,index) => selectedAnswer[index] === pair.right);
+                void fetch('/api/tracking/response', { method:'POST', credentials:'include', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ lessonId, questionId:`q${currentQuestionIndex + 1}`, category:question.type, selectedOption:JSON.stringify(selectedAnswer), isCorrect, pointsEarned:isCorrect ? 1 : 0 }) })
+                    .catch(error => console.warn('Quiz response tracking failed:', error));
+            }
             if (isCorrect) score++;
             answeredQuestions++;
-            void fetch('/api/tracking/response', { method:'POST', credentials:'include', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ lessonId, questionId:`q${currentQuestionIndex + 1}`, category:question.type, selectedOption:JSON.stringify(selectedAnswer), isCorrect, pointsEarned:isCorrect ? 1 : 0 }) })
-                .catch(error => console.warn('Quiz response tracking failed:', error));
             const feedback = container.querySelector('#quiz-feedback');
-            const correction = question.type === 'matching' ? question.pairs.map(pair => `${pair.left} → ${pair.right}`).join(' · ')
-                : question.type === 'ordering' ? question.answer.join(' → ')
-                : question.type === 'true_false' ? (question.answer ? 'Vrai' : 'Faux') : question.answer;
+            const correction = expected.type === 'matching' ? expected.pairs.map(pair => `${pair.left} → ${pair.right}`).join(' · ')
+                : expected.type === 'ordering' ? expected.answer.join(' → ')
+                : expected.type === 'true_false' ? (expected.answer ? 'Vrai' : 'Faux') : expected.answer;
             feedback.textContent = isCorrect ? 'Bonne réponse !' : 'Réponse attendue : ';
             if (!isCorrect) {
                 const answer = document.createElement('bdi');
@@ -2687,7 +2756,7 @@ async function openQuizLesson(lessonId, loadedContent = null) {
             }
             feedback.className = `quiz-feedback ${isCorrect ? 'is-correct' : 'is-incorrect'}`;
             container.querySelectorAll('[data-choice]').forEach(choice => {
-                if (choice.dataset.choice === String(question.answer)) choice.classList.add('is-right');
+                if (choice.dataset.choice === String(expected.answer)) choice.classList.add('is-right');
                 else if (choice.classList.contains('is-selected')) choice.classList.add('is-wrong');
             });
             const checkButton = container.querySelector('#quiz-check-button');
@@ -2717,7 +2786,18 @@ async function openQuizLesson(lessonId, loadedContent = null) {
             modal.querySelector('.quiz-time-track').hidden = !timedOut;
             modal.querySelector('.quiz-time-left').hidden = true;
             if (timedOut) timeBar.style.transform = 'scaleX(1)';
-            const passed = score >= 2;
+            let passed = score >= 2;
+            let earned = null;
+            if (attempt) {
+                // The server closes the attempt and decides the pass (integer rule, 2 of 3 by default) and any XP.
+                const result = await quizRequest(`/api/learning/lesson-quiz/attempts/${attempt.attemptId}/finish`, {});
+                if (result.ok) {
+                    score = result.data.correct;
+                    answeredQuestions = result.data.answered ?? answeredQuestions;
+                    passed = result.data.passed;
+                    earned = result.data;
+                }
+            }
             const percent = Math.round((score / questions.length) * 100);
             modal.querySelector('#quiz-content').innerHTML = `
                 <div class="quiz-results">
@@ -2729,6 +2809,11 @@ async function openQuizLesson(lessonId, loadedContent = null) {
                 </div>
                 <div class="quiz-footer"><button type="button" class="quiz-check-button" id="quiz-finish" disabled>Chargement…</button></div>`;
             modal.querySelector('.quiz-results h2').focus();
+            if (earned && window.SyntaXP) {
+                const xpLine = window.SyntaXP.inline(earned.xp, { already: earned.passed && !earned.firstPass });
+                if (xpLine) modal.querySelector('#quiz-next-message').before(xpLine);
+                window.SyntaXP.reward(earned.xp);
+            }
             if (answeredQuestions === questions.length) {
                 void Promise.resolve().then(() => window.SyntaAPI.markLessonComplete(lessonId, 100))
                     .catch(error => console.warn('Quiz completion failed:', error));
@@ -2755,6 +2840,17 @@ async function openQuizLesson(lessonId, loadedContent = null) {
     } catch (error) {
         console.error('Error opening quiz:', error);
         showError('Impossible d’ouvrir le quiz.');
+    }
+}
+
+/** JSON POST for the server-graded mini-défi: { ok, status, data } and never throws (network errors → ok:false). */
+async function quizRequest(path, body) {
+    try {
+        const response = await fetch(path, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const data = await response.json().catch(() => null);
+        return { ok: response.ok && data?.success !== false, status: response.status, data };
+    } catch {
+        return { ok: false, status: 0, data: null };
     }
 }
 

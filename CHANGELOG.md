@@ -1,3 +1,20 @@
+### 2026-12-07 — Learning engine Phase 2: XP, levels and ranks (BR-36) — local, migration held, flags off
+
+- XP for verified learning, each source rewarded once:
+  - practice activities: 5, 10 or 20 XP by difficulty;
+  - mini-défis passed 2 out of 3: 15 XP;
+  - watched video lessons: 10 XP.
+- Per-rule caps and a global cap of 150 XP per day (Africa/Tunis day). A cap never blocks learning.
+- No backfill. There is no paid multiplier, and XP is private.
+- Mini-défis can be graded by the server (`LEARNING_QUIZ_SERVER_GRADING`): the browser no longer receives the answers.
+- Video watch evidence (`LEARNING_LESSON_EVIDENCE`).
+- 100 levels in 10 ranks, seeded from the proposal, which awaits owner approval. Official rank, shield, bolt and level-up assets.
+- Student side: « Ma progression » in the profile menu, a profile panel, a private history, and non-blocking toasts for XP, level-ups and rank-ups.
+- Admin « XP et niveaux »: settings, rules, levels with an impact preview, rank labels, and audited adjustments and reversals.
+- New: `services/learning/{xp,lesson-quiz-attempts,lesson-evidence}.js`, `routes/learning-xp-api.js`, `public/{css/xp.css,js/xp.js}`, `public/admin/pages/learning-xp.html` and `public/admin/js/learning-xp-admin.js`.
+- Held migration `database/pending-migrations/202612070001_learning_xp.sql`.
+- Tests: `tests/learning-xp.test.js`. Report: `docs/LEARNING_ENGINE_PHASE2_REPORT.md`.
+
 ### 2026-12-07 — Studio audience warning (R1); mini-défi answers graded by the server
 
 - Studio: an activity with a school (« academic ») audience linked to an independent programme shows a non-blocking « À vérifier » warning in the editor (open, save, publish) and in the import report. Publication and import are still allowed.

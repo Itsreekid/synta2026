@@ -187,10 +187,11 @@ async function markLessonComplete(lessonId, progress = 100) {
  * @param {string} lessonId
  * @param {number} position - seconds
  */
-async function updateVideoPosition(lessonId, position) {
+async function updateVideoPosition(lessonId, position, evidence = null) {
+    // evidence (Phase 2, only when the lesson payload asks for it): { segments: [[start, end], …], duration }
     return apiFetch(`/api/tracking/position`, {
         method: 'POST',
-        body: JSON.stringify({ lessonId, position: Math.floor(position) }),
+        body: JSON.stringify({ lessonId, position: Math.floor(position), ...(evidence || {}) }),
     });
 }
 

@@ -2,10 +2,14 @@
 
 Revision 2, 2026-12-07. Replaces revision 1 of the same day; it adds the owner brief « Universal XP & Learning Progression Engine » and a fresh inspection of the code.
 
-**Status: plan only.**
-- Nothing is implemented; no migration exists.
-- Nothing will be deployed automatically.
-- Implementation starts only after the owner approves §§2–5.
+**Status (updated 2026-12-07): approved and implemented locally.** The owner's decisions D1–D6 replace the recommendations in §§2–5 where they differ. Implementation report: `docs/LEARNING_ENGINE_PHASE2_REPORT.md`. The migration is held, the flags are off and nothing is deployed.
+
+Deviations from this plan:
+- no `level.reached` event and no CHECK swap on `learning_events` (§5, §7.1). Level-ups are computed in the award and remembered in `user_xp_totals.celebrated_level`;
+- levels and ranks follow `docs/LEARNING_XP_THRESHOLDS_PROPOSAL.md` (100 levels, 10 ranks), not §5's 20 levels in 5 tiers;
+- the daily challenge, achievements and streaks are not built; they are Phase 3+.
+
+*Original status: plan only. Nothing was implemented and no migration existed; implementation was to start only after the owner approved §§2–5.*
 
 Related: `docs/LEARNING_ENGINE_PHASE0.md` (§11, §II.7, §II.9, §II.10), `docs/LEARNING_ENGINE_PHASE1_REPORT.md`, `docs/LEARNING_ACTIVITY_IMPORT_FORMAT.md`.
 

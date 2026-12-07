@@ -60,6 +60,11 @@
 <script src="/js/avatar.js?v=2" defer></script>
 <script src="/js/avatar-picker.js?v=1" defer></script>
 <% } %>
+<% if (typeof profile !== 'undefined' && profile && profile.xp) { %>
+<%# XP (Phase 2): loaded only for students with XP on (flag + pilot list + tables). Private level, rank, rewards. %>
+<link rel="stylesheet" href="/css/xp.css?v=1" data-turbo-track="reload">
+<script src="/js/xp.js?v=1" defer></script>
+<% } %>
 
 <!-- =====================================================
      SERVER-INJECTED USER PROFILE

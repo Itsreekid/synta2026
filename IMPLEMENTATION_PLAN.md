@@ -7,7 +7,14 @@ Design and owner decisions: `docs/LEARNING_ENGINE_PHASE0.md` (Part I audit, Part
 Next steps:
 1. ~~Owner review, then approval and promotion of `202612060003_learning_core.sql`.~~ Done 2026-12-07. Deploy with flags off after a backup.
 2. Staff pilot with `LEARNING_PILOT_USER_IDS`.
-3. Phase 2 (only after plan approval): XP rules (5 XP browser coding, ≤ 20/day, difficulty multipliers, global cap, no purchase XP), ranks, daily challenge (06:00 Africa/Tunis), achievements, and server-side lesson-quiz grading as a security fix (Part II §II.10).
+3. Phase 2 XP: **COMPLETED LOCALLY 2026-12-07.**
+   - Built: XP ledger, rules and caps, 100 levels in 10 ranks, server-graded mini-défis, video watch evidence, the student XP UI and the admin « XP et niveaux » (BR-36, `docs/LEARNING_ENGINE_PHASE2_REPORT.md`).
+   - Migration `202612070001_learning_xp.sql` is HELD in `database/pending-migrations/`. The flags are off and nothing is deployed.
+   - Remaining:
+     - owner approval of the level thresholds and promotion of the migration;
+     - deploy with the flags off;
+     - a pilot through `LEARNING_PILOT_USER_IDS`.
+4. Phase 3+ (not started; not before the owner says so): daily/weekly challenges, achievements and streak assets, and browser-coding XP.
 
 ### TASK-028 — Android app via PWA + Trusted Web Activity: PLANNED / DEFERRED 2026-11-29
 

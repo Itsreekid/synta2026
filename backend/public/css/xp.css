@@ -1,0 +1,121 @@
+/* XP, levels and ranks (Learning engine Phase 2). Loaded only for students with XP on.
+   The official rank artwork is the one bold element; everything around it stays quiet. Numbers and labels are text
+   drawn by the app (translatable), progress is CSS. Motion only answers an earned reward, and none under reduced motion. */
+:root {
+  --xp-ink: #013047;
+  --xp-teal: #219ebc;
+  --xp-gold: #d99a00;
+  --xp-mist: #e6f1f6;
+  --xp-muted: #5f7485;
+  --xp-surface: #ffffff;
+}
+
+/* ── Profile menu ─────────────────────────────────────────── */
+.xp-menu { display: flex; align-items: center; gap: 12px; min-height: 56px; }
+.xp-menu__badge { width: 40px; height: 40px; flex: none; object-fit: contain; }
+.xp-menu__text { display: grid; gap: 4px; flex: 1; min-width: 0; }
+.xp-menu__level { font-weight: 700; color: var(--xp-ink); font-variant-numeric: tabular-nums; }
+.xp-menu__bar, .xp-panel__bar { display: block; height: 6px; border-radius: 3px; background: var(--xp-mist); overflow: hidden; }
+.xp-menu__bar > span, .xp-panel__bar > span { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--xp-teal); transition: width .5s ease-out; }
+.xp-menu__next { font-size: .8rem; color: var(--xp-muted); font-variant-numeric: tabular-nums; }
+
+/* ── Compact chip (page headers) ─────────────────────────── */
+.xp-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px 0 6px; border-radius: 22px;
+  background: var(--xp-mist); color: var(--xp-ink); font-weight: 700; font-variant-numeric: tabular-nums; text-decoration: none; white-space: nowrap;
+}
+.xp-chip img { width: 30px; height: 30px; object-fit: contain; }
+.xp-chip:hover { background: #d7e9f1; }
+.xp-chip:focus-visible { outline: 3px solid var(--xp-teal); outline-offset: 2px; }
+.px-head:has(> .xp-chip) { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; }
+.px-head:has(> .xp-chip) > p { grid-column: 1 / -1; }
+
+/* ── Profile « Ma progression » ───────────────────────────── */
+.xp-panel { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--xp-mist); scroll-margin-top: 90px; }
+.xp-panel__head { display: flex; align-items: center; gap: 14px; }
+.xp-panel__badge { width: 88px; height: 88px; object-fit: contain; flex: none; }
+.xp-panel__level { margin: 0; font-size: 1.6rem; line-height: 1.1; font-weight: 700; color: var(--xp-ink); font-variant-numeric: tabular-nums; }
+.xp-panel__rank { margin: 4px 0 0; font-size: 1rem; font-weight: 500; color: var(--xp-teal); }
+.xp-panel__bar { height: 8px; margin: 14px 0 6px; border-radius: 4px; }
+.xp-panel__next, .xp-panel__today { margin: 0; font-size: .9rem; color: var(--xp-muted); font-variant-numeric: tabular-nums; }
+.xp-panel__today { margin-top: 2px; }
+.xp-panel__private { margin: 10px 0 0; font-size: .8rem; color: var(--xp-muted); }
+.xp-panel__history {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 12px; padding: 0 14px;
+  border: 1px solid #c9dde8; border-radius: 10px; background: var(--xp-surface); color: var(--xp-ink); font: inherit; font-weight: 500; cursor: pointer;
+}
+.xp-panel__history:hover { border-color: var(--xp-teal); }
+.xp-panel__history:focus-visible, .xp-toast__close:focus-visible, .xp-sheet__close:focus-visible, .xp-sheet__more:focus-visible { outline: 3px solid var(--xp-teal); outline-offset: 2px; }
+
+/* The ten ranks: reached ones in colour, the current one ringed, the rest greyed (never hidden: no surprise, no urgency). */
+.xp-ranks { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 6px; margin: 16px 0 0; padding: 0; list-style: none; }
+.xp-ranks li { display: grid; justify-items: center; gap: 2px; padding: 6px 2px; border-radius: 10px; text-align: center; }
+.xp-ranks img { width: 44px; height: 44px; object-fit: contain; }
+.xp-ranks span { font-size: .72rem; line-height: 1.2; color: var(--xp-muted); }
+.xp-ranks .is-locked img { filter: grayscale(1); opacity: .35; }
+.xp-ranks .is-current { background: var(--xp-mist); }
+.xp-ranks .is-current span { color: var(--xp-ink); font-weight: 700; }
+
+/* ── Reward feedback: a small note near the bottom, never a dialog ── */
+.xp-toasts {
+  position: fixed; z-index: 1200; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  display: grid; gap: 8px; width: min(92vw, 380px); pointer-events: none;
+}
+.xp-toast {
+  display: flex; align-items: center; gap: 12px; padding: 10px 8px 10px 14px; border-radius: 14px;
+  background: var(--xp-ink); color: #fff; box-shadow: 0 10px 30px rgba(1, 48, 71, .28); pointer-events: auto;
+  animation: xp-in .25s ease-out both;
+}
+.xp-toast__icon { width: 28px; height: 28px; flex: none; }
+.xp-toast__body { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.xp-toast__amount { font-weight: 700; font-size: 1.05rem; font-variant-numeric: tabular-nums; color: #ffd36a; }
+.xp-toast__label { font-size: .85rem; color: #d4e6ef; }
+.xp-toast__close {
+  display: grid; place-items: center; width: 44px; height: 44px; flex: none; border: 0; border-radius: 10px; background: transparent; color: #d4e6ef; cursor: pointer; font-size: 1rem;
+}
+.xp-toast__close:hover { background: rgba(255, 255, 255, .08); }
+.xp-toast.is-leaving { animation: xp-out .2s ease-in both; }
+
+/* Level-up and rank-up: same place, more presence. The rank-up shows the new official badge. */
+.xp-toast--level, .xp-toast--rank { padding: 12px 8px 12px 12px; }
+.xp-toast--level .xp-toast__icon { width: 56px; height: 56px; }
+.xp-toast--rank { background: linear-gradient(135deg, #013047 0%, #06506f 100%); }
+.xp-toast--rank .xp-toast__icon { width: 72px; height: 72px; animation: xp-badge 1s ease-out .15s both; }
+.xp-toast__title { font-weight: 700; font-size: 1.05rem; }
+
+@keyframes xp-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes xp-out { to { opacity: 0; transform: translateY(6px); } }
+@keyframes xp-badge { 0% { transform: scale(.6) rotate(-8deg); opacity: 0; } 60% { transform: scale(1.08) rotate(2deg); opacity: 1; } 100% { transform: none; } }
+
+/* ── Private history sheet (adds a history entry: Android Back closes it) ── */
+.xp-sheet { position: fixed; inset: 0; z-index: 1300; display: grid; place-items: end center; background: rgba(1, 48, 71, .4); }
+.xp-sheet[hidden] { display: none; }
+.xp-sheet__panel {
+  width: min(100%, 520px); max-height: min(80dvh, 640px); display: grid; grid-template-rows: auto 1fr; border-radius: 18px 18px 0 0;
+  background: var(--xp-surface); box-shadow: 0 -10px 40px rgba(1, 48, 71, .2);
+}
+@media (min-width: 768px) { .xp-sheet { place-items: center; } .xp-sheet__panel { border-radius: 18px; } }
+.xp-sheet__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 12px 8px 20px; border-bottom: 1px solid var(--xp-mist); }
+.xp-sheet__head h2 { margin: 0; font-size: 1.15rem; color: var(--xp-ink); }
+.xp-sheet__close { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 10px; background: transparent; color: var(--xp-ink); cursor: pointer; font-size: 1.1rem; }
+.xp-sheet__scroll { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+.xp-sheet__list { margin: 0; padding: 6px 20px 0; list-style: none; }
+.xp-sheet__foot { padding: 0 20px 20px; }
+.xp-sheet__list li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 12px 0; border-bottom: 1px solid var(--xp-mist); }
+.xp-sheet__what { font-weight: 500; color: var(--xp-ink); }
+.xp-sheet__title { grid-column: 1; font-size: .85rem; color: var(--xp-muted); overflow-wrap: anywhere; }
+.xp-sheet__when { grid-column: 1; font-size: .8rem; color: var(--xp-muted); }
+.xp-sheet__amount { grid-column: 2; grid-row: 1 / span 3; align-self: center; font-weight: 700; color: var(--xp-gold); font-variant-numeric: tabular-nums; }
+.xp-sheet__amount.is-negative { color: var(--xp-muted); }
+.xp-sheet__empty { padding: 24px 0; color: var(--xp-muted); }
+.xp-sheet__more { min-height: 44px; margin-top: 8px; width: 100%; border: 1px solid #c9dde8; border-radius: 10px; background: #fff; color: var(--xp-ink); font: inherit; cursor: pointer; }
+
+/* Inline reward line inside the practice sheet and the mini-défi result. */
+.xp-inline { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; font-weight: 700; color: var(--xp-ink); font-variant-numeric: tabular-nums; }
+.xp-inline img { width: 20px; height: 20px; }
+.xp-inline--muted { font-weight: 500; color: var(--xp-muted); }
+
+@media (prefers-reduced-motion: reduce) {
+  .xp-toast, .xp-toast.is-leaving, .xp-toast--rank .xp-toast__icon { animation: none; }
+  .xp-menu__bar > span, .xp-panel__bar > span { transition: none; }
+}

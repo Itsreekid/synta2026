@@ -78,3 +78,18 @@ table.list tr:hover td { background: #f8fbfd; }
 .tag-create { color: #166534; font-weight: 700; } .tag-skip { color: #64748b; font-weight: 700; } .tag-update_draft { color: #1d4ed8; font-weight: 700; } .tag-error { color: #991b1b; font-weight: 700; }
 .history { list-style: none; padding: 0; margin: 0; font-size: .8rem; color: var(--text-muted); }
 .history li { padding: .3rem 0; border-top: 1px solid var(--border); }
+
+/* « XP et niveaux » (Phase 2) */
+.xp-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .6rem 1rem; margin: 0; }
+.xp-facts div { padding: .55rem .7rem; border: 1px solid var(--border); border-radius: 10px; }
+.xp-facts dt { font-size: .78rem; color: var(--text-muted); }
+.xp-facts dd { margin: .15rem 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.xp-fraction { display: flex; align-items: center; gap: .4rem; font-weight: 400; }
+.xp-fraction input { width: 4.5rem; }
+.xp-num { width: 5.5rem; }
+.xp-num--small { width: 3.6rem; margin-right: .25rem; }
+.xp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.xp-levels-wrap { overflow-x: auto; }
+table.xp-levels td, table.xp-levels th { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.xp-search { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .6rem; margin-bottom: .6rem; }
+.xp-results { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: .35rem; }

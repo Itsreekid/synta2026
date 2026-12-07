@@ -328,6 +328,12 @@
       } else if (!result.isCorrect) {
         verdict.appendChild(el('p', '', 'Lis la correction, puis réessaie plus tard.'));
       }
+      // XP (Phase 2): present only when the server awarded something (or the daily objective is reached).
+      if (result.isCorrect && window.SyntaXP) {
+        var xpLine = window.SyntaXP.inline(result.xp, { already: !result.firstSolve });
+        if (xpLine) verdict.appendChild(xpLine);
+        window.SyntaXP.reward(result.xp);
+      }
       sheetBody.prepend(verdict);
       sheetBody.scrollTop = 0;
       var row = state.activities.filter(function (item) { return item.id === state.attempt.activity.id || item.id === params().get('activite'); })[0];

@@ -52,8 +52,9 @@
         <%
           // Profile menu (server-rendered; behaviour in /js/user.js). Social entries exist only while Camarades is
           // enabled for this student (profile.social: flag + pilot + student role + schema). Future sections
-          // (Mes récompenses, Mon rang, Mes succès, sessions collaboratives, XP) are added as new
-          // <div class="profile-menu__section"> blocks behind their own flags; none is rendered today.
+          // (Mes récompenses, Mes succès, sessions collaboratives) are added as new
+          // <div class="profile-menu__section"> blocks behind their own flags. « Ma progression » (XP, level, rank) is the
+          // first one: rendered only when profile.xp is true (LEARNING_XP_ENABLED + pilot list + Phase 2 tables).
           const socialOn = Boolean(typeof profile !== 'undefined' && profile && profile.social && profile.social.enabled);
           const levelLabels = { '1ere': '1ère année', '2eme': '2ème année', '3eme': '3ème année', bac: 'Bac' };
           const branchLabels = { lettres: 'Lettres', mathematiques: 'Mathématiques', informatique: 'Informatique', sciences: 'Sciences', technique: 'Technique', economie: 'Économie' };
@@ -96,6 +97,21 @@
                 </a>
                 <% } %>
             </div>
+
+            <% if (hasProfile && profile.xp) { %>
+            <%# XP (Phase 2, LEARNING_XP_ENABLED + pilot): private level and rank, filled by /js/xp.js from /api/learning/xp/summary. %>
+            <div class="profile-menu__section" role="group" aria-labelledby="profile-menu-xp">
+                <p class="profile-menu__title" id="profile-menu-xp">Ma progression</p>
+                <a class="dropdown-item xp-menu" role="menuitem" href="/app/profile#progression" data-xp-menu>
+                    <img class="xp-menu__badge" src="/source/gamification/xp-shield-96.webp" width="40" height="40" alt="" data-xp-badge>
+                    <span class="xp-menu__text">
+                        <span class="xp-menu__level" data-xp-level>Niveau …</span>
+                        <span class="xp-menu__bar" aria-hidden="true"><span data-xp-fill></span></span>
+                        <span class="xp-menu__next" data-xp-next></span>
+                    </span><%- chevron %>
+                </a>
+            </div>
+            <% } %>
 
             <div class="profile-menu__section" role="group" aria-labelledby="profile-menu-prefs">
                 <p class="profile-menu__title" id="profile-menu-prefs">Préférences</p>

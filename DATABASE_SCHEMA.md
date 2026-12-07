@@ -1,3 +1,21 @@
+### HELD 2026-12-07 — learning XP (Phase 2), 202612070001 — NOT approved, NOT applied
+
+File: `database/pending-migrations/202612070001_learning_xp.sql` (sha256 3fdbd140…). It stays held until the owner approves it separately; never copy it to `database/migrations/` without that approval. It is additive only: 9 new tables, their indexes, 2 triggers and seed rows. No existing table, column or row changes, and no CHECK swap on `learning_events`. It requires `learning_events` and `lessons` (202612060003). It can be re-run (`IF NOT EXISTS`, `ON CONFLICT DO NOTHING`). It was rehearsed on a disposable Phase 1 staging copy: only `schema_migrations` changed among existing tables, and a second run was a no-op.
+
+| Table | Purpose / key constraints |
+|---|---|
+| `xp_settings` | `key` PK, `value` JSONB. Seeds: `global_daily_cap` 150, `timezone` "Africa/Tunis", `lesson_quiz_pass` {numerator 2, denominator 3} |
+| `xp_rules` | `event_type` PK, `label_fr`, `amount`, `amount_by_difficulty` JSONB, `daily_cap`, `active`, `revision`. Seeds: `activity.solved` 10 (1–2: 5, 3: 10, 4–5: 20; cap 100), `lesson.completed` 10 (cap 60), `quiz.passed` 15 (cap 60), `activity.practiced` 5 (cap 20, inactive), `challenge.completed` 25 and `weekly.completed` 60 (inactive, future) |
+| `xp_levels` | `level` PK, `threshold` UNIQUE; level 1 = 0. 100 rows seeded from `25·n + 9·n·(n−1)` (proposal, awaiting approval) |
+| `xp_ranks` | `position` PK, `key` UNIQUE, `first_level` UNIQUE, `labels` JSONB (`fr` required, `en`, `ar`). 10 rows seeded |
+| `xp_ledger` | append-only identity id; `user_id` → users CASCADE. `kind` is award, adjustment or reversal, with sign CHECKs. `event_id` → learning_events (unique when set). `reversal_of` → self (unique). Also `rule_event_type`, `rule_revision`, `computation` JSONB, `reason` (10–300 characters for admin rows), `created_by` → users, `dedupe_key` UNIQUE per user. Trigger `xp_ledger_guard`: no UPDATE; DELETE only when the user row is gone (account deletion cascade) |
+| `user_xp_totals` | cache: `user_id` PK, `total` ≥ 0, `celebrated_level` (last level-up the student has seen) |
+| `xp_period_counters` | cache: (`user_id`, `scope` global or rule:<event>, `period_key` date in the XP timezone) → `amount` |
+| `lesson_quiz_attempts` | server-graded mini-défi: snapshot `questions`, `quiz_hash`, `answers` object, `total`, `correct_count`, `passed`, `started_at`, `deadline_at`, `finished_at`. One open attempt per (user, lesson). Trigger `lesson_quiz_attempts_guard`: finished rows, identity and recorded answers are immutable |
+| `lesson_watch_coverage` | video evidence: (`user_id`, `lesson_id`) PK, `duration_seconds`, `buckets` BIT(100), `accepted_seconds`, `last_save_at`, `completed_event_id` |
+
+Rollback: turn the four flags off (data is kept). Drop the tables only on disposable databases or with explicit owner approval, a `pg_dump` backup and a dependency check.
+
 ### PROMOTED 2026-12-07 — learning engine core, 202612060003 (applied by the next deploy)
 
 File: `database/migrations/202612060003_learning_core.sql` (written 2026-12-06, promoted unchanged with owner approval; checksum c30fbedd…). Never edit it. Additive only: 14 new tables, their indexes and triggers; no existing table, column or row changes. Requires `course_categories` (202612030001). Full design and rationale: `docs/LEARNING_ENGINE_PHASE0.md` Part II §II.6. Re-runnable (`IF NOT EXISTS`, guarded `DO` blocks); verified on PostgreSQL 18 after today's inventory by `tests/learning-engine.test.js`.

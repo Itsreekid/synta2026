@@ -71,7 +71,7 @@ A year has 36 school weeks and 16 holiday weeks. "1 month" means 4.35 weeks.
 ## 4. Points for the owner to decide
 
 1. Approve the curve, or ask for a steeper or gentler one. Changing the two coefficients (25 and 9) moves every row; the admin can also edit individual rows.
-2. The French labels for the 10 ranks. Proposal: Novice, Apprenti, Explorateur, Battant, Bâtisseur, Spécialiste, Expert, Maître, Grand Maître, Légende. The Arabic labels are to be supplied by the owner; until then the French label is shown.
+2. The French labels for the 10 ranks. Proposal: Novice, Apprenti, Explorateur, Conquérant, Bâtisseur, Spécialiste, Expert, Maître, Grand Maître, Légende. The Arabic labels are to be supplied by the owner; until then the French label is shown.
 
 ## 5. Asset notes (official ZIP, verified 2026-12-07)
 

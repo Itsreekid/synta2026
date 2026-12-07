@@ -1,3 +1,40 @@
+### Learning engine Phase 2 (XP) — 2026-12-07, local, migration HELD, flags off
+
+Report: `docs/LEARNING_ENGINE_PHASE2_REPORT.md`.
+
+**Flags** (`services/learning/flags.js`): `LEARNING_XP_ENABLED`, `LEARNING_QUIZ_SERVER_GRADING`, `LEARNING_LESSON_EVIDENCE` and `LEARNING_PRACTICE_XP_ENABLED`.
+- `learningFeatureFor(user, flag)` covers the flag, the pilot list and role `user` only.
+- `xpReady` / `xpReadySafe` check the XP tables, so the code can ship before the migration.
+
+**Services** (`services/learning/`):
+- `xp.js`:
+  - config is loaded from the DB and cached 30 s per process;
+  - `awardForEvent(client, …)` runs inside the event's transaction. Lock order: source row → `user_xp_totals` → counters. It applies the rule and difficulty amount, then the per-rule and global daily caps (a partial award down to 0), and inserts the ledger row with `dedupe_key 'xp:'||event_id`;
+  - student reads: summary, history, celebration acknowledgement;
+  - admin operations: rules, settings, levels with preview/confirm, ranks, adjust, reverse, recompute. Each one is audited `learning.xp.*`.
+- `lesson-quiz-attempts.js`: server-graded mini-défis. It starts or resumes an attempt (with a snapshot), grades each answer once, applies the integer pass rule on finish, and records a `quiz.passed` event (dedupe `quiz.passed:<lesson>`) with access re-checked.
+- `lesson-evidence.js`: 100 played-segment buckets per video lesson, with a budget of 2.25 × wall seconds + 5 (first save 15 s). Completion needs ≥ 80 buckets and ≥ 50 % accepted seconds, and records `lesson.completed` (verification `browser`).
+- `lesson-quiz.js`: shares `lessonForStudent` and `publicQuizContent` (questions without answers).
+- `practice.js` awards XP on `activity.solved` inside the submit transaction.
+
+**Routes:**
+- `routes/learning-xp-api.js`:
+  - `/api/learning/xp/{summary,history,celebrated}`;
+  - `/api/learning/lesson-quiz/attempts[/:id/answers|/:id/finish]`.
+  - Guards: flag 404 → `authApiMiddleware` → feature-for-user 404 → `xpReady` 503 → `no-store`.
+- `routes/admin-learning-api.js`: `/api/admin/learning/xp/*` with the Studio guards (`requireAdmin` + `canManageLearning`) plus a 503 check on the XP tables. Admins can prepare settings while the student flag is off.
+- `routes/tracking.js` `/position` records evidence when the evidence flag is on.
+- `routes/content.js` sends `publicQuizContent` in server-quiz mode, and `evidence: true` for eligible video lessons.
+
+**UI:**
+- `public/css/xp.css` and `public/js/xp.js` (`window.SyntaXP`) are loaded by `head.ejs` only when `profile.xp` (`attachUserProfile`).
+- Placements: the profile menu « Ma progression », the profile page `#progression`, the « Entraînement » header chip, the practice and mini-défi result lines, and bottom toasts (no dialog).
+- The history sheet pushes a history entry, so Android back closes it.
+- Admin: `public/admin/pages/learning-xp.html` and `js/learning-xp-admin.js`, feature-gated like the other Studio pages.
+- Assets: `public/source/gamification/`.
+
+**Deviation from the plan:** no `level.reached` event. A level-up is computed in the award and remembered with `user_xp_totals.celebrated_level`, which avoids a CHECK swap on the Phase 1 `learning_events` table.
+
 ### Learning engine Phase 1 — 2026-12-06, local, migration held, flags off
 
 `backend/services/learning/`:

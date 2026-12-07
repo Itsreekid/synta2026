@@ -15,6 +15,12 @@
             <main class="px-page" id="practice-root" data-offer-link="/app/offers">
                 <header class="px-head">
                     <h1>Entraînement</h1>
+                    <% if (typeof profile !== 'undefined' && profile && profile.xp) { %>
+                    <a class="xp-chip" href="/app/profile#progression" aria-label="Ma progression">
+                        <img src="/source/gamification/xp-shield-96.webp" width="28" height="28" alt="" data-xp-badge>
+                        <span data-xp-level>Niveau …</span>
+                    </a>
+                    <% } %>
                     <p class="px-sub" id="practice-level">Des exercices courts, corrigés tout de suite.</p>
                 </header>
 

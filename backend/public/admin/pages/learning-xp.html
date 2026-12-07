@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>XP et niveaux - Admin</title>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/admin/learning-studio.css?v=3">
+</head>
+<body data-studio-page="xp">
+    <header class="page-header">
+        <div>
+            <h1>XP et niveaux</h1>
+            <p>Les XP récompensent des apprentissages vérifiés : exercices réussis, mini-défis réussis (2 sur 3), leçons vidéo suivies. Ils sont privés : aucun classement, rien n'est montré aux autres élèves. Chaque modification est enregistrée dans l'historique admin.</p>
+        </div>
+    </header>
+    <div id="studio-alert" role="alert"></div>
+
+    <section class="panel" aria-labelledby="xp-status-title">
+        <div class="panel-head">
+            <h2 id="xp-status-title">État</h2>
+            <button type="button" class="btn btn-light" id="xp-recompute"><i class="fas fa-rotate" aria-hidden="true"></i> Recalculer les totaux</button>
+        </div>
+        <dl class="xp-facts" id="xp-status"><div><dt>Chargement…</dt></div></dl>
+    </section>
+
+    <section class="panel" aria-labelledby="xp-settings-title">
+        <h2 id="xp-settings-title">Réglages</h2>
+        <form id="xp-settings" class="grid" novalidate>
+            <label class="field">Plafond quotidien (XP)<input type="number" min="0" max="10000" step="1" name="globalDailyCap" required><span class="hint">Jour de Tunis par défaut. Atteint, l'élève continue d'apprendre sans XP.</span></label>
+            <label class="field">Mini-défi réussi à partir de<span class="xp-fraction"><input type="number" min="1" max="10" name="numerator" aria-label="Bonnes réponses"> sur <input type="number" min="1" max="10" name="denominator" aria-label="Questions"></span><span class="hint">Calcul en nombres entiers : 2 sur 3 réussit.</span></label>
+            <label class="field">Fuseau horaire<input type="text" name="timezone" maxlength="60" required></label>
+            <div class="wide"><button type="submit" class="btn btn-primary">Enregistrer les réglages</button></div>
+        </form>
+    </section>
+
+    <section class="panel" aria-labelledby="xp-rules-title">
+        <h2 id="xp-rules-title">Règles</h2>
+        <p class="muted">Les montants modifiés s'appliquent aux prochaines récompenses. Les XP déjà gagnés ne sont jamais recalculés.</p>
+        <table class="list xp-rules">
+            <thead><tr><th>Apprentissage</th><th>XP</th><th>Par difficulté (1 à 5)</th><th>Plafond / jour</th><th>Actif</th><th></th></tr></thead>
+            <tbody id="xp-rule-rows"><tr><td colspan="6" class="muted">Chargement…</td></tr></tbody>
+        </table>
+    </section>
+
+    <section class="panel" aria-labelledby="xp-levels-title">
+        <h2 id="xp-levels-title">Niveaux</h2>
+        <p class="muted">Seuil du niveau L = a·n + b·n·(n − 1), avec n = L − 1. Aperçois l'effet sur les élèves avant d'appliquer. Faire descendre un élève de niveau demande une confirmation.</p>
+        <form id="xp-curve" class="grid" novalidate>
+            <label class="field">a (XP du niveau 2)<input type="number" min="1" max="100000" name="a" value="25"></label>
+            <label class="field">b (hausse par niveau ÷ 2)<input type="number" min="0" max="100000" name="b" value="9"></label>
+            <label class="field">Nombre de niveaux<input type="number" min="10" max="1000" name="count" value="100"></label>
+            <div class="wide xp-actions">
+                <button type="button" class="btn btn-light" id="xp-curve-preview">Aperçu de l'impact</button>
+                <button type="submit" class="btn btn-primary">Appliquer ces niveaux</button>
+                <span class="muted" id="xp-curve-impact" role="status"></span>
+            </div>
+        </form>
+        <div class="xp-levels-wrap"><table class="list xp-levels" id="xp-levels"></table></div>
+    </section>
+
+    <section class="panel" aria-labelledby="xp-ranks-title">
+        <h2 id="xp-ranks-title">Rangs</h2>
+        <p class="muted">Dix rangs de dix niveaux. Les noms sont affichés par l'application (le badge officiel ne contient pas de texte).</p>
+        <table class="list">
+            <thead><tr><th>Badge</th><th>Dès le niveau</th><th>Français</th><th>English</th><th>العربية</th><th></th></tr></thead>
+            <tbody id="xp-rank-rows"></tbody>
+        </table>
+    </section>
+
+    <section class="panel" aria-labelledby="xp-students-title">
+        <h2 id="xp-students-title">Élèves</h2>
+        <form id="xp-search" class="xp-search" role="search">
+            <label class="field">Nom ou e-mail<input type="search" name="q" minlength="2" maxlength="100" autocomplete="off"></label>
+            <button type="submit" class="btn btn-dark">Rechercher</button>
+        </form>
+        <ul class="xp-results" id="xp-results"></ul>
+        <div id="xp-student" hidden>
+            <h3 id="xp-student-name"></h3>
+            <p class="muted" id="xp-student-summary"></p>
+            <form id="xp-adjust" class="grid" novalidate>
+                <label class="field">Ajustement (XP)<input type="number" name="amount" step="1" min="-10000" max="10000" required><span class="hint">Positif pour un bonus (par exemple la récompense du pilote), négatif pour une correction.</span></label>
+                <label class="field wide">Motif (obligatoire, visible des admins seulement)<input type="text" name="reason" minlength="10" maxlength="300" required></label>
+                <div class="wide"><button type="submit" class="btn btn-primary">Enregistrer l'ajustement</button></div>
+            </form>
+            <table class="list">
+                <thead><tr><th>Date</th><th>Origine</th><th>XP</th><th>Détail</th><th></th></tr></thead>
+                <tbody id="xp-ledger"></tbody>
+            </table>
+            <button type="button" class="btn btn-light" id="xp-ledger-more" hidden>Voir plus</button>
+        </div>
+    </section>
+
+    <script src="/admin/js/learning-xp-admin.js?v=1"></script>
+</body>
+</html>
