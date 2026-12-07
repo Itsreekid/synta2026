@@ -158,6 +158,74 @@ There is no `level.reached` event. The milestones can still be derived, with no 
 
 If an event stream is ever preferred, a later migration can add `level.reached` to the `learning_events` CHECK, in its own approved migration, and emit it from the same award path.
 
+## 2.6 Release status (2026-12-08, owner approval of the final adjustments)
+
+**Approved:**
+- the curve `25·n + 2·n·(n − 1)`;
+- 100 levels and the 10 official ranks;
+- the current XP amounts;
+- the Arabic labels;
+- the progression card;
+- private progression.
+
+**Lifetime XP keeps accumulating after level 100:**
+- `user_xp_totals.total` is a BIGINT, awards never depend on the last level, and the card shows the running total.
+- A future optional Prestige system is out of scope.
+
+**Migration promotion: approved by the owner, conditionally — still PENDING.**
+- The condition is that the Phase 1 prerequisite `202612060003_learning_core.sql` is applied in production.
+- That migration is committed and on `origin/main` (`8be6107`). Whether production has *applied* it cannot be verified from this workstation:
+  - `/health` exposes no schema state;
+  - the learning routes answer 404 while their flags are off;
+  - the production database was deliberately not queried.
+- So, as instructed, `202612070001_learning_xp.sql` stays in `database/pending-migrations/`.
+
+**Pre-promotion checks (done, 2026-12-08):**
+- Checksum:
+  - the committed blob and the working file are identical;
+  - sha256 `b82b6f6786a052cb5aaf87fba68b15bb35a14e27bd6844c9d7d5ed6244382d7b`;
+  - this is the value `scripts/migrate.js` will record.
+- Committed state: clean working tree. The file is committed in `8108b94` and was never applied outside disposable databases.
+- Dependencies:
+  - `users`, `lessons` and `learning_events`;
+  - a `to_regclass` guard raises an error if Phase 1 is missing, so it can never half-apply.
+  - It sorts after `202612060003`, so the runner applies them in order even within one deploy.
+- No DROP, TRUNCATE, DELETE or ALTER TABLE.
+
+**Required sequence:**
+1. **Confirm Phase 1 in production** (owner, read-only):
+   `SELECT filename, checksum, applied_at FROM schema_migrations WHERE filename = '202612060003_learning_core.sql';`
+   - The expected checksum is `c30fbedd87fd12eac11b19808cc1f36e6238e3c468c812206d6057af1efeb6e8`.
+   - If there is no row, deploy the current `origin/main` first (flags off; backup first). It applies Phase 1. Then re-check.
+2. **Promote:** `git mv database/pending-migrations/202612070001_learning_xp.sql database/migrations/` with no content change, then re-check the sha256 above. Commit, and push only with the owner's approval.
+3. **Back up** the production database (`pg_dump`). Then **deploy** with every learning flag off. The migration runs before the app starts. Check `schema_migrations` for `202612070001_learning_xp.sql` with the checksum above.
+4. **Staff pilot:** see « Staff pilot » below.
+
+**Staff pilot (production; each step only with the owner's go):**
+1. Pick the staff student accounts (role `user`). Set `LEARNING_PILOT_USER_IDS=<uuid>,<uuid>`. Keep `LEARNING_XP_ALL_STUDENTS=false` (general availability stays disabled).
+2. Make sure the Studio and practice flags are as the Phase 1 rollout left them; XP needs `LEARNING_PRACTICE_ENABLED` for practice XP. Then turn on `LEARNING_QUIZ_SERVER_GRADING=true`, `LEARNING_LESSON_EVIDENCE=true` and `LEARNING_XP_ENABLED=true`. Keep `LEARNING_PRACTICE_XP_ENABLED=false`.
+3. Check, as a pilot account:
+   - profile → « Ma progression » shows level 1 and 0 XP;
+   - solve one activity → +XP toast;
+   - pass one mini-défi → +15;
+   - the history shows both.
+4. Check, as a non-pilot account: no XP UI, and XP routes answer 404.
+5. Admin « XP et niveaux » → État shows the flags and « Liste pilote : N élève(s) ». Give any pilot reward only as an audited adjustment.
+6. **Rollback:** set the three flags to false (data is kept; legacy quiz and lesson flows return immediately).
+
+**Known test failures (pre-existing or intermittent; none from Phase 2):**
+
+| Test | Failure | Status |
+|---|---|---|
+| `course-catalog.test.js:347` (browser: sections, filters…) | card buttons `['Continuer']` instead of `['Commencer','Continuer','Découvrir le cours']` | pre-existing (Phase 1 baseline) |
+| `sidebar-rail-browser.test.js:96` (rail collapse) | « tooltip on hover » `'0' !== '1'` | pre-existing |
+| `sidebar-rail-browser.test.js:124` (Code Pratique CodeMirror resize) | « editor grew with the content area (652 → 440) » | pre-existing |
+| `profile-menu-browser.test.js:192` (keyboard / outside click / Escape) | « focus moves into the menu » | pre-existing |
+| (their parent suites) | — | count as the other failures of the 7 |
+| `student-social.test.js` look-alike usernames | an EXPLAIN plan expected `student_profiles_username_skeleton_key`; got a Bitmap Heap Scan | **intermittent**: depends on planner statistics under parallel load; 46/46 when run alone. Not a functional failure |
+
+These are recorded, not fixed (outside Phase 2 scope). Each needs its own targeted fix later.
+
 ## 3. Remaining risks
 
 1. **Video evidence comes from the browser** (`verification: 'browser'`):
@@ -187,6 +255,6 @@ If an event stream is ever preferred, a later migration can add `level.reached` 
 
 ## 5. GO / NO-GO
 
-- **GO** for a staff pilot, once the owner has separately approved promoting the migration. The thresholds are now chosen.
+- **GO** for a staff pilot, once Phase 1 is confirmed applied in production and the migration is promoted (§2.6). Thresholds and promotion are approved by the owner (2026-12-08).
 - **NO-GO** for all students, and for deploying anything until those approvals.
 - No Phase 3 functionality was introduced: no challenges, achievements, streaks or browser-coding XP.

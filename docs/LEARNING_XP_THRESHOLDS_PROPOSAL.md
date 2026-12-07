@@ -1,6 +1,7 @@
 # Learning Engine — Phase 2: XP level thresholds
 
-> Status: **owner-chosen curve, 2026-12-07** (« Phase 2 review — targeted final adjustments »). It replaces the first proposal (`25·n + 9·n·(n − 1)`, level 100 = 89 793 XP).
+> Status: **APPROVED by the owner on 2026-12-08.** Lifetime XP keeps accumulating after level 100; an optional Prestige system may be considered later (not implemented).
+> History: owner-chosen curve, 2026-12-07 (« Phase 2 review — targeted final adjustments »). It replaces the first proposal (`25·n + 9·n·(n − 1)`, level 100 = 89 793 XP).
 >
 > Where it lives:
 > - seeded as data in the held migration `202612070001_learning_xp.sql`;

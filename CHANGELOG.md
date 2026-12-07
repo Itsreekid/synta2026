@@ -1,3 +1,10 @@
+### 2026-12-08 — Phase 2 approved; XP migration promotion pending a production check of Phase 1
+
+- Docs only:
+  - thresholds marked approved; lifetime XP after level 100 confirmed;
+  - report §2.6: migration readiness (sha256, dependencies), the deployment sequence, the staff-pilot steps, and the known pre-existing and intermittent test failures.
+- The migration stays in `database/pending-migrations/` until Phase 1 is confirmed applied in production.
+
 ### 2026-12-07 — Phase 2 owner review: accessible curve, Arabic ranks, total XP, pilot safety (local, migration held)
 
 - Level curve `25·n + 2·n·(n − 1)`: L11 = 430, L91 = 18 270, L100 = 21 879. It is seeded in the held migration and stays editable in « XP et niveaux ».

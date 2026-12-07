@@ -1,3 +1,17 @@
+### 2026-12-08 — Phase 2 approved; migration promotion conditional on Phase 1 being applied in production — still PENDING
+
+- **Owner approved:** the curve `25·n + 2·n·(n − 1)`, 100 levels and 10 ranks, the XP amounts, the Arabic labels and the progression card. Lifetime XP accumulates after level 100; Prestige is for later.
+- **Promotion of `202612070001_learning_xp.sql` is approved, provided** `202612060003_learning_core.sql` is applied in production.
+  - That can't be verified from here (no schema info in `/health`, and the production DB was not queried).
+  - So it **stays in `database/pending-migrations/`**.
+- **Ready to promote:**
+  - committed (`8108b94`);
+  - sha256 `b82b6f67…2d7b`;
+  - dependencies are guarded;
+  - additive only.
+- **Exact sequence, staff pilot steps and documented known test failures:** `docs/LEARNING_ENGINE_PHASE2_REPORT.md` §2.6.
+- **Flags:** every production flag stays off; `LEARNING_XP_ALL_STUDENTS` stays false. No push, no deploy, no Phase 3.
+
 ### 2026-12-07 — Learning engine Phase 2 (XP) implemented locally — migration HELD, flags off, not pushed
 
 - **Report:** `docs/LEARNING_ENGINE_PHASE2_REPORT.md`. Rules: BR-36.
