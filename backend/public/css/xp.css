@@ -37,6 +37,9 @@
 .xp-panel__level { margin: 0; font-size: 1.6rem; line-height: 1.1; font-weight: 700; color: var(--xp-ink); font-variant-numeric: tabular-nums; }
 .xp-panel__rank { margin: 4px 0 0; font-size: 1rem; font-weight: 500; color: var(--xp-teal); }
 .xp-panel__bar { height: 8px; margin: 14px 0 6px; border-radius: 4px; }
+.xp-panel__total { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; font-size: .95rem; color: var(--xp-ink); font-variant-numeric: tabular-nums; }
+.xp-panel__total img { flex: none; }
+.xp-panel__total strong { font-size: 1.15rem; font-weight: 700; }
 .xp-panel__next, .xp-panel__today { margin: 0; font-size: .9rem; color: var(--xp-muted); font-variant-numeric: tabular-nums; }
 .xp-panel__today { margin-top: 2px; }
 .xp-panel__private { margin: 10px 0 0; font-size: .8rem; color: var(--xp-muted); }

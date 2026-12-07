@@ -190,20 +190,21 @@ INSERT INTO xp_rules (event_type, label_fr, amount, amount_by_difficulty, daily_
   ('weekly.completed', 'Défi de la semaine', 60, NULL, NULL, false)
 ON CONFLICT (event_type) DO NOTHING;
 
--- threshold(L) = 25·n + 9·n·(n − 1), n = L − 1 (each level needs 18 XP more than the previous one).
+-- threshold(L) = 25·n + 2·n·(n − 1), n = L − 1 (each level needs 4 XP more than the previous one).
+-- Owner-chosen accessible curve (2026-12-07): L11 = 430, L91 = 18 270, L100 = 21 879.
 INSERT INTO xp_levels (level, threshold)
-SELECT level, 25 * (level - 1) + 9 * (level - 1) * (level - 2) FROM generate_series(1, 100) AS level
+SELECT level, 25 * (level - 1) + 2 * (level - 1) * (level - 2) FROM generate_series(1, 100) AS level
 ON CONFLICT (level) DO NOTHING;
 
 INSERT INTO xp_ranks (position, key, first_level, labels) VALUES
-  (1, 'novice', 1, '{"fr": "Novice", "en": "Novice"}'::jsonb),
-  (2, 'learner', 11, '{"fr": "Apprenti", "en": "Learner"}'::jsonb),
-  (3, 'explorer', 21, '{"fr": "Explorateur", "en": "Explorer"}'::jsonb),
-  (4, 'achiever', 31, '{"fr": "Conquérant", "en": "Achiever"}'::jsonb),
-  (5, 'builder', 41, '{"fr": "Bâtisseur", "en": "Builder"}'::jsonb),
-  (6, 'specialist', 51, '{"fr": "Spécialiste", "en": "Specialist"}'::jsonb),
-  (7, 'expert', 61, '{"fr": "Expert", "en": "Expert"}'::jsonb),
-  (8, 'master', 71, '{"fr": "Maître", "en": "Master"}'::jsonb),
-  (9, 'grandmaster', 81, '{"fr": "Grand Maître", "en": "Grandmaster"}'::jsonb),
-  (10, 'legend', 91, '{"fr": "Légende", "en": "Legend"}'::jsonb)
+  (1, 'novice', 1, '{"fr": "Novice", "en": "Novice", "ar": "مبتدئ"}'::jsonb),
+  (2, 'learner', 11, '{"fr": "Apprenti", "en": "Learner", "ar": "متعلّم"}'::jsonb),
+  (3, 'explorer', 21, '{"fr": "Explorateur", "en": "Explorer", "ar": "مستكشف"}'::jsonb),
+  (4, 'achiever', 31, '{"fr": "Conquérant", "en": "Achiever", "ar": "منجز"}'::jsonb),
+  (5, 'builder', 41, '{"fr": "Bâtisseur", "en": "Builder", "ar": "بنّاء"}'::jsonb),
+  (6, 'specialist', 51, '{"fr": "Spécialiste", "en": "Specialist", "ar": "متخصّص"}'::jsonb),
+  (7, 'expert', 61, '{"fr": "Expert", "en": "Expert", "ar": "خبير"}'::jsonb),
+  (8, 'master', 71, '{"fr": "Maître", "en": "Master", "ar": "متمكّن"}'::jsonb),
+  (9, 'grandmaster', 81, '{"fr": "Grand Maître", "en": "Grandmaster", "ar": "محترف"}'::jsonb),
+  (10, 'legend', 91, '{"fr": "Légende", "en": "Legend", "ar": "أسطورة"}'::jsonb)
 ON CONFLICT (position) DO NOTHING;

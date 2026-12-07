@@ -64,7 +64,8 @@
       ['XP élèves (LEARNING_XP_ENABLED)', flags.xp ? 'Activé' : 'Désactivé'],
       ['Mini-défis corrigés par le serveur', flags.quizServerGrading ? 'Activé' : 'Désactivé'],
       ['Preuve de visionnage des vidéos', flags.lessonEvidence ? 'Activé' : 'Désactivé'],
-      ['Liste pilote', flags.pilot ? flags.pilot + ' élève(s)' : 'Aucune (tous les élèves si activé)'],
+      ['Liste pilote', flags.pilot ? flags.pilot + ' élève(s)'
+        : (flags.allStudents ? 'Aucune : tous les élèves (LEARNING_XP_ALL_STUDENTS)' : 'Aucune : XP inactifs pour les élèves')],
     ];
     $('xp-status').replaceChildren.apply($('xp-status'), facts.map(function (fact) {
       var row = el('div');

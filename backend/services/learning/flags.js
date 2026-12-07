@@ -10,6 +10,8 @@
 //   LEARNING_QUIZ_SERVER_GRADING=true   lesson mini-défis graded by the server, answers removed from lesson payloads
 //   LEARNING_LESSON_EVIDENCE=true       played-segment evidence on video lessons → « lesson.completed » events
 //   LEARNING_PRACTICE_XP_ENABLED=true   browser-reported coding XP (no source yet; keep off)
+//   LEARNING_XP_ALL_STUDENTS=true       general availability. Phase 2 features need a non-empty LEARNING_PILOT_USER_IDS
+//                                       or this explicit flag: an empty pilot list alone never turns them on for everyone.
 // =====================================================
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const truthy = value => ["1", "true", "yes", "on"].includes(String(value ?? "").trim().toLowerCase());
@@ -20,15 +22,22 @@ export function learningFlags(env = process.env) {
     studio: truthy(env.LEARNING_STUDIO_ENABLED), practice: truthy(env.LEARNING_PRACTICE_ENABLED),
     xp: truthy(env.LEARNING_XP_ENABLED), quizServerGrading: truthy(env.LEARNING_QUIZ_SERVER_GRADING),
     lessonEvidence: truthy(env.LEARNING_LESSON_EVIDENCE), practiceXp: truthy(env.LEARNING_PRACTICE_XP_ENABLED),
+    xpAllStudents: truthy(env.LEARNING_XP_ALL_STUDENTS),
     pilotUserIds: pilot.length ? new Set(pilot) : null,
   };
 }
 
-/** A student-facing learning feature is on for this account: flag on, student role, and in the pilot list when one is set. */
+const PHASE2_FEATURES = new Set(["xp", "quizServerGrading", "lessonEvidence", "practiceXp"]);
+
+/**
+ * A student-facing learning feature is on for this account: flag on, student role, and in the pilot list when one is set.
+ * Phase 2 features with no pilot list also need LEARNING_XP_ALL_STUDENTS (an empty list is never an implicit « everyone »).
+ */
 export function learningFeatureFor(user, flag, env = process.env) {
   const flags = learningFlags(env);
   if (!flags[flag] || !user || user.role !== "user") return false;
-  return !flags.pilotUserIds || flags.pilotUserIds.has(String(user.id).toLowerCase());
+  if (flags.pilotUserIds) return flags.pilotUserIds.has(String(user.id).toLowerCase());
+  return !PHASE2_FEATURES.has(flag) || flags.xpAllStudents;
 }
 
 /** Practice is visible to this account: flag on, student role, and in the pilot list when one is set. */

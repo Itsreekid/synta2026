@@ -11,7 +11,7 @@
 | Practice XP | `LEARNING_XP_ENABLED` | First correct answer to an activity: 5 / 10 / 20 XP by difficulty. A revision earns no XP. Phase 1 solves are never credited (no backfill) |
 | Mini-défis graded by the server | `LEARNING_QUIZ_SERVER_GRADING` | Answers are never sent to the browser. Each answer is graded once, the deadline is enforced by the server, the 2/3 rule is compared with integers, `quiz.passed` is recorded once per lesson (15 XP), and preview lessons count |
 | Video watch evidence | `LEARNING_LESSON_EVIDENCE` | Played segments go into 100 buckets, limited by real time. Completion at ≥ 80 % earns `lesson.completed` (10 XP). PDFs and Drive replays earn nothing |
-| Levels and ranks | data | 100 levels and 10 ranks seeded from the **proposal** (`docs/LEARNING_XP_THRESHOLDS_PROPOSAL.md`), editable with an impact preview, and extensible beyond 100 |
+| Levels and ranks | data | 100 levels (owner's curve `25·n + 2·n·(n − 1)`, L100 = 21 879) and 10 ranks with fr/en/ar labels, seeded (`docs/LEARNING_XP_THRESHOLDS_PROPOSAL.md`). Editable with an impact preview and extensible beyond 100 |
 | Student UI | `LEARNING_XP_ENABLED` + pilot | Profile menu « Ma progression », profile panel (badge, level, rank, progress, today's XP, rank list with locked ranks greyed out), private history sheet, « Entraînement » chip, result lines, bottom toasts (XP, level-up, and a more distinctive rank-up). No dialog, no sound, reduced motion respected |
 | Admin « XP et niveaux » | `LEARNING_STUDIO_ENABLED` | Status, settings, rules, level curve with preview, rank labels (fr/en/ar), student search, audited adjustment and reversal, total recompute |
 
@@ -104,6 +104,60 @@ The screenshots led to three fixes:
 2. The close buttons used a Font Awesome glyph. They now use an inline SVG, so they never depend on the CDN.
 3. The level-up copy « ta régularité paie » implied consistency pressure. It now reads « Bien joué ! Chaque exercice réussi te fait progresser. »
 
+## 2.4 Final adjustments (owner review, 2026-12-07)
+
+**Changes:**
+- **Curve:** `25·n + 2·n·(n − 1)`.
+  - Seeded in the held migration.
+  - Admin default b = 2.
+  - Tests check L1/L2/L11/L91/L100 = 0/25/430/18 270/21 879.
+  - On staging, the curve was applied through the admin API (preview: raised only, none lowered), with the same boundaries.
+- **Arabic labels:** seeded and tested. On staging they were stored through the admin API, and the change was audited.
+- **Progression card:**
+  - total XP with the official bolt (« ⚡ 1 145 XP au total »);
+  - « Aujourd'hui : +45 XP » instead of « 45 XP sur 150 ». The cap is a limit, not a goal; the cap message is unchanged.
+  - Screenshots 10 (desktop) and 11 (mobile, no overflow).
+- **Pilot safety:** `LEARNING_XP_ALL_STUDENTS` (see §3 risk 6).
+  - Unit test: an empty list without the flag → XP 404 and the legacy quiz.
+  - Unit test: Phase 1 practice is unchanged.
+- **Focused tests:** `learning-xp`, `learning-types`, `learning-engine` and `tracking-response` = **56/56**.
+- **One final full regression:** 424 tests, 415 pass, 9 fail.
+  - 7 are the unchanged Phase 1 baseline set.
+  - The other 2 are one `student-social` test (« look-alike usernames … races ») and its parent. It passed **46/46** when re-run alone, and no social code was changed: it is a load-dependent flake.
+
+**Clarifications:**
+1. **The one staging assertion that failed (practice re-run, 17/18):**
+   - It expected s_free's first solve of « Boucles imbriquées » to give 20 XP. s_free had already earned those 20 XP in the previous run, so the re-run was a revision (no XP, correct), and the check read `null`.
+   - The cap itself had behaved correctly: 15 + 20 + 5 partial = 40.
+   - Targeted re-check with a student who had never solved anything (s_expired, cap set to 25): **5/5**. It gave 20 XP, then **5 of 10 (partial)** with « Objectif XP atteint ! », then **0 (capped)** with the answer still graded correct and still a first solve. The total was 25 and today was marked reached. The cap was then restored to 150.
+2. **The +5 XP in the practice screenshot:**
+   - That was s_free solving « Affichage » for the first time, during the screenshot run, on 2026-12-07 at 15:46:27. It earned difficulty 2 = 5 XP, recorded in the same transaction as the solve.
+   - The Phase 1 solve of that activity belongs to **s_premium** (2026-12-05), and it has **no** ledger row. When s_premium solved it again after XP was on, the response was `firstSolve: false` with no XP.
+   - The rule: XP is awarded only inside the transaction that creates a *new* `activity.solved` event. The migration inserts no ledger rows, and nothing reads past events to award XP, so there is no backfill.
+   - Every student gets XP for their own future first solves, including students who first solve an activity someone else solved in Phase 1.
+3. **Blank icons in the screenshots:** these come from the environment.
+   - The headless test browser (`tests/timed-offer-browser.js`, isolated profile) cannot reach the CDN: `fetch(cdnjs …)` gives « Failed to fetch », and the lock icon is 0 px wide.
+   - The same server opened in a normal browser reaches cdnjs, and the host machine gets HTTP 200.
+   - Font Awesome is loaded from cdnjs by the existing `head.ejs`, which Phase 2 did not change. The XP close buttons now use an inline SVG anyway.
+
+## 2.5 How future achievements can use level and rank milestones (design note, not implemented)
+
+There is no `level.reached` event. The milestones can still be derived, with no new schema in Phase 2:
+
+1. **Live, at award time:**
+   - `awardForEvent` already returns `levelUp {from, to}` and `rankUp` for each award, computed inside the award transaction under the `user_xp_totals` row lock.
+   - A future achievements service can be called from the same place, inside the same transaction. It would record its own rows, for example `user_achievements (user_id, key, …)` UNIQUE on (user_id, key) with keys like `level:25` and `rank:explorer`.
+   - `ON CONFLICT DO NOTHING` makes it exactly-once, like XP.
+2. **History and catch-up:** the ledger is append-only and ordered. The level a student had after each entry is
+   `SUM(amount) OVER (PARTITION BY user_id ORDER BY id)` compared with the `xp_levels` thresholds.
+   This lets the future migration or job:
+   - grant milestones already reached before achievements existed (an explicit, owner-approved backfill, like Decision 5);
+   - find *when* each threshold was crossed (the `created_at` of the crossing entry).
+3. **Threshold edits:** a milestone should be keyed by level or rank number and recorded once, at crossing time. A later curve change must not revoke achievements already granted. (Levels themselves are always recomputed from the total.)
+4. `user_xp_totals.celebrated_level` is only for the UI (which celebration the student has seen). Achievements must not rely on it.
+
+If an event stream is ever preferred, a later migration can add `level.reached` to the `learning_events` CHECK, in its own approved migration, and emit it from the same award path.
+
 ## 3. Remaining risks
 
 1. **Video evidence comes from the browser** (`verification: 'browser'`):
@@ -112,23 +166,27 @@ The screenshots led to three fixes:
    - Acceptable for XP; not proof of learning.
 2. **Duration:** when an admin left `lessons.duration` empty, the first duration reported by the browser is pinned for that student.
 3. **Config cache:** the cache is per process, so rule and cap changes take up to 30 s to apply on each instance.
-4. **Thresholds are a proposal:** they are seeded data until the owner approves them; editing them later raises or lowers levels (with a preview and confirmation).
-5. **Arabic rank labels are empty** until the owner supplies them; the French label is shown.
-6. **Pilot students in « Entraînement »:** practice and the XP UI are both gated by `LEARNING_PILOT_USER_IDS`. Turning XP on with an empty pilot list would enable it for **every** student. Always set the pilot list first.
+4. **Top of the scale (owner's curve):** with 21 879 XP at level 100, an active premium learner reaches Legend within one school year, and a student who reaches the cap every day gets there in about 146 days. More XP still counts in the total; add rows 101+ (data only) if that happens. See the thresholds doc §3.
+5. *(Resolved 2026-12-07)* The Arabic rank labels are seeded.
+6. *(Resolved 2026-12-07)* **Pilot safety:**
+   - an empty `LEARNING_PILOT_USER_IDS` no longer enables the Phase 2 features for everyone;
+   - general availability needs the explicit `LEARNING_XP_ALL_STUDENTS=true`;
+   - Phase 1 practice keeps its own rule (an empty list = all students), unchanged.
 7. **Novice and Explorer badges look alike** (asset note in the thresholds doc).
 8. **Pyodide/Code Pratique:** not touched; browser-coding XP stays inactive.
 
 ## 4. Rollout (only after separate approvals)
 
-1. The owner approves the thresholds (or adjusts the coefficients) and the migration.
-2. Move `202612070001_learning_xp.sql` unchanged to `database/migrations/` (checksum 3fdbd140…), back up, and deploy with every flag off.
-3. Set `LEARNING_PILOT_USER_IDS` (staff), then turn on `LEARNING_QUIZ_SERVER_GRADING`, `LEARNING_LESSON_EVIDENCE` and `LEARNING_XP_ENABLED`.
+1. The owner approves the migration. The thresholds were chosen by the owner on 2026-12-07.
+2. Move `202612070001_learning_xp.sql` unchanged to `database/migrations/` (working-tree sha256 b82b6f67…), back up, and deploy with every flag off.
+3. Set `LEARNING_PILOT_USER_IDS` (staff), then turn on `LEARNING_QUIZ_SERVER_GRADING`, `LEARNING_LESSON_EVIDENCE` and `LEARNING_XP_ENABLED`. Keep `LEARNING_XP_ALL_STUDENTS=false`.
 4. Watch « XP et niveaux » → État, and `admin_audit_log`. Give any pilot reward as an audited adjustment.
+5. General availability, later and as its own decision: empty the pilot list **and** set `LEARNING_XP_ALL_STUDENTS=true`.
 
 **Rollback:** turn the flags off. The data is kept and the legacy quiz and lesson flows come back immediately.
 
 ## 5. GO / NO-GO
 
-- **GO** for a staff pilot, once the owner has approved the thresholds and separately approved promoting the migration.
+- **GO** for a staff pilot, once the owner has separately approved promoting the migration. The thresholds are now chosen.
 - **NO-GO** for all students, and for deploying anything until those approvals.
 - No Phase 3 functionality was introduced: no challenges, achievements, streaks or browser-coding XP.

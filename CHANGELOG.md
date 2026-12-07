@@ -1,3 +1,15 @@
+### 2026-12-07 — Phase 2 owner review: accessible curve, Arabic ranks, total XP, pilot safety (local, migration held)
+
+- Level curve `25·n + 2·n·(n − 1)`: L11 = 430, L91 = 18 270, L100 = 21 879. It is seeded in the held migration and stays editable in « XP et niveaux ».
+- Arabic rank labels seeded: مبتدئ … أسطورة.
+- Progression card:
+  - shows total XP with the official bolt;
+  - shows « Aujourd'hui : +N XP » instead of « N sur 150 ».
+- Pilot safety: Phase 2 features with an empty `LEARNING_PILOT_USER_IDS` stay off unless `LEARNING_XP_ALL_STUDENTS=true`.
+- Report §2.4–§2.5:
+  - clarifications on the staging assertion, the +5 XP and the blank icons;
+  - how achievements can use level and rank milestones.
+
 ### 2026-12-07 — Learning engine Phase 2: XP, levels and ranks (BR-36) — local, migration held, flags off
 
 - XP for verified learning, each source rewarded once:

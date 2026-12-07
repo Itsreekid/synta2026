@@ -14,7 +14,7 @@ import { progressFor, quizPassed } from "../services/learning/xp.js";
 import { clipToBudget, markBuckets, readSegments } from "../services/learning/lesson-evidence.js";
 
 const XP_MIGRATION = "202612070001_learning_xp.sql";
-const threshold = level => 25 * (level - 1) + 9 * (level - 1) * (level - 2);
+const threshold = level => 25 * (level - 1) + 2 * (level - 1) * (level - 2);
 
 test("XP pure helpers: integer pass rule, levels, ranks, segments", () => {
   const pass = { numerator: 2, denominator: 3 };
@@ -29,12 +29,12 @@ test("XP pure helpers: integer pass rule, levels, ranks, segments", () => {
   assert.equal(progressFor(24, config).level, 1);
   assert.equal(progressFor(25, config).level, 2);
   assert.equal(progressFor(26, config).intoLevel, 1);
-  assert.equal(progressFor(1059, config).rank.key, "novice");
-  assert.equal(progressFor(1060, config).level, 11);
-  assert.equal(progressFor(1060, config).rank.key, "learner");
+  assert.equal(progressFor(429, config).rank.key, "novice");
+  assert.equal(progressFor(430, config).level, 11);
+  assert.equal(progressFor(430, config).rank.key, "learner");
   assert.equal(progressFor(10_000_000, config).level, 100);
   assert.equal(progressFor(10_000_000, config).nextLevelAt, null, "beyond the last level: no next threshold");
-  assert.equal(threshold(100), 89793);
+  assert.deepEqual([threshold(1), threshold(2), threshold(11), threshold(91), threshold(100)], [0, 25, 430, 18270, 21879]);
   assert.deepEqual(readSegments([[0, 10], [50, 60]], 300), [[0, 10], [50, 60]]);
   assert.equal(readSegments([[10, 5]], 300), null);
   assert.equal(readSegments(Array.from({ length: 21 }, () => [0, 1]), 300), null);
@@ -49,7 +49,7 @@ test("learning engine phase 2: XP, ranks, mini-défis, evidence, admin", { skip:
   const root = new URL("../../database/", import.meta.url);
   const envKeys = ["DATABASE_URL", "DB_SSL", "JWT_SECRET", "CLOUDFLARE_ACCOUNT_ID", "R2_ACCESS_KEY", "R2_SECRET_KEY", "R2_BUCKET",
     "LEARNING_STUDIO_ENABLED", "LEARNING_PRACTICE_ENABLED", "LEARNING_PILOT_USER_IDS", "LEARNING_XP_ENABLED", "LEARNING_QUIZ_SERVER_GRADING",
-    "LEARNING_LESSON_EVIDENCE", "LEARNING_PRACTICE_XP_ENABLED"];
+    "LEARNING_LESSON_EVIDENCE", "LEARNING_PRACTICE_XP_ENABLED", "LEARNING_XP_ALL_STUDENTS"];
   const previous = Object.fromEntries(envKeys.map(key => [key, process.env[key]]));
   await maintenance.query(`CREATE DATABASE "${name}"`);
   let db; let server; let routePool;
@@ -67,7 +67,7 @@ test("learning engine phase 2: XP, ranks, mini-défis, evidence, admin", { skip:
       JWT_SECRET: "learning-xp-" + randomUUID(), CLOUDFLARE_ACCOUNT_ID: "0".repeat(32),
       R2_ACCESS_KEY: "synthetic", R2_SECRET_KEY: "synthetic", R2_BUCKET: "synthetic-learning-xp",
       LEARNING_STUDIO_ENABLED: "true", LEARNING_PRACTICE_ENABLED: "true", LEARNING_PILOT_USER_IDS: "",
-      LEARNING_XP_ENABLED: "false", LEARNING_QUIZ_SERVER_GRADING: "false", LEARNING_LESSON_EVIDENCE: "false", LEARNING_PRACTICE_XP_ENABLED: "false",
+      LEARNING_XP_ENABLED: "false", LEARNING_QUIZ_SERVER_GRADING: "false", LEARNING_LESSON_EVIDENCE: "false", LEARNING_PRACTICE_XP_ENABLED: "false", LEARNING_XP_ALL_STUDENTS: "true",
     });
     const express = (await import("express")).default;
     const cookieParser = (await import("cookie-parser")).default;
@@ -189,7 +189,7 @@ test("learning engine phase 2: XP, ranks, mini-défis, evidence, admin", { skip:
       assert.deepEqual(await snapshot(), before, "no existing row changed");
       const { rows: levels } = await db.query("SELECT level, threshold FROM xp_levels ORDER BY level");
       assert.equal(levels.length, 100);
-      assert.deepEqual([levels[1].threshold, levels[10].threshold, levels[99].threshold], [25, 1060, 89793]);
+      assert.deepEqual([levels[1].threshold, levels[10].threshold, levels[99].threshold], [25, 430, 21879]);
       assert.equal((await db.query("SELECT COUNT(*)::int AS n FROM xp_ranks")).rows[0].n, 10);
       assert.deepEqual((await db.query("SELECT amount_by_difficulty FROM xp_rules WHERE event_type = 'activity.solved'")).rows[0].amount_by_difficulty,
         { 1: 5, 2: 5, 3: 10, 4: 20, 5: 20 });
@@ -420,7 +420,7 @@ test("learning engine phase 2: XP, ranks, mini-défis, evidence, admin", { skip:
         assert.equal((await db.query("SELECT COUNT(*)::int AS n FROM lesson_watch_coverage WHERE user_id = $1", [pilotOff])).rows[0].n, 0);
         assert.equal(ok(await api(amine, "GET", "/api/learning/xp/summary")).success, true, "the pilot student keeps XP");
       } finally {
-        process.env.LEARNING_PILOT_USER_IDS = "";
+        process.env.LEARNING_PILOT_USER_IDS = ""; process.env.LEARNING_XP_ALL_STUDENTS = "true";
       }
     });
 

@@ -35,8 +35,10 @@
       node.src = badge(progress.rank, size);
       node.alt = progress.rank ? `Rang ${progress.rank.label}` : '';
     });
+    document.querySelectorAll('[data-xp-total]').forEach(node => { node.textContent = number(progress.total); });
+    // Today's XP only: the daily maximum is a limit, not a goal, so it is never shown as « x sur 150 ».
     document.querySelectorAll('[data-xp-today]').forEach(node => {
-      node.textContent = today.reached ? CAP_MESSAGE : `Aujourd’hui : ${number(today.earned)} XP sur ${number(today.cap)}`;
+      node.textContent = today.reached ? CAP_MESSAGE : `Aujourd’hui : ${today.earned > 0 ? '+' : ''}${number(today.earned)} XP`;
     });
     const menu = document.querySelector('[data-xp-menu]');
     if (menu) menu.setAttribute('aria-label', `Ma progression : niveau ${progress.level}${progress.rank ? ', rang ' + progress.rank.label : ''}`);

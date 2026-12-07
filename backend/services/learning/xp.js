@@ -227,7 +227,7 @@ export async function adminXpOverview(db) {
     rules: [...config.rules.values()],
     levels: config.levels,
     ranks: config.ranks.map(publicRank),
-    status: { today, ...stats, flags: { xp: flags.xp, quizServerGrading: flags.quizServerGrading, lessonEvidence: flags.lessonEvidence, practiceXp: flags.practiceXp, pilot: flags.pilotUserIds ? flags.pilotUserIds.size : 0 } },
+    status: { today, ...stats, flags: { xp: flags.xp, quizServerGrading: flags.quizServerGrading, lessonEvidence: flags.lessonEvidence, practiceXp: flags.practiceXp, pilot: flags.pilotUserIds ? flags.pilotUserIds.size : 0, allStudents: flags.xpAllStudents } },
   };
 }
 

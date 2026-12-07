@@ -3,7 +3,8 @@
 Report: `docs/LEARNING_ENGINE_PHASE2_REPORT.md`.
 
 **Flags** (`services/learning/flags.js`): `LEARNING_XP_ENABLED`, `LEARNING_QUIZ_SERVER_GRADING`, `LEARNING_LESSON_EVIDENCE` and `LEARNING_PRACTICE_XP_ENABLED`.
-- `learningFeatureFor(user, flag)` covers the flag, the pilot list and role `user` only.
+- `learningFeatureFor(user, flag)` covers the flag, the pilot list and role `user` only. For the Phase 2 features, an empty pilot list also needs `LEARNING_XP_ALL_STUDENTS=true`, so it is never an implicit « everyone ». Phase 1 practice is unchanged.
+- How future achievements can derive level and rank milestones without a `level.reached` event: `docs/LEARNING_ENGINE_PHASE2_REPORT.md` §2.5.
 - `xpReady` / `xpReadySafe` check the XP tables, so the code can ship before the migration.
 
 **Services** (`services/learning/`):

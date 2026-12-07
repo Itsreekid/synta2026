@@ -1,6 +1,6 @@
 ### BR-36: XP, levels and ranks (Learning engine Phase 2) — implemented locally 2026-12-07, migration HELD, flags off
 
-Owner decisions D1–D6 (2026-12-07). The level thresholds are a **proposal awaiting owner approval** (`docs/LEARNING_XP_THRESHOLDS_PROPOSAL.md`).
+Owner decisions D1–D6 (2026-12-07). The level curve `25·n + 2·n·(n − 1)` (L11 = 430, L91 = 18 270, L100 = 21 879) and the fr/ar rank labels were chosen by the owner on 2026-12-07 (`docs/LEARNING_XP_THRESHOLDS_PROPOSAL.md`).
 
 **What earns XP.** Only server-verified learning earns XP. Each source rewards a student once, ever:
 - First correct answer to a practice activity: difficulty 1–2 = 5 XP, 3 = 10, 4–5 = 20.
@@ -36,7 +36,9 @@ Owner decisions D1–D6 (2026-12-07). The level thresholds are a **proposal awai
 - the time limit is enforced by the server (10 s grace);
 - the correction is shown after each answer, as before.
 
-**Off** unless `LEARNING_XP_ENABLED` / `LEARNING_QUIZ_SERVER_GRADING` / `LEARNING_LESSON_EVIDENCE` are set and the held migration `202612070001_learning_xp.sql` is approved and applied. `LEARNING_PILOT_USER_IDS` limits all three to the listed students.
+**Off** unless `LEARNING_XP_ENABLED` / `LEARNING_QUIZ_SERVER_GRADING` / `LEARNING_LESSON_EVIDENCE` are set and the held migration `202612070001_learning_xp.sql` is approved and applied. `LEARNING_PILOT_USER_IDS` limits all three to the listed students. **An empty pilot list does not open them to everyone:** general availability needs the explicit `LEARNING_XP_ALL_STUDENTS=true`.
+
+On the profile, the student sees their total XP (with the XP bolt) and « Aujourd'hui : +N XP ». The daily maximum is never shown as a target.
 
 ### BR-35: Learning engine Phase 1 — programmes, activity bank, practice (« Entraînement ») — implemented locally 2026-12-06, migration held, flags off
 

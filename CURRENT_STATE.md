@@ -10,8 +10,8 @@
   - admin « XP et niveaux »;
   - official assets in `public/source/gamification/`.
 - **Migration:** `database/pending-migrations/202612070001_learning_xp.sql` is **HELD**. It needs separate owner approval; never move it without that. It was rehearsed on a disposable staging copy, where only `schema_migrations` changed.
-- **Flags:** `LEARNING_XP_ENABLED`, `LEARNING_QUIZ_SERVER_GRADING`, `LEARNING_LESSON_EVIDENCE` and `LEARNING_PRACTICE_XP_ENABLED` are all off. All of them follow `LEARNING_PILOT_USER_IDS`, and **an empty list means every student**.
-- **Level thresholds** are still a **proposal**: `docs/LEARNING_XP_THRESHOLDS_PROPOSAL.md` (owner approval needed).
+- **Flags:** `LEARNING_XP_ENABLED`, `LEARNING_QUIZ_SERVER_GRADING`, `LEARNING_LESSON_EVIDENCE` and `LEARNING_PRACTICE_XP_ENABLED` are all off. All of them follow `LEARNING_PILOT_USER_IDS`. With an empty list they stay **off** unless `LEARNING_XP_ALL_STUDENTS=true` is set explicitly (pilot safety, 2026-12-07).
+- **Level thresholds:** the owner's curve `25·n + 2·n·(n − 1)` (L100 = 21 879) and Arabic rank labels are seeded (owner review, 2026-12-07; report §2.4). The progression card now shows total XP and « Aujourd'hui : +N XP ».
 - **Tests:**
   - `tests/learning-xp.test.js`: 18/18 (now in `npm test`).
   - Full regression: 424 tests, 417 pass. The 7 failures are the same pre-existing set as the Phase 1 baseline (sidebar rail, catalogue browser, CodeMirror resize, profile-menu keyboard).
