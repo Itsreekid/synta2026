@@ -1,3 +1,24 @@
+### Learning engine Phase 1 — 2026-12-06, local, migration held, flags off
+
+`backend/services/learning/`:
+- `types/` — one module per activity type (`validate`, `publicView`, `grade`, `reveal`, `example`); `types/index.js` is the registry (`validateActivityBody`, `publicActivity`, `gradeResponse`, `revealCorrection`, `contentHash`, `typeCatalogue`). A new type = a new module + an entry in the migration's type CHECK + a renderer in `public/js/practice-renderers.js`.
+- `flags.js` — `LEARNING_STUDIO_ENABLED`, `LEARNING_PRACTICE_ENABLED`, `LEARNING_PILOT_USER_IDS`; `learningReady` (cached `to_regclass` over the 14 tables); `learningGuard` (404 off / 503 before the migration).
+- `common.js` — errors, transactions, SQL fragments for audience match, programme followed and premium unlock (reuses `enrollmentAccess`).
+- `studio.js` — programmes, competencies, activity drafts/publish/archive/restore/delete-draft, bulk, preview, keyset listing. Every write is audited through `recordAdminAction` (`listAdminActions` gained `subjectType`/`subjectId` filters).
+- `import-export.js` — `synta-activities` v1 (`docs/LEARNING_ACTIVITY_IMPORT_FORMAT.md`).
+- `practice.js` — student programmes, join/leave, activity cards, `startAttempt`/`submitAttempt` (server context validation at start and submit, `FOR UPDATE` on submit, `activity.solved` event `ON CONFLICT DO NOTHING`, durable rate limits via `consumeDurable` when `rate_limit_counters` exists).
+- `permissions.js` — `canManageLearning(user)`: the single place a future programme-scoped teacher role plugs in.
+
+Routes:
+- `routes/learning-api.js` — `/app/entrainement` (`requireAuth` + `attachUserProfile`) and `/api/learning/*` (`authApiMiddleware`, students only).
+- `routes/admin-learning-api.js` — `/api/admin/learning/*` (`requireAdmin` + `canManageLearning`).
+- Both are mounted in `server.js` before the admin and page routes. Admin pages `pages/learning-bank.html` and `pages/learning-programmes.html` plus `js/learning-studio.js` are feature-gated by `createAdminPageGuard` and shown in the dashboard nav only when the API answers.
+
+Student UI:
+- `views/pages/practice/index.ejs`, `public/js/practice-player.js` (URL is the state: `?programme=` / `&activite=`; the sheet is a history entry so Android back closes it) and `public/js/practice-renderers.js` (shared with the admin preview), `public/css/practice.css`.
+- Sidebar entry « Entraînement » only when `req.userProfile.learning` (flag + pilot + tables).
+- No dependency, no bundler.
+
 ### Personalized course catalogue (« Public cible ») — 2026-12-03, local, migration held
 
 `services/course-catalog.js` owns the rules: `courseCatalogReady(db)` (cached table detection, negative answers re-probed), SQL builders `catalogVisibility(ready, alias, userParam)` and `catalogColumns(ready, alias)` (adds `audience_type`, `catalog_section` = `school` | `training` | `other`, `subject`, `training_categories` as JSON, in the same statement — no per-course query), and admin validation/writes (`parseCourseAudience`, `saveCourseAudience`, `parseCategoryInput`, `listCourseCategories`). `routes/courses.js` uses them for `GET /api/courses` and `GET /api/courses/:id` (the old inline offer-targeting SQL moved there unchanged as the rule for unclassified courses). `routes/admin-api.js`: `GET /api/admin/courses` adds `audience_type`, `audiences`, `subject_id`, `training_category_ids` and `catalog: { ready, categories }`; `POST /api/admin/courses` writes the course row + audience in one transaction (`audience_type` absent ⇒ audience untouched; 503 for a classification before the migration), offers handling unchanged. New `routes/admin-course-categories.js` (`POST/PATCH/DELETE /api/admin/course-categories[/:id]`, `requireAdmin`, 503 before the migration), mounted in `server.js`. Student page: `routes/pages.js` passes `catalogViewer` (academic flag + `academicLabel`) to `views/pages/courses/index.ejs` (data attributes only); `public/js/courses.js` v9 groups by `catalog_section`, builds per-section filters from the data and searches client-side on the loaded list (no refetch). Admin UI: `public/admin/js/course-audience.js` (« Public cible » fieldset in `public/admin/pages/courses.html` + shared school-level picker) and new page `public/admin/pages/matieres.html` (« Matières & formations », sidebar entry in `dashboard.html` shown only when `GET /api/admin/course-categories` answers 200, i.e. after the migration). Matière ↔ classes: `course_subject_levels`, written by `POST/PATCH /api/admin/course-categories` (`levels`), checked by `saveCourseAudience` (`levelCovered`). Course list filters: the old « Catégorie » select becomes « Public cible » (scolaire / formation / à classer / matière / catégorie) and `catalog-filters.js` filters classified courses by their own levels. No new student endpoint. Purchase routes untouched.

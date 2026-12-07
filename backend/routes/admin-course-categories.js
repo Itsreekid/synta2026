@@ -24,7 +24,10 @@ export function createAdminCourseCategoryRouter(db = pool) {
     } catch (error) {
       if (error instanceof CatalogInputError) return res.status(400).json({ success: false, error: error.message });
       if (error.code === "23505") return res.status(409).json({ success: false, error: "Ce nom existe déjà." });
-      if (error.code === "23503") return res.status(409).json({ success: false, error: "Catégorie utilisée par un cours : retirez-la des cours avant de la supprimer." });
+      // 23503 = foreign key (NO ACTION), 23001 = ON DELETE RESTRICT (course links, learning programmes/competencies/activities).
+      if (error.code === "23503" || error.code === "23001") {
+        return res.status(409).json({ success: false, error: "Catégorie encore utilisée (cours, programmes ou activités) : retirez-la d'abord avant de la supprimer." });
+      }
       console.error("Course category error:", error.code ?? error.name);
       return res.status(500).json({ success: false, error: "Erreur serveur" });
     }

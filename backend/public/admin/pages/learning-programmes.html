@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Programmes &amp; compétences - Admin</title>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/admin/learning-studio.css?v=1">
+</head>
+<body data-studio-page="programmes">
+    <header class="page-header">
+        <div>
+            <h1>Programmes &amp; compétences</h1>
+            <p>Un programme scolaire suit automatiquement les élèves des classes choisies. Un programme libre (anglais, cybersécurité…) est ouvert à tous et se rejoint d'un clic. Les compétences sont partagées entre programmes.</p>
+        </div>
+    </header>
+    <div id="studio-alert" role="alert"></div>
+
+    <section class="panel" aria-labelledby="programmes-title">
+        <div class="panel-head">
+            <h2 id="programmes-title">Programmes</h2>
+            <button type="button" class="btn btn-primary" id="programme-new"><i class="fas fa-plus" aria-hidden="true"></i> Nouveau programme</button>
+        </div>
+        <form id="programme-form" class="panel" hidden novalidate></form>
+        <table class="list">
+            <thead><tr><th>Programme</th><th>Type</th><th>Public</th><th>Niveaux</th><th>Activités</th><th>Statut</th></tr></thead>
+            <tbody id="programme-rows"><tr><td colspan="6" class="muted">Chargement…</td></tr></tbody>
+        </table>
+    </section>
+
+    <section class="panel" aria-labelledby="competencies-title">
+        <div class="panel-head">
+            <h2 id="competencies-title">Compétences</h2>
+            <div class="toolbar" style="margin:0">
+                <input type="search" id="competency-search" placeholder="Rechercher une compétence" aria-label="Rechercher une compétence">
+                <button type="button" class="btn btn-primary" id="competency-new"><i class="fas fa-plus" aria-hidden="true"></i> Nouvelle compétence</button>
+            </div>
+        </div>
+        <form id="competency-form" class="panel" hidden novalidate></form>
+        <table class="list">
+            <thead><tr><th>Compétence</th><th>Identifiant</th><th>Programmes</th><th>Activités</th><th>Statut</th></tr></thead>
+            <tbody id="competency-rows"><tr><td colspan="5" class="muted">Chargement…</td></tr></tbody>
+        </table>
+    </section>
+
+    <script src="/admin/js/learning-studio.js?v=1"></script>
+</body>
+</html>

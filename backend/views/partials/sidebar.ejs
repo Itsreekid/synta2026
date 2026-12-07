@@ -43,6 +43,15 @@
                 <span class="nav-text">Code Pratique</span>
             </a>
         </li>
+        <%# Learning engine Phase 1 (LEARNING_PRACTICE_ENABLED + migration applied): hidden otherwise. %>
+        <% if (locals.profile && locals.profile.learning) { %>
+        <li>
+            <a href="/app/entrainement">
+                <div class="nav-icon"><i class="fas fa-dumbbell"></i></div>
+                <span class="nav-text">Entraînement</span>
+            </a>
+        </li>
+        <% } %>
     </ul>
     <%# Desktop only (≥ 1025 px): expanded menu ↔ icon rail. Preference kept in localStorage by SyntaRail below. %>
     <button type="button" class="sidebar-rail-toggle" id="sidebar-rail-toggle" aria-controls="app-sidebar" aria-expanded="true" aria-label="Réduire le menu" title="Réduire le menu">
@@ -110,6 +119,7 @@
         '/app/paiement': '/app/paiement',
         '/app/offers': '/app/offers',
         '/app/code-pratique': '/app/code-pratique',
+        '/app/entrainement': '/app/entrainement',
     };
 
     function updateActiveLink() {

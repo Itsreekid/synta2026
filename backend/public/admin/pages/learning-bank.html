@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Banque d'activités - Admin</title>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/practice.css?v=1">
+    <link rel="stylesheet" href="/admin/learning-studio.css?v=1">
+</head>
+<body data-studio-page="bank">
+    <header class="page-header">
+        <div>
+            <h1>Banque d'activités</h1>
+            <p>Les modifications restent en brouillon. « Publier » crée une nouvelle version : les élèves déjà notés gardent la version qu'ils ont faite. Une activité publiée s'archive, elle ne se supprime pas.</p>
+        </div>
+        <div class="toolbar" style="margin:0">
+            <button type="button" class="btn btn-light" id="open-import"><i class="fas fa-file-import" aria-hidden="true"></i> Importer (JSON)</button>
+            <a class="btn btn-light" id="export-link" href="/api/admin/learning/export"><i class="fas fa-file-export" aria-hidden="true"></i> Exporter</a>
+            <button type="button" class="btn btn-primary" id="activity-new"><i class="fas fa-plus" aria-hidden="true"></i> Nouvelle activité</button>
+        </div>
+    </header>
+    <div id="studio-alert" role="alert"></div>
+
+    <section class="panel" id="import-panel" hidden aria-labelledby="import-title">
+        <div class="panel-head">
+            <h2 id="import-title">Importer des activités</h2>
+            <a class="btn btn-light" href="/api/admin/learning/import-template"><i class="fas fa-download" aria-hidden="true"></i> Télécharger le modèle</a>
+        </div>
+        <p class="muted">Format <code>synta-activities</code> version 1, 200 activités au plus par fichier. Commence toujours par « Vérifier » : rien n'est enregistré tant que tu ne cliques pas sur « Importer ». Les activités importées arrivent en brouillon ; un import ne modifie jamais une version publiée.</p>
+        <div class="grid" style="margin-top:.8rem">
+            <label class="field">Fichier JSON<input type="file" id="import-file" accept="application/json,.json"></label>
+            <label class="field">Si l'externalId existe déjà
+                <select id="import-existing"><option value="skip">Ignorer</option><option value="update_draft">Mettre à jour le brouillon</option></select>
+            </label>
+            <label class="field">Si le même contenu existe déjà
+                <select id="import-duplicate"><option value="skip">Ignorer</option><option value="create">Créer quand même</option></select>
+            </label>
+        </div>
+        <div class="toolbar">
+            <button type="button" class="btn btn-dark" id="import-check" disabled>Vérifier</button>
+            <button type="button" class="btn btn-primary" id="import-run" disabled>Importer</button>
+        </div>
+        <div id="import-report"></div>
+    </section>
+
+    <section class="panel" aria-label="Activités">
+        <form class="toolbar" id="filters">
+            <input type="search" name="q" placeholder="Titre ou externalId" aria-label="Rechercher">
+            <select name="type" aria-label="Type"><option value="">Tous les types</option></select>
+            <select name="status" aria-label="Statut"><option value="">Tous les statuts</option><option value="draft">Brouillon</option><option value="published">Publiée</option><option value="archived">Archivée</option></select>
+            <select name="programmeId" aria-label="Programme"><option value="">Tous les programmes</option></select>
+            <select name="competencyId" aria-label="Compétence"><option value="">Toutes les compétences</option></select>
+            <select name="class" aria-label="Classe"><option value="">Toutes les classes</option><option value="1ere">1ère</option><option value="2eme">2ème</option><option value="3eme">3ème</option><option value="bac">Bac</option></select>
+            <select name="access" aria-label="Accès"><option value="">Gratuit et Premium</option><option value="free">Gratuit</option><option value="premium">Premium</option></select>
+        </form>
+        <table class="list">
+            <thead><tr><th><input type="checkbox" id="select-all" aria-label="Tout sélectionner"></th><th>Activité</th><th>Type</th><th>Programmes</th><th>Public</th><th>Statut</th></tr></thead>
+            <tbody id="activity-rows"><tr><td colspan="6" class="muted">Chargement…</td></tr></tbody>
+        </table>
+        <div class="toolbar" style="margin-top:.75rem"><button type="button" class="btn btn-light" id="load-more" hidden>Afficher plus</button></div>
+        <div class="bulk" id="bulk-bar" hidden>
+            <strong id="bulk-count"></strong>
+            <select id="bulk-action" aria-label="Action groupée">
+                <option value="publish">Publier</option><option value="archive">Archiver</option><option value="unarchive">Désarchiver</option>
+                <option value="add_programme">Ajouter à un programme</option><option value="remove_programme">Retirer d'un programme</option>
+                <option value="add_competency">Ajouter une compétence</option><option value="remove_competency">Retirer une compétence</option>
+            </select>
+            <select id="bulk-programme" aria-label="Programme" hidden></select>
+            <select id="bulk-competency" aria-label="Compétence" hidden></select>
+            <button type="button" class="btn btn-primary" id="bulk-run">Appliquer</button>
+            <a class="btn btn-light" id="bulk-export" href="#">Exporter la sélection</a>
+        </div>
+    </section>
+
+    <div class="drawer" id="editor" hidden>
+        <div class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="editor-title">
+            <div class="drawer-head">
+                <div><h2 id="editor-title">Activité</h2><p class="muted" id="editor-sub"></p></div>
+                <div class="toolbar" style="margin:0">
+                    <button type="button" class="btn btn-light" id="editor-close">Fermer</button>
+                    <button type="button" class="btn btn-dark" id="editor-save">Enregistrer le brouillon</button>
+                    <button type="button" class="btn btn-primary" id="editor-publish">Publier</button>
+                </div>
+            </div>
+            <div id="editor-errors"></div>
+            <div class="split">
+                <form id="editor-form" novalidate></form>
+                <div>
+                    <section class="panel">
+                        <div class="panel-head">
+                            <h3 style="margin:0">Aperçu élève</h3>
+                            <div class="toolbar" style="margin:0">
+                                <select id="preview-source" aria-label="Version à prévisualiser"><option value="draft">Brouillon</option><option value="published">Version publiée</option></select>
+                                <button type="button" class="btn btn-light" id="preview-run">Prévisualiser</button>
+                                <button type="button" class="btn btn-dark" id="test-run">Tester la correction</button>
+                            </div>
+                        </div>
+                        <p class="muted" style="margin-bottom:.6rem">Ce que l'élève reçoit, sans la réponse. Réponds puis « Tester la correction » : rien n'est enregistré.</p>
+                        <div class="preview-box" id="preview"></div>
+                    </section>
+                    <section class="panel">
+                        <h3>Versions publiées</h3>
+                        <ul class="versions" id="versions"></ul>
+                    </section>
+                    <section class="panel">
+                        <h3>Historique</h3>
+                        <ul class="history" id="history"></ul>
+                    </section>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/practice-renderers.js?v=1"></script>
+    <script src="/admin/js/learning-studio.js?v=1"></script>
+</body>
+</html>

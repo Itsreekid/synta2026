@@ -1,3 +1,15 @@
+### BR-35: Learning engine Phase 1 — programmes, activity bank, practice (« Entraînement ») — implemented locally 2026-12-06, migration held, flags off
+
+Owner decisions: `docs/LEARNING_ENGINE_PHASE0.md` Part II (Q1–Q7). Phase 1 has **no XP, rank, challenge, achievement or adaptive learning**.
+- **Programmes** are separate from courses and offers. *Academic* programmes (e.g. Bac Informatique) are followed automatically by students whose class/section matches their audiences. *Independent* programmes (Anglais B1, Cybersécurité…) are open to every learner and followed after « Rejoindre »; « Quitter » keeps the history. A student may follow several at once (Bac Info + Anglais B1 + …). Joining is free and never creates an enrollment, payment or profile change.
+- **Activities** (9 deterministic types: choix unique/multiple, vrai/faux, ordre, ordre d'instructions, associations, code à compléter, prédire l'affichage, trouver l'erreur) live in a shared bank: one activity can belong to several programmes, classes and competencies. Content language, programming language, subject and level are separate fields.
+- Admin edits are drafts. « Publier » creates a new immutable version; students only ever see published versions of published activities in published programmes, matching their audience. Published activities are archived, never deleted.
+- **Premium** activities are listed with their title, type and difficulty, locked, with « Découvrir l'offre » (`/app/offers`, single `practiceOfferLink()` so a store build can hide it). They open with an active, unexpired enrollment in any linked course. No popup.
+- **Grading is server-side only.** The student never receives the answer before submitting; the server re-checks the programme, the audience and the premium access at submit, ignores any client score, and returns the correction. Every submission is kept (first / retry / revision). The first correct server-verified answer to an activity records one `activity.solved` event per student, whatever the programme (future XP source; nothing is awarded in Phase 1, and nothing is back-filled).
+- Rate limits: 120 starts and 60 submissions per 5 minutes per student.
+- Private: no leaderboard, nothing in Camarades.
+- Off unless `LEARNING_STUDIO_ENABLED` / `LEARNING_PRACTICE_ENABLED` are set and migration `202612060003_learning_core.sql` (promoted 2026-12-07) is applied; `LEARNING_PILOT_USER_IDS` limits practice to listed students.
+
 ### BR-34: Personalized course catalogue (« Public cible ») — implemented locally 2026-12-03, migration held
 
 - Every course has a « Public cible »: **Cours scolaire** (one or more school levels — year + section, or a whole year — plus one academic subject), **Formation libre** (every learner, one or more training categories), or **À classer** (not classified yet). Audience, subject, training category, offers/price and enrollment are separate: being visible never makes a course free, and purchases keep the existing offer/payment rules.
@@ -104,7 +116,7 @@ For an older course-linked session, active paid access to that same course throu
 |---|---|
 | Tunisian lycée students with the existing registration | University students and other audience types |
 | Admin creates and manages offers containing several courses | WhatsApp integration |
-| Courses as chapters, lessons, video replays and quizzes | XP, badges and ranks (hidden) |
+| Courses as chapters, lessons, video replays and quizzes | XP, badges and ranks — freeze lifted by the owner on 2026-12-06 for the learning engine (BR-35); built phase by phase, XP/ranks not before Phase 2 |
 | Admin schedules Zoom sessions for eligible students; they appear automatically on the student Dashboard and Calendar | Major architectural redesigns |
 | Students access their purchased courses and learning materials | Code Pratique Web mode |
 | Clean, fast mobile and desktop student experience; Admin and Student data stay in sync | Remaining learning-progress work (resume next lesson) — paused |

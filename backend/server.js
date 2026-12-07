@@ -43,6 +43,9 @@ import adminSocialApiRoutes from "./routes/admin-social-api.js";
 import academicRequestRoutes from "./routes/academic-requests.js";
 import adminStudentActivityRoutes from "./routes/admin-student-activity.js";
 import adminCourseCategoryRoutes from "./routes/admin-course-categories.js";
+import learningRoutes from "./routes/learning-api.js";
+import adminLearningRoutes from "./routes/admin-learning-api.js";
+import { learningFlags } from "./services/learning/flags.js";
 import { createAdminPageGuard } from "./middleware/requireAdmin.js";
 import { scheduleSocialMaintenance } from "./services/social/maintenance.js";
 import { socialFlags } from "./services/social/flags.js";
@@ -158,6 +161,8 @@ app.use("/admin", renewSession, createAdminPageGuard({
   featureGates: {
     "/pages/avatars.html": () => socialFlags().avatarAdmin, "/js/avatar-admin.js": () => socialFlags().avatarAdmin,
     "/pages/moderation.html": () => socialFlags().moderation, "/js/moderation-admin.js": () => socialFlags().moderation,
+    "/pages/learning-programmes.html": () => learningFlags().studio, "/pages/learning-bank.html": () => learningFlags().studio,
+    "/js/learning-studio.js": () => learningFlags().studio,
   },
 }));
 app.use(express.static(path.join(__dirname, "public"), { setHeaders: setPublicAssetCache }));
@@ -228,6 +233,9 @@ app.use(academicRequestRoutes);
 app.use(adminStudentActivityRoutes);
 // Admin academic subjects / training categories (« Public cible » of a course)
 app.use(adminCourseCategoryRoutes);
+// Learning engine Phase 1: student « Entraînement » and admin Learning Studio. 404 unless LEARNING_* flags are on.
+app.use(learningRoutes);
+app.use(adminLearningRoutes);
 
 // Admin routes
 app.use(adminApiRoutes);

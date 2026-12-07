@@ -1,3 +1,79 @@
+### 2026-12-07 — Learning engine Phase 2: plan revision 2 awaiting owner approval (nothing implemented)
+
+`docs/LEARNING_ENGINE_PHASE2_PLAN.md` was rewritten after the owner's « Universal XP & Learning Progression » brief and a code inspection. It covers:
+- the six decisions with recommendations;
+- new findings A1–A13;
+- final XP rules and caps;
+- 20-level model in 5 tiers;
+- asset list;
+- migration and rollback;
+- test plan.
+
+Blocking precondition: **Phase 1 is still uncommitted and undeployed**; commit it before any Phase 2 work. Recommended independent fix (needs owner go): `POST /api/tracking/response` lacks a lesson-access check and stores client points (plan A5). No migration, no code change in this step.
+
+### 2026-12-07 — Learning engine Phase 1: final verification, migration PROMOTED (uncommitted, not deployed, flags off)
+
+Full report: `docs/LEARNING_ENGINE_PHASE1_REPORT.md`. Phase 2 plan (awaiting owner approval, nothing built): `docs/LEARNING_ENGINE_PHASE2_PLAN.md`.
+
+**Done:**
+- `202612060003_learning_core.sql` moved **unchanged** to `database/migrations/` (owner approval). SHA-256 `C30FBEDD…6E8`. The next deploy applies it. **Never edit it.**
+- Fixed a genuine bug: deleting a matière still used by courses or learning content returned 500 (23001 RESTRICT was unmapped). It now returns 409 (`routes/admin-course-categories.js`).
+- Test fixes:
+  - timed-offers fixture gets `users.email_verified`; the whole file is green again;
+  - course-catalog expects 23001 and leaves the learning file out of its "before the catalogue" model;
+  - session-compat inventory includes 202612060001 and 202612060003.
+- New learning-engine subtests: timed grant revoked/expired, class change, safe account deletion, matière delete 409. Learning tests 32/32.
+- Staging rehearsal (real `server.js` + runner on a disposable DB, no `.env`):
+  - flags off before and after the migration: 40/40 each;
+  - existing data byte-identical;
+  - pilot, all-students, class change, flags-off rollback with data kept;
+  - desktop/mobile;
+  - real Font Awesome icons render.
+
+**Test state:** full suite after promotion 381/389. Remaining failures, none in the learning engine:
+- course-catalog browser fixture (no lessons → « Bientôt disponible »);
+- profile-menu focus vs the « Bienvenue » sheet;
+- sidebar-rail tooltip and CodeMirror resize in headless Chrome.
+
+A one-off timeout in free-session-funnel passed on rerun. The full suite was not re-run end to end after the last course-catalog fix (targeted rerun only).
+
+**Next:** owner backup → deploy with flags off → `LEARNING_STUDIO_ENABLED` → pilot via `LEARNING_PILOT_USER_IDS` (report §8). Decide the Studio warning for academic-audience activities linked to independent programmes (report R1). Approve or adjust the Phase 2 plan.
+
+### 2026-12-06 — Learning engine Phase 1 (uncommitted, migration HELD, flags off)
+
+Built on the owner's Phase 0 approval (`docs/LEARNING_ENGINE_PHASE0.md` Part II). Details: BR-35, TASK-029, ARCHITECTURE, DATABASE_SCHEMA, `docs/LEARNING_ACTIVITY_IMPORT_FORMAT.md`.
+
+**What works locally (verified):**
+- `tests/learning-types.test.js`: 9/9.
+- `tests/learning-engine.test.js`: 19/19 on PostgreSQL 18 + headless Chrome. It covers:
+  - flags off → 404; before the migration → 503;
+  - migration applied after today's inventory, idempotent and additive (existing row counts unchanged);
+  - immutability triggers;
+  - Studio create/publish/edit/archive/restore/bulk/preview/test;
+  - import dry-run, whole-file refusal, idempotent re-import, `update_draft` never touching the published version, duplicate content, export → re-import;
+  - student programmes (academic auto-follow, independent join/leave, several at once);
+  - context validation;
+  - premium locked/unlocked/expired, with access re-checked at submit;
+  - retries/revision and one event across programmes;
+  - concurrent submit/start;
+  - version pinning;
+  - pilot list;
+  - browser at 1280 and 375px (sheet + Android back, 44px targets, no overflow) and admin pages.
+- Full suite: 383 tests, 371 pass, 12 fail. These are the same 12 pre-existing failures as the baseline (343/355 before).
+
+**Not done / not verified:**
+- Not deployed. Migration not promoted. No real student or staging check.
+- Font Awesome icons are blocked in the offline test browser, so icon rendering was not checked.
+- Activity content is edited as per-type JSON in the Studio (validated server-side with paths); visual per-type forms are a later improvement.
+- Media (R2) and `canManageLearning` teacher scopes are designed, not built.
+
+**Next:**
+1. Owner review and screenshots, then approval/promotion of `202612060003_learning_core.sql`.
+2. Enable `LEARNING_STUDIO_ENABLED` for authoring and `LEARNING_PRACTICE_ENABLED` + `LEARNING_PILOT_USER_IDS` for a staff pilot.
+3. Phase 2 (XP, ranks, daily challenge, achievements, server-side lesson-quiz grading).
+
+The access weaknesses reported in Part II §II.10 (client-trusted quiz scores, answers in lesson payloads, client-controlled lesson completion, course-progress without an enrollment check) are unchanged.
+
 ### 2026-12-06 — Premium lives visible but locked (uncommitted, together with the welcome refinement below)
 
 Students now see upcoming premium sessions for their class with a lock, « Premium » and « Découvrir l'offre », and free campaign sessions with « Réserver ma place ». Paid students see « Inclus dans ton offre ». Details: CHANGELOG, BR-17, ARCHITECTURE (live access).

@@ -45,7 +45,9 @@ test('session compatibility: historical ledgers, strict shapes, atomic failure a
     // Class/branch change requests and admin last activity (owner request, 2026-11-30).
     '202611300002_academic_change_requests.sql', '202611300003_user_last_active.sql', '202611300004_backfill_last_active.sql',
     // Personalized course catalogue promoted 2026-12-03 (owner approval).
-    '202612030001_course_catalog_audiences.sql'];
+    '202612030001_course_catalog_audiences.sql',
+    // Live session activity (2026-12-06) and the learning engine Phase 1 core (owner approval, 2026-12-07).
+    '202612060001_live_session_activity.sql', '202612060003_learning_core.sql'];
   const before = new Map([...files].filter(([file]) => ![originalFile, repairFile, customFile, refreshFile, aliasFile, deactivationFile, bugiUsageFile, ...socialFiles, ...accessFiles].includes(file)));
   const withoutAliases = new Map([...files].filter(([file]) => file !== aliasFile));
   const full = new Map([...releaseFiles, ...held]);

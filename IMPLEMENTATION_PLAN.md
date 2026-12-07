@@ -1,3 +1,14 @@
+### TASK-029 — Learning engine: Phase 1 COMPLETED LOCALLY 2026-12-06 (migration held, flags off)
+
+Design and owner decisions: `docs/LEARNING_ENGINE_PHASE0.md` (Part I audit, Part II decisions). Phase 1 delivered programmes, competencies, the activity bank with immutable versions, Studio + JSON import/export, server-graded practice with attempts and verified events, flags and a held migration (BR-35).
+
+2026-12-07: final verification done and migration **promoted unchanged** to `database/migrations/` (owner approval); not deployed. Report: `docs/LEARNING_ENGINE_PHASE1_REPORT.md`. Phase 2 plan awaiting approval: `docs/LEARNING_ENGINE_PHASE2_PLAN.md`.
+
+Next steps:
+1. ~~Owner review, then approval and promotion of `202612060003_learning_core.sql`.~~ Done 2026-12-07. Deploy with flags off after a backup.
+2. Staff pilot with `LEARNING_PILOT_USER_IDS`.
+3. Phase 2 (only after plan approval): XP rules (5 XP browser coding, ≤ 20/day, difficulty multipliers, global cap, no purchase XP), ranks, daily challenge (06:00 Africa/Tunis), achievements, and server-side lesson-quiz grading as a security fix (Part II §II.10).
+
 ### TASK-028 — Android app via PWA + Trusted Web Activity: PLANNED / DEFERRED 2026-11-29
 
 Not started; do not begin until the owner opens this phase. Scope, current-state audit, Google Play payment separation and the device checklist are in ANDROID_PWA_COMPATIBILITY.md. Depends on: Play payment policy/legal review, vendored CDN assets, Code Pratique Web Worker runtime. Until then, AGENTS.md « Future Android App » rules apply to all UI work.

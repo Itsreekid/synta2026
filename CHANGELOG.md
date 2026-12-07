@@ -1,3 +1,26 @@
+### 2026-12-07 — Learning engine Phase 1 verified; migration promoted
+
+- `database/migrations/202612060003_learning_core.sql` promoted unchanged from `pending-migrations/` (owner approval). Applied by the next deploy; learning flags stay off by default.
+- Fix: deleting a matière still used (course links, learning programmes/competencies/activities) answers 409 instead of 500 (PostgreSQL 23001 now mapped).
+- Tests: timed-offers fixture matches production (`users.email_verified`); course-catalog and session-compat inventories updated for the promotion; four new learning-engine checks (timed grant revoke/expiry, class change, account deletion, matière 409).
+- Docs: `docs/LEARNING_ENGINE_PHASE1_REPORT.md` (verification, failures, staging, rollout, rollback, GO/NO-GO) and `docs/LEARNING_ENGINE_PHASE2_PLAN.md` (plan only).
+
+### 2026-12-06 — Learning engine Phase 1: programmes, activity bank, Studio, JSON import/export, « Entraînement » (BR-35, TASK-029)
+
+- New held migration `database/pending-migrations/202612060003_learning_core.sql` (14 additive tables, immutable versions/attempts/events). Not applied anywhere.
+- Services `backend/services/learning/` (9 server-graded activity types, flags, Studio, import/export, practice) and routes `routes/learning-api.js` (`/app/entrainement`, `/api/learning/*`) and `routes/admin-learning-api.js` (`/api/admin/learning/*`).
+- Admin « Banque d'activités » and « Programmes & compétences » pages: filters, keyset pagination, bulk actions, JSON editor with student preview and « Tester la correction », versions, history, import dry-run/import/export/template.
+- Student « Entraînement » page: programmes, join/leave, activity sheet as a history entry, locked premium items with « Découvrir l'offre ».
+- Shared edits:
+  - `listAdminActions` filters by subject;
+  - `attachUserProfile` sets `profile.learning`;
+  - sidebar entry is conditional;
+  - dashboard nav is probed;
+  - `server.js` mounts the routes and feature-gates the new admin files.
+- Off by default: `LEARNING_STUDIO_ENABLED`, `LEARNING_PRACTICE_ENABLED`, `LEARNING_PILOT_USER_IDS`.
+- No XP, rank, challenge or achievement. No dependency, no bundler.
+- Tests: `tests/learning-types.test.js` (9) and `tests/learning-engine.test.js` (19, PostgreSQL 18 + Chrome). Full suite 2026-12-06: 383 tests, 371 pass, 12 fail — the same 12 pre-existing failures as before the change (course-catalog, profile-menu-browser, session-migration-compatibility, sidebar-rail-browser, timed-offers).
+
 ### 2026-12-06 — Premium lives visible but locked; free sessions to book (BR-17)
 
 - New `GET /api/live/discover` (`services/live-discovery.js`, JWT, students only, `Cache-Control: private, no-store`):

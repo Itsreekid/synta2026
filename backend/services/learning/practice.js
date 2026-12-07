@@ -1,0 +1,227 @@
+// =====================================================
+// LEARNING ENGINE — student practice (« Entraînement »)
+// Programmes: academic ones are followed automatically by matching students; independent ones after « Rejoindre ».
+// Attempts: the server validates the context (programme followed + activity linked + audience + premium access) at
+// start AND at submit, pins the published version, grades on the server and stores every submission (academic
+// history). The first correct server-verified submission of an activity — whatever the programme — records one
+// « activity.solved » learning event (reward eligibility, deduplicated per student and activity).
+// No XP, challenge or achievement exists in Phase 1.
+// =====================================================
+import { consumeDurable } from "../social/rate-limits.js";
+import { levelLabel } from "../course-catalog.js";
+import { ResponseShapeError, activityType, gradeResponse, publicActivity, revealCorrection } from "./types/index.js";
+import { LearningError, UUID, activityAudienceMatch, conflict, inTransaction, notFound, premiumUnlocked, programmeFollowed, viewerLevel } from "./common.js";
+
+const SUBMIT_LIMIT = { limit: 60, windowSeconds: 300 };
+const START_LIMIT = { limit: 120, windowSeconds: 300 };
+const MAX_RESPONSE_BYTES = 16384;
+
+let rateLimitTable = null;
+async function rateLimit(client, bucket, limits) {
+  rateLimitTable ??= client.query("SELECT to_regclass('rate_limit_counters') IS NOT NULL AS ok").then(r => r.rows[0].ok).catch(() => false);
+  if (!(await rateLimitTable)) return;
+  try {
+    await consumeDurable(client, bucket, limits);
+  } catch (error) {
+    if (error.status === 429) throw new LearningError(429, "Tu vas trop vite : fais une pause d'une minute puis réessaie.");
+    throw error;
+  }
+}
+
+export async function loadViewer(db, userId) {
+  const { rows: [row] } = await db.query("SELECT id, class, branch FROM users WHERE id = $1", [userId]);
+  if (!row) throw notFound("Compte introuvable.");
+  return { id: row.id, ...viewerLevel(row) };
+}
+
+// ── Programmes ────────────────────────────────────────────────────────────────────────────────────────────────
+
+const PROGRAMME_COLUMNS = `p.id, p.slug, p.title, p.description, p.kind, p.content_locale, cc.label AS subject,
+  (SELECT COUNT(*)::int FROM learning_activity_programmes ap JOIN learning_activities a ON a.id = ap.activity_id
+     WHERE ap.programme_id = p.id AND a.status = 'published' AND ${activityAudienceMatch("a", "$2", "$3")}) AS activity_count,
+  (SELECT COUNT(DISTINCT e.source_id)::int FROM learning_events e JOIN learning_activity_programmes ap ON ap.activity_id::text = e.source_id
+     WHERE e.user_id = $1 AND e.event_type = 'activity.solved' AND ap.programme_id = p.id) AS solved_count,
+  m.status AS membership_status, ml.label AS membership_level`;
+
+/** « Mes programmes » (followed) and « Découvrir » (independent programmes not joined). */
+export async function listStudentProgrammes(db, viewer) {
+  const { rows } = await db.query(
+    `SELECT ${PROGRAMME_COLUMNS}, ${programmeFollowed("p", "$1", "$2", "$3")} AS followed
+     FROM learning_programmes p
+     LEFT JOIN course_categories cc ON cc.id = p.subject_category_id
+     LEFT JOIN learning_programme_memberships m ON m.programme_id = p.id AND m.user_id = $1
+     LEFT JOIN learning_programme_levels ml ON ml.id = m.level_id
+     WHERE p.status = 'published'
+       AND (${programmeFollowed("p", "$1", "$2", "$3")} OR p.kind = 'independent')
+     ORDER BY p.kind, p.sort_order, p.title`,
+    [viewer.id, viewer.class, viewer.branch]);
+  const shape = ({ followed, membership_status: status, membership_level: level, ...row }) => ({ ...row, level, left: status === "left" });
+  return {
+    level: viewer.class ? levelLabel({ class: viewer.class, branch: viewer.class === "1ere" ? null : viewer.branch }) : null,
+    following: rows.filter(row => row.followed).map(shape),
+    discover: rows.filter(row => !row.followed).map(shape),
+  };
+}
+
+async function programmeForViewer(db, viewer, programmeId) {
+  if (!UUID.test(String(programmeId ?? ""))) throw notFound("Programme introuvable.");
+  const { rows: [row] } = await db.query(
+    `SELECT p.id, p.slug, p.title, p.kind, p.description, ${programmeFollowed("p", "$2", "$3", "$4")} AS followed
+     FROM learning_programmes p WHERE p.id = $1 AND p.status = 'published'`,
+    [programmeId, viewer.id, viewer.class, viewer.branch]);
+  if (!row) throw notFound("Programme introuvable.");
+  return row;
+}
+
+export async function joinProgramme(db, viewer, programmeId, levelCode = null) {
+  const programme = await programmeForViewer(db, viewer, programmeId);
+  if (programme.kind !== "independent") throw conflict("Ce programme suit ta classe : il est déjà dans tes programmes.");
+  let levelId = null;
+  if (levelCode) {
+    const { rows: [level] } = await db.query("SELECT id FROM learning_programme_levels WHERE programme_id = $1 AND code = $2", [programme.id, String(levelCode)]);
+    if (!level) throw notFound("Niveau introuvable.");
+    levelId = level.id;
+  }
+  // Re-joining reactivates the same row: history and attempts are kept. No enrollment, offer or profile is touched.
+  await db.query(
+    `INSERT INTO learning_programme_memberships (user_id, programme_id, status, level_id) VALUES ($1, $2, 'active', $3)
+     ON CONFLICT (user_id, programme_id) DO UPDATE SET status = 'active', left_at = NULL,
+       level_id = COALESCE(EXCLUDED.level_id, learning_programme_memberships.level_id), updated_at = NOW()`,
+    [viewer.id, programme.id, levelId]);
+  return { joined: true };
+}
+
+export async function leaveProgramme(db, viewer, programmeId) {
+  const programme = await programmeForViewer(db, viewer, programmeId);
+  if (programme.kind !== "independent") throw conflict("Un programme scolaire suit ta classe et ne peut pas être quitté.");
+  await db.query(
+    `UPDATE learning_programme_memberships SET status = 'left', left_at = NOW(), updated_at = NOW()
+     WHERE user_id = $1 AND programme_id = $2 AND status = 'active'`, [viewer.id, programme.id]);
+  return { left: true };
+}
+
+// ── Activities ────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Card data only (no content). Locked premium items show metadata and the courses that include them. */
+export async function listProgrammeActivities(db, viewer, programmeId) {
+  const programme = await programmeForViewer(db, viewer, programmeId);
+  if (!programme.followed) throw new LearningError(403, programme.kind === "independent" ? "Rejoins ce programme pour t'entraîner." : "Ce programme n'est pas pour ta classe.");
+  const { rows } = await db.query(
+    `SELECT a.id, a.type, a.title, a.difficulty, a.estimated_seconds, a.access_level, a.content_locale, a.programming_language,
+            l.label AS level, ap.sort_order,
+            ${premiumUnlocked("a", "$2")} AS unlocked,
+            EXISTS (SELECT 1 FROM learning_events e WHERE e.user_id = $2 AND e.event_type = 'activity.solved' AND e.source_id = a.id::text) AS solved,
+            EXISTS (SELECT 1 FROM learning_attempts t WHERE t.user_id = $2 AND t.activity_id = a.id AND t.status = 'submitted') AS attempted,
+            COALESCE((SELECT json_agg(c.label ORDER BY c.label) FROM learning_activity_competencies ac
+                      JOIN learning_competencies c ON c.id = ac.competency_id WHERE ac.activity_id = a.id AND c.status = 'active'), '[]') AS competencies
+     FROM learning_activity_programmes ap
+     JOIN learning_activities a ON a.id = ap.activity_id
+     LEFT JOIN learning_programme_levels l ON l.id = ap.level_id
+     WHERE ap.programme_id = $1 AND a.status = 'published' AND ${activityAudienceMatch("a", "$3", "$4")}
+     ORDER BY ap.sort_order, a.difficulty, a.title, a.id
+     LIMIT 500`,
+    [programme.id, viewer.id, viewer.class, viewer.branch]);
+  return {
+    programme: { id: programme.id, slug: programme.slug, title: programme.title, kind: programme.kind, description: programme.description },
+    activities: rows.map(({ unlocked, sort_order: _order, ...row }) => ({ ...row, typeLabel: activityType(row.type)?.label ?? row.type, locked: !unlocked })),
+  };
+}
+
+/** The validated practice context for one activity, or an error. Used at start AND at submit. */
+async function practiceContext(db, viewer, activityId, programmeId) {
+  if (!UUID.test(String(activityId ?? ""))) throw notFound("Activité introuvable.");
+  const programme = await programmeForViewer(db, viewer, programmeId);
+  if (!programme.followed) throw new LearningError(403, "Ce programme n'est pas dans tes programmes.");
+  const { rows: [row] } = await db.query(
+    `SELECT a.id, a.status, a.current_version_id, a.access_level, ${premiumUnlocked("a", "$3")} AS unlocked,
+            COALESCE((SELECT json_agg(json_build_object('id', c.id, 'title', c.title)) FROM learning_activity_courses lac
+                      JOIN courses c ON c.id = lac.course_id AND c.is_published WHERE lac.activity_id = a.id), '[]') AS courses
+     FROM learning_activities a
+     JOIN learning_activity_programmes ap ON ap.activity_id = a.id AND ap.programme_id = $2
+     WHERE a.id = $1 AND a.status = 'published' AND ${activityAudienceMatch("a", "$4", "$5")}`,
+    [activityId, programme.id, viewer.id, viewer.class, viewer.branch]);
+  if (!row) throw notFound("Activité introuvable.");
+  return { programme, activity: row };
+}
+
+function lockedResponse(activity) {
+  const error = new LearningError(403, "Cette activité est incluse dans une offre Premium.");
+  error.locked = { courses: activity.courses };
+  return error;
+}
+
+async function loadVersion(db, versionId) {
+  const { rows: [version] } = await db.query(
+    "SELECT id, activity_id, version, type, title, content, solution, evaluation FROM learning_activity_versions WHERE id = $1", [versionId]);
+  return version;
+}
+
+/** Starts (or resumes) a practice attempt and returns the public activity. */
+export async function startAttempt(db, viewer, { activityId, programmeId }) {
+  const { programme, activity } = await practiceContext(db, viewer, activityId, programmeId);
+  if (!activity.unlocked) throw lockedResponse(activity);
+  return inTransaction(db, async client => {
+    await rateLimit(client, `learning:start:${viewer.id}`, START_LIMIT);
+    const { rows: [history] } = await client.query(
+      `SELECT COUNT(*) FILTER (WHERE status = 'submitted')::int AS submitted, BOOL_OR(status = 'submitted' AND is_correct) AS solved
+       FROM learning_attempts WHERE user_id = $1 AND activity_id = $2`, [viewer.id, activity.id]);
+    const attemptKind = history.solved ? "revision" : history.submitted ? "retry" : "first";
+    await client.query(
+      `INSERT INTO learning_attempts (user_id, activity_id, activity_version_id, context_type, context_id, attempt_kind, revealed_before)
+       VALUES ($1, $2, $3, 'practice', $4, $5, $6)
+       ON CONFLICT (user_id, activity_id, context_type, COALESCE(context_id, '00000000-0000-0000-0000-000000000000'::uuid)) WHERE status = 'started'
+       DO NOTHING`,
+      [viewer.id, activity.id, activity.current_version_id, programme.id, attemptKind, history.submitted > 0]);
+    const { rows: [attempt] } = await client.query(
+      `SELECT id, activity_version_id, attempt_kind, started_at FROM learning_attempts
+       WHERE user_id = $1 AND activity_id = $2 AND context_type = 'practice' AND context_id = $3 AND status = 'started'`,
+      [viewer.id, activity.id, programme.id]);
+    const version = await loadVersion(client, attempt.activity_version_id);
+    return { attemptId: attempt.id, attemptKind: attempt.attempt_kind, startedAt: attempt.started_at, activity: publicActivity(version, attempt.id) };
+  });
+}
+
+/** Grades a submission on the server. A closed attempt returns its stored result (idempotent retry). */
+export async function submitAttempt(db, viewer, attemptId, response) {
+  if (!UUID.test(String(attemptId ?? ""))) throw notFound("Tentative introuvable.");
+  if (Buffer.byteLength(JSON.stringify(response ?? null)) > MAX_RESPONSE_BYTES) throw new LearningError(413, "Réponse trop longue.");
+  return inTransaction(db, async client => {
+    const { rows: [attempt] } = await client.query(
+      `SELECT id, activity_id, activity_version_id, context_type, context_id, attempt_kind, status, score, max_score, is_correct
+       FROM learning_attempts WHERE id = $1 AND user_id = $2 FOR UPDATE`, [attemptId, viewer.id]);
+    if (!attempt) throw notFound("Tentative introuvable.");
+    const version = await loadVersion(client, attempt.activity_version_id);
+    if (attempt.status === "submitted") {
+      return { alreadySubmitted: true, isCorrect: attempt.is_correct, score: Number(attempt.score), maxScore: Number(attempt.max_score), correction: revealCorrection(version) };
+    }
+    if (attempt.status !== "started" || attempt.context_type !== "practice") throw conflict("Cette tentative est fermée.");
+    // Access is checked again: the programme, the audience or the premium entitlement may have changed since the start.
+    const { activity } = await practiceContext(client, viewer, attempt.activity_id, attempt.context_id);
+    if (!activity.unlocked) throw lockedResponse(activity);
+    await rateLimit(client, `learning:submit:${viewer.id}`, SUBMIT_LIMIT);
+    let graded;
+    try {
+      graded = gradeResponse(version, response);
+    } catch (error) {
+      if (error instanceof ResponseShapeError) throw new LearningError(422, error.message);
+      throw error;
+    }
+    await client.query(
+      `UPDATE learning_attempts SET status = 'submitted', response = $2, score = $3, max_score = $4, is_correct = $5,
+         verification = 'server', submitted_at = NOW() WHERE id = $1`,
+      [attempt.id, JSON.stringify(response), graded.score, graded.maxScore, graded.isCorrect]);
+    let firstSolve = false;
+    if (graded.isCorrect) {
+      // Reward eligibility: one event per student and activity, across every programme and context.
+      const { rowCount } = await client.query(
+        `INSERT INTO learning_events (user_id, event_type, source_type, source_id, dedupe_key, verification, attempt_id, metadata)
+         VALUES ($1, 'activity.solved', 'learning_activity', $2, $3, 'server', $4, $5)
+         ON CONFLICT (user_id, dedupe_key) DO NOTHING`,
+        [viewer.id, attempt.activity_id, `activity.solved:${attempt.activity_id}`, attempt.id,
+          JSON.stringify({ version: version.version, attemptKind: attempt.attempt_kind, context: attempt.context_type, programmeId: attempt.context_id })]);
+      firstSolve = rowCount === 1;
+    }
+    return { alreadySubmitted: false, isCorrect: graded.isCorrect, score: graded.score, maxScore: graded.maxScore,
+      details: graded.details ?? null, attemptKind: attempt.attempt_kind, firstSolve, correction: revealCorrection(version) };
+  });
+}

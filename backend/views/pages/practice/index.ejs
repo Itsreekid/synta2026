@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr">
+<head>
+    <%- include('../../partials/head', { turboReload: true, title: 'Entraînement', css: 'practice' }) %>
+</head>
+<body>
+    <div id="global-hydration-overlay"><div class="spinner"></div></div>
+    <%- include('../../partials/header') %>
+
+    <div class="content-wrapper">
+        <%- include('../../partials/sidebar', { active: 'entrainement' }) %>
+
+        <section id="main-section" class="main-section">
+            <%# Learning engine Phase 1. Content comes from /api/learning/*; answers are graded on the server only. %>
+            <main class="px-page" id="practice-root" data-offer-link="/app/offers">
+                <header class="px-head">
+                    <h1>Entraînement</h1>
+                    <p class="px-sub" id="practice-level">Des exercices courts, corrigés tout de suite.</p>
+                </header>
+
+                <div id="practice-programmes" class="px-programmes" aria-live="polite">
+                    <p class="px-loading">Chargement de tes programmes…</p>
+                </div>
+
+                <section id="practice-programme" class="px-programme" hidden aria-labelledby="practice-programme-title">
+                    <button type="button" class="px-back" id="practice-back"><i class="fas fa-arrow-left" aria-hidden="true"></i> Mes programmes</button>
+                    <div class="px-programme-head">
+                        <h2 id="practice-programme-title"></h2>
+                        <p id="practice-programme-meta" class="px-sub"></p>
+                    </div>
+                    <ol id="practice-activities" class="px-activities"></ol>
+                </section>
+            </main>
+
+            <%# Activity sheet: full screen on phones, centred panel on desktop. Opening it adds a history entry (Android back closes it). %>
+            <div id="practice-sheet" class="px-sheet" hidden>
+                <div class="px-sheet-panel" role="dialog" aria-modal="true" aria-labelledby="practice-sheet-title">
+                    <header class="px-sheet-head">
+                        <button type="button" class="px-icon-btn" id="practice-close" aria-label="Fermer l'exercice"><i class="fas fa-xmark" aria-hidden="true"></i></button>
+                        <div>
+                            <p class="px-sheet-kind" id="practice-sheet-kind"></p>
+                            <h2 id="practice-sheet-title"></h2>
+                        </div>
+                    </header>
+                    <div class="px-sheet-body" id="practice-sheet-body"></div>
+                    <footer class="px-sheet-foot" id="practice-sheet-foot">
+                        <p class="px-error" id="practice-error" role="alert" hidden></p>
+                        <button type="button" class="px-primary" id="practice-submit">Vérifier</button>
+                    </footer>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script src="/js/authentication.js"></script>
+    <script src="/js/user.js?v=20261204-logout1"></script>
+    <script src="/js/practice-renderers.js?v=1"></script>
+    <script src="/js/practice-player.js?v=1"></script>
+</body>
+</html>

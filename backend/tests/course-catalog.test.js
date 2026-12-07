@@ -34,6 +34,9 @@ test("course catalogue: migration safety, audience matching, admin « Public cib
     assert.ok(files.has(PENDING), "catalogue migration is promoted to database/migrations/");
     const pendingSql = files.get(PENDING);
     files.delete(PENDING);
+    // The learning engine migration (promoted 2026-12-07) references course_categories, so a database that predates
+    // the catalogue cannot have it either. Deploys apply files in sorted order: catalogue first, learning later.
+    files.delete("202612060003_learning_core.sql");
     assert.equal((await runMigrations(db, files)).code, 0);
 
     Object.assign(process.env, {
@@ -164,7 +167,8 @@ test("course catalogue: migration safety, audience matching, admin « Public cib
       await db.query("INSERT INTO course_category_links(course_id,category_id,kind) VALUES($1,$2,'subject')", [draft, subject]);
       const other = (await db.query("INSERT INTO course_categories(kind,label) VALUES('subject','Autre test') RETURNING id")).rows[0].id;
       await assert.rejects(db.query("INSERT INTO course_category_links(course_id,category_id,kind) VALUES($1,$2,'subject')", [draft, other]), { code: "23505" });
-      await assert.rejects(db.query("DELETE FROM course_categories WHERE id=$1", [subject]), { code: "23503" });
+      // ON DELETE RESTRICT is reported as restrict_violation (23001), not foreign_key_violation (23503).
+      await assert.rejects(db.query("DELETE FROM course_categories WHERE id=$1", [subject]), { code: "23001" });
       // Matière ↔ classes: only subjects have levels, same level vocabulary, deleting the subject removes its levels.
       await assert.rejects(db.query("INSERT INTO course_subject_levels(category_id,class) VALUES($1,'bac')", [training]), { code: "23503" });
       await assert.rejects(db.query("INSERT INTO course_subject_levels(category_id,class,branch) VALUES($1,'1ere','sciences')", [other]), { code: "23514" });

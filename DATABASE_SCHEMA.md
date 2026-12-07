@@ -1,3 +1,23 @@
+### PROMOTED 2026-12-07 — learning engine core, 202612060003 (applied by the next deploy)
+
+File: `database/migrations/202612060003_learning_core.sql` (written 2026-12-06, promoted unchanged with owner approval; checksum c30fbedd…). Never edit it. Additive only: 14 new tables, their indexes and triggers; no existing table, column or row changes. Requires `course_categories` (202612030001). Full design and rationale: `docs/LEARNING_ENGINE_PHASE0.md` Part II §II.6. Re-runnable (`IF NOT EXISTS`, guarded `DO` blocks); verified on PostgreSQL 18 after today's inventory by `tests/learning-engine.test.js`.
+
+| Table | Purpose / key constraints |
+|---|---|
+| `learning_programmes` | `slug` unique, `kind` academic/independent, `subject_category_id` → course_categories, `content_locale`, `status` draft/published/archived, `sort_order` |
+| `learning_programme_levels` | programme-specific levels (`code`, `label`); unique (programme_id, code) and (id, programme_id) for composite FKs |
+| `learning_programme_audiences` | academic audience (class, branch NULL = all sections); same vocabulary as `course_audiences` |
+| `learning_programme_memberships` | PK (user_id, programme_id), `status` active/left, `level_id` composite FK to the programme's own levels, `left_at` iff left. Not an enrollment |
+| `learning_competencies` | shared: `slug` unique, `label`, `subject_category_id`, `parent_id` (one grouping level, enforced in code), `status` |
+| `learning_programme_competencies` | competency ↔ programme |
+| `learning_activities` | identity + listing data + editable `draft` (JSONB ≤ 64 KB): `external_id` unique, `type` (9 values), `content_locale`, `programming_language`, `difficulty` 1–5, `estimated_seconds`, `audience_type` general/academic, `access_level` free/premium, `status`, `current_version_id` (deferrable composite FK to its own version), `content_hash` |
+| `learning_activity_versions` | immutable published content (trigger `learning_activity_versions_immutable`): `version` unique per activity, `type`, `schema_version`, `title`, `content`, `solution`, `evaluation`, `content_hash` |
+| `learning_activity_audiences` / `_competencies` (weight 1–3) / `_programmes` (composite level FK, `sort_order`) / `_courses` | associations (not versioned, audited) |
+| `learning_attempts` | every submission: composite FK (version, activity), `context_type` (Phase 1 writes `practice` only) + `context_id`, `attempt_kind` first/retry/revision, `revealed_before`, `status` started/submitted/abandoned, `response` ≤ 16 KB, `score`, `max_score`, `is_correct`, `verification`; one open attempt per (user, activity, context) (partial unique index); trigger `learning_attempts_guard` (closed attempts and identity immutable) |
+| `learning_events` | verified events: `event_type` CHECK list, `source_type`/`source_id`, `dedupe_key` UNIQUE per user, `verification`, `attempt_id`, `metadata` ≤ 2 KB; immutable |
+
+Rollback: turn the flags off (data kept). `DROP` only on disposable databases or with explicit owner approval, a `pg_dump` backup and a dependency check.
+
 ### PROMOTED 2026-12-03 — personalized course catalogue (« Public cible »), 202612030001
 
 File: `database/migrations/202612030001_course_catalog_audiences.sql` — owner-approved and moved unchanged from `database/pending-migrations/` on 2026-12-03; applied by the next deploy. Do not edit it from now on. Additive only: no UPDATE/INSERT/DELETE of existing rows; every existing course stays unclassified (`audience_type IS NULL`) and keeps today's offer-based visibility. The code detects the tables at runtime (`courseCatalogReady`), so it can be deployed before the migration.
