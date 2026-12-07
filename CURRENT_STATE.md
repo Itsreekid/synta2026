@@ -1,4 +1,12 @@
-### 2026-12-08 — Phase 2 approved; migration promotion conditional on Phase 1 being applied in production — still PENDING
+### 2026-12-08 — Phase 2 XP migration PROMOTED (owner authorization), committed locally — not pushed, not deployed, flags off
+
+- **Phase 1 confirmed in production by the owner:** `202612060003_learning_core.sql`, checksum `c30fbedd…e6b8`, applied `2026-12-07 23:38:43 UTC`.
+- **Promoted:** `database/migrations/202612070001_learning_xp.sql`, moved with `git mv`, content unchanged; sha256 `b82b6f6786a052cb5aaf87fba68b15bb35a14e27bd6844c9d7d5ed6244382d7b` re-verified after the move.
+- **Tests:** fixtures modelling pre-Phase-1 databases now leave the XP file out (`learning-engine`, `course-catalog`, `session-migration-compatibility`); `learning-xp` asserts the checksum. Targeted run all green (report §2.6); full regression not repeated.
+- **Deployment readiness:** the next deploy applies `202612070001` before the app starts. Every learning flag stays off; `LEARNING_XP_ALL_STUDENTS=false`.
+- **Next (each needs the owner's go):** push → `pg_dump` backup → deploy with flags off → check `schema_migrations` for the checksum above → staff pilot via `LEARNING_PILOT_USER_IDS` (report §2.6). Phase 3 is not started.
+
+### 2026-12-08 — Phase 2 approved; migration promotion conditional on Phase 1 being applied in production (superseded the same day: promoted)
 
 - **Owner approved:** the curve `25·n + 2·n·(n − 1)`, 100 levels and 10 ranks, the XP amounts, the Arabic labels and the progression card. Lifetime XP accumulates after level 100; Prestige is for later.
 - **Promotion of `202612070001_learning_xp.sql` is approved, provided** `202612060003_learning_core.sql` is applied in production.

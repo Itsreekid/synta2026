@@ -1,11 +1,11 @@
-// Learning engine Phase 2 on disposable PostgreSQL, through the real routes: flags and readiness, the held XP migration
+// Learning engine Phase 2 on disposable PostgreSQL, through the real routes: flags and readiness, the XP migration (promoted 2026-12-08)
 // (additive, idempotent, seeds), the XP core (amounts by difficulty, caps, partial awards, idempotency, concurrency,
 // snapshot of the difficulty, append-only ledger, account deletion), levels and ranks, server-graded mini-défis
 // (payload without answers, per-question grading, deadline, snapshot, 2/3 integer pass, one quiz.passed), lesson video
 // evidence (plausibility budget, seeks, speed, replays, PDF never) and the admin « XP et niveaux » API (audited).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import { once } from "node:events";
 import pg from "pg";
@@ -57,10 +57,11 @@ test("learning engine phase 2: XP, ranks, mini-défis, evidence, admin", { skip:
     db = new pg.Pool({ ...connection, database: name });
     await db.query(await readFile(new URL("schema_postgres.sql", root), "utf8"));
     const files = new Map();
-    for (const file of (await readdir(new URL("migrations/", root))).sort()) if (file.endsWith(".sql")) files.set(file, await readFile(new URL("migrations/" + file, root), "utf8"));
-    assert.equal((await runMigrations(db, files)).code, 0, "the committed inventory applies");
-    const xpSql = await readFile(new URL("pending-migrations/" + XP_MIGRATION, root), "utf8");
-    assert.ok(!(await readdir(new URL("migrations/", root))).includes(XP_MIGRATION), "the Phase 2 migration is still held");
+    // Promoted 2026-12-08: replay production's order — everything before Phase 2 first, then the XP migration.
+    for (const file of (await readdir(new URL("migrations/", root))).sort()) if (file.endsWith(".sql") && file !== XP_MIGRATION) files.set(file, await readFile(new URL("migrations/" + file, root), "utf8"));
+    assert.equal((await runMigrations(db, files)).code, 0, "the inventory before Phase 2 applies");
+    const xpSql = await readFile(new URL("migrations/" + XP_MIGRATION, root), "utf8");
+    assert.equal(createHash("sha256").update(xpSql).digest("hex"), "b82b6f6786a052cb5aaf87fba68b15bb35a14e27bd6844c9d7d5ed6244382d7b", "promoted unchanged (approved checksum)");
 
     Object.assign(process.env, {
       DATABASE_URL: `postgresql://${connection.user}:${connection.password}@127.0.0.1:${connection.port}/${name}`, DB_SSL: "false",

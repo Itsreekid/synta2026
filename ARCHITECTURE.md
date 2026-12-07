@@ -1,4 +1,4 @@
-### Learning engine Phase 2 (XP) — 2026-12-07, local, migration HELD, flags off
+### Learning engine Phase 2 (XP) — 2026-12-07, migration PROMOTED 2026-12-08 (not yet deployed), flags off
 
 Report: `docs/LEARNING_ENGINE_PHASE2_REPORT.md`.
 

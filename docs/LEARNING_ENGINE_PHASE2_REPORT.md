@@ -1,7 +1,7 @@
 # Learning Engine — Phase 2 (XP, levels, ranks): implementation report
 
 2026-12-07. Implemented locally on the owner's approval (« Phase 1 Commit Approval & Phase 2 Implementation Approval », decisions D1–D6).
-**The migration is HELD, every flag is off, nothing is pushed or deployed.** Rules: BR-36. Architecture: ARCHITECTURE.md « Learning engine Phase 2 ». Schema: DATABASE_SCHEMA.md « HELD 2026-12-07 ».
+**The migration was PROMOTED to `database/migrations/` on 2026-12-08 (owner authorization, unchanged). Every flag is off; nothing is pushed or deployed.** Rules: BR-36. Architecture: ARCHITECTURE.md « Learning engine Phase 2 ». Schema: DATABASE_SCHEMA.md « PROMOTED 2026-12-08 ».
 
 ## 1. What was built
 
@@ -172,13 +172,11 @@ If an event stream is ever preferred, a later migration can add `level.reached` 
 - `user_xp_totals.total` is a BIGINT, awards never depend on the last level, and the card shows the running total.
 - A future optional Prestige system is out of scope.
 
-**Migration promotion: approved by the owner, conditionally — still PENDING.**
-- The condition is that the Phase 1 prerequisite `202612060003_learning_core.sql` is applied in production.
-- That migration is committed and on `origin/main` (`8be6107`). Whether production has *applied* it cannot be verified from this workstation:
-  - `/health` exposes no schema state;
-  - the learning routes answer 404 while their flags are off;
-  - the production database was deliberately not queried.
-- So, as instructed, `202612070001_learning_xp.sql` stays in `database/pending-migrations/`.
+**Migration promotion: PROMOTED 2026-12-08 (owner authorization), committed locally, not pushed or deployed.**
+- The condition was that the Phase 1 prerequisite `202612060003_learning_core.sql` is applied in production.
+- The owner confirmed it on 2026-12-08: `schema_migrations` holds it with checksum `c30fbedd87fd12eac11b19808cc1f36e6238e3c468c812206d6057af1efeb6e8`, applied `2026-12-07 23:38:43 UTC`.
+- `202612070001_learning_xp.sql` was moved with `git mv` to `database/migrations/` without any content change. The sha256 was re-checked after the move: `b82b6f67…2d7b`, identical to the approved value.
+- Test fixtures that model a database before Phase 1 (`learning-engine`, `course-catalog`, `session-migration-compatibility`) now leave the XP file out too; `learning-xp` asserts the approved checksum. Targeted run on 2026-12-08: learning-xp 18/18, learning-engine 23/23, tracking-response 6/6, learning-types 9/9, production-readiness 4/4, session-migration-compatibility 14/14, student-social 46/46, course-catalog 10/10. The full regression was not repeated.
 
 **Pre-promotion checks (done, 2026-12-08):**
 - Checksum:
@@ -193,11 +191,8 @@ If an event stream is ever preferred, a later migration can add `level.reached` 
 - No DROP, TRUNCATE, DELETE or ALTER TABLE.
 
 **Required sequence:**
-1. **Confirm Phase 1 in production** (owner, read-only):
-   `SELECT filename, checksum, applied_at FROM schema_migrations WHERE filename = '202612060003_learning_core.sql';`
-   - The expected checksum is `c30fbedd87fd12eac11b19808cc1f36e6238e3c468c812206d6057af1efeb6e8`.
-   - If there is no row, deploy the current `origin/main` first (flags off; backup first). It applies Phase 1. Then re-check.
-2. **Promote:** `git mv database/pending-migrations/202612070001_learning_xp.sql database/migrations/` with no content change, then re-check the sha256 above. Commit, and push only with the owner's approval.
+1. ~~**Confirm Phase 1 in production**~~ — DONE 2026-12-08 (owner; checksum and `applied_at` above).
+2. ~~**Promote**~~ — DONE 2026-12-08, committed locally. **Push only with the owner's approval.**
 3. **Back up** the production database (`pg_dump`). Then **deploy** with every learning flag off. The migration runs before the app starts. Check `schema_migrations` for `202612070001_learning_xp.sql` with the checksum above.
 4. **Staff pilot:** see « Staff pilot » below.
 

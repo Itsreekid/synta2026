@@ -1,3 +1,10 @@
+### 2026-12-08 — Promote Phase 2 XP migration 202612070001 (unchanged)
+
+- Owner confirmed `202612060003_learning_core.sql` applied in production (2026-12-07 23:38:43 UTC) and authorized the promotion.
+- `202612070001_learning_xp.sql` moved from `database/pending-migrations/` to `database/migrations/`, content unchanged (sha256 `b82b6f67…2d7b`).
+- Tests: pre-Phase-1 fixtures exclude the XP file; `learning-xp` asserts the approved checksum.
+- Release docs updated. Flags stay off; not pushed or deployed; no Phase 3.
+
 ### 2026-12-08 — Phase 2 approved; XP migration promotion pending a production check of Phase 1
 
 - Docs only:

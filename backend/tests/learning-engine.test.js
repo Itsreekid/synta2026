@@ -41,6 +41,8 @@ test("learning engine phase 1: migration, studio, import/export, practice, secur
     const pendingSql = files.get(PENDING);
     assert.ok(pendingSql, "the learning migration is in database/migrations/");
     files.delete(PENDING);
+    // Phase 2 XP (promoted 2026-12-08) depends on the Phase 1 core, so it is left out of this Phase 1 scenario.
+    files.delete("202612070001_learning_xp.sql");
     assert.equal((await runMigrations(db, files)).code, 0, "the inventory before the learning migration applies");
 
     Object.assign(process.env, {

@@ -9,10 +9,9 @@ Next steps:
 2. Staff pilot with `LEARNING_PILOT_USER_IDS`.
 3. Phase 2 XP: **COMPLETED LOCALLY 2026-12-07.**
    - Built: XP ledger, rules and caps, 100 levels in 10 ranks, server-graded mini-défis, video watch evidence, the student XP UI and the admin « XP et niveaux » (BR-36, `docs/LEARNING_ENGINE_PHASE2_REPORT.md`).
-   - Migration `202612070001_learning_xp.sql` is HELD in `database/pending-migrations/`. The flags are off and nothing is deployed.
-   - 2026-12-08: the thresholds and the final adjustments are approved. Promotion is approved once Phase 1 is confirmed applied in production (report §2.6).
+   - 2026-12-08: the thresholds and the final adjustments are approved. The owner confirmed `202612060003` in production and authorized the promotion: `202612070001_learning_xp.sql` is **PROMOTED unchanged** to `database/migrations/` (committed locally, not pushed). The flags are off and nothing is deployed.
    - Remaining:
-     - confirm `202612060003` in production `schema_migrations`, then promote the migration unchanged;
+     - push with the owner's approval and back up;
      - deploy with the flags off;
      - a pilot through `LEARNING_PILOT_USER_IDS`.
 4. Phase 3+ (not started; not before the owner says so): daily/weekly challenges, achievements and streak assets, and browser-coding XP.

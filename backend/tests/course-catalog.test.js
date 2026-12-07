@@ -37,6 +37,7 @@ test("course catalogue: migration safety, audience matching, admin « Public cib
     // The learning engine migration (promoted 2026-12-07) references course_categories, so a database that predates
     // the catalogue cannot have it either. Deploys apply files in sorted order: catalogue first, learning later.
     files.delete("202612060003_learning_core.sql");
+    files.delete("202612070001_learning_xp.sql"); // Phase 2 XP (promoted 2026-12-08) depends on the learning core.
     assert.equal((await runMigrations(db, files)).code, 0);
 
     Object.assign(process.env, {
