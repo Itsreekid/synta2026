@@ -1,3 +1,16 @@
+### 2026-12-07 — Phase 1 follow-ups committed locally (not pushed); Phase 2 approved for local implementation
+
+- **Phase 1 itself** is in `8be6107` (committed and pushed by the owner). The migration checksum was verified unchanged.
+- **Local commits, not pushed:**
+  - the R1 Studio audience warning;
+  - server grading and access checks for `POST /api/tracking/response`.
+  - See CHANGELOG.
+- **Phase 2 (XP):**
+  - The owner approved the decisions: 2/3 pass with integer comparison; preview lessons earn XP; the approved amounts and caps (global 150/day, Africa/Tunis); 100 levels in 10 ranks; no backfill; private XP.
+  - The proposed thresholds are in `docs/LEARNING_XP_THRESHOLDS_PROPOSAL.md` and are **awaiting final owner approval**.
+  - Official assets were verified and resized into `backend/public/source/gamification/` (ranks, XP shield, XP bolt, level-up only).
+  - The Phase 2 migration must stay in `database/pending-migrations/` until separately approved. Nothing is deployed, and every flag stays off.
+
 ### 2026-12-07 — Learning engine Phase 2: plan revision 2 awaiting owner approval (nothing implemented)
 
 `docs/LEARNING_ENGINE_PHASE2_PLAN.md` was rewritten after the owner's « Universal XP & Learning Progression » brief and a code inspection. It covers:

@@ -132,6 +132,8 @@ All values are rows in `xp_rules`, editable in « XP et niveaux ». Nothing is h
 
 ## 5. Universal level model (proposal)
 
+> **Superseded 2026-12-07 by owner Decision 3:** 100 levels in 10 ranks. See `LEARNING_XP_THRESHOLDS_PROPOSAL.md` for the proposed curve and simulations. The text below is kept as history.
+
 - **Levels are data** (`xp_levels`: level, threshold, tier, labels per locale, badge key). Adding level 21+ = adding rows; the code never assumes a maximum.
 - **Curve:** `threshold(n) = 25 · n · (n − 1)`. Each level needs 50 XP more than the previous one: early levels arrive in the first days, later ones reward a school year of steady work.
   - Estimate: a regular student (≈ 200 XP/week) reaches about level 8 after 2 months and level 16 after a school year.

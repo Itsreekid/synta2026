@@ -1,3 +1,15 @@
+### 2026-12-07 — Studio audience warning (R1); mini-défi answers graded by the server
+
+- Studio: an activity with a school (« academic ») audience linked to an independent programme shows a non-blocking « À vérifier » warning in the editor (open, save, publish) and in the import report. Publication and import are still allowed.
+- `POST /api/tracking/response`:
+  - requires access to the lesson (preview or active enrollment): 403 without access, 404 for an unknown lesson;
+  - validates ids and answers (400, never 500);
+  - grades the answer on the server from the lesson's own questions (`services/learning/lesson-quiz.js`); the client's `isCorrect`/`pointsEarned` are ignored and `points_earned` is always 0.
+  - `/api/tracking/position` validates the lesson id too.
+  - Rows written before this date stay client-reported and untrusted.
+- Tests: `tests/tracking-response.test.js` (new); R1 cases in `tests/learning-engine.test.js`.
+- Docs: `docs/LEARNING_XP_THRESHOLDS_PROPOSAL.md` (100 levels / 10 ranks, simulations; awaiting owner approval).
+
 ### 2026-12-07 — Learning engine Phase 1 verified; migration promoted
 
 - `database/migrations/202612060003_learning_core.sql` promoted unchanged from `pending-migrations/` (owner approval). Applied by the next deploy; learning flags stay off by default.

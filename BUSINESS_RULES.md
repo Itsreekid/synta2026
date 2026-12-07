@@ -439,6 +439,7 @@ Two roles exist: `user` (student) and `admin`.
 | Behavior | Status | Evidence |
 |----------|--------|----------|
 | Quiz responses are saved per question | ✅ | `POST /api/tracking/response` |
+| Answers are saved only for a lesson the student can open (preview or active enrollment) and are graded by the server; client-sent correctness and points are ignored (`points_earned` = 0) | ✅ 2026-12-07 | `services/learning/lesson-quiz.js`; rows before 2026-12-07 are client-reported and never used as evidence |
 | Weak topics are identified from quiz performance | ✅ | `GET /api/tracking/weak-topics` (reads `user_weak_topics`) |
 | `user_weak_topics` is populated automatically | ❌ | No trigger/job found that writes to this table |
 

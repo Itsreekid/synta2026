@@ -5,32 +5,66 @@ import { enrollmentAccess } from "../utils/offerAccess.js";
 import express from "express";
 import pool from "../config/db.js";
 import { authMiddleware, checkLessonAccess } from "../middleware/auth.js";
+import { gradeLessonQuestion, questionIndexOf, quizQuestions } from "../services/learning/lesson-quiz.js";
 
 const router = express.Router();
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The lesson (or null) and whether this student may open it: preview, or an active (or timed) enrollment. */
+async function lessonForStudent(userId, lessonId, columns = "l.is_preview") {
+  const { rows: [row] } = await pool.query(
+    `SELECT ${columns},
+            EXISTS (
+              SELECT 1
+              FROM course_modules cm
+              JOIN enrollments e ON e.course_id = cm.course_id
+              WHERE cm.module_id = l.module_id
+                AND e.user_id = $1
+                AND ${enrollmentAccess("e")}
+            ) AS enrolled
+     FROM lessons l
+     WHERE l.id = $2`,
+    [userId, lessonId]
+  );
+  return row ? { lesson: row, allowed: row.is_preview || row.enrolled } : null;
+}
 
 /**
- * POST /api/tracking/response
+ * POST /api/tracking/response — one answer of a lesson mini-défi (legacy analytics row in quiz_responses).
+ * The server grades the answer from the lesson's own questions: the client's isCorrect / pointsEarned are ignored,
+ * points_earned is always 0 (rewards never come from this route). Rows written before 2026-12-07 are client-reported.
  */
 router.post("/response", authMiddleware, async (req, res) => {
   try {
     if (!req.user) return res.status(401).json({ error: "Unauthorized" });
 
     const userId = req.user.id;
-    const { lessonId, questionId, category, selectedOption, isCorrect, pointsEarned } = req.body;
-    if (typeof isCorrect !== "boolean") {
-      return res.status(400).json({ error: "isCorrect must be a boolean" });
-    }
+    const { lessonId, questionId, selectedOption } = req.body || {};
+    if (typeof lessonId !== "string" || !UUID.test(lessonId)) return res.status(400).json({ error: "A valid lesson ID is required" });
+    if (typeof selectedOption !== "string" || selectedOption.length > 4000) return res.status(400).json({ error: "Invalid answer" });
+
+    const found = await lessonForStudent(userId, lessonId, "l.is_preview, l.type, l.content");
+    if (!found) return res.status(404).json({ error: "Lesson not found" });
+    if (!found.allowed) return res.status(403).json({ error: "Access denied" });
+
+    const questions = quizQuestions(found.lesson);
+    const index = questionIndexOf(questionId, questions.length);
+    if (index === null) return res.status(400).json({ error: "Unknown question" });
+    let response;
+    try { response = JSON.parse(selectedOption); } catch { return res.status(400).json({ error: "Invalid answer" }); }
+    const graded = gradeLessonQuestion(questions[index], response);
+    if (!graded.ok) return res.status(400).json({ error: "Invalid answer" });
 
     await pool.query(
       `INSERT INTO quiz_responses
          (user_id, lesson_id, question_id, category, selected_option, is_correct, points_earned)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [userId, lessonId, questionId, category, selectedOption, isCorrect, pointsEarned || 0]
+       VALUES ($1, $2, $3, $4, $5, $6, 0)`,
+      [userId, lessonId, `q${index + 1}`, questions[index].type, selectedOption, graded.isCorrect]
     );
 
-    res.json({ success: true });
+    res.json({ success: true, isCorrect: graded.isCorrect });
   } catch (error) {
-    console.error("Error saving quiz response:", error);
+    console.error("Error saving quiz response:", error.code ?? error.name);
     res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -128,24 +162,10 @@ router.post("/position", authMiddleware, async (req, res) => {
       return res.status(400).json({ error: "A lesson ID and non-negative position are required" });
     }
 
-    const access = await pool.query(
-      `SELECT l.is_preview,
-              EXISTS (
-                SELECT 1
-                FROM course_modules cm
-                JOIN enrollments e ON e.course_id = cm.course_id
-                WHERE cm.module_id = l.module_id
-                  AND e.user_id = $1
-                  AND ${enrollmentAccess("e")}
-              ) AS enrolled
-       FROM lessons l
-       WHERE l.id = $2`,
-      [req.user.id, lessonId]
-    );
-    if (!access.rowCount) return res.status(404).json({ error: "Lesson not found" });
-    if (!access.rows[0].is_preview && !access.rows[0].enrolled) {
-      return res.status(403).json({ error: "Access denied" });
-    }
+    if (typeof lessonId !== "string" || !UUID.test(lessonId)) return res.status(400).json({ error: "A valid lesson ID is required" });
+    const access = await lessonForStudent(req.user.id, lessonId);
+    if (!access) return res.status(404).json({ error: "Lesson not found" });
+    if (!access.allowed) return res.status(403).json({ error: "Access denied" });
 
     await pool.query(
       `INSERT INTO lesson_progress (user_id, lesson_id, last_position, updated_at)
