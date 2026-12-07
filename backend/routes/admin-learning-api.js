@@ -10,7 +10,10 @@ import express from "express";
 import pool from "../config/db.js";
 import { requireAdmin } from "../middleware/requireAdmin.js";
 import { listAdminActions } from "../services/audit-log.js";
-import { learningFlags, learningGuard } from "../services/learning/flags.js";
+import { learningFlags, learningGuard, xpReady } from "../services/learning/flags.js";
+import {
+  adjustXp, adminStudentXp, adminXpOverview, recomputeXpTotals, reverseXp, searchXpStudents, updateXpLevels, updateXpRank, updateXpRule, updateXpSettings,
+} from "../services/learning/xp.js";
 import { canManageLearning } from "../services/learning/permissions.js";
 import { LearningError, UUID, databaseError, inTransaction } from "../services/learning/common.js";
 import { ResponseShapeError, gradeResponse, publicActivity, revealCorrection, typeCatalogue } from "../services/learning/types/index.js";
@@ -140,6 +143,28 @@ export function createAdminLearningRouter(db = pool) {
     res.set("Content-Disposition", `attachment; filename="synta-activites-${new Date().toISOString().slice(0, 10)}.json"`);
     res.json(file);
   }));
+
+  // ── XP et niveaux (Phase 2): rules, caps, levels, ranks, student ledgers, audited adjustments ──
+  // Same guards as the Studio, plus the Phase 2 tables (503 until 202612070001_learning_xp.sql is applied).
+  const xpTables = async (req, res, next) => {
+    try {
+      if (await xpReady(db)) return next();
+    } catch (error) {
+      console.error("[learning] xp readiness check failed:", error.code ?? error.name);
+    }
+    return res.status(503).json({ success: false, error: "XP et niveaux seront disponibles après la migration Phase 2." });
+  };
+  const xp = [...studio, xpTables];
+  router.get(`${base}/xp`, ...xp, handle(() => adminXpOverview(db)));
+  router.put(`${base}/xp/settings`, ...xp, handle(req => updateXpSettings(db, admin(req), req.body ?? {})));
+  router.put(`${base}/xp/rules/:eventType`, ...xp, handle(req => updateXpRule(db, admin(req), req.params.eventType, req.body ?? {})));
+  router.put(`${base}/xp/levels`, ...xp, handle(req => updateXpLevels(db, admin(req), req.body ?? {})));
+  router.put(`${base}/xp/ranks/:position`, ...xp, handle(req => updateXpRank(db, admin(req), Number(req.params.position), req.body ?? {})));
+  router.get(`${base}/xp/students`, ...xp, handle(req => searchXpStudents(db, req.query.q)));
+  router.get(`${base}/xp/students/:studentId`, ...xp, handle(req => adminStudentXp(db, req.params.studentId, { before: req.query.before ?? null })));
+  router.post(`${base}/xp/students/:studentId/adjust`, ...xp, handle(req => adjustXp(db, admin(req), req.params.studentId, req.body ?? {})));
+  router.post(`${base}/xp/ledger/:entryId/reverse`, ...xp, handle(req => reverseXp(db, admin(req), req.params.entryId, req.body ?? {})));
+  router.post(`${base}/xp/recompute`, ...xp, handle(req => recomputeXpTotals(db, admin(req))));
 
   return router;
 }

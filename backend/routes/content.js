@@ -11,6 +11,8 @@ import { r2Client, R2_BUCKET } from "../config/r2.js";
 
 import { isCourseImageKey } from "../utils/courseImages.js";
 import { isLessonId, lessonThumbnailExists, lessonThumbnailKey } from "../services/lesson-thumbnails.js";
+import { learningFeatureFor, xpReadySafe } from "../services/learning/flags.js";
+import { publicQuizContent } from "../services/learning/lesson-quiz.js";
 
 const router = express.Router();
 
@@ -191,6 +193,11 @@ router.get("/lesson/:lessonId", authApiMiddleware, async (req, res) => {
     );
     const lastPosition = Number(progressResult.rows[0]?.last_position) || 0;
 
+    // Phase 2 (LEARNING_QUIZ_SERVER_GRADING, pilot list applies): mini-défis are graded by the server, so the student
+    // receives the questions without their answers. Off, or tables missing: the legacy payload, unchanged.
+    const serverQuiz = lesson.type === "quiz" && learningFeatureFor(req.user, "quizServerGrading") && (await xpReadySafe(pool));
+    const evidence = lesson.type === "video" && learningFeatureFor(req.user, "lessonEvidence") && (await xpReadySafe(pool));
+
     const response = {
       lessonId: lesson.id,
       title: lesson.title,
@@ -208,9 +215,10 @@ router.get("/lesson/:lessonId", authApiMiddleware, async (req, res) => {
         pdf_key: lesson.pdf_key,
         description: lesson.description,
         is_preview: lesson.is_preview,
-        content: lesson.content,
+        content: serverQuiz ? publicQuizContent(lesson.content) : lesson.content,
         last_position: lastPosition,
       },
+      ...(evidence ? { evidence: true } : {}),
     };
 
     // ── Video URL ─────────────────────────────────────────────────

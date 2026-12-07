@@ -1,6 +1,60 @@
 // Lesson « mini-défi » grading on the server. Lesson quizzes live in lessons.content ({version, questions[3], timeLimitSeconds})
 // and are validated by isValidInteractiveQuiz (routes/admin-api.js). The five question shapes are graded here exactly like the
 // historical browser player did (course-details.js), so a student's result never changes when grading moves to the server.
+import { randomInt } from "node:crypto";
+import { enrollmentAccess } from "../../utils/offerAccess.js";
+
+/** The lesson (or null) and whether this student may open it: preview, or an active (or timed) enrollment. */
+export async function lessonForStudent(db, userId, lessonId, columns = "l.is_preview") {
+  const { rows: [row] } = await db.query(
+    `SELECT ${columns},
+            EXISTS (
+              SELECT 1
+              FROM course_modules cm
+              JOIN enrollments e ON e.course_id = cm.course_id
+              WHERE cm.module_id = l.module_id
+                AND e.user_id = $1
+                AND ${enrollmentAccess("e")}
+            ) AS enrolled
+     FROM lessons l
+     WHERE l.id = $2`,
+    [userId, lessonId]
+  );
+  return row ? { lesson: row, allowed: row.is_preview || row.enrolled } : null;
+}
+
+function shuffled(items) {
+  const copy = [...items];
+  for (let index = copy.length - 1; index > 0; index--) {
+    const other = randomInt(index + 1);
+    [copy[index], copy[other]] = [copy[other], copy[index]];
+  }
+  return copy;
+}
+
+/** A question without its answer (server-graded mode): ordering items and matching choices are shuffled by the server. */
+export function publicLessonQuestion(question) {
+  const base = { type: question.type, text: question.text };
+  switch (question.type) {
+    case "multiple_choice":
+    case "code_drag_drop":
+      return { ...base, options: [...(question.options ?? [])] };
+    case "true_false":
+      return base;
+    case "ordering":
+      return { ...base, items: shuffled(question.items ?? question.answer ?? []) };
+    case "matching":
+      return { ...base, pairs: (question.pairs ?? []).map(pair => ({ left: pair.left })), rights: shuffled((question.pairs ?? []).map(pair => pair.right)) };
+    default:
+      return base;
+  }
+}
+
+/** The lesson payload a student receives in server-graded mode: same shape, no answers. */
+export function publicQuizContent(content) {
+  const questions = Array.isArray(content?.questions) ? content.questions.map(publicLessonQuestion) : [];
+  return { version: content?.version, timeLimitSeconds: content?.timeLimitSeconds, questions, graded: "server" };
+}
 
 /** Normalizes a response for one question; returns null when its shape does not fit the question. */
 function readResponse(question, response) {

@@ -105,6 +105,10 @@ async function loadRoute(name, doubles, env = {}) {
     "../utils/passwordPolicy.js": passwordPolicy,
     // Personalized catalogue: real SQL builders and validation; readiness comes from the route's database double.
     "../services/course-catalog.js": courseCatalog,
+    // Learning XP (content.js, 2026-12-07): flags off here, so lessons keep the legacy payload.
+    // learning-xp.test.js covers the server-graded mode.
+    "../services/learning/flags.js": { learningFeatureFor: () => false, xpReadySafe: async () => false },
+    "../services/learning/lesson-quiz.js": { publicQuizContent: content => content },
     ...doubles,
   };
   const file = new URL(`../routes/${name}.js`, import.meta.url);

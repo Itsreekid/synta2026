@@ -1,33 +1,16 @@
-import { enrollmentAccess } from "../utils/offerAccess.js";
 // =====================================================
 // TRACKING API ROUTES
 // =====================================================
 import express from "express";
 import pool from "../config/db.js";
 import { authMiddleware, checkLessonAccess } from "../middleware/auth.js";
-import { gradeLessonQuestion, questionIndexOf, quizQuestions } from "../services/learning/lesson-quiz.js";
+import { gradeLessonQuestion, lessonForStudent as lessonAccess, questionIndexOf, quizQuestions } from "../services/learning/lesson-quiz.js";
+import { recordLessonEvidence } from "../services/learning/lesson-evidence.js";
+import { learningFeatureFor, xpReadySafe } from "../services/learning/flags.js";
 
 const router = express.Router();
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** The lesson (or null) and whether this student may open it: preview, or an active (or timed) enrollment. */
-async function lessonForStudent(userId, lessonId, columns = "l.is_preview") {
-  const { rows: [row] } = await pool.query(
-    `SELECT ${columns},
-            EXISTS (
-              SELECT 1
-              FROM course_modules cm
-              JOIN enrollments e ON e.course_id = cm.course_id
-              WHERE cm.module_id = l.module_id
-                AND e.user_id = $1
-                AND ${enrollmentAccess("e")}
-            ) AS enrolled
-     FROM lessons l
-     WHERE l.id = $2`,
-    [userId, lessonId]
-  );
-  return row ? { lesson: row, allowed: row.is_preview || row.enrolled } : null;
-}
+const lessonForStudent = (userId, lessonId, columns) => lessonAccess(pool, userId, lessonId, columns);
 
 /**
  * POST /api/tracking/response — one answer of a lesson mini-défi (legacy analytics row in quiz_responses).
@@ -163,7 +146,9 @@ router.post("/position", authMiddleware, async (req, res) => {
     }
 
     if (typeof lessonId !== "string" || !UUID.test(lessonId)) return res.status(400).json({ error: "A valid lesson ID is required" });
-    const access = await lessonForStudent(req.user.id, lessonId);
+    const evidenceOn = learningFeatureFor(req.user, "lessonEvidence") && (await xpReadySafe(pool));
+    const access = await lessonForStudent(req.user.id, lessonId,
+      evidenceOn ? "l.id, l.is_preview, l.type, l.video_key, l.duration" : "l.is_preview");
     if (!access) return res.status(404).json({ error: "Lesson not found" });
     if (!access.allowed) return res.status(403).json({ error: "Access denied" });
 
@@ -175,6 +160,21 @@ router.post("/position", authMiddleware, async (req, res) => {
          updated_at = NOW()`,
       [req.user.id, lessonId, Math.floor(lastPosition)]
     );
+
+    // Phase 2 evidence (flag LEARNING_LESSON_EVIDENCE): optional played segments ride along with the position save.
+    // A failure here never loses the position that was just saved.
+    if (evidenceOn && req.body.segments !== undefined) {
+      const client = await pool.connect();
+      try {
+        const evidence = await recordLessonEvidence(client, { id: req.user.id, role: req.user.role }, access.lesson,
+          { segments: req.body.segments, duration: req.body.duration });
+        if (evidence?.xp) return res.json({ success: true, xp: evidence.xp });
+      } catch (error) {
+        console.error("[learning] lesson evidence failed:", error.code ?? error.name);
+      } finally {
+        client.release();
+      }
+    }
 
     res.json({ success: true });
   } catch (error) {

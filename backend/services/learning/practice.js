@@ -5,12 +5,14 @@
 // start AND at submit, pins the published version, grades on the server and stores every submission (academic
 // history). The first correct server-verified submission of an activity — whatever the programme — records one
 // « activity.solved » learning event (reward eligibility, deduplicated per student and activity).
-// No XP, challenge or achievement exists in Phase 1.
+// Phase 2: the event carries a snapshot of the activity difficulty, and XP is awarded in the same transaction when
+// LEARNING_XP_ENABLED is on for the student (services/learning/xp.js). No challenge or achievement exists yet.
 // =====================================================
 import { consumeDurable } from "../social/rate-limits.js";
 import { levelLabel } from "../course-catalog.js";
 import { ResponseShapeError, activityType, gradeResponse, publicActivity, revealCorrection } from "./types/index.js";
 import { LearningError, UUID, activityAudienceMatch, conflict, inTransaction, notFound, premiumUnlocked, programmeFollowed, viewerLevel } from "./common.js";
+import { awardIfEnabled } from "./xp.js";
 
 const SUBMIT_LIMIT = { limit: 60, windowSeconds: 300 };
 const START_LIMIT = { limit: 120, windowSeconds: 300 };
@@ -29,9 +31,9 @@ async function rateLimit(client, bucket, limits) {
 }
 
 export async function loadViewer(db, userId) {
-  const { rows: [row] } = await db.query("SELECT id, class, branch FROM users WHERE id = $1", [userId]);
+  const { rows: [row] } = await db.query("SELECT id, role, class, branch FROM users WHERE id = $1", [userId]);
   if (!row) throw notFound("Compte introuvable.");
-  return { id: row.id, ...viewerLevel(row) };
+  return { id: row.id, role: row.role, ...viewerLevel(row) };
 }
 
 // ── Programmes ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -110,7 +112,7 @@ export async function listProgrammeActivities(db, viewer, programmeId) {
     `SELECT a.id, a.type, a.title, a.difficulty, a.estimated_seconds, a.access_level, a.content_locale, a.programming_language,
             l.label AS level, ap.sort_order,
             ${premiumUnlocked("a", "$2")} AS unlocked,
-            EXISTS (SELECT 1 FROM learning_events e WHERE e.user_id = $2 AND e.event_type = 'activity.solved' AND e.source_id = a.id::text) AS solved,
+            EXISTS (SELECT 1 FROM learning_events e WHERE e.user_id = $2 AND e.dedupe_key = 'activity.solved:' || a.id::text) AS solved,
             EXISTS (SELECT 1 FROM learning_attempts t WHERE t.user_id = $2 AND t.activity_id = a.id AND t.status = 'submitted') AS attempted,
             COALESCE((SELECT json_agg(c.label ORDER BY c.label) FROM learning_activity_competencies ac
                       JOIN learning_competencies c ON c.id = ac.competency_id WHERE ac.activity_id = a.id AND c.status = 'active'), '[]') AS competencies
@@ -133,7 +135,7 @@ async function practiceContext(db, viewer, activityId, programmeId) {
   const programme = await programmeForViewer(db, viewer, programmeId);
   if (!programme.followed) throw new LearningError(403, "Ce programme n'est pas dans tes programmes.");
   const { rows: [row] } = await db.query(
-    `SELECT a.id, a.status, a.current_version_id, a.access_level, ${premiumUnlocked("a", "$3")} AS unlocked,
+    `SELECT a.id, a.status, a.current_version_id, a.access_level, a.difficulty, ${premiumUnlocked("a", "$3")} AS unlocked,
             COALESCE((SELECT json_agg(json_build_object('id', c.id, 'title', c.title)) FROM learning_activity_courses lac
                       JOIN courses c ON c.id = lac.course_id AND c.is_published WHERE lac.activity_id = a.id), '[]') AS courses
      FROM learning_activities a
@@ -211,17 +213,22 @@ export async function submitAttempt(db, viewer, attemptId, response) {
          verification = 'server', submitted_at = NOW() WHERE id = $1`,
       [attempt.id, JSON.stringify(response), graded.score, graded.maxScore, graded.isCorrect]);
     let firstSolve = false;
+    let xp = null;
     if (graded.isCorrect) {
-      // Reward eligibility: one event per student and activity, across every programme and context.
-      const { rowCount } = await client.query(
+      // Reward eligibility: one event per student and activity, across every programme and context. The difficulty is
+      // snapshotted here, so a later edit of the activity never changes the XP of this event.
+      const metadata = { version: version.version, attemptKind: attempt.attempt_kind, context: attempt.context_type, programmeId: attempt.context_id,
+        difficulty: activity.difficulty };
+      const { rows: [event] } = await client.query(
         `INSERT INTO learning_events (user_id, event_type, source_type, source_id, dedupe_key, verification, attempt_id, metadata)
          VALUES ($1, 'activity.solved', 'learning_activity', $2, $3, 'server', $4, $5)
-         ON CONFLICT (user_id, dedupe_key) DO NOTHING`,
-        [viewer.id, attempt.activity_id, `activity.solved:${attempt.activity_id}`, attempt.id,
-          JSON.stringify({ version: version.version, attemptKind: attempt.attempt_kind, context: attempt.context_type, programmeId: attempt.context_id })]);
-      firstSolve = rowCount === 1;
+         ON CONFLICT (user_id, dedupe_key) DO NOTHING RETURNING id`,
+        [viewer.id, attempt.activity_id, `activity.solved:${attempt.activity_id}`, attempt.id, JSON.stringify(metadata)]);
+      firstSolve = Boolean(event);
+      if (event) xp = await awardIfEnabled(client, viewer, { eventId: event.id, eventType: "activity.solved", metadata });
     }
     return { alreadySubmitted: false, isCorrect: graded.isCorrect, score: graded.score, maxScore: graded.maxScore,
-      details: graded.details ?? null, attemptKind: attempt.attempt_kind, firstSolve, correction: revealCorrection(version) };
+      details: graded.details ?? null, attemptKind: attempt.attempt_kind, firstSolve, correction: revealCorrection(version),
+      ...(xp ? { xp } : {}) };
   });
 }

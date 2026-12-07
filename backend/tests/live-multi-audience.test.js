@@ -135,6 +135,9 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
       // Live attendance log is not exercised here; premium discovery is the real module (same offerAccess instance).
       '../services/live-attendance.js':{recordLiveActivity:()=>{}},
       '../services/live-discovery.js':liveDiscovery,
+      // Learning XP (content.js, 2026-12-07): flags off, legacy lesson payload; covered by learning-xp.test.js.
+      '../services/learning/flags.js':{learningFeatureFor:()=>false,xpReadySafe:async()=>false},
+      '../services/learning/lesson-quiz.js':{publicQuizContent:content=>content},
     };
     dependencies['../utils/r2Utils.js'].deleteFromR2=async()=>{};
     const load=async (file,directory='routes')=>{

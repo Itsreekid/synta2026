@@ -173,7 +173,9 @@ test("import template: one valid example per type, every activity parses", () =>
 });
 
 test("flags: off by default, students only, optional pilot list", () => {
-  assert.deepEqual({ ...learningFlags({}), pilotUserIds: null }, { studio: false, practice: false, pilotUserIds: null });
+  assert.deepEqual({ ...learningFlags({}), pilotUserIds: null }, {
+    studio: false, practice: false, xp: false, quizServerGrading: false, lessonEvidence: false, practiceXp: false, pilotUserIds: null,
+  }, "Phase 2 flags are off by default too");
   const student = { id: "11111111-1111-4111-8111-111111111111", role: "user" };
   assert.equal(practiceEnabledFor(student, {}), false);
   assert.equal(practiceEnabledFor(student, { LEARNING_PRACTICE_ENABLED: "true" }), true);

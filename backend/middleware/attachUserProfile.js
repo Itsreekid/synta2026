@@ -9,7 +9,7 @@ import pool from "../config/db.js";
 import { avatarChoicesReady, socialFlags, socialSchemaReady } from "../services/social/flags.js";
 import { ownAvatarSummary } from "../services/social/profiles.js";
 import { ownPersonalAvatar } from "../services/social/personal-avatars.js";
-import { learningReady, practiceEnabledFor } from "../services/learning/flags.js";
+import { learningFeatureFor, learningReady, practiceEnabledFor, xpReadySafe } from "../services/learning/flags.js";
 
 /**
  * Camarades state for server-rendered pages: null unless the feature is enabled for THIS student
@@ -95,6 +95,8 @@ export async function attachUserProfile(req, res, next) {
     [req.userProfile.social, req.userProfile.avatars] = await Promise.all([socialSummary(req.user), avatarSummary(req.user)]);
     // « Entraînement » sidebar entry: practice flag on for this student AND the learning tables exist (no query when off).
     req.userProfile.learning = practiceEnabledFor(req.user) ? await learningReady(pool).catch(() => false) : false;
+    // XP UI (Phase 2): XP flag on for this student (pilot list applies) AND the Phase 2 tables exist. Private to the student.
+    req.userProfile.xp = learningFeatureFor(req.user, "xp") ? await xpReadySafe(pool) : false;
   } catch (err) {
     console.warn("[attachUserProfile] Failed to fetch profile:", err.message);
     req.userProfile = buildProfile(req.user, null);
