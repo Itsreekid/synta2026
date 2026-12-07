@@ -68,6 +68,9 @@ table.list tr:hover td { background: #f8fbfd; }
 .errors { background: #fef2f2; color: #991b1b; border-radius: 10px; padding: .7rem 1rem; font-size: .85rem; margin-bottom: .9rem; }
 .errors ul { margin: .3rem 0 0; padding-left: 1.2rem; }
 .errors code { background: rgba(153, 27, 27, .08); padding: 0 .25rem; border-radius: 4px; }
+.warnings { background: #fffbeb; color: #92400e; border-radius: 10px; padding: .7rem 1rem; font-size: .85rem; margin-bottom: .9rem; }
+.warnings ul { margin: .3rem 0 0; padding-left: 1.2rem; }
+.warn-line { color: #92400e; margin-top: .25rem; }
 .notice { background: #ecfdf5; color: #065f46; border-radius: 10px; padding: .7rem 1rem; font-size: .85rem; margin-bottom: .9rem; }
 .versions { list-style: none; padding: 0; margin: 0; font-size: .84rem; }
 .versions li { display: flex; justify-content: space-between; gap: .5rem; align-items: center; padding: .4rem 0; border-top: 1px solid var(--border); }

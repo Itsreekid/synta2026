@@ -149,7 +149,7 @@ Not built now (scope kept).
 
 | Id | Risk | Severity | Mitigation |
 |---|---|---|---|
-| R1 | An activity whose audience is academic, linked to an independent programme, is invisible to non-matching learners (by design, BR-35). An admin could be surprised | Low | Studio warning when linking/publishing such a pair (small follow-up), or document in the Studio help |
+| R1 | An activity whose audience is academic, linked to an independent programme, is invisible to non-matching learners (by design, BR-35). An admin could be surprised | Low | **Resolved 2026-12-07:** a non-blocking « À vérifier » warning in the Studio editor (open, save, publish) and in the import dry-run/report. Publication and import are still allowed |
 | R2 | Admins who authored versions cannot be hard-deleted (immutable versions vs `SET NULL`) | Low | Fails closed; the app does not delete admins |
 | R3 | `versions.type` consistency with `activities.type` is enforced in code, not by a constraint | Low | Single write path (`studio.js`); tested |
 | R4 | Practice events lookup uses `source_id` instead of the indexed `dedupe_key` | Low (perf at scale) | Switch the EXISTS to `dedupe_key = 'activity.solved:' \|\| a.id` in Phase 2 |
@@ -207,6 +207,6 @@ Commit 1 can ship alone. Commit 3 must ship with or after commit 1.
 
 **GO** to deploy Phase 1 with all learning flags **off**, then to enable the Studio, then a pilot. This is conditional on the owner taking a backup first and, ideally, repeating the §4 staging checklist on a restored production backup (R6).
 
-**NO-GO** for enabling practice for **all** students until the pilot has run and R1's Studio warning is decided.
+**NO-GO** for enabling practice for **all** students until the pilot has run. (R1's Studio warning was added on 2026-12-07.)
 
 No unresolved migration, data-integrity or security blocker was found.

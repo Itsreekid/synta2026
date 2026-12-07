@@ -564,6 +564,19 @@
       }
     }
 
+    function drawWarnings(activity) {
+      var box = $('editor-warnings');
+      box.textContent = '';
+      var list = (activity && activity.warnings) || [];
+      if (!list.length) return;
+      var panel = el('div', { className: 'warnings' });
+      panel.appendChild(el('strong', {}, 'À vérifier (n\'empêche pas la publication)'));
+      var ul = el('ul');
+      list.forEach(function (w) { ul.appendChild(el('li', {}, w.message)); });
+      panel.appendChild(ul);
+      box.appendChild(panel);
+    }
+
     function openEditor(id) {
       $('editor').hidden = false;
       showErrors($('editor-errors'), null);
@@ -577,6 +590,7 @@
         $('editor-publish').hidden = !activity;
         buildForm(activity);
         drawSide(activity);
+        drawWarnings(activity);
         $('editor-form').querySelector('input').focus();
       }).catch(function (error) { showErrors($('editor-errors'), error); });
     }
@@ -592,6 +606,7 @@
         $('editor-title').textContent = current.title;
         $('editor-publish').hidden = false;
         drawSide(current);
+        drawWarnings(current);
         alertBox('Brouillon enregistré.', true);
         load(false);
         return current;
@@ -606,7 +621,7 @@
         return api('POST', '/activities/' + current.id + '/publish', {});
       }).then(function (data) {
         current = data.activity;
-        buildForm(current); drawSide(current);
+        buildForm(current); drawSide(current); drawWarnings(current);
         $('editor-sub').textContent = 'Publiée, version v' + data.version;
         alertBox('Publiée (version ' + data.version + ').', true);
         load(false);
@@ -703,6 +718,7 @@
         row.appendChild(el('td', {}, item.title || ''));
         row.appendChild(el('td', { className: 'tag-' + item.action }, item.action));
         row.appendChild(el('td', {}, (item.errors || []).map(function (e) { return e.path + ' : ' + e.message; }).join(' ; ') || item.reason || ''));
+        (item.warnings || []).forEach(function (w) { row.lastChild.appendChild(el('div', { className: 'warn-line' }, '⚠ ' + w.message)); });
         table.appendChild(row);
       });
       box.appendChild(table);

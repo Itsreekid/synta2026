@@ -662,6 +662,19 @@ export async function listActivities(db, query = {}) {
   return { activities: page, nextCursor: rows.length > limit ? encodeCursor(page.at(-1)) : null };
 }
 
+/**
+ * Non-blocking Studio warnings (report R1). A school-audience activity linked to an independent programme is only shown
+ * to learners of those classes (BR-35): every other member of that programme never sees it. Same text in the editor,
+ * after publication and in the import dry-run.
+ */
+export function audienceWarnings(audienceType, programmes, basePath = "") {
+  if (audienceType !== "academic") return [];
+  return programmes.filter(programme => programme.kind === "independent").map(programme => ({
+    path: basePath + "audience",
+    message: `public scolaire, mais reliée au programme indépendant « ${programme.title ?? programme.slug} » : seuls les élèves des classes ciblées la verront. Choisis « Tout public » si elle s'adresse à tous les membres.`,
+  }));
+}
+
 export async function getActivity(db, id) {
   const { rows: [activity] } = await db.query(
     `SELECT a.*, v.version AS published_version, v.title AS published_title, v.content AS published_content,
@@ -677,5 +690,9 @@ export async function getActivity(db, id) {
      FROM learning_activities a LEFT JOIN learning_activity_versions v ON v.id = a.current_version_id
      WHERE a.id = $1`, [id]);
   if (!activity) throw notFound("Activité introuvable.");
+  const { rows: linked } = await db.query(
+    `SELECT p.kind, p.title, p.slug FROM learning_activity_programmes ap JOIN learning_programmes p ON p.id = ap.programme_id
+     WHERE ap.activity_id = $1 ORDER BY p.title`, [id]);
+  activity.warnings = audienceWarnings(activity.audience_type, linked);
   return activity;
 }

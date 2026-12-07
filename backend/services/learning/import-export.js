@@ -9,7 +9,7 @@ import { randomUUID } from "node:crypto";
 import { recordAdminAction } from "../audit-log.js";
 import { ACTIVITY_TYPES, contentHash, typeCatalogue } from "./types/index.js";
 import { UUID, badRequest, inTransaction } from "./common.js";
-import { checkReferences, insertActivity, parseActivityInput, parseCompetency, updateActivity, writeCompetency } from "./studio.js";
+import { audienceWarnings, checkReferences, insertActivity, parseActivityInput, parseCompetency, updateActivity, writeCompetency } from "./studio.js";
 
 export const IMPORT_FORMAT = "synta-activities";
 export const IMPORT_VERSION = 1;
@@ -25,7 +25,7 @@ const ON_DUPLICATE = ["skip", "create"];
 async function loadReferences(db) {
   const [subjects, programmes, competencies] = await Promise.all([
     db.query("SELECT id, kind, label FROM course_categories"),
-    db.query(`SELECT p.id, p.slug, COALESCE(json_object_agg(l.code, l.id) FILTER (WHERE l.id IS NOT NULL), '{}') AS levels
+    db.query(`SELECT p.id, p.slug, p.kind, p.title, COALESCE(json_object_agg(l.code, l.id) FILTER (WHERE l.id IS NOT NULL), '{}') AS levels
               FROM learning_programmes p LEFT JOIN learning_programme_levels l ON l.programme_id = p.id GROUP BY p.id`),
     db.query("SELECT id, slug FROM learning_competencies"),
   ]);
@@ -170,7 +170,8 @@ export async function planImport(db, body) {
         planned.push({ ...entry, action: "error", existingId: existing.id, errors: [{ path: `activities[${index}].type`, message: "le type d'une activité publiée ne peut pas changer." }] });
       } else {
         planned.push({ ...entry, action: options.onExisting === "update_draft" ? "update_draft" : "skip", existingId: existing.id, status: existing.status, meta, body: activityBody,
-          reason: options.onExisting === "update_draft" ? undefined : "existe déjà (même externalId)" });
+          reason: options.onExisting === "update_draft" ? undefined : "existe déjà (même externalId)",
+          ...(options.onExisting === "update_draft" ? importWarnings(meta, refs, index) : {}) });
       }
       continue;
     }
@@ -181,10 +182,17 @@ export async function planImport(db, body) {
       continue;
     }
     seenHashes.set(hash, `activities[${index}]`);
-    planned.push({ ...entry, action: "create", duplicateOf, meta, body: activityBody });
+    planned.push({ ...entry, action: "create", duplicateOf, meta, body: activityBody, ...importWarnings(meta, refs, index) });
   }
   const ok = !competencies.some(item => item.action === "error") && !planned.some(item => item.action === "error");
   return { ok, errors: [], options, competencies, activities: planned };
+}
+
+/** R1: same non-blocking warning as the editor; only present when there is something to say. */
+function importWarnings(meta, refs, index) {
+  const linked = (meta.programmes ?? []).map(link => refs.programmesById.get(link.programmeId)).filter(Boolean);
+  const warnings = audienceWarnings(meta.audienceType, linked, `activities[${index}].`);
+  return warnings.length ? { warnings } : {};
 }
 
 const publicPlan = plan => ({

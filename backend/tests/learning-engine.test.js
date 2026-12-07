@@ -215,6 +215,11 @@ test("learning engine phase 1: migration, studio, import/export, practice, secur
 
       // Linking the free activity to a second programme too (one global reward per activity, tested below).
       ok(await api(adminId, "POST", "/api/admin/learning/activities/bulk", { ids: [freeActivity], action: "add_programme", programmeId: englishProgramme }));
+      // R1: a school-audience activity in an independent programme is flagged, not refused.
+      const flagged = ok(await api(adminId, "GET", `/api/admin/learning/activities/${freeActivity}`)).activity;
+      assert.equal(flagged.warnings.length, 1);
+      assert.match(flagged.warnings[0].message, /Anglais B1/);
+      assert.deepEqual(ok(await api(adminId, "GET", `/api/admin/learning/activities/${englishActivity}`)).activity.warnings, [], "general audience: no warning");
       const history = ok(await api(adminId, "GET", `/api/admin/learning/activities/${freeActivity}/history`));
       assert.deepEqual(history.entries.map(e => e.action).slice(0, 3), ["learning.activity.add_programme", "learning.activity.publish", "learning.activity.create"]);
     });
@@ -401,6 +406,14 @@ test("learning engine phase 1: migration, studio, import/export, practice, secur
       assert.equal(dupReport.activities[0].action, "skip", "same content under another externalId is detected");
       const audit = (await db.query("SELECT action FROM admin_audit_log WHERE action LIKE 'learning.import%' OR action = 'learning.activity.import'")).rows;
       assert.ok(audit.some(a => a.action === "learning.import") && audit.some(a => a.action === "learning.activity.import"));
+    });
+
+    await t.test("import: R1 warning for a school audience in an independent programme, file still accepted", async () => {
+      const file = importFile([imported("imp-warn", { programmes: [{ slug: "anglais-b1", level: "b1" }] })]);
+      const report = ok(await api(adminId, "POST", "/api/admin/learning/import?dryRun=1", file)).report;
+      assert.equal(report.ok, true);
+      assert.match(report.activities[0].warnings[0].message, /programme indépendant/);
+      assert.equal(report.activities[0].warnings[0].path, "activities[0].audience");
     });
 
     await t.test("export: same format, re-importable, skipped as already present", async () => {
