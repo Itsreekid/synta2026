@@ -1,3 +1,10 @@
+### Entraînement by matière — 2026-12-08, local, no migration
+
+- **Model:** the hub groups activities by the matière (`course_categories` kind `subject`) of each followed school programme that contains them (`learning_programmes.subject_category_id`). The activity's own matière field is not used for grouping.
+- **Data:** `hub.subjects[]` carries `practicePlan()` per matière.
+- **Studio:** school programmes require kind `subject` (enforced on the server). `programmeWarnings()` compares the programme's audiences with `course_subject_levels`.
+- **Access:** matières never grant access. Report: `docs/LEARNING_ENGINE_SUBJECTS_REPORT.md`.
+
 ### Learning engine Phase 3B (« Quiz du jour ») — 2026-12-08, local, no migration
 
 - **Where:** `GET /api/learning/hub` returns `dailyQuiz`, computed by the pure `dailyQuiz()` / `tunisDay()` in `services/learning/practice-modes.js`. The hub query's attempt/event columns are split at Africa/Tunis midnight.

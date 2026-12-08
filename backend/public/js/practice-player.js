@@ -40,7 +40,13 @@
     erreur: { title: 'Trouve l’erreur', icon: 'fa-bug', text: 'Repère la ligne qui ne fait pas ce qu’elle devrait.' },
   };
 
-  var state = { hub: null, programme: null, activities: [], attempt: null, renderer: null, opener: null, session: null };
+  var state = { hub: null, programme: null, activities: [], attempt: null, renderer: null, opener: null, session: null, subject: null };
+
+  // ── Matières (existing « Matières & formations »): a filter over the same hub data, kept in the URL (?matiere=<id>) ──
+  function subjectById(hub, id) { return (hub && hub.subjects || []).filter(function (s) { return s.id === id; })[0] || null; }
+  /** The plan shown under the filter: one matière, or every followed programme (« Toutes »). */
+  function currentView(hub) { return subjectById(hub, state.subject) || hub; }
+  function sessionPrefix() { return state.subject ? 'matiere:' + state.subject + ':' : ''; }
 
   function el(tag, className, text) {
     var node = document.createElement(tag);
@@ -103,6 +109,7 @@
     var query = new URLSearchParams();
     if (programmeId) query.set('programme', programmeId);
     if (activityId) query.set('activite', activityId);
+    if (!programmeId && state.subject) query.set('matiere', state.subject); // back to the hub keeps the chosen matière
     var text = query.toString();
     return location.pathname + (text ? '?' + text : '');
   }
@@ -253,7 +260,7 @@
         if (open) panel.querySelector('button, a') && panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       });
     } else {
-      button.addEventListener('click', function () { startSession(mode.key); });
+      button.addEventListener('click', function () { startSession(sessionPrefix() + mode.key); });
     }
     tile.appendChild(button);
     return tile;
@@ -275,7 +282,7 @@
         var go = el('button', 'px-secondary', 'S’entraîner');
         go.type = 'button';
         go.setAttribute('aria-label', 'S’entraîner : ' + competency.label);
-        go.addEventListener('click', function () { startSession('competence:' + competency.slug); });
+        go.addEventListener('click', function () { startSession(sessionPrefix() + 'competence:' + competency.slug); });
         row.appendChild(go);
       } else {
         row.appendChild(el('span', 'px-competency-soon', 'Bientôt plus d’exercices'));
@@ -312,6 +319,10 @@
     }
     var total = Math.max(programme.activity_count, 0);
     var done = Math.min(programme.solved_count, total);
+    if (total && done >= total) {
+      item.classList.add('is-complete');
+      text.appendChild(el('p', 'px-track-done', 'Tout est réussi : révision libre, sans nouveaux XP.'));
+    }
     if (programme.competencies && programme.competencies.length) {
       var chips = el('ul', 'px-chips');
       chips.setAttribute('aria-label', 'Compétences');
@@ -349,50 +360,114 @@
     return box;
   }
 
+  /** Compact matière filter, shown only when there are at least two matières with content for this student. */
+  function subjectFilter(hub) {
+    var nav = el('nav', 'px-subjects');
+    nav.setAttribute('aria-label', 'Matières');
+    var list = el('ul');
+    [{ id: null, label: 'Toutes' }].concat(hub.subjects).forEach(function (subject) {
+      var item = el('li');
+      var link = el('a', 'px-subject' + (subject.id === state.subject ? ' is-active' : ''));
+      link.href = location.pathname + (subject.id ? '?matiere=' + encodeURIComponent(subject.id) : '');
+      link.appendChild(el('span', 'px-subject-label', subject.label));
+      if (subject.stats) {
+        var done = subject.stats.available > 0 && subject.stats.solved >= subject.stats.available;
+        var count = el('span', 'px-subject-count', done ? '✓' : subject.stats.solved + '/' + subject.stats.available);
+        count.setAttribute('aria-label', done ? 'tout est réussi' : subject.stats.solved + ' réussis sur ' + subject.stats.available);
+        link.appendChild(count);
+      }
+      if (subject.id === state.subject) link.setAttribute('aria-current', 'page');
+      link.addEventListener('click', function (event) {
+        event.preventDefault();
+        if (subject.id === state.subject) return;
+        history.pushState({ practice: 'matiere' }, '', link.href);
+        state.subject = subject.id;
+        renderHub(state.hub);
+      });
+      item.appendChild(link);
+      list.appendChild(item);
+    });
+    nav.appendChild(list);
+    return nav;
+  }
+
+  function tracksList(programmes, discover) {
+    var tracks = el('ul', 'px-tracks');
+    programmes.forEach(function (programme) { tracks.appendChild(programmeRow(programme, discover)); });
+    return tracks;
+  }
+
   function renderHub(hub) {
     hubBox.textContent = '';
     renderHero(hub);
-    if (hub.dailyQuiz) hubBox.appendChild(quizCard(hub.dailyQuiz));
+    if (state.subject && !subjectById(hub, state.subject)) state.subject = null; // no content any more: back to « Toutes »
+    if (hub.dailyQuiz) hubBox.appendChild(quizCard(hub.dailyQuiz)); // one quiz across every matière
     if (!hub.following.length && !hub.discover.length) {
       hubBox.appendChild(emptyState('Ton entraînement arrive bientôt',
         'Tes enseignants préparent des exercices pour ta classe. En attendant, continue tes cours : tes progrès y sont déjà comptés.'));
       return;
     }
+    var view = currentView(hub);
+    var subject = state.subject ? view : null;
     if (hub.following.length) {
       var modes = el('section', 'px-group px-modes-group');
       modes.setAttribute('aria-labelledby', 'practice-modes-title');
-      var heading = el('h2', '', 'Choisis ta façon de t’entraîner');
+      var heading = el('h2', '', subject ? 'T’entraîner en ' + subject.label : 'Choisis ta façon de t’entraîner');
       heading.id = 'practice-modes-title';
       modes.appendChild(heading);
-      if (hub.modes.length) {
+      if ((hub.subjects || []).length >= 2) modes.appendChild(subjectFilter(hub));
+      if (view.recommendation && view.recommendation.kind === 'review') {
+        modes.appendChild(el('p', 'px-complete-note', (subject ? 'Tout est réussi en ' + subject.label : 'Tout est réussi')
+          + ' ! Tu peux réviser librement, sans nouveaux XP. De nouveaux exercices apparaîtront ici dès qu’ils seront publiés.'));
+      }
+      if (view.modes.length) {
         var list = el('ul', 'px-modes');
-        hub.modes.forEach(function (mode) { list.appendChild(modeTile(mode, hub)); });
+        view.modes.forEach(function (mode) { list.appendChild(modeTile(mode, view)); });
         modes.appendChild(list);
-        if (hub.competencies.length) modes.appendChild(competencyPanel(hub));
+        if (view.competencies.length) modes.appendChild(competencyPanel(view));
       } else {
-        modes.appendChild(el('p', 'px-empty', hub.stats.available
+        modes.appendChild(el('p', 'px-empty', view.stats.available
           ? 'Pas encore assez d’exercices ouverts pour un entraînement guidé. Ouvre ton programme ci-dessous.'
           : 'Les exercices de tes programmes arrivent bientôt.'));
       }
       hubBox.appendChild(modes);
     }
+    // School programmes under their matière; the rest under « Autres programmes »; independent ones under « Programmes libres ».
+    var school = hub.following.filter(function (p) { return p.kind !== 'independent'; });
+    var joined = hub.following.filter(function (p) { return p.kind === 'independent'; });
+    var grouped = (hub.subjects || []).map(function (s) {
+      return { subject: s, programmes: school.filter(function (p) { return s.programmeIds.indexOf(p.id) >= 0; }) };
+    }).filter(function (group) { return group.programmes.length && (!subject || group.subject.id === subject.id); });
+    var placed = {};
+    (hub.subjects || []).forEach(function (s) { s.programmeIds.forEach(function (id) { placed[id] = true; }); });
+    var others = school.filter(function (p) { return !placed[p.id]; });
     var mine = el('section', 'px-group');
-    mine.appendChild(el('h2', '', 'Mes programmes'));
-    if (hub.following.length) {
-      var tracks = el('ul', 'px-tracks');
-      hub.following.forEach(function (programme) { tracks.appendChild(programmeRow(programme, false)); });
-      mine.appendChild(tracks);
+    if (!grouped.length && !subject) {
+      mine.appendChild(el('h2', '', 'Mes programmes'));
+      if (school.length) mine.appendChild(tracksList(school, false));
+      else mine.appendChild(el('p', 'px-empty', 'Aucun programme pour ta classe pour le moment. Rejoins un programme libre ci-dessous ou reviens bientôt.'));
     } else {
-      mine.appendChild(el('p', 'px-empty', 'Aucun programme pour ta classe pour le moment. Rejoins un programme libre ci-dessous ou reviens bientôt.'));
+      mine.appendChild(el('h2', '', subject ? 'Mes programmes en ' + subject.label : 'Mes matières'));
+      grouped.forEach(function (group) {
+        var block = el('div', 'px-subject-group');
+        if (!subject) block.appendChild(el('h3', 'px-subject-title', group.subject.label));
+        block.appendChild(tracksList(group.programmes, false));
+        mine.appendChild(block);
+      });
+      if (others.length && !subject) {
+        var rest = el('div', 'px-subject-group');
+        rest.appendChild(el('h3', 'px-subject-title', 'Autres programmes'));
+        rest.appendChild(tracksList(others, false));
+        mine.appendChild(rest);
+      }
     }
     hubBox.appendChild(mine);
-    if (hub.discover.length) {
+    if ((joined.length || hub.discover.length) && !subject) {
       var other = el('section', 'px-group');
       other.appendChild(el('h2', '', 'Programmes libres'));
       other.appendChild(el('p', 'px-sub', 'Ouverts à tous, en plus de ta classe. Tu peux les quitter quand tu veux.'));
-      var discover = el('ul', 'px-tracks');
-      hub.discover.forEach(function (programme) { discover.appendChild(programmeRow(programme, true)); });
-      other.appendChild(discover);
+      if (joined.length) other.appendChild(tracksList(joined, false));
+      if (hub.discover.length) other.appendChild(tracksList(hub.discover, true));
       hubBox.appendChild(other);
     }
   }
@@ -651,6 +726,14 @@
         ? { title: state.programme.title, items: programmePlan() } : null;
     }
     if (!hub) return null;
+    var scoped = /^matiere:([0-9a-f-]{36}):(.+)$/.exec(key);
+    if (scoped) {
+      // A mode or competency session limited to one matière: the same plans, computed by the server per matière.
+      var subject = subjectById(hub, scoped[1]);
+      if (!subject) return null;
+      var inner = planForView(subject, scoped[2]);
+      return inner ? { title: inner.title + ', ' + subject.label, items: inner.items } : null;
+    }
     if (isQuizKey(key)) {
       var quiz = hub.dailyQuiz;
       if (!quiz || quiz.day !== key.slice(5)) return null; // yesterday's link: today's quiz is a different one
@@ -659,12 +742,16 @@
       quiz.items.forEach(function (step) { if (step.doneToday) earlier[step.activityId] = { correct: step.correctToday, earlier: true }; });
       return { title: 'Quiz du jour', items: quiz.items.map(function (step) { return { activityId: step.activityId, programmeId: step.programmeId }; }), results: earlier };
     }
+    return planForView(hub, key);
+  }
+
+  function planForView(view, key) {
     if (key.indexOf('competence:') === 0) {
-      var competency = hub.competencies.filter(function (c) { return c.slug === key.slice(11); })[0];
+      var competency = view.competencies.filter(function (c) { return c.slug === key.slice(11); })[0];
       return competency && competency.session ? { title: competency.label, items: competency.session.items } : null;
     }
-    var mode = hub.modes.filter(function (m) { return m.key === key; })[0];
-    return mode && mode.items ? { title: MODE_TEXT[key].title, items: mode.items } : null;
+    var mode = view.modes.filter(function (m) { return m.key === key; })[0];
+    return mode && mode.items && MODE_TEXT[key] ? { title: MODE_TEXT[key].title, items: mode.items } : null;
   }
 
   function cardFor(activityId) {
@@ -900,7 +987,11 @@
     }
     var programmeId = query.get('programme');
     var activityId = query.get('activite');
-    if (!programmeId) { if (!sheet.hidden) closeSheet(); return showHome(); }
+    if (!programmeId) {
+      state.subject = query.get('matiere') || null;
+      if (!sheet.hidden) closeSheet();
+      return showHome();
+    }
     var refresh = state.programme && state.programme.stale && !activityId;
     if (refresh) state.programme = null;
     return showProgramme(programmeId).then(function () {

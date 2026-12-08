@@ -19,7 +19,7 @@ import { LearningError, UUID, databaseError, inTransaction } from "../services/l
 import { ResponseShapeError, gradeResponse, publicActivity, revealCorrection, typeCatalogue } from "../services/learning/types/index.js";
 import {
   bulkActivities, createActivity, deleteDraftActivity, editActivity, getActivity, listActivities, listCompetencies, listProgrammes,
-  previewVersion, publishActivity, restoreVersion, saveCompetency, saveProgramme, setArchived, studioMeta,
+  previewVersion, programmeWarnings, publishActivity, restoreVersion, saveCompetency, saveProgramme, setArchived, studioMeta,
 } from "../services/learning/studio.js";
 import { MAX_IMPORT_BYTES, exportActivities, importTemplate, runImport } from "../services/learning/import-export.js";
 
@@ -55,11 +55,11 @@ export function createAdminLearningRouter(db = pool) {
   router.post(`${base}/programmes`, ...studio, handle(async (req, res) => {
     const id = await saveProgramme(db, admin(req), null, req.body);
     res.status(201);
-    return { id, programmes: await listProgrammes(db) };
+    return { id, warnings: await programmeWarnings(db, id), programmes: await listProgrammes(db) };
   }));
   router.put(`${base}/programmes/:id`, ...studio, handle(async req => {
     const id = await saveProgramme(db, admin(req), req.params.id, req.body);
-    return { id, programmes: await listProgrammes(db) };
+    return { id, warnings: await programmeWarnings(db, id), programmes: await listProgrammes(db) };
   }));
 
   // ── Competencies ──

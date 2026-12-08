@@ -15,7 +15,15 @@
 - **Bug fixed with it:** the reminder refresh marked any open popup missing from `/api/live/upcoming` as « Séance terminée »; bookable free and locked premium discovery events are never in that list, so they flipped to « terminée » after 15–60 s. Now only events with a join link are marked. Tests: free-session-funnel, live-discovery, calendar-design, important-popup, live-reminder 34/34 (popup checked at 320×568, 375×667, 390×844, 1440×900).
 - **Dashboard free-session event card (same day, committed locally, not pushed):** `#free-event-section` under the greeting (`views/pages/dashboard/index.ejs`, `renderFreeEventCard` in `public/js/dashboard.js` v24, styles at the end of `public/css/dashboard.css`). Built from the data « À venir » already loads (`/api/live/upcoming` + `/api/live/discover`, server audience rules); picks a joinable session first, else the nearest. States: « Réserver ma place gratuite » (books through `window.syntaFreeSessions.book`, the popup's single booking path, exposed in `live-session-popup.js`), « Ta place est réservée ! » + « Voir les détails » (opens the free popup), « Rejoindre la séance » (`/api/live/:id/join`); hidden when ended/cancelled/not relevant. Its grid row exists only with `.has-free-event`, so without an event the dashboard is unchanged. Re-renders at join-open/start/end; any reservation (`synta:free-session-reserved`) reloads sessions. The « Séance gratuite · » title prefix of booked sessions is hidden in the card and the free popup. Tests: + dashboard states at 320–1440 px (none, other class, free, premium, reserved, joinable, ended, cancelled); focused suites 43/43. Caveat: the admin « allowed section controls » browser step in free-session-funnel timed out in 2 of ~6 full runs under load (pre-existing area, untouched).
 - **Next:** owner review → push → deploy (no migration). Before the session: publish its date in « Configuration de la Session » and check the real page on a phone.
-### 2026-12-08 — Phase 3B « Quiz du jour » committed locally — not pushed, not deployed
+### 2026-12-08 — Entraînement organised by the existing matières — committed locally, not pushed
+
+- **Student page:** matière filter (« Toutes » plus each matière with content, `?matiere=<id>`); school programmes grouped under their matière; « Autres programmes »; « Programmes libres ». Completed states shown. The Quiz du jour stays global.
+- **Studio:** a school programme must use a matière (enforced on the server); a non-blocking warning appears when the matière's levels don't match the programme's classes.
+- No migration and no XP or access change. Report: `docs/LEARNING_ENGINE_SUBJECTS_REPORT.md`.
+- **Tests:** `learning-practice-subjects` 6/6; regressions 56/56 (one earlier parallel run had a quiz-test flake that did not reproduce).
+- **Next:** Phase 3C v1 (approved). It is blocked on a local copy of Skulpt for offline browser tests; see the next agent note in the 3C report once written.
+
+### 2026-12-08 — Phase 3B « Quiz du jour » committed locally (a60cdea) — not pushed, not deployed
 
 - **Built:** a daily quiz card under the Entraînement hero.
   - Up to 5 activities and about 5 minutes, chosen deterministically per student and Africa/Tunis day from the activity bank the student can open.

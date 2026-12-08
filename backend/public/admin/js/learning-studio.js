@@ -176,7 +176,19 @@
       if (!isNew) kind.disabled = true;
       grid.appendChild(field('Type', kind, isNew ? '' : 'Ne change pas après la création.'));
       grid.appendChild(field('Statut', select('status', [['draft', 'Brouillon'], ['published', 'Publié'], ['archived', 'Archivé']], programme.status)));
-      grid.appendChild(field('Matière', select('subjectId', [['', '—']].concat((meta.subjects || []).map(function (s) { return [s.id, s.label]; })), programme.subject_category_id)));
+      // School programmes: academic matières only. Independent programmes: a matière or a formation category.
+      var subjectOptions = function (programmeKind) {
+        return [['', '—']].concat((meta.subjects || []).filter(function (s) { return programmeKind === 'independent' || s.kind === 'subject'; })
+          .map(function (s) { return [s.id, s.kind === 'training' ? s.label + ' (formation)' : s.label]; }));
+      };
+      var subjectSelect = select('subjectId', subjectOptions(programme.kind), programme.subject_category_id);
+      grid.appendChild(field('Matière', subjectSelect, 'Sert à ranger l’entraînement par matière ; ne donne aucun accès.'));
+      kind.addEventListener('change', function () {
+        var current = subjectSelect.value;
+        var fresh = select('subjectId', subjectOptions(kind.value), current);
+        subjectSelect.replaceWith(fresh);
+        subjectSelect = fresh;
+      });
       grid.appendChild(field('Langue du contenu', input('contentLocale', programme.content_locale, { maxlength: 5 }), 'fr, ar, en…'));
       grid.appendChild(field('Ordre', input('sortOrder', programme.sort_order || 0, { type: 'number' })));
       var description = el('textarea', { name: 'description', maxlength: 2000, rows: 3 });
@@ -222,7 +234,8 @@
           programmes = result.programmes;
           form.hidden = true;
           drawProgrammes();
-          alertBox('Programme enregistré.', true);
+          alertBox((result.warnings || []).length ? 'Programme enregistré. Attention : ' + result.warnings.join(' ') : 'Programme enregistré.',
+            !(result.warnings || []).length);
         }).catch(function (error) { showErrors(errors, error); }).then(function () { save.disabled = false; });
       };
       form.scrollIntoView({ behavior: 'smooth', block: 'start' });

@@ -104,8 +104,42 @@ function parseProgramme(body) {
   return programme;
 }
 
+/**
+ * Matière rule (server side, not only in the dropdown): a school programme uses an academic matière (kind 'subject');
+ * an independent programme may use a matière or a formation category. Matières are organisation, never access.
+ */
+async function checkProgrammeSubject(db, input) {
+  if (!input.subjectId) return;
+  const { rows: [category] } = await db.query("SELECT kind FROM course_categories WHERE id = $1", [input.subjectId]);
+  if (!category) throw badRequest("Programme invalide.", [{ path: "subjectId", message: "matière introuvable." }]);
+  if (input.kind === "academic" && category.kind !== "subject") {
+    throw badRequest("Programme invalide.", [{ path: "subjectId", message: "un programme scolaire utilise une matière, pas une catégorie de formation." }]);
+  }
+}
+
+/**
+ * Non-blocking: the classes of a school programme that its matière is not configured for (admin « Matières » page).
+ * A matière with no level rows is available for every level, as for courses.
+ */
+export async function programmeWarnings(db, programmeId) {
+  const { rows } = await db.query(
+    `SELECT a.class, a.branch, c.label AS subject
+     FROM learning_programmes p
+     JOIN course_categories c ON c.id = p.subject_category_id AND c.kind = 'subject'
+     JOIN learning_programme_audiences a ON a.programme_id = p.id
+     WHERE p.id = $1 AND p.kind = 'academic'
+       AND EXISTS (SELECT 1 FROM course_subject_levels s WHERE s.category_id = c.id)
+       AND NOT EXISTS (SELECT 1 FROM course_subject_levels s WHERE s.category_id = c.id AND s.class = a.class
+                         AND (s.branch IS NULL OR s.branch = a.branch))
+     ORDER BY a.class, a.branch NULLS FIRST`, [programmeId]);
+  if (!rows.length) return [];
+  return [`La matière « ${rows[0].subject} » n'est pas configurée pour : ${rows.map(levelLabel).join(", ")}. `
+    + "Le programme est enregistré ; vérifie la page Matières ou les classes du programme."];
+}
+
 export async function saveProgramme(db, adminId, id, body) {
   const input = parseProgramme(body);
+  await checkProgrammeSubject(db, input);
   return inTransaction(db, async client => {
     let programmeId = id;
     if (id) {

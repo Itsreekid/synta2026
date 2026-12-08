@@ -19,6 +19,16 @@
 - The date saved in the campaign form is now published on the public page automatically (unless another valid date is already published).
 - Sign-up reached from a free session uses a compact « Réserve ta place gratuite » form that fits on a phone screen (Google below the form).
 - Tests: `free-session-funnel` 20/20 (new API + browser booking tests, legacy browser tests adapted), `live-discovery` updated; focused regression 111/111.
+### 2026-12-08 — Entraînement by matière (local)
+
+- `GET /api/learning/hub` returns `subjects`: per-matière plans for the existing « Matières & formations » matières, listed only when the student can open content there. Activities are deduplicated.
+- Student page:
+  - a compact matière filter (`?matiere=`);
+  - « Mes matières », « Autres programmes » and « Programmes libres » sections;
+  - completed states.
+- Studio: a school programme requires an academic matière (enforced on the server), and a non-blocking warning flags a level mismatch.
+- No migration. New test `learning-practice-subjects.test.js`.
+
 ### 2026-12-08 — Learning engine Phase 3B: « Quiz du jour » (local)
 
 - New quiz card under the Entraînement hero, with three states: « C'est parti ! », « Continuer mon quiz » and « Quiz du jour terminé ! ». It is played in the Phase 3A session player.

@@ -40,6 +40,7 @@ export async function loadViewer(db, userId) {
 // ── Programmes ────────────────────────────────────────────────────────────────────────────────────────────────
 
 const PROGRAMME_COLUMNS = `p.id, p.slug, p.title, p.description, p.kind, p.content_locale, cc.label AS subject,
+  p.subject_category_id AS subject_id, cc.kind AS subject_kind, cc.sort_order AS subject_sort,
   (SELECT COUNT(*)::int FROM learning_activity_programmes ap JOIN learning_activities a ON a.id = ap.activity_id
      WHERE ap.programme_id = p.id AND a.status = 'published' AND ${activityAudienceMatch("a", "$2", "$3")}) AS activity_count,
   (SELECT COUNT(DISTINCT e.source_id)::int FROM learning_events e JOIN learning_activity_programmes ap ON ap.activity_id::text = e.source_id
@@ -162,6 +163,7 @@ export async function practiceHub(db, viewer, { now = new Date() } = {}) {
      LIMIT 2000`,
     [viewer.id, viewer.class, viewer.branch, day.start, day.end]);
   // Rows arrive in programme order (same keys as the listing): the first appearance gives each programme its rank.
+  const programmeById = new Map(programmes.following.map(programme => [programme.id, programme]));
   const programmeOrder = new Map();
   for (const row of rows) if (!programmeOrder.has(row.programme_id)) programmeOrder.set(row.programme_id, programmeOrder.size);
   const perProgramme = new Map();
@@ -179,7 +181,11 @@ export async function practiceHub(db, viewer, { now = new Date() } = {}) {
     for (const competency of card.competencies) summary.competencies.set(competency.slug, competency.label);
     if (card.locked) summary.locked += 1;
     else if (!card.solved && !summary.next) summary.next = card.id;
-    if (!cards.has(card.id)) cards.set(card.id, card); // an activity in several programmes counts once in the modes
+    if (!cards.has(card.id)) cards.set(card.id, { ...card, subjectIds: new Set() }); // an activity in several programmes counts once
+    // Matière grouping rule: an activity belongs to the matière of each followed SCHOOL programme that contains it. The
+    // activity's own matière field is not used here (it stays an authoring/filter field in the Studio).
+    const owner = programmeById.get(row.programme_id);
+    if (owner?.kind === "academic" && owner.subject_id && owner.subject_kind === "subject") cards.get(card.id).subjectIds.add(owner.subject_id);
   }
   const decorate = programme => {
     const summary = perProgramme.get(programme.id);
@@ -187,15 +193,31 @@ export async function practiceHub(db, viewer, { now = new Date() } = {}) {
       next_activity_id: summary?.next ?? null };
   };
   const activities = [...cards.values()];
+  // Matières (« Matières & formations », kind 'subject') of the followed school programmes that hold at least one
+  // activity this student can open. Organisation only: access is still decided per activity (premiumUnlocked).
+  const subjects = new Map();
+  for (const programme of programmes.following) {
+    if (programme.kind !== "academic" || !programme.subject_id || programme.subject_kind !== "subject") continue;
+    if (!subjects.has(programme.subject_id)) {
+      subjects.set(programme.subject_id, { id: programme.subject_id, label: programme.subject, sort: programme.subject_sort ?? 0, programmeIds: [] });
+    }
+    subjects.get(programme.subject_id).programmeIds.push(programme.id);
+  }
+  const subjectPlans = [...subjects.values()]
+    .map(({ sort, ...subject }) => ({ sort, ...subject, ...practicePlan(activities.filter(card => card.subjectIds.has(subject.id))) }))
+    .filter(subject => subject.stats.available > 0)
+    .sort((a, b) => (a.sort - b.sort) || a.label.localeCompare(b.label, "fr"))
+    .map(({ sort: _sort, ...subject }) => subject);
   return {
     level: programmes.level,
     following: programmes.following.map(decorate),
     discover: programmes.discover,
+    subjects: subjectPlans,
     ...practicePlan(activities),
     dailyQuiz: dailyQuiz(activities, { userId: viewer.id, day: day.key }),
     // Titles and formats for the session player; locked premium activities are listed without content, as on cards.
     activities: activities.map(({ programmeOrder: _o, sortOrder: _s, solvedBefore: _sb, attemptedBefore: _ab, lastBefore: _lb,
-      doneToday: _dt, correctToday: _ct, ...card }) => card),
+      doneToday: _dt, correctToday: _ct, subjectIds, ...card }) => ({ ...card, subjectIds: [...subjectIds] })),
   };
 }
 
