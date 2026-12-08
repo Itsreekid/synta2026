@@ -14,6 +14,11 @@
 - The date saved in the campaign form is now published on the public page automatically (unless another valid date is already published).
 - Sign-up reached from a free session uses a compact « Réserve ta place gratuite » form that fits on a phone screen (Google below the form).
 - Tests: `free-session-funnel` 20/20 (new API + browser booking tests, legacy browser tests adapted), `live-discovery` updated; focused regression 111/111.
+### 2026-12-08 — Phase 2 production verification and staff pilot plan (docs only)
+
+- Production verified on `9b2bdc5`: Phase 2 code live and migrations applied; studio, practice, XP and quiz-grading flags off.
+- `docs/LEARNING_ENGINE_PHASE2_PILOT.md`: verified state, read-only owner checks, the proposed pilot configuration (pilot list first), rollback, and the acceptance checklist. Not activated.
+
 ### 2026-12-08 — Promote Phase 2 XP migration 202612070001 (unchanged)
 
 - Owner confirmed `202612060003_learning_core.sql` applied in production (2026-12-07 23:38:43 UTC) and authorized the promotion.

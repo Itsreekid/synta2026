@@ -14,6 +14,15 @@
 - **Free-session popup = special event (same day, committed locally, not pushed):** `live-session-popup.js` `showFreeEventDetails` (only `access==='free'`; `#event-modal.is-free-event` in `popups.css`): orange hero with « Événement spécial », « Prêt à relever le défi ? » and Mini Bugi; title, « 100 % gratuite », date, countdown j/h/min/s; one main action (« Réserver ma place gratuite » → « Ta place est réservée ! » + « Voir mon calendrier »; booked: reserved + 5-minute hint, « Rejoindre la séance » appears when the window opens; ended badge); « Plus tard » text button + ×. Premium/included popups keep their design. All popups now use a shared inline countdown « 02 j 01 h 25 min 04 s » (`countdownDisplay`). Same reservation/join/Zoom rules.
 - **Bug fixed with it:** the reminder refresh marked any open popup missing from `/api/live/upcoming` as « Séance terminée »; bookable free and locked premium discovery events are never in that list, so they flipped to « terminée » after 15–60 s. Now only events with a join link are marked. Tests: free-session-funnel, live-discovery, calendar-design, important-popup, live-reminder 34/34 (popup checked at 320×568, 375×667, 390×844, 1440×900).
 - **Next:** owner review → push → deploy (no migration). Before the session: publish its date in « Configuration de la Session » and check the real page on a phone.
+### 2026-12-08 — Phase 2 is DEPLOYED with all flags off; staff pilot prepared, NOT activated
+
+- **Production runs `origin/main` `9b2bdc5`** (built 01:25 CET). Its static files are byte-identical to `origin/main`. The local commits `849f953` and `72a9a50` (free session) are not pushed and not deployed.
+- **Migrations:** Phase 1 is confirmed by the owner. Phase 2 `202612070001` was applied by the deploy: the image runs `migrate && start`, and the runner aborts on a failure or checksum mismatch. One owner `schema_migrations` query is still listed to confirm `b82b6f67…`.
+- **Flags:** studio, practice, XP and quiz grading are verified off (their URLs return 404 before auth). Lesson evidence, practice XP, `LEARNING_XP_ALL_STUDENTS` and the pilot list must be read in Coolify.
+- **Risk:** there is no record of a backup taken just before this deploy. Take one before the pilot.
+- **Pilot:** configuration and acceptance checklist are in `docs/LEARNING_ENGINE_PHASE2_PILOT.md`, awaiting owner approval and the staff student-account IDs. **The pilot list must be set before `LEARNING_PRACTICE_ENABLED=true`:** an empty list opens practice to every student.
+- **Next:** the owner runs the §2.1 queries, approves §2.2, then runs the §3 checklist. Phase 3 is not started.
+
 ### 2026-12-08 — Phase 2 XP migration PROMOTED (owner authorization), committed locally — not pushed, not deployed, flags off
 
 - **Phase 1 confirmed in production by the owner:** `202612060003_learning_core.sql`, checksum `c30fbedd…e6b8`, applied `2026-12-07 23:38:43 UTC`.
