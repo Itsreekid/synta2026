@@ -19,6 +19,15 @@
 - The date saved in the campaign form is now published on the public page automatically (unless another valid date is already published).
 - Sign-up reached from a free session uses a compact « Réserve ta place gratuite » form that fits on a phone screen (Google below the form).
 - Tests: `free-session-funnel` 20/20 (new API + browser booking tests, legacy browser tests adapted), `live-discovery` updated; focused regression 111/111.
+### 2026-12-08 — Learning engine Phase 3B: « Quiz du jour » (local)
+
+- New quiz card under the Entraînement hero, with three states: « C'est parti ! », « Continuer mon quiz » and « Quiz du jour terminé ! ». It is played in the Phase 3A session player.
+- `dailyQuiz` and `tunisDay` in `practice-modes.js`: up to 5 activities and about 5 minutes, deterministic per student and Africa/Tunis day.
+  - Priority: mistakes and never-tried activities, then the oldest revision. Formats are mixed.
+  - Premium is never planned without the entitlement.
+- `GET /api/learning/hub` now includes `dailyQuiz`: the selection comes from the state before today and the status from today's attempts.
+- No migration and no XP change. New test `learning-daily-quiz.test.js`.
+
 ### 2026-12-08 — Learning engine Phase 3A: « Entraînement » practice hub (local)
 
 - `GET /api/learning/hub` and the pure `services/learning/practice-modes.js`: quick session (unsolved first, mixed formats, about 10 minutes at most), competencies with factual counts, « Logique algorithmique » and « Trouve l'erreur » when there is enough content. Premium activities are never planned.

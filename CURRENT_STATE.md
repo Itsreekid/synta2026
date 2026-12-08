@@ -15,7 +15,18 @@
 - **Bug fixed with it:** the reminder refresh marked any open popup missing from `/api/live/upcoming` as « Séance terminée »; bookable free and locked premium discovery events are never in that list, so they flipped to « terminée » after 15–60 s. Now only events with a join link are marked. Tests: free-session-funnel, live-discovery, calendar-design, important-popup, live-reminder 34/34 (popup checked at 320×568, 375×667, 390×844, 1440×900).
 - **Dashboard free-session event card (same day, committed locally, not pushed):** `#free-event-section` under the greeting (`views/pages/dashboard/index.ejs`, `renderFreeEventCard` in `public/js/dashboard.js` v24, styles at the end of `public/css/dashboard.css`). Built from the data « À venir » already loads (`/api/live/upcoming` + `/api/live/discover`, server audience rules); picks a joinable session first, else the nearest. States: « Réserver ma place gratuite » (books through `window.syntaFreeSessions.book`, the popup's single booking path, exposed in `live-session-popup.js`), « Ta place est réservée ! » + « Voir les détails » (opens the free popup), « Rejoindre la séance » (`/api/live/:id/join`); hidden when ended/cancelled/not relevant. Its grid row exists only with `.has-free-event`, so without an event the dashboard is unchanged. Re-renders at join-open/start/end; any reservation (`synta:free-session-reserved`) reloads sessions. The « Séance gratuite · » title prefix of booked sessions is hidden in the card and the free popup. Tests: + dashboard states at 320–1440 px (none, other class, free, premium, reserved, joinable, ended, cancelled); focused suites 43/43. Caveat: the admin « allowed section controls » browser step in free-session-funnel timed out in 2 of ~6 full runs under load (pre-existing area, untouched).
 - **Next:** owner review → push → deploy (no migration). Before the session: publish its date in « Configuration de la Session » and check the real page on a phone.
-### 2026-12-08 — Phase 3A « Entraînement » practice hub committed locally — not pushed, not deployed
+### 2026-12-08 — Phase 3B « Quiz du jour » committed locally — not pushed, not deployed
+
+- **Built:** a daily quiz card under the Entraînement hero.
+  - Up to 5 activities and about 5 minutes, chosen deterministically per student and Africa/Tunis day from the activity bank the student can open.
+  - Priority: mistakes and never-tried activities, then the oldest revision. Formats are mixed.
+  - It is played in the Phase 3A session player.
+- **No migration:** the status comes from today's attempts, and the selection from the state before today. There is no new XP rule.
+- **Tests:** `learning-daily-quiz` 7/7, `learning-practice-hub` 7/7, `learning-engine` 24/24.
+- Report and screenshots: `docs/LEARNING_ENGINE_PHASE3B_REPORT.md` and `docs/learning-pilot/phase3b-screenshots/`.
+- **Next:** owner review. Push and deploy only with approval. Phase 3C (Code Pratique Challenges) is not started; it starts with an inspection of the execution environment.
+
+### 2026-12-08 — Phase 3A « Entraînement » practice hub committed locally (3026550) — not pushed, not deployed
 
 - **Owner status before this work:** the Phase 2 staff pilot is active in production. Mini-défi XP, duplicate prevention, levels/ranks, progression, programme creation, import and Entraînement listing were confirmed manually.
 - **Built:**

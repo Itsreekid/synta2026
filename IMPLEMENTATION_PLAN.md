@@ -16,7 +16,7 @@ Next steps:
      - a pilot through `LEARNING_PILOT_USER_IDS`.
 4. Phase 3A « Entraînement » practice hub: **COMPLETED LOCALLY 2026-12-08** (hero, recommended action, quick/competency/logic/debug modes, programme cards, sessions with summary; no migration; `docs/LEARNING_ENGINE_PHASE3A_REPORT.md`). Not pushed.
 5. Next phases (not started; not before the owner says so):
-   - 3B Quiz du jour, built automatically from the published activity bank with the existing audience and access rules;
+   - 3B Quiz du jour: **COMPLETED LOCALLY 2026-12-08** (`docs/LEARNING_ENGINE_PHASE3B_REPORT.md`; no migration). Not pushed.
    - 3C Code Pratique Challenges, after inspecting the execution environment;
    - 3D Achievements, using the official assets.
 

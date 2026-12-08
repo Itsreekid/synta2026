@@ -13,7 +13,7 @@ import { levelLabel } from "../course-catalog.js";
 import { ResponseShapeError, activityType, gradeResponse, publicActivity, revealCorrection } from "./types/index.js";
 import { LearningError, UUID, activityAudienceMatch, conflict, inTransaction, notFound, premiumUnlocked, programmeFollowed, viewerLevel } from "./common.js";
 import { awardIfEnabled } from "./xp.js";
-import { practicePlan } from "./practice-modes.js";
+import { dailyQuiz, practicePlan, tunisDay } from "./practice-modes.js";
 
 const SUBMIT_LIMIT = { limit: 60, windowSeconds: 300 };
 const START_LIMIT = { limit: 120, windowSeconds: 300 };
@@ -135,13 +135,22 @@ export async function listProgrammeActivities(db, viewer, programmeId) {
  * actually see (published programme they follow + published activity + audience). Locked premium activities are
  * counted but never planned (practice-modes.js). One query; no content, no answers.
  */
-export async function practiceHub(db, viewer) {
+export async function practiceHub(db, viewer, { now = new Date() } = {}) {
   const programmes = await listStudentProgrammes(db, viewer);
+  const day = tunisDay(now);
+  // Quiz du jour (Phase 3B) reads the existing attempt and event records split at the Tunis day boundary ($4, $5):
+  // the state before today picks the quiz (stable all day); today's practice submissions give its status.
   const { rows } = await db.query(
     `SELECT a.id, a.type, a.title, a.difficulty, a.estimated_seconds, ap.programme_id, ap.sort_order,
             ${premiumUnlocked("a", "$1")} AS unlocked,
             EXISTS (SELECT 1 FROM learning_events e WHERE e.user_id = $1 AND e.dedupe_key = 'activity.solved:' || a.id::text) AS solved,
             EXISTS (SELECT 1 FROM learning_attempts t WHERE t.user_id = $1 AND t.activity_id = a.id AND t.status = 'submitted') AS attempted,
+            EXISTS (SELECT 1 FROM learning_events e WHERE e.user_id = $1 AND e.dedupe_key = 'activity.solved:' || a.id::text
+                      AND e.occurred_at < $4) AS solved_before,
+            (SELECT MAX(t.submitted_at) FROM learning_attempts t WHERE t.user_id = $1 AND t.activity_id = a.id
+               AND t.status = 'submitted' AND t.submitted_at < $4) AS last_before,
+            (SELECT BOOL_OR(t.is_correct) FROM learning_attempts t WHERE t.user_id = $1 AND t.activity_id = a.id
+               AND t.status = 'submitted' AND t.context_type = 'practice' AND t.submitted_at >= $4 AND t.submitted_at < $5) AS correct_today,
             COALESCE((SELECT json_agg(json_build_object('slug', c.slug, 'label', c.label) ORDER BY c.label) FROM learning_activity_competencies ac
                       JOIN learning_competencies c ON c.id = ac.competency_id WHERE ac.activity_id = a.id AND c.status = 'active'), '[]') AS competencies
      FROM learning_activity_programmes ap
@@ -151,7 +160,7 @@ export async function practiceHub(db, viewer) {
        AND a.status = 'published' AND ${activityAudienceMatch("a", "$2", "$3")}
      ORDER BY p.kind, p.sort_order, p.title, ap.sort_order, a.difficulty, a.title, a.id
      LIMIT 2000`,
-    [viewer.id, viewer.class, viewer.branch]);
+    [viewer.id, viewer.class, viewer.branch, day.start, day.end]);
   // Rows arrive in programme order (same keys as the listing): the first appearance gives each programme its rank.
   const programmeOrder = new Map();
   for (const row of rows) if (!programmeOrder.has(row.programme_id)) programmeOrder.set(row.programme_id, programmeOrder.size);
@@ -162,6 +171,8 @@ export async function practiceHub(db, viewer) {
       id: row.id, programmeId: row.programme_id, programmeOrder: programmeOrder.get(row.programme_id), sortOrder: row.sort_order,
       type: row.type, typeLabel: activityType(row.type)?.label ?? row.type, title: row.title, difficulty: row.difficulty,
       estimatedSeconds: row.estimated_seconds, solved: row.solved, attempted: row.attempted, locked: !row.unlocked, competencies: row.competencies,
+      solvedBefore: row.solved_before, attemptedBefore: Boolean(row.last_before), lastBefore: row.last_before ? row.last_before.getTime() : null,
+      doneToday: row.correct_today !== null, correctToday: row.correct_today === true,
     };
     if (!perProgramme.has(row.programme_id)) perProgramme.set(row.programme_id, { competencies: new Map(), next: null, locked: 0 });
     const summary = perProgramme.get(row.programme_id);
@@ -181,8 +192,10 @@ export async function practiceHub(db, viewer) {
     following: programmes.following.map(decorate),
     discover: programmes.discover,
     ...practicePlan(activities),
+    dailyQuiz: dailyQuiz(activities, { userId: viewer.id, day: day.key }),
     // Titles and formats for the session player; locked premium activities are listed without content, as on cards.
-    activities: activities.map(({ programmeOrder: _o, sortOrder: _s, ...card }) => card),
+    activities: activities.map(({ programmeOrder: _o, sortOrder: _s, solvedBefore: _sb, attemptedBefore: _ab, lastBefore: _lb,
+      doneToday: _dt, correctToday: _ct, ...card }) => card),
   };
 }
 

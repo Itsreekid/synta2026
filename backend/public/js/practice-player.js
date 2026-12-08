@@ -159,6 +159,7 @@
       solved.hidden = true;
     }
     var stored = readStored();
+    if (stored && isQuizKey(stored.key)) stored = null; // the Quiz du jour card offers its own « Continuer »
     var resume = stored && !stored.finished && hub.following.length > 0;
     var quick = hub.modes.filter(function (mode) { return mode.key === 'rapide'; })[0];
     if (!resume && !hub.recommendation) { cta.hidden = true; return; }
@@ -175,6 +176,54 @@
     ctaHint.textContent = plural(quick.count, 'exercice', 'exercices') + ', environ ' + minutes(quick.seconds) + '.'
       + (kind === 'review' ? ' Tout est réussi : c’est une révision, sans nouveaux XP.' : '');
     startButton.onclick = function () { startSession('rapide'); };
+  }
+
+  // ── Quiz du jour (Phase 3B): chosen by the server for the Tunis day; status comes from today's attempts ──
+  function isQuizKey(key) { return String(key || '').indexOf('quiz:') === 0; }
+  function quizDate(day) {
+    var text = new Date(day + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  }
+
+  function quizCard(quiz) {
+    var key = 'quiz:' + quiz.day;
+    var stored = readStored();
+    var local = stored && stored.key === key ? stored : null;
+    var localDone = local ? Object.keys(local.results || {}).filter(function (id) { return !local.results[id].skipped; }).length : 0;
+    var done = Math.max(quiz.done, localDone);
+    var status = quiz.status === 'completed' ? 'completed' : done > 0 || (local && !local.finished && Object.keys(local.results || {}).length) ? 'in_progress' : 'available';
+    var card = el('section', 'px-quiz is-' + status.replace('_', '-'));
+    card.setAttribute('aria-labelledby', 'practice-quiz-title');
+    var art = el('span', 'px-quiz-art');
+    var img = el('img');
+    img.src = '/source/gamification/xp-bolt.svg'; // not the level-up emblem: finishing the quiz is not a level-up
+    img.alt = ''; img.width = 56; img.height = 56;
+    art.appendChild(img);
+    card.appendChild(art);
+    var text = el('div', 'px-quiz-text');
+    text.appendChild(el('p', 'px-quiz-date', quizDate(quiz.day)));
+    var title = el('h2', '', status === 'completed' ? 'Quiz du jour terminé !' : 'Quiz du jour');
+    title.id = 'practice-quiz-title';
+    text.appendChild(title);
+    var facts = el('p', 'px-quiz-facts');
+    if (status === 'completed') {
+      facts.textContent = plural(quiz.correct, 'bonne réponse', 'bonnes réponses') + ' sur ' + quiz.count + '. Un nouveau quiz sera prêt demain.';
+    } else if (status === 'in_progress') {
+      facts.textContent = done + ' question' + (done > 1 ? 's' : '') + ' sur ' + quiz.count + ' faite' + (done > 1 ? 's' : '') + '.';
+    } else {
+      facts.textContent = plural(quiz.count, 'question', 'questions') + ', environ ' + minutes(quiz.seconds) + '.'
+        + (quiz.revision && xpOn ? ' Révision d’exercices déjà réussis, sans nouveaux XP.' : '');
+    }
+    text.appendChild(facts);
+    if (status === 'in_progress') text.appendChild(progressBar(done, quiz.count, done + ' questions faites sur ' + quiz.count));
+    card.appendChild(text);
+    if (status !== 'completed') {
+      var go = el('button', 'px-primary px-quiz-go', status === 'in_progress' ? 'Continuer mon quiz' : 'C’est parti !');
+      go.type = 'button';
+      go.addEventListener('click', function () { startSession(key); });
+      card.appendChild(go);
+    }
+    return card;
   }
 
   function modeTile(mode, hub) {
@@ -303,6 +352,7 @@
   function renderHub(hub) {
     hubBox.textContent = '';
     renderHero(hub);
+    if (hub.dailyQuiz) hubBox.appendChild(quizCard(hub.dailyQuiz));
     if (!hub.following.length && !hub.discover.length) {
       hubBox.appendChild(emptyState('Ton entraînement arrive bientôt',
         'Tes enseignants préparent des exercices pour ta classe. En attendant, continue tes cours : tes progrès y sont déjà comptés.'));
@@ -601,6 +651,14 @@
         ? { title: state.programme.title, items: programmePlan() } : null;
     }
     if (!hub) return null;
+    if (isQuizKey(key)) {
+      var quiz = hub.dailyQuiz;
+      if (!quiz || quiz.day !== key.slice(5)) return null; // yesterday's link: today's quiz is a different one
+      // Questions already answered today (another tab or device) count as done, so « Continuer » resumes after them.
+      var earlier = {};
+      quiz.items.forEach(function (step) { if (step.doneToday) earlier[step.activityId] = { correct: step.correctToday, earlier: true }; });
+      return { title: 'Quiz du jour', items: quiz.items.map(function (step) { return { activityId: step.activityId, programmeId: step.programmeId }; }), results: earlier };
+    }
     if (key.indexOf('competence:') === 0) {
       var competency = hub.competencies.filter(function (c) { return c.slug === key.slice(11); })[0];
       return competency && competency.session ? { title: competency.label, items: competency.session.items } : null;
@@ -691,7 +749,7 @@
     var plan = planFor(key);
     if (!plan || !plan.items.length) { flash('Cet entraînement n’est plus disponible. Choisis-en un autre.'); return; }
     xpSnapshot().then(function (start) {
-      var session = { key: key, title: plan.title, items: plan.items, index: 0, results: {}, start: start, finished: false, startedAt: Date.now() };
+      var session = { key: key, title: plan.title, items: plan.items, index: 0, results: plan.results || {}, start: start, finished: false, startedAt: Date.now() };
       writeStored(session);
       if (params().get('session')) history.replaceState({ practice: 'session' }, '', sessionUrl(key));
       else history.pushState({ practice: 'session' }, '', sessionUrl(key));
@@ -717,10 +775,16 @@
         var plan = planFor(key);
         if (!plan || !plan.items.length) { history.replaceState({}, '', urlFor()); return route(); }
         return xpSnapshot().then(function (start) {
-          writeStored({ key: key, title: plan.title, items: plan.items, index: 0, results: {}, start: start, finished: false, startedAt: Date.now() });
+          writeStored({ key: key, title: plan.title, items: plan.items, index: 0, results: plan.results || {}, start: start, finished: false, startedAt: Date.now() });
           return enterSession(key);
         });
       });
+    }
+    if (isQuizKey(key)) {
+      // Answers given today on another device or tab come from the server: never ask them again.
+      var known = planFor(key);
+      if (known) Object.keys(known.results).forEach(function (id) { if (!stored.results[id] || stored.results[id].skipped) stored.results[id] = known.results[id]; });
+      writeStored(stored);
     }
     state.session = stored;
     setSessionChrome(true);
@@ -744,7 +808,7 @@
     skipButton.hidden = true;
     setError('');
     sheetKind.textContent = session.title;
-    sheetTitle.textContent = 'Bien joué ! Tu as terminé ton entraînement.';
+    sheetTitle.textContent = isQuizKey(session.key) ? 'Quiz du jour terminé !' : 'Bien joué ! Tu as terminé ton entraînement.';
     sheetBody.textContent = '';
     var results = session.items.map(function (step) { return session.results[step.activityId]; });
     var attempted = results.filter(function (r) { return r && !r.skipped; }).length;

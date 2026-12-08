@@ -1,3 +1,10 @@
+### Learning engine Phase 3B (« Quiz du jour ») — 2026-12-08, local, no migration
+
+- **Where:** `GET /api/learning/hub` returns `dailyQuiz`, computed by the pure `dailyQuiz()` / `tunisDay()` in `services/learning/practice-modes.js`. The hub query's attempt/event columns are split at Africa/Tunis midnight.
+- **Selection** uses the student's state before today, so it is stable for the whole day. The **status** uses today's practice attempts.
+- **Storage:** no table. The client plays the quiz as a Phase 3A session (`?session=quiz:<day>`) on the existing attempt endpoints.
+- Full report: `docs/LEARNING_ENGINE_PHASE3B_REPORT.md`.
+
 ### Learning engine Phase 3A (« Entraînement » practice hub) — 2026-12-08, local, no migration
 
 Report: `docs/LEARNING_ENGINE_PHASE3A_REPORT.md`. `GET /api/learning/hub` (practice guards: flag → auth → pilot/role → readiness) returns the programmes plus practice modes built by the pure, deterministic `services/learning/practice-modes.js` from the student's eligible activity cards. Plans contain unlocked activities only. Sessions are a front-end sequence over the existing `/api/learning/attempts` endpoints (grading, access re-checks and XP unchanged); the plan and step results are kept in `sessionStorage` per account.
