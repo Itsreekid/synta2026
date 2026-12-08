@@ -16,7 +16,7 @@ import { CODE_PRATIQUE_TYPES, ResponseShapeError, activityType, evaluationModeOf
 import { LearningError, UUID, activityAudienceMatch, conflict, inTransaction, notFound, premiumUnlocked, programmeFollowed, viewerLevel } from "./common.js";
 import { awardIfEnabled } from "./xp.js";
 import { dailyQuiz, practicePlan, tunisDay } from "./practice-modes.js";
-import { recordProgress, recordProgressNow } from "./achievements.js";
+import { progressionEnabledFor, recordProgress, recordProgressNow } from "./achievements.js";
 
 const SUBMIT_LIMIT = { limit: 60, windowSeconds: 300 };
 const START_LIMIT = { limit: 120, windowSeconds: 300 };
@@ -140,12 +140,10 @@ export async function listProgrammeActivities(db, viewer, programmeId) {
  * actually see (published programme they follow + published activity + audience). Locked premium activities are
  * counted but never planned (practice-modes.js). One query; no content, no answers.
  */
-export async function practiceHub(db, viewer, { now = new Date() } = {}) {
-  const programmes = await listStudentProgrammes(db, viewer);
-  const day = tunisDay(now);
-  // Quiz du jour (Phase 3B) reads the existing attempt and event records split at the Tunis day boundary ($4, $5):
-  // the state before today picks the quiz (stable all day); today's practice submissions give its status.
-  const { rows } = await db.query(
+// The student's eligible activities with their history. Quiz du jour (Phase 3B) reads the existing attempt and event
+// records split at the Tunis day boundary ($4, $5): the state before today picks the quiz (stable all day); today's
+// practice submissions give its status. Shared by the hub and the completion check after each answer (Phase 3D).
+const HUB_ACTIVITIES_SQL =
     `SELECT a.id, a.type, a.title, a.difficulty, a.estimated_seconds, ap.programme_id, ap.sort_order,
             ${premiumUnlocked("a", "$1")} AS unlocked,
             EXISTS (SELECT 1 FROM learning_events e WHERE e.user_id = $1 AND e.dedupe_key = 'activity.solved:' || a.id::text) AS solved,
@@ -167,8 +165,42 @@ export async function practiceHub(db, viewer, { now = new Date() } = {}) {
      WHERE p.status = 'published' AND ${programmeFollowed("p", "$1", "$2", "$3")}
        AND a.status = 'published' AND ${activityAudienceMatch("a", "$2", "$3")}
      ORDER BY p.kind, p.sort_order, p.title, ap.sort_order, a.difficulty, a.title, a.id
-     LIMIT 2000`,
-    [viewer.id, viewer.class, viewer.branch, day.start, day.end]);
+     LIMIT 2000`;
+const hubRows = (db, viewer, day) => db.query(HUB_ACTIVITIES_SQL, [viewer.id, viewer.class, viewer.branch, day.start, day.end]).then(r => r.rows);
+const hubCard = (row, programmeOrder) => ({
+  id: row.id, programmeId: row.programme_id, programmeOrder, sortOrder: row.sort_order,
+  type: row.type, typeLabel: activityType(row.type)?.label ?? row.type, title: row.title, difficulty: row.difficulty,
+  estimatedSeconds: row.estimated_seconds, solved: row.solved, attempted: row.attempted, locked: !row.unlocked, competencies: row.competencies,
+  solvedBefore: row.solved_before, attemptedBefore: Boolean(row.last_before), lastBefore: row.last_before ? row.last_before.getTime() : null,
+  doneToday: row.correct_today !== null, correctToday: row.correct_today === true, firstCorrectToday: row.first_correct_today === true,
+});
+
+/**
+ * Phase 3D: a completed Quiz du jour is a learning day (and « Sans faute » when every first answer was right), recorded
+ * as soon as its last answer is graded, whether or not the student comes back to the hub. Same quiz and rules as the
+ * hub (idempotent there too). Pilot students with progression only; never throws.
+ */
+export async function recordDailyQuizProgress(db, viewer, { now = new Date() } = {}) {
+  try {
+    if (!(await progressionEnabledFor(db, viewer))) return null;
+    const day = tunisDay(now);
+    const cards = new Map();
+    for (const row of await hubRows(db, viewer, day)) {
+      if (!CODE_PRATIQUE_TYPES.includes(row.type) && !cards.has(row.id)) cards.set(row.id, hubCard(row));
+    }
+    const quiz = dailyQuiz([...cards.values()], { userId: viewer.id, day: day.key });
+    if (quiz?.status !== "completed") return null;
+    return await recordProgressNow(db, viewer, { dailyPerfect: quiz.perfect, now });
+  } catch (error) {
+    console.error("[learning] daily quiz progress skipped:", error.code ?? error.name);
+    return null;
+  }
+}
+
+export async function practiceHub(db, viewer, { now = new Date() } = {}) {
+  const programmes = await listStudentProgrammes(db, viewer);
+  const day = tunisDay(now);
+  const rows = await hubRows(db, viewer, day);
   // Rows arrive in programme order (same keys as the listing): the first appearance gives each programme its rank.
   const programmeById = new Map(programmes.following.map(programme => [programme.id, programme]));
   const programmeOrder = new Map();
@@ -183,13 +215,7 @@ export async function practiceHub(db, viewer, { now = new Date() } = {}) {
       if (owner?.kind === "academic" && owner.subject_id && owner.subject_kind === "subject") challenges.get(row.id).subjectIds.add(owner.subject_id);
       continue;
     }
-    const card = {
-      id: row.id, programmeId: row.programme_id, programmeOrder: programmeOrder.get(row.programme_id), sortOrder: row.sort_order,
-      type: row.type, typeLabel: activityType(row.type)?.label ?? row.type, title: row.title, difficulty: row.difficulty,
-      estimatedSeconds: row.estimated_seconds, solved: row.solved, attempted: row.attempted, locked: !row.unlocked, competencies: row.competencies,
-      solvedBefore: row.solved_before, attemptedBefore: Boolean(row.last_before), lastBefore: row.last_before ? row.last_before.getTime() : null,
-      doneToday: row.correct_today !== null, correctToday: row.correct_today === true, firstCorrectToday: row.first_correct_today === true,
-    };
+    const card = hubCard(row, programmeOrder.get(row.programme_id));
     if (!perProgramme.has(row.programme_id)) perProgramme.set(row.programme_id, { competencies: new Map(), next: null, locked: 0 });
     const summary = perProgramme.get(row.programme_id);
     for (const competency of card.competencies) summary.competencies.set(competency.slug, competency.label);
@@ -352,7 +378,7 @@ export async function startAttempt(db, viewer, { activityId, programmeId }) {
 export async function submitAttempt(db, viewer, attemptId, response) {
   if (!UUID.test(String(attemptId ?? ""))) throw notFound("Tentative introuvable.");
   if (Buffer.byteLength(JSON.stringify(response ?? null)) > MAX_RESPONSE_BYTES) throw new LearningError(413, "Réponse trop longue.");
-  return inTransaction(db, async client => {
+  const result = await inTransaction(db, async client => {
     const { rows: [attempt] } = await client.query(
       `SELECT id, activity_id, activity_version_id, context_type, context_id, attempt_kind, status, score, max_score, is_correct
        FROM learning_attempts WHERE id = $1 AND user_id = $2 FOR UPDATE`, [attemptId, viewer.id]);
@@ -401,4 +427,7 @@ export async function submitAttempt(db, viewer, attemptId, response) {
       details: graded.details ?? null, attemptKind: attempt.attempt_kind, firstSolve, verification, correction: revealCorrection(version),
       ...(xp ? { xp } : {}) };
   });
+  // After the commit, so the quiz sees this answer: the last answer (right or wrong) of the Quiz du jour records the day.
+  if (!result.alreadySubmitted && result.verification === "server") await recordDailyQuizProgress(db, viewer);
+  return result;
 }

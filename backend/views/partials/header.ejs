@@ -47,14 +47,16 @@
         </div>
 
         <div class="dropdown-menu hdr-pop" id="hdrStreakPopover" role="dialog" aria-labelledby="hdrStreakTitle" tabindex="-1">
-            <%# Streak popover (polish): flame, big number, record, 7 days, one line. The rule sits behind the info button. %>
+            <%# Streak popover (compact): flame beside the number and record, the 7 days, one line. The rule sits behind (i). %>
             <button type="button" class="hdr-pop__info" aria-expanded="false" aria-controls="hdrStreakRule" aria-label="Comment compter une journée" data-pop-info>
                 <i class="fas fa-circle-info" aria-hidden="true"></i>
             </button>
             <div class="hdr-streak">
-                <img class="hdr-streak__flame" src="/source/gamification/streak-inactive-192.webp" width="88" height="88" alt="" data-streak-icon="192">
-                <p class="hdr-streak__count" id="hdrStreakTitle"><strong data-streak-current>0</strong> <span data-streak-unit>jour</span></p>
-                <p class="hdr-streak__record" data-streak-longest></p>
+                <img class="hdr-streak__flame" src="/source/gamification/streak-inactive-192.webp" width="46" height="46" alt="" data-streak-icon="192">
+                <div class="hdr-streak__text">
+                    <p class="hdr-streak__count" id="hdrStreakTitle"><strong data-streak-current>0</strong> <span data-streak-unit>jour</span></p>
+                    <p class="hdr-streak__record" data-streak-longest></p>
+                </div>
             </div>
             <ol class="hdr-week" aria-label="Tes 7 derniers jours" data-streak-week></ol>
             <p class="hdr-pop__note hdr-streak__note" data-streak-message></p>

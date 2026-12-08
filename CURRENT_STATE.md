@@ -1,3 +1,14 @@
+### 2026-12-09 — Phase 3D final adjustments — committed locally, not pushed; migration still HELD
+
+- **Visually approved (unchanged):** the gallery, the centered celebrations and the global header.
+- **Streak popover made compact:** about 280 × 150 px on desktop, with the 46 px flame beside the number and record, the week below, one status line and the (i) control. It adapts on phones.
+- **Quiz du jour day recorded immediately:**
+  - `recordDailyQuizProgress` (`services/learning/practice.js`) runs after each committed server-graded practice answer. It uses the hub's query (now shared as `HUB_ACTIVITIES_SQL` and `hubCard`) and `dailyQuiz`.
+  - An imperfect quiz now counts the moment its last answer is graded; reopening the hub is no longer needed. « Sans faute » is unchanged.
+- **Tests:** `learning-achievements` 17/17, including a new all-wrong quiz test (no hub revisit, no XP, no « Sans faute ») and size checks on the popover. `learning-practice-hub`, `learning-daily-quiz`, `learning-practice-subjects`, `learning-engine` and `learning-code-challenges` pass.
+  - `learning-xp` passes 18/18 alone. It failed once only when run in parallel with the other suites on the same server.
+- **Next:** final owner approval and the 7 official sound files.
+
 ### 2026-12-09 — Phase 3D UX and sound polish + code-challenge direct-link fix — committed locally, not pushed; migration still HELD
 
 - **Changed:**

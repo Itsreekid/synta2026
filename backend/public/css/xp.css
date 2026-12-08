@@ -153,13 +153,23 @@
 }
 .hdr-pop__info:hover, .hdr-pop__info[aria-expanded='true'] { color: var(--xp-teal); background: var(--xp-mist); }
 .hdr-pop__info:focus-visible { outline: 3px solid var(--xp-teal); outline-offset: 0; }
-.hdr-streak { display: grid; justify-items: center; text-align: center; }
-.hdr-streak__flame { width: 88px; height: 88px; object-fit: contain; }
-.hdr-streak__count { margin: 2px 0 0; color: var(--xp-ink); font-size: .95rem; font-weight: 500; }
-.hdr-streak__count strong { display: block; font-size: 2.6rem; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
-.hdr-streak__record { margin: 4px 0 0; font-size: .85rem; color: var(--xp-muted); }
+/* Compact (≈ 280 × 175 on desktop): flame beside the number and record, the week below, one status line. */
+#app-header-top #hdrStreakPopover { width: 280px; padding: 12px 14px; }
+.hdr-streak { display: flex; align-items: center; gap: 10px; min-height: 46px; padding-right: 40px; }
+.hdr-streak__flame { width: 46px; height: 46px; flex: none; object-fit: contain; }
+.hdr-streak__text { min-width: 0; }
+.hdr-streak__count { margin: 0; color: var(--xp-ink); font-size: .9rem; font-weight: 500; line-height: 1.2; }
+.hdr-streak__count strong { font-size: 1.7rem; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; vertical-align: -2px; }
+.hdr-streak__record { margin: 2px 0 0; font-size: .8rem; color: var(--xp-muted); }
 .hdr-streak__record:empty { display: none; }
-.hdr-streak__note { text-align: center; }
+#hdrStreakPopover .hdr-week { margin: 10px 0 8px; gap: 2px; }
+#hdrStreakPopover .hdr-week li { gap: 3px; }
+#hdrStreakPopover .hdr-week__day { font-size: .7rem; }
+#hdrStreakPopover .hdr-week__dot { width: 22px; height: 22px; }
+.hdr-streak__note { font-size: .85rem; line-height: 1.35; }
+#hdrStreakPopover .hdr-pop__fine { margin-top: 8px; }
+#hdrStreakPopover .hdr-pop__info { top: 4px; right: 4px; }
+@media (max-width: 768px) { #app-header-top #hdrStreakPopover { width: auto; max-width: 320px; } }
 
 /* « Sons » in the profile menu: a small switch mirrored by aria-checked. */
 .sound-toggle { width: 100%; border: 0; background: transparent; font: inherit; text-align: start; cursor: pointer; }

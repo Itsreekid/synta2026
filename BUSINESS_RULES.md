@@ -8,7 +8,7 @@
   - Sans faute: a completed Quiz du jour where every question's first submission of the day was right. Not reconstructed for past days.
   - Série de 7 jours: 7 consecutive learning days (longest streak).
   - Postponed (no trustworthy evidence yet): Complete Course, Course Master, Helper. Not shown.
-- **Learning day (Africa/Tunis date, at most one per date):** a correct server-graded practice answer (revision included, even without new XP), a passed lesson mini-défi, a completed verified video lesson, a completed Quiz du jour. Not: login, visits, opening Code Pratique, browser-checked code, wrong answers.
+- **Learning day (Africa/Tunis date, at most one per date):** a correct server-graded practice answer (revision included, even without new XP), a passed lesson mini-défi, a completed verified video lesson, a completed Quiz du jour (recorded at its last graded answer, even if every answer was wrong and the hub is not reopened). Not: login, visits, opening Code Pratique, browser-checked code, wrong answers.
 - **Streak:** current = consecutive days ending today, or yesterday while today is not over; longest is kept forever. No freezes, penalties, lost XP or lost achievements. Messages are encouraging.
 - **History:** reconciled once per student (stored as already seen: no replayed celebrations). Unlocks from new actions are celebrated once, in one centered card for everything unlocked together (a new rank too).
 - **Feedback and sound (polish, 2026-12-09):**

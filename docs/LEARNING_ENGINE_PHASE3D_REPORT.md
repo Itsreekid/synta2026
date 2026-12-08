@@ -48,7 +48,7 @@ Achievement conditions, XP, streak rules, flags, pilot isolation and the migrati
   - A level note waits until the card closes, and notes already shown are hidden while it is open.
   - Only successes the server returns as unseen are shown, once. Reconciled history is never shown.
   - Reduced motion keeps only fades.
-- **Streak popover:** flame, a large number, the record, the 7 days and one short line. The rule (« Une journée compte dès que… ») sits behind an (i) button with `aria-expanded`.
+- **Streak popover (compact, about 280 × 150 px on desktop):** the 46 px flame beside the number and the record, the 7 days below, and one short status line. On phones it adapts to the screen width (at most 320 px). The rule (« Une journée compte dès que… ») sits behind an (i) button with `aria-expanded`.
 - **« Mes succès »:** a gallery of badge tiles: the badge (grey when locked), a short title and a compact status (« Obtenu », progress, or « À débloquer »), plus a « Personnel » chip for Premier code.
   - Tapping a tile opens a native `<dialog>` with the requirement, the meaning, the status or date, and how it is verified (personal and browser-checked, or server-verified).
   - Android Back closes it through a history entry. Inactive achievements are still not shown.
@@ -105,7 +105,10 @@ Achievement conditions, XP, streak rules, flags, pilot isolation and the migrati
 ## Known limitations
 
 - Level and rank achievements are checked at the next learning action, not right after an admin bonus.
-- « Sans faute » cannot be rebuilt for days before deployment. A Quiz du jour completed with wrong answers counts as a day only when the hub is opened again after the last answer.
+- « Sans faute » cannot be rebuilt for days before deployment.
+- A completed Quiz du jour, including one finished with wrong answers, is recorded as soon as its last answer is graded, whether or not the student comes back to the hub.
+  - After each server-graded practice submission (once committed), `recordDailyQuizProgress` in `practice.js` rebuilds today's quiz. It uses the same query, shared with the hub as `HUB_ACTIVITIES_SQL`, and the same `dailyQuiz` rules, then records the day (and « Sans faute » when it applies) if the quiz is completed.
+  - It runs only for students with progression, and never throws. It adds one catalogue query per server-graded answer for those students.
 - Lesson video completion counts as a day only the first time.
 - The streak reads all of a student's learning days, one row per day.
 

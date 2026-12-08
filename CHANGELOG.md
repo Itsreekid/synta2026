@@ -1,3 +1,8 @@
+### 2026-12-09 — Phase 3D final adjustments (local, not pushed; migration still held)
+
+- Compact streak popover: the flame beside the number and record, then the week, then one status line.
+- A completed Quiz du jour counts for the streak as soon as its last answer is graded, even when every answer was wrong and the student does not go back to the hub.
+
 ### 2026-12-09 — Phase 3D UX and sound polish (local, not pushed; migration still held)
 
 - New successes and ranks get one centered celebration with the official badge and « Continuer ». It shows right after the action, including in Code Pratique and both Focus Modes, and simultaneous unlocks share one card.

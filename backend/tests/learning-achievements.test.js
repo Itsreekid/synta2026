@@ -84,8 +84,8 @@ test("learning engine phase 3D: achievements and streak", { skip: !process.env.B
       "INSERT INTO users(email,password_hash,name,phone,class,branch,role,email_verified,balance) VALUES($1,'x',$2,'22000000',$3,$4,$5,true,42.5) RETURNING id",
       [`${label}@example.invalid`, label[0].toUpperCase() + label.slice(1) + " Test", role === "user" ? "bac" : null, role === "user" ? "informatique" : null, role])).rows[0].id;
     const adminId = await user("admin", "admin");
-    const [amine, lina, nour, omar, rania, tarek, hiba, sarra] = await Promise.all(["amine", "lina", "nour", "omar", "rania", "tarek", "hiba", "sarra"].map(label => user(label)));
-    const pilots = [amine, lina, nour, omar, rania, tarek, hiba];
+    const [amine, lina, nour, omar, rania, tarek, hiba, sarra, salma] = await Promise.all(["amine", "lina", "nour", "omar", "rania", "tarek", "hiba", "sarra", "salma"].map(label => user(label)));
+    const pilots = [amine, lina, nour, omar, rania, tarek, hiba, salma];
     process.env.LEARNING_PILOT_USER_IDS = pilots.join(","); // sarra is not in the pilot
 
     const app = express();
@@ -299,6 +299,22 @@ test("learning engine phase 3D: achievements and streak", { skip: !process.env.B
       }
     });
 
+    await t.test("Quiz du jour all wrong: the day is recorded at the last answer, without coming back to the hub", async () => {
+      const quiz = ok(await api(salma, "GET", "/api/learning/hub")).dailyQuiz; // the only hub visit
+      assert.ok(quiz && quiz.count >= 2);
+      for (const [index, item] of quiz.items.entries()) {
+        assert.equal((await solve(salma, item.activityId, "b")).isCorrect, false);
+        if (index < quiz.items.length - 1) assert.deepEqual(await days(salma), [], "an unfinished quiz with wrong answers is not a day yet");
+      }
+      assert.deepEqual(await days(salma), [today], "recorded by the last (wrong) answer");
+      assert.equal((await keys(salma)).includes("top_performer"), false, "not « Sans faute »");
+      assert.equal(await ledgerRows(salma), 0, "no XP for wrong answers");
+      const summary = ok(await api(salma, "GET", "/api/learning/xp/summary"));
+      assert.deepEqual([summary.streak.current, summary.streak.learnedToday], [1, true]);
+      await solve(salma, quiz.items[0].activityId, "b"); // answering again after completion changes nothing
+      assert.deepEqual(await days(salma), [today]);
+    });
+
     await t.test("class and subscription changes keep every achievement and day", async () => {
       const before = [await earned(amine), await days(amine)];
       await db.query("UPDATE users SET class = '3eme', branch = 'sciences' WHERE id = $1", [amine]);
@@ -398,6 +414,14 @@ test("learning engine phase 3D: achievements and streak", { skip: !process.env.B
           assert.match(await evaluate("document.getElementById('hdrStreakTitle').textContent"), /^7\s+jours d’affilée$/);
           assert.equal(await evaluate("document.getElementById('hdrStreakRule').hidden"), true, "the rule waits behind the info button");
           assert.equal(await evaluate("document.querySelectorAll('#hdrStreakPopover p:not([hidden])').length <= 3"), true, "number, record, one line");
+          const streakBox = JSON.parse(await evaluate(`JSON.stringify((() => {
+            const pop = document.getElementById('hdrStreakPopover').getBoundingClientRect();
+            const flame = document.querySelector('.hdr-streak__flame').getBoundingClientRect();
+            const count = document.getElementById('hdrStreakTitle').getBoundingClientRect();
+            return { w: pop.width, h: pop.height, flame: flame.width, beside: flame.right <= count.left && Math.abs((flame.top + flame.bottom) / 2 - (count.top + count.bottom) / 2) < 24 };
+          })())`));
+          assert.ok(Math.abs(streakBox.w - 280) <= 4 && streakBox.h <= 190, `compact popover ≈ 280 × 175: ${JSON.stringify(streakBox)}`);
+          assert.ok(streakBox.flame >= 44 && streakBox.flame <= 48 && streakBox.beside, `flame 44–48 px beside the number: ${JSON.stringify(streakBox)}`);
           await shot("phase3d-streak-popover_1280.png");
           await evaluate("document.querySelector('#hdrStreakPopover [data-pop-info]').click()");
           assert.deepEqual(JSON.parse(await evaluate("JSON.stringify([document.querySelector('[data-pop-info]').getAttribute('aria-expanded'), document.getElementById('hdrStreakRule').hidden, document.getElementById('hdrStreakPopover').classList.contains('active')])")),
