@@ -1,0 +1,214 @@
+/* Code Pratique — split workspace and Focus Mode (Phase 3C UX polish). Loaded with /js/code-workspace.js.
+   One navy surface family (#012235 window, #032a3e chrome, #03293a brief, #16465b edges), cyan for structure,
+   teal for passing tests, orange for primary actions and the active tab. Only .ws-on (Solo, not embed) changes the
+   layout; html.cp-focus applies in every non-embed mode. No dvh-only rules (iOS 15). */
+
+.cp-workspace.ws-on {
+  --cp-window: #012235; --cp-chrome: #032a3e; --cp-brief: #03293a; --cp-edge: #16465b;
+  --cp-text: #e7f4fa; --cp-muted: #a4c0cf; --cp-cyan: #80d4eb; --cp-teal: #2dd4bf; --cp-orange: #f6851f;
+  --cp-mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; gap: 10px;
+}
+.cp-workspace.ws-on > .mobile-workspace-tabs { display: none !important; }
+.ws-views { display: none; }
+
+/* ── Grid: brief | gutter | main ─────────────────────────────────────────────────────────────────────────── */
+.cp-workspace.ws-on #mode-python.mode-panel.active {
+  display: grid !important; flex: 1 1 auto; min-height: 0; position: relative; gap: 0 !important;
+  grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
+}
+.cp-workspace.ws-challenge #mode-python.mode-panel.active { grid-template-columns: var(--ws-brief, 32%) 14px minmax(0, 1fr); }
+.cp-workspace.ws-challenge.ws-brief-collapsed #mode-python.mode-panel.active,
+.cp-workspace.ws-challenge.ws-editor-max #mode-python.mode-panel.active { grid-template-columns: minmax(0, 1fr); }
+
+.ws-brief { display: none; grid-row: 1; grid-column: 1; min-width: 0; min-height: 0; flex-direction: column; overflow: hidden;
+  background: var(--cp-brief); border: 1px solid var(--cp-edge); border-radius: 13px; color: var(--cp-text); color-scheme: dark; }
+.ws-gutter--v { display: none; }
+.ws-main { grid-row: 1; grid-column: 1 / -1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.ws-challenge .ws-brief { display: flex; }
+.ws-challenge .ws-gutter--v { display: block; grid-row: 1; grid-column: 2; }
+.ws-challenge .ws-main { grid-column: 3; }
+.ws-challenge.ws-brief-collapsed .ws-brief, .ws-challenge.ws-brief-collapsed .ws-gutter--v,
+.ws-challenge.ws-editor-max .ws-brief, .ws-challenge.ws-editor-max .ws-gutter--v { display: none; }
+.ws-challenge.ws-brief-collapsed .ws-main, .ws-challenge.ws-editor-max .ws-main { grid-column: 1 / -1; }
+
+/* Catalogue: a drawer over the workspace; the editor below keeps its size and its draft. */
+.ws-drawer .ws-brief { display: flex; position: absolute; z-index: 30; top: 0; left: 0; bottom: 0; width: min(640px, 100%);
+  box-shadow: 0 18px 48px rgba(1, 34, 53, .38); }
+
+/* ── Gutters ──────────────────────────────────────────────────────────────────────────────────────────────── */
+.ws-gutter { position: relative; touch-action: none; outline: none; }
+.ws-gutter::after { content: ""; position: absolute; top: 50%; left: 50%; border-radius: 3px; background: #c3cedd; transform: translate(-50%, -50%); transition: background .15s; }
+.ws-gutter--v { cursor: col-resize; }
+.ws-gutter--v::after { width: 4px; height: 44px; }
+.ws-gutter--h { flex: none; height: 14px; cursor: row-resize; }
+.ws-gutter--h::after { width: 44px; height: 4px; }
+.ws-gutter:hover::after, .ws-gutter.is-dragging::after, .ws-gutter:focus-visible::after { background: var(--cp-orange); }
+.ws-gutter:focus-visible { border-radius: 7px; box-shadow: inset 0 0 0 2px rgba(246, 133, 31, .5); }
+.ws-resizing, .ws-resizing * { user-select: none; -webkit-user-select: none; }
+.ws-resizing iframe { pointer-events: none; }
+
+/* ── Editor over dock ─────────────────────────────────────────────────────────────────────────────────────── */
+.cp-workspace.ws-on .ws-main > .cp-panel[data-mobile-pane="editor"] { display: flex; flex: var(--ws-editor-grow, 68) 1 0px; min-height: 150px; height: auto; max-height: none; }
+.ws-dock { display: flex; flex: var(--ws-dock-grow, 32) 1 0px; flex-direction: column; min-height: 118px; overflow: hidden;
+  border: 1px solid var(--cp-edge); border-radius: 13px; background: var(--cp-window); box-shadow: 0 8px 22px rgba(1, 34, 53, .12); color-scheme: dark; }
+.cp-workspace.ws-dock-max .ws-main > .cp-panel[data-mobile-pane="editor"] { min-height: 220px; }
+.ws-editor-max .ws-gutter--h { display: none; }
+.ws-editor-max .ws-dock { flex: none; min-height: 0; margin-top: 10px; }
+.ws-editor-max .ws-dock-body { display: none; }
+.cp-workspace.ws-editor-max .ws-main > .cp-panel[data-mobile-pane="editor"] { flex: 1 1 0px; }
+
+.ws-tools { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.ws-icon-btn { display: inline-grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border: 1px solid var(--cp-edge); border-radius: 8px;
+  background: var(--cp-window); color: var(--cp-text); font-size: 13px; cursor: pointer; }
+.ws-icon-btn:hover { background: var(--cp-edge); }
+.ws-icon-btn[aria-pressed="true"] { border-color: var(--cp-cyan); color: var(--cp-cyan); }
+.ws-icon-btn[hidden] { display: none; }
+.ws-icon-btn:focus-visible, .ws-tab:focus-visible, .ws-view:focus-visible { outline: 2px solid var(--cp-cyan); outline-offset: 2px; }
+
+.ws-dock-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; min-height: 46px; padding: 0 8px 0 4px;
+  background: var(--cp-chrome); border-bottom: 1px solid var(--cp-edge); }
+.ws-editor-max .ws-dock-bar { border-bottom: 0; }
+.ws-tabs { display: flex; align-self: stretch; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.ws-tab { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 0; background: none;
+  color: var(--cp-muted); font: 600 14px/1 'Tajawal', sans-serif; white-space: nowrap; cursor: pointer; }
+.ws-tab[hidden] { display: none; }
+.ws-tab .fas { color: var(--cp-cyan); font-size: 12px; }
+.ws-tab:hover { color: var(--cp-text); }
+.ws-tab[aria-selected="true"] { color: var(--cp-text); }
+.ws-tab[aria-selected="true"]::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--cp-orange); }
+.ws-tab-badge { padding: 2px 7px; border-radius: 999px; background: var(--cp-edge); color: var(--cp-text); font: 700 11.5px/1.3 var(--cp-mono); }
+.ws-tab-badge[hidden] { display: none; }
+.ws-tab-badge.is-pass { background: var(--cp-teal); color: var(--cp-window); }
+.ws-tab-badge.is-fail { background: var(--cp-orange); color: var(--cp-window); }
+.ws-dock-actions { display: flex; align-items: center; gap: 6px; flex: none; }
+.ws-dock-actions .cp-ai-btn, .ws-dock-actions .cp-clear-btn { min-height: 36px; }
+
+.ws-dock-body { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+.cp-workspace.ws-on .ws-dock .ws-pane { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; max-height: none; height: auto;
+  border: 0 !important; border-radius: 0; box-shadow: none !important; background: transparent; }
+.cp-workspace.ws-on .ws-dock .ws-pane.ws-pane-hidden { display: none !important; }
+.ws-dock .ws-pane > .cp-panel-header { display: none !important; }
+.ws-dock .cp-console { flex: 1 1 auto; min-height: 0; overflow: auto; padding-bottom: 64px; }
+.ws-dock .cp-visualizer { padding-bottom: 64px; }
+.ws-tests { overflow: auto; padding: 14px 16px 64px; color: var(--cp-text); font-family: 'Tajawal', sans-serif; font-size: 14px; line-height: 1.5; }
+
+/* ── Challenge content on the navy surfaces ───────────────────────────────────────────────────────────────── */
+.ws-brief .cc-panel { flex: 1 1 auto; min-height: 0; max-height: none; margin: 0; padding: 0 18px 24px; overflow: auto; border: 0; border-radius: 0;
+  box-shadow: none; background: transparent; color: inherit; font-size: 14.5px; }
+.ws-brief .cc-head { position: sticky; top: 0; z-index: 1; flex-wrap: wrap; margin: 0 -18px; padding: 14px 18px 12px; background: var(--cp-brief); border-bottom: 1px solid var(--cp-edge); }
+.ws-brief .cc-body { display: flex; flex-direction: column; gap: 14px; }
+.ws-brief .cc-examples { grid-template-columns: minmax(0, 1fr); }
+.ws-on .cc-title { color: #f2fafd; font-size: 18px; }
+.ws-on .cc-lead, .ws-on .cc-loading, .ws-on .cc-empty, .ws-on .cc-note, .ws-on .cc-browser-note { color: var(--cp-muted); }
+.ws-on .cc-error { color: #fecaca; }
+.ws-on .cc-statement { color: var(--cp-text); font-size: 15px; line-height: 1.65; }
+.ws-on .cc-example { background: var(--cp-window); border-color: var(--cp-edge); }
+.ws-on .cc-example-title { color: var(--cp-cyan); }
+.ws-on .cc-io-label { color: var(--cp-muted); }
+.ws-on .cc-io-text { background: #011a29; border: 1px solid var(--cp-edge); color: var(--cp-text); font-family: var(--cp-mono); }
+.ws-on .cc-hints summary { color: #5eead4; }
+.ws-on .cc-hints ul { color: #cfe3ec; }
+.ws-on .cc-back, .ws-on .cc-close { border: 1px solid var(--cp-edge); background: var(--cp-window); color: var(--cp-text); }
+.ws-on .cc-back:hover, .ws-on .cc-close:hover { background: var(--cp-edge); }
+.ws-on .cc-link { color: #ffba7a; }
+.ws-on .cc-level span { background: var(--cp-edge); }
+.ws-on .cc-level span.is-on { background: var(--cp-orange); }
+.ws-on .cc-subject { border-color: var(--cp-edge); background: var(--cp-window); color: #cfe3ec; }
+.ws-on .cc-subject[aria-current] { border-color: var(--cp-text); background: var(--cp-text); color: var(--cp-window); }
+.ws-on .cc-list { border-color: var(--cp-edge); }
+.ws-on .cc-item { border-color: var(--cp-edge); }
+.ws-on .cc-item-meta, .ws-on .cc-status, .ws-on .cc-status--locked, .ws-on .cc-item.is-locked .cc-item-title { color: var(--cp-muted); }
+.ws-on .cc-status--passed { color: #5eead4; }
+.ws-on .cc-status--attempted { color: #ffba7a; }
+.ws-on .cc-open { background: var(--cp-orange); color: var(--cp-window); }
+.ws-on .cc-open:hover { background: #ffa34f; }
+.ws-on .cc-item.is-passed .cc-open { border: 1px solid var(--cp-teal); background: transparent; color: #5eead4; }
+.ws-on .cc-entry:focus-visible, .ws-on .cc-panel a:focus-visible, .ws-on .cc-panel button:focus-visible, .ws-on .cc-panel summary:focus-visible,
+.ws-on .ws-tests button:focus-visible, .ws-on .ws-tests summary:focus-visible { outline: 2px solid var(--cp-cyan); outline-offset: 2px; }
+
+.ws-tests .cc-results { gap: 12px; padding: 0; border: 0; background: transparent; }
+.ws-tests .cc-results.is-success { background: transparent; }
+.ws-tests .cc-results-title { color: var(--cp-text); font-size: 16px; }
+.ws-tests .cc-results.is-success .cc-results-title { color: #5eead4; }
+.ws-tests .cc-pips li { max-width: 56px; height: 8px; background: var(--cp-edge); }
+.ws-tests .cc-pips li.is-pass { background: var(--cp-teal); }
+.ws-tests .cc-pips li.is-fail { background: var(--cp-orange); }
+.ws-tests .cc-browser-note .fas { color: #5eead4; }
+.ws-tests .cc-blocked { border-color: rgba(246, 133, 31, .5); background: rgba(246, 133, 31, .12); color: #ffd2a8; }
+.ws-tests .cc-test-list { gap: 0; }
+.ws-tests .cc-test { border-top: 1px solid var(--cp-edge); }
+.ws-tests .cc-test:last-child { border-bottom: 1px solid var(--cp-edge); }
+.ws-tests .cc-test summary { min-height: 42px; color: var(--cp-text); }
+.ws-tests .cc-test.is-pass summary .fas { color: var(--cp-teal); }
+.ws-tests .cc-test.is-fail summary .fas { color: var(--cp-orange); }
+.ws-tests .cc-test-why { color: #ffba7a; }
+.ws-tests .cc-correction { background: var(--cp-brief); border-left-color: var(--cp-teal); color: var(--cp-text); }
+.ws-tests .cc-correction-title { color: #5eead4; }
+
+/* ── Phone: Énoncé / Code / Résultats ─────────────────────────────────────────────────────────────────────── */
+@media (max-width: 700px) {
+  .cp-workspace.ws-on { gap: 8px; }
+  .ws-on .ws-views { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); flex: none; gap: 4px; padding: 4px;
+    border: 1px solid #dce3ed; border-radius: 11px; background: #fff; }
+  .ws-view { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; min-height: 44px; padding: 0 6px; border: 0; border-radius: 8px;
+    background: transparent; color: #526176; font: 700 13.5px/1 'Tajawal', sans-serif; cursor: pointer; }
+  .ws-view[hidden] { display: none; }
+  .ws-view.is-active { background: #012235; color: #fff; }
+  .ws-view .fas { font-size: 13px; }
+
+  .cp-workspace.ws-on #mode-python.mode-panel.active,
+  .cp-workspace.ws-challenge #mode-python.mode-panel.active { display: flex !important; flex-direction: column !important; gap: 8px !important; }
+  .cp-workspace.ws-on .ws-gutter { display: none !important; }
+  .cp-workspace.ws-on .ws-brief { display: none; }
+  .cp-workspace.ws-challenge[data-ws-view="brief"] .ws-brief { display: flex; flex: 1 1 auto; min-height: 0; }
+  .cp-workspace.ws-drawer .ws-brief { display: flex; position: absolute; inset: 0; width: auto; }
+  .ws-on .ws-main { flex: 1 1 auto; min-height: 0; gap: 8px; }
+  .ws-brief .cc-panel { padding: 0 14px 20px; }
+  .ws-brief .cc-head { margin: 0 -14px; padding: 12px 14px 10px; }
+  .ws-tools .ws-max-editor, .ws-tools .ws-brief-toggle, .ws-dock-actions .ws-expand { display: none; }
+
+  /* Code: the editor alone. Résultats: the dock. Énoncé: the brief. The editor footer (Exécuter / Vérifier) stays
+     under every view, so both actions are one tap away without covering the editor or the console. */
+  .cp-workspace.ws-on .ws-main > .cp-panel[data-mobile-pane="editor"] { flex: 1 1 auto; min-height: 0 !important; }
+  .cp-workspace.ws-on[data-ws-view="code"] .ws-dock { display: none; }
+  .cp-workspace.ws-on[data-ws-view="results"] .ws-dock,
+  .cp-workspace.ws-on[data-ws-view="results"].ws-editor-max .ws-dock { display: flex; flex: 1 1 auto; min-height: 0; margin: 0; }
+  .cp-workspace.ws-on[data-ws-view="results"] .ws-dock-body { display: flex; }
+  .cp-workspace.ws-on[data-ws-view="brief"] .ws-dock { display: none; }
+  .cp-workspace.ws-on[data-ws-view="brief"] .ws-main { flex: none; }
+  .cp-workspace.ws-on[data-ws-view="results"] .ws-main > .cp-panel[data-mobile-pane="editor"],
+  .cp-workspace.ws-on[data-ws-view="brief"] .ws-main > .cp-panel[data-mobile-pane="editor"] { order: 2; flex: none !important; }
+  .cp-workspace.ws-on[data-ws-view="results"] .ws-main > .cp-panel[data-mobile-pane="editor"] > :not(.cp-editor-footer),
+  .cp-workspace.ws-on[data-ws-view="brief"] .ws-main > .cp-panel[data-mobile-pane="editor"] > :not(.cp-editor-footer) { display: none !important; }
+  .cp-workspace.ws-on .cp-editor-footer { padding-right: 8px; }
+  .ws-dock-bar { padding: 0 4px 0 0; }
+  .ws-tab { gap: 6px; padding: 0 10px; font-size: 13.5px; }
+  .ws-tab .fas { display: none; }
+  .ws-dock-actions { gap: 4px; }
+  .ws-on .cp-code-window .CodeMirror-lines { padding-bottom: 64px; } /* the last lines scroll above Bugi */
+  .ws-dock .cp-console, .ws-dock .cp-visualizer, .ws-tests { padding-bottom: 76px; }
+  .ws-tests { padding-left: 12px; padding-right: 12px; }
+}
+@media (max-width: 360px) {
+  .ws-tab { padding: 0 8px; font-size: 13px; }
+  .ws-view { gap: 5px; font-size: 13px; }
+}
+
+/* ── Focus Mode ───────────────────────────────────────────────────────────────────────────────────────────── */
+html.cp-focus, html.cp-focus body { overflow: hidden !important; }
+html.cp-focus #app-header-top, html.cp-focus #app-sidebar, html.cp-focus .sidebar-overlay, html.cp-focus .sidebar-rail-toggle { display: none !important; }
+html.cp-focus .content-wrapper { position: fixed; top: 0; left: 0; right: 0; z-index: 200; height: 100vh; height: var(--cp-focus-vh, 100vh);
+  margin: 0 !important; padding: 0 !important; background: #eef2f7; }
+html.cp-focus .content-wrapper .main-section { width: 100% !important; height: 100% !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important; }
+html.cp-focus .cp-page { height: 100% !important; min-height: 0 !important; padding: 8px 10px max(8px, env(safe-area-inset-bottom)) !important; gap: 8px; }
+html.cp-focus .ide-ribbon { padding: 6px 10px; border-radius: 12px; box-shadow: none; }
+html.cp-focus .cp-brand-icon { width: 34px; height: 34px; border-radius: 10px; }
+html.cp-focus .cp-focus-btn { border-color: #012235; background: #012235; color: #fff; }
+html.cp-focus .cp-focus-btn:hover { background: #032a3e; }
+.cp-focus-btn:focus-visible { outline: 3px solid rgba(249, 115, 22, .45); outline-offset: 2px; }
+@media (max-width: 700px) {
+  html.cp-focus .cp-page { padding: 6px 6px max(6px, env(safe-area-inset-bottom)) !important; gap: 6px; }
+  html.cp-focus .ide-ribbon { padding: 5px 6px 5px 8px; }
+}
+@media (prefers-reduced-motion: reduce) { .ws-gutter::after { transition: none; } }

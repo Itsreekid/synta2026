@@ -1,3 +1,21 @@
+### 2026-12-08 — Code Pratique workspace + Focus Mode — committed locally, not pushed
+
+- **Built:**
+  - `public/js/code-workspace.js` and `public/css/code-workspace.css`: the Solo split workspace (statement | editor over a Console / Tests / Variables dock), resizers, editor and console expansion, the catalogue drawer, and the phone views Énoncé / Code / Résultats.
+  - Focus Mode in every non-embed mode. It uses native fullscreen, with an immersive fallback.
+  - `code-challenges.js` (v2) renders the challenge brief and test results into the workspace.
+  - Details: `docs/CODE_PRATIQUE_WORKSPACE_REPORT.md`.
+- **Unchanged:** Skulpt/Pyodide execution, the verification worker and its limits, drafts, access, the pending migration, XP, Entraînement and the Quiz du jour. Ensemble keeps its own layout; only Focus Mode was added there.
+- **Tests:** `code-workspace-browser` passes (Chrome; 1280 / 1440 / 375 / 320 / 390 px). `learning-code-challenges` 9/9. `content-security-policy`, `security`, `learning-types`, `learning-practice-hub`, `learning-daily-quiz` and `learning-player` green.
+- **Pre-existing failures (also fail on 2870e60):**
+  - `sidebar-rail-browser`: the tooltip fails, and the CodeMirror width check fails because the tooltip failure leaves the rail collapsed.
+  - `profile-menu-browser`: the « focus moves into the menu » check on `/dashboard`.
+- **Not verified:**
+  - real native fullscreen (headless Chrome refuses it; the sync is tested with a Fullscreen API stand-in);
+  - a real phone keyboard;
+  - a live Ensemble session (only the Ensemble page shell was checked).
+- **Next:** owner review on a real phone and desktop, then push with Phase 3C after approval.
+
 ### 2026-12-08 — Phase 3C v1 « Défis de code » — committed locally, not pushed; migration HELD
 
 - **Built:** `code_challenge` type, catalogue and challenge mode in Code Pratique Solo, browser verification in a terminable Skulpt worker, Entraînement entry by matière, read-only Studio preview, four free pilot challenges (JSON, not imported anywhere). Details and limitations: `docs/LEARNING_ENGINE_PHASE3C_REPORT.md`.

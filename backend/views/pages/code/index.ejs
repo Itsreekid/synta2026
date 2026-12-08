@@ -5,6 +5,7 @@
    const togetherAvailable = typeof ensembleAvailable !== 'undefined' && ensembleAvailable;
 const challengesOn = typeof codeChallenges !== 'undefined' && codeChallenges && !togetherOn; %>
 <% if (challengesOn) { %><link rel="stylesheet" href="/css/code-challenges.css?v=1"><% } %>
+<% if (!(typeof embed !== 'undefined' && embed)) { %><link rel="stylesheet" href="/css/code-workspace.css?v=1"><% } %>
 <% if (togetherAvailable) { %><link rel="stylesheet" href="/css/practice-ensemble.css?v=5"><% } %>
     <%- include('../../partials/head', { title: 'Code Pratique', css: 'dashboard' }) %>
     <!-- CodeMirror for syntax highlighting -->
@@ -3071,6 +3072,7 @@ document.addEventListener('turbo:load', function() {
 });
 </script>
 <% if (togetherOn) { %><script type="module" src="/api/practice-ensemble/editor-v2.js" data-turbo-track="reload"></script><% } %>
-<% if (challengesOn) { %><script src="/js/code-challenges.js?v=1"></script><% } %>
+<% if (!(typeof embed !== 'undefined' && embed)) { %><script src="/js/code-workspace.js?v=1"></script><% } %>
+<% if (challengesOn) { %><script src="/js/code-challenges.js?v=2"></script><% } %>
 </body>
 </html>

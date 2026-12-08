@@ -1,3 +1,16 @@
+### Code Pratique workspace and Focus Mode — 2026-12-08, local
+- **Layout only** (`public/js/code-workspace.js`, `public/css/code-workspace.css`; loaded on `/app/code-pratique` except `?embed=1`). In **Solo** the script moves the existing panels, without recreating CodeMirror, into this layout:
+  - `#cp-brief` (the challenge statement, or the catalogue as a drawer) | vertical gutter | editor;
+  - a horizontal gutter, then `.ws-dock`, with Console / Tests / Variables tabs (Tests only in a challenge).
+- **Controls:** pointer and keyboard resizers (`role=separator`), collapse the statement, maximize the editor, expand the console, reset. Preferences are kept in `localStorage synta:cp-workspace`.
+- **Phones (≤ 700 px):** Énoncé / Code / Résultats views, with the editor footer (Exécuter / Vérifier) kept under every view.
+- **Page hooks:** the page's `switchMobilePane` / `showPythonResultOnMobile` are routed to the workspace. `code-challenges.js` talks to it through `window.syntaWorkspace` (`setChallenge`, `testsHost`, `showTab`, `setTestsBadge`).
+- **Ensemble keeps its own layout.** Only Focus Mode applies there.
+- **Focus Mode** (toolbar button « Mode focus »): `html.cp-focus` hides the site header and sidebar, and the workspace fills the viewport (`--cp-focus-vh` follows `visualViewport`).
+  - It asks for the native Fullscreen API on `<html>` (`fullscreenchange` keeps the two in sync).
+  - Without the Fullscreen API (older iOS Safari, or a refused request) the same class gives an immersive mode, exited by the button or Escape.
+  - Nothing moves or reloads: code, cursor, undo history, console, results and running programs are kept.
+
 ### Learning engine Phase 3C v1 (« Défis de code ») — 2026-12-08, local, migration HELD
 
 - **Type:** `code_challenge` (`services/learning/types/code.js`, `evaluationMode: "browser"`). Content: statement, optional starter code, examples, hints. Evaluation: ≤ 10 visible tests (`lines-trimmed` comparison, 500–5000 ms per test). Solution: explanation + reference code. Authored with the existing Banque d'activités / JSON importer; Studio preview is read-only.

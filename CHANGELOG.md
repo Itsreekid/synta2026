@@ -1,3 +1,11 @@
+### 2026-12-08 — Code Pratique: split workspace and Focus Mode (local, not pushed)
+
+- **Solo layout:** the editor sits over one Console / Tests / Variables panel. In a challenge, the statement is a resizable, collapsible column on the left. The catalogue opens as a drawer.
+- **Controls:** maximize the editor, expand the console, reset the layout. Preferences are remembered.
+- **Phones:** Énoncé / Code / Résultats views. Exécuter and Vérifier stay one tap away.
+- **Focus Mode** (« Mode focus »): native fullscreen where allowed, otherwise an immersive mode. It hides the site navigation, also works in Ensemble, and keeps code, cursor, undo history, output and results.
+- **Unchanged:** engines, verification, drafts, migration, XP. Report: `docs/CODE_PRATIQUE_WORKSPACE_REPORT.md`.
+
 ### 2026-12-08 — Phase 3C v1: « Défis de code » in Code Pratique (local, not pushed; migration held)
 
 - New activity type `code_challenge`, authored with the existing bank and JSON importer. Students open « Défis de code » in Code Pratique Solo and from an Entraînement entry that follows the matière filter.

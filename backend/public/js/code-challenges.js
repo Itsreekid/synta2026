@@ -34,6 +34,10 @@
   function icon(name) { var i = el('i', 'fas fa-' + name); i.setAttribute('aria-hidden', 'true'); return i; }
   function panel() { return document.getElementById('cc-panel'); }
   function editor() { return typeof pyEditor !== 'undefined' ? pyEditor : null; }
+  /** The split workspace (code-workspace.js) when it runs on this page: brief beside the editor, results in a Tests tab. */
+  function workspace() { return window.syntaWorkspace && window.syntaWorkspace.mount() ? window.syntaWorkspace : null; }
+  function workspaceMode(mode) { var ws = workspace(); if (ws) ws.setChallenge(mode); }
+  function badge(text, kind) { var ws = workspace(); if (ws) ws.setTestsBadge(text, kind); }
 
   function api(method, url, body) {
     return fetch(url, { method: method, credentials: 'same-origin', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined })
@@ -117,6 +121,7 @@
     root.hidden = true;
     root.textContent = '';
     setEntryCurrent(false);
+    workspaceMode('off');
   }
 
   function setEntryCurrent(on) {
@@ -147,6 +152,7 @@
     root.hidden = false;
     root.className = 'cc-panel cc-panel--catalogue';
     root.textContent = '';
+    workspaceMode('catalogue');
     root.appendChild(el('p', 'cc-loading', 'Chargement des défis…'));
     loadCatalogue().then(function (data) {
       if (state.mode !== 'catalogue') return;
@@ -227,6 +233,7 @@
     root.hidden = false;
     root.className = 'cc-panel cc-panel--challenge';
     root.textContent = '';
+    workspaceMode('loading');
     root.appendChild(el('p', 'cc-loading', 'Ouverture du défi…'));
     Promise.all([startAttempt(id, programme), loadCatalogue().catch(function () { return null; })]).then(function (results) {
       var data = results[0];
@@ -272,13 +279,13 @@
     titles.appendChild(el('h2', 'cc-title', c.title));
     if (c.difficulty) titles.appendChild(difficulty(c.difficulty));
     head.appendChild(titles);
-    var toggle = button('cc-collapse', 'Masquer l’énoncé', function () {
+    // In the split workspace the editor's own « énoncé » button collapses the brief.
+    var toggle = workspace() ? null : button('cc-collapse', 'Masquer l’énoncé', function () {
       var hidden = root.classList.toggle('is-collapsed');
       toggle.textContent = hidden ? 'Afficher l’énoncé' : 'Masquer l’énoncé';
       toggle.setAttribute('aria-expanded', String(!hidden));
     });
-    toggle.setAttribute('aria-expanded', 'true');
-    head.appendChild(toggle);
+    if (toggle) { toggle.setAttribute('aria-expanded', 'true'); head.appendChild(toggle); }
     root.appendChild(head);
 
     var body = el('div', 'cc-body');
@@ -311,7 +318,8 @@
     results.setAttribute('aria-live', 'polite');
     results.setAttribute('aria-label', 'Résultats de la vérification');
     renderIdleResults(results);
-    body.appendChild(results);
+    var host = workspace() && window.syntaWorkspace.testsHost();
+    if (host) { host.textContent = ''; host.appendChild(results); } else body.appendChild(results);
     root.appendChild(body);
   }
 
@@ -330,6 +338,7 @@
     results.textContent = '';
     results.appendChild(testPips(c.view.tests.length, null));
     results.appendChild(el('p', 'cc-results-title', c.view.tests.length + ' tests t’attendent'));
+    badge(String(c.view.tests.length));
     results.appendChild(el('p', 'cc-note', 'Teste librement avec « Exécuter », puis clique sur « Vérifier ma solution ». Chaque test donne des entrées à ton programme et compare ce qu’il affiche.'));
     results.appendChild(browserNote());
   }
@@ -469,6 +478,8 @@
   }
 
   function revealResultsOnMobile(results) {
+    var ws = workspace();
+    if (ws) { ws.showTab('tests'); return; } // the Tests tab (Résultats view on a phone)
     if (window.matchMedia && window.matchMedia('(max-width: 768px)').matches && results.scrollIntoView) results.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
@@ -476,6 +487,7 @@
     results.textContent = '';
     results.appendChild(testPips(count, outcomes));
     results.appendChild(el('p', 'cc-results-title', outcomes.length < count ? 'Vérification : test ' + (outcomes.length + 1) + ' sur ' + count + '…' : 'Vérification terminée'));
+    badge(outcomes.length + '/' + count);
   }
 
   var STATUS_TEXT = {
@@ -494,6 +506,7 @@
     results.appendChild(testPips(total, outcomes));
     var title = allPassed ? 'Bravo, tous les tests passent !' : passed + ' test' + (passed > 1 ? 's' : '') + ' sur ' + total + ' réussi' + (passed > 1 ? 's' : '');
     results.appendChild(el('p', 'cc-results-title', title));
+    badge(passed + '/' + total, allPassed ? 'pass' : 'fail');
     if (unavailable) results.appendChild(el('p', 'cc-error', STATUS_TEXT.unavailable()));
     else if (saved && saved.failed) results.appendChild(el('p', 'cc-note', 'Résultat non enregistré (connexion). Tu peux relancer la vérification.'));
 
