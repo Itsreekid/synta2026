@@ -732,6 +732,25 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
       simple={campaign:c,session,free,eligible,other};
     });
 
+    await t.test('the date saved in the campaign form appears on the public page and can be booked',async()=>{
+      const when=new Date(Date.now()+6*86400000).toISOString();
+      const body={slug:'form-date',title:'Séance gratuite Algorithme',subject:'Algorithme',target_class:'2eme',target_branch:'informatique',scheduled_at:when,duration_minutes:90,is_active:true,is_default:false};
+      const saved=await call('/api/session/admin/campaigns',adminJar,body);assert.equal(saved.status,201,await saved.clone().text());
+      const {campaign:c,zoom:z}=await saved.json();assert.equal(z.status,'created');
+      const meta=await(await call('/api/session/campaign?slug=form-date')).json();
+      assert.equal(meta.session?.id,z.liveSessionId,'form date is published');assert.equal(meta.session.duration_minutes,90);
+      const page=await(await call('/session/form-date')).text();assert.match(page,/90 min/);assert.doesNotMatch(page,/Bientôt annoncée/);
+      const student=await createUser('form-date@example.invalid');await db.query("UPDATE users SET class='2eme',branch='informatique' WHERE id=$1",[student.id]);
+      const booked=await(await call('/api/session/member/book',jar(student),{slug:'form-date'})).json();assert.equal(booked.reserved,true);assert.equal(booked.session.id,z.liveSessionId);
+      assert.equal((await call('/api/live/session/'+z.liveSessionId,jar(student))).status,200);
+      // An explicitly published different date is never replaced by a later form save.
+      const other=await call('/api/session/admin/campaigns/'+c.id+'/occurrences',adminJar,{id:randomUUID(),startTime:new Date(Date.now()+9*86400000).toISOString(),duration:60});
+      const otherId=(await other.json()).session.id;
+      assert.equal((await call('/api/session/admin/campaigns/'+c.id+'/public-occurrence',adminJar,{occurrenceId:otherId},'PUT')).status,200);
+      await call('/api/session/admin/campaigns/'+c.id,adminJar,{...body,title:'Renommée'},'PUT');
+      assert.equal((await(await call('/api/session/campaign?slug=form-date')).json()).session.id,otherId);
+    });
+
     if(process.env.TIMED_QA_CHROME)await t.test('simple booking pages: visitor, one-click member, reserved, audience and calendar popup at mobile and desktop widths',async()=>{
       const {campaign:c,session,free,eligible,other}=simple;
       await withTimedOfferBrowser(process.env.TIMED_QA_CHROME,origin,async({open,evaluate,until,command,errors,screenshot})=>{

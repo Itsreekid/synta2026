@@ -756,7 +756,24 @@ async function saveCampaign(req, res, id) {
     client.release();
   }
   const zoom = await syncCampaignZoom(pool, campaignId);
+  await publishFormDate(pool, campaignId, zoom);
   return res.status(id ? 200 : 201).json({ campaign: (await campaignList(pool, campaignId))[0], zoom });
+}
+
+/**
+ * The date typed in the campaign form is the admin's explicit choice: once its Zoom meeting exists,
+ * show it on the public page unless another valid date is already published there (2026-12-08).
+ * A published date that is cancelled or past no longer counts, so the new form date replaces it.
+ */
+async function publishFormDate(db, campaignId, zoom) {
+  if (!zoom?.liveSessionId || !["created", "rescheduled", "updated"].includes(zoom.status)) return;
+  try {
+    if (!(await campaignPublicPolicy(db, campaignId)).ready) return;
+    if (await publishedCampaignOccurrence(db, campaignId)) return;
+    await funnel.publishOccurrence(db, campaignId, zoom.liveSessionId);
+  } catch (err) {
+    console.warn("[free-session] Form date not published:", err.status || err.code || err.name);
+  }
 }
 
 router.get("/admin/campaigns", requireAdmin, adminHandler(async (req, res) => {
@@ -776,6 +793,7 @@ router.post("/admin/campaigns/:id/zoom", requireAdmin, adminHandler(async (req, 
   if (!uuidPattern.test(req.params.id)) return res.status(400).json({ error: "Séance invalide." });
   const zoom = await syncCampaignZoom(pool, req.params.id);
   if (zoom.status === "missing") return res.status(404).json({ error: "Séance gratuite introuvable." });
+  await publishFormDate(pool, req.params.id, zoom);
   return res.json({ campaign: (await campaignList(pool, req.params.id))[0], zoom });
 }));
 

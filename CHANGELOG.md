@@ -4,6 +4,7 @@
 - Public `/session/<slug>` page redesigned as a mobile-first « ticket » (date, duration, Zoom, free) with Mini Bugi; states: visitor, reserve, reserved, joinable, other class, profile incomplete, no date. Visitors go through normal `/register` or `/login` with `next` and are booked on return. Quiz kept as an optional diagnostic for signed-in students; old guest results/e-mail links still complete.
 - `/register` now honours a safe `next` (same `safeReturnPath` as login); login/register tabs keep it.
 - Calendar/dashboard: « Gratuite » label, one-click booking in the calendar popup, « Gratuite · réservée » badge. Discovery offers each new date to past participants who have not booked it.
+- The date saved in the campaign form is now published on the public page automatically (unless another valid date is already published).
 - Tests: `free-session-funnel` 20/20 (new API + browser booking tests, legacy browser tests adapted), `live-discovery` updated; focused regression 111/111.
 ### 2026-12-08 — Promote Phase 2 XP migration 202612070001 (unchanged)
 
