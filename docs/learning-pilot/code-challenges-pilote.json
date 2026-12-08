@@ -1,0 +1,131 @@
+{
+  "format": "synta-activities",
+  "version": 1,
+  "options": { "onExisting": "skip", "onDuplicateContent": "skip" },
+  "competencies": [
+    { "slug": "py-structures-conditionnelles", "label": "Structures conditionnelles (Python)", "programmes": ["3eme-sciences-info-pilote"] },
+    { "slug": "py-structures-iteratives", "label": "Structures itératives (Python)", "programmes": ["3eme-sciences-info-pilote"] }
+  ],
+  "activities": [
+    {
+      "externalId": "pilote-3sc-defi-001",
+      "type": "code_challenge",
+      "title": "Pair ou impair",
+      "contentLocale": "fr", "programmingLanguage": "python", "difficulty": 1, "estimatedSeconds": 300,
+      "audience": { "type": "academic", "levels": [{ "class": "3eme", "branch": "sciences" }] },
+      "access": "free",
+      "competencies": ["py-structures-conditionnelles"],
+      "programmes": [{ "slug": "3eme-sciences-info-pilote", "order": 110 }],
+      "content": {
+        "statement": "Écris un programme qui lit un entier n, puis affiche « pair » si n est pair et « impair » sinon.\nN'affiche rien d'autre (le texte de input() n'est pas compté).",
+        "starterCode": "n = int(input())\n",
+        "examples": [{ "input": "4", "output": "pair" }, { "input": "7", "output": "impair" }],
+        "hints": ["Le reste de la division de n par 2 s'écrit n % 2.", "Un nombre est pair quand ce reste vaut 0."]
+      },
+      "evaluation": {
+        "tests": [
+          { "label": "Nombre pair", "input": "4", "output": "pair" },
+          { "label": "Nombre impair", "input": "7", "output": "impair" },
+          { "label": "Zéro", "input": "0", "output": "pair" },
+          { "label": "Négatif impair", "input": "-3", "output": "impair" },
+          { "label": "Grand nombre", "input": "1000001", "output": "impair" }
+        ],
+        "timeLimitMs": 2000
+      },
+      "solution": {
+        "explanation": "n % 2 donne le reste de la division par 2 : 0 pour un nombre pair (0 compris), 1 pour un nombre impair. En Python, -3 % 2 vaut aussi 1, donc les négatifs fonctionnent sans cas particulier.",
+        "referenceCode": "n = int(input())\nif n % 2 == 0:\n    print(\"pair\")\nelse:\n    print(\"impair\")"
+      }
+    },
+    {
+      "externalId": "pilote-3sc-defi-002",
+      "type": "code_challenge",
+      "title": "Maximum de trois entiers",
+      "contentLocale": "fr", "programmingLanguage": "python", "difficulty": 2, "estimatedSeconds": 360,
+      "audience": { "type": "academic", "levels": [{ "class": "3eme", "branch": "sciences" }] },
+      "access": "free",
+      "competencies": ["py-structures-conditionnelles"],
+      "programmes": [{ "slug": "3eme-sciences-info-pilote", "order": 120 }],
+      "content": {
+        "statement": "Écris un programme qui lit trois entiers a, b et c (un par ligne) et affiche le plus grand des trois.\nRésous-le avec des conditions : n'utilise pas la fonction max().",
+        "starterCode": "a = int(input())\nb = int(input())\nc = int(input())\n",
+        "examples": [{ "input": "3\n5\n2", "output": "5" }, { "input": "-1\n-7\n-3", "output": "-1" }],
+        "hints": ["Garde le plus grand dans une variable m : commence par m = a.", "Compare ensuite m à b, puis m à c."]
+      },
+      "evaluation": {
+        "tests": [
+          { "label": "Maximum au milieu", "input": "3\n5\n2", "output": "5" },
+          { "label": "Maximum en premier", "input": "9\n2\n4", "output": "9" },
+          { "label": "Maximum en dernier", "input": "1\n2\n8", "output": "8" },
+          { "label": "Nombres négatifs", "input": "-1\n-7\n-3", "output": "-1" },
+          { "label": "Égalités", "input": "6\n6\n1", "output": "6" },
+          { "label": "Trois valeurs égales", "input": "0\n0\n0", "output": "0" }
+        ],
+        "timeLimitMs": 2000
+      },
+      "solution": {
+        "explanation": "On suppose que a est le plus grand (m = a), puis on remplace m chaque fois qu'on trouve plus grand. Avec >, deux valeurs égales ne posent aucun problème : m garde l'une d'elles, et c'est la même valeur.",
+        "referenceCode": "a = int(input())\nb = int(input())\nc = int(input())\nm = a\nif b > m:\n    m = b\nif c > m:\n    m = c\nprint(m)"
+      }
+    },
+    {
+      "externalId": "pilote-3sc-defi-003",
+      "type": "code_challenge",
+      "title": "Somme des chiffres",
+      "contentLocale": "fr", "programmingLanguage": "python", "difficulty": 3, "estimatedSeconds": 480,
+      "audience": { "type": "academic", "levels": [{ "class": "3eme", "branch": "sciences" }] },
+      "access": "free",
+      "competencies": ["py-structures-iteratives"],
+      "programmes": [{ "slug": "3eme-sciences-info-pilote", "order": 130 }],
+      "content": {
+        "statement": "Écris un programme qui lit un entier positif ou nul n et affiche la somme de ses chiffres.\nPar exemple, pour 2047 : 2 + 0 + 4 + 7 = 13.",
+        "starterCode": "n = int(input())\n",
+        "examples": [{ "input": "2047", "output": "13" }, { "input": "5", "output": "5" }],
+        "hints": ["n % 10 donne le dernier chiffre de n.", "n // 10 retire le dernier chiffre : répète tant que n > 0."]
+      },
+      "evaluation": {
+        "tests": [
+          { "label": "Exemple de l'énoncé", "input": "2047", "output": "13" },
+          { "label": "Un seul chiffre", "input": "5", "output": "5" },
+          { "label": "Zéro", "input": "0", "output": "0" },
+          { "label": "Des zéros", "input": "1000", "output": "1" },
+          { "label": "Que des 9", "input": "99999", "output": "45" }
+        ],
+        "timeLimitMs": 2000
+      },
+      "solution": {
+        "explanation": "Tant que n est positif, on ajoute son dernier chiffre (n % 10) à la somme, puis on le retire (n // 10). Pour n = 0 la boucle ne tourne pas et la somme reste 0.",
+        "referenceCode": "n = int(input())\ns = 0\nwhile n > 0:\n    s = s + n % 10\n    n = n // 10\nprint(s)"
+      }
+    },
+    {
+      "externalId": "pilote-3sc-defi-004",
+      "type": "code_challenge",
+      "title": "Table de multiplication",
+      "contentLocale": "fr", "programmingLanguage": "python", "difficulty": 3, "estimatedSeconds": 420,
+      "audience": { "type": "academic", "levels": [{ "class": "3eme", "branch": "sciences" }] },
+      "access": "free",
+      "competencies": ["py-structures-iteratives"],
+      "programmes": [{ "slug": "3eme-sciences-info-pilote", "order": 140 }],
+      "content": {
+        "statement": "Écris un programme qui lit un entier n et affiche sa table de multiplication de 1 à 10, une ligne par produit, au format « n x i = produit ».",
+        "starterCode": "n = int(input())\n",
+        "examples": [{ "input": "2", "output": "2 x 1 = 2\n2 x 2 = 4\n2 x 3 = 6\n2 x 4 = 8\n2 x 5 = 10\n2 x 6 = 12\n2 x 7 = 14\n2 x 8 = 16\n2 x 9 = 18\n2 x 10 = 20" }],
+        "hints": ["range(1, 11) donne les nombres de 1 à 10.", "print(n, \"x\", i, \"=\", n * i) sépare chaque valeur par un espace."]
+      },
+      "evaluation": {
+        "tests": [
+          { "label": "Table de 7", "input": "7", "output": "7 x 1 = 7\n7 x 2 = 14\n7 x 3 = 21\n7 x 4 = 28\n7 x 5 = 35\n7 x 6 = 42\n7 x 7 = 49\n7 x 8 = 56\n7 x 9 = 63\n7 x 10 = 70" },
+          { "label": "Table de 1", "input": "1", "output": "1 x 1 = 1\n1 x 2 = 2\n1 x 3 = 3\n1 x 4 = 4\n1 x 5 = 5\n1 x 6 = 6\n1 x 7 = 7\n1 x 8 = 8\n1 x 9 = 9\n1 x 10 = 10" },
+          { "label": "Table de 0", "input": "0", "output": "0 x 1 = 0\n0 x 2 = 0\n0 x 3 = 0\n0 x 4 = 0\n0 x 5 = 0\n0 x 6 = 0\n0 x 7 = 0\n0 x 8 = 0\n0 x 9 = 0\n0 x 10 = 0" },
+          { "label": "Table de 12", "input": "12", "output": "12 x 1 = 12\n12 x 2 = 24\n12 x 3 = 36\n12 x 4 = 48\n12 x 5 = 60\n12 x 6 = 72\n12 x 7 = 84\n12 x 8 = 96\n12 x 9 = 108\n12 x 10 = 120" }
+        ],
+        "timeLimitMs": 2000
+      },
+      "solution": {
+        "explanation": "Une boucle for parcourt i de 1 à 10 (range(1, 11) : la borne 11 est exclue) et affiche une ligne par tour. print sépare ses arguments par un espace, ce qui donne exactement le format demandé.",
+        "referenceCode": "n = int(input())\nfor i in range(1, 11):\n    print(n, \"x\", i, \"=\", n * i)"
+      }
+    }
+  ]
+}

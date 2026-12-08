@@ -1,3 +1,10 @@
+### 2026-12-08 — Phase 3C v1: « Défis de code » in Code Pratique (local, not pushed; migration held)
+
+- New activity type `code_challenge`, authored with the existing bank and JSON importer. Students open « Défis de code » in Code Pratique Solo and from an Entraînement entry that follows the matière filter.
+- « Vérifier ma solution » runs the tests in a terminable browser worker with pinned, vendored Skulpt 1.2.0 (checksums in `backend/public/js/vendor/skulpt/README.md`). Infinite loops, excessive output and missing input are stopped and explained. Results are history only: no XP, event or mastery.
+- Held migration `202612080001_learning_code_challenge.sql` (type CHECK only). Four free pilot challenges in `docs/learning-pilot/code-challenges-pilote.json` (not published anywhere).
+- Tests: `learning-code-challenges` 8/8 with Chrome; learning regressions green. Report: `docs/LEARNING_ENGINE_PHASE3C_REPORT.md`.
+
 ### 2026-12-08 — Dashboard: contextual free-session event card (local, not pushed)
 
 - A compact « Événement spécial · 100 % gratuit » ticket under the welcome banner, only while a free session for the student's class is bookable, reserved or joinable (free and premium students). One action: reserve (same booking path as the popup), see details (free popup) or join. No session → dashboard unchanged.

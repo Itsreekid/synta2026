@@ -1,3 +1,10 @@
+### BR-37: « Défis de code » results (Learning engine Phase 3C v1) — implemented locally 2026-12-08, migration HELD
+
+- A code challenge is checked in the student's browser. Its result is saved as the student's own history (`verification = 'browser'`) and may show « Tous les tests passent ».
+- It never earns XP, never creates an « activity.solved » learning event, never unlocks an achievement and never counts as verified mastery or for a daily/weekly condition. This holds even when `LEARNING_PRACTICE_XP_ENABLED` is on.
+- Access follows the usual activity rules: audience (class/branch), free or premium per activity, programme followed. A matière never grants access.
+- Retries are unlimited. Challenges never appear in Entraînement modes or the Quiz du jour.
+
 ### BR-36: XP, levels and ranks (Learning engine Phase 2) — implemented locally 2026-12-07, migration PROMOTED 2026-12-08 (not yet deployed), flags off
 
 Owner decisions D1–D6 (2026-12-07). The level curve `25·n + 2·n·(n − 1)` (L11 = 430, L91 = 18 270, L100 = 21 879) and the fr/ar rank labels were chosen by the owner on 2026-12-07 (`docs/LEARNING_XP_THRESHOLDS_PROPOSAL.md`).

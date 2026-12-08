@@ -2,7 +2,9 @@
 <html lang="fr" dir="ltr">
 <head>
 <% const togetherOn = typeof ensemble !== 'undefined' && ensemble;
-   const togetherAvailable = typeof ensembleAvailable !== 'undefined' && ensembleAvailable; %>
+   const togetherAvailable = typeof ensembleAvailable !== 'undefined' && ensembleAvailable;
+const challengesOn = typeof codeChallenges !== 'undefined' && codeChallenges && !togetherOn; %>
+<% if (challengesOn) { %><link rel="stylesheet" href="/css/code-challenges.css?v=1"><% } %>
 <% if (togetherAvailable) { %><link rel="stylesheet" href="/css/practice-ensemble.css?v=5"><% } %>
     <%- include('../../partials/head', { title: 'Code Pratique', css: 'dashboard' }) %>
     <!-- CodeMirror for syntax highlighting -->
@@ -1252,6 +1254,7 @@
                     <a href="/app/code-pratique?ensemble=1"<% if (togetherOn) { %> aria-current="page"<% } %>><i class="fas fa-users" aria-hidden="true"></i>Ensemble</a>
                 </nav>
                 <% } %>
+                <% if (challengesOn) { %><a class="cc-entry" id="cc-entry" href="/app/code-pratique?defis=1" data-turbo="false"><i class="fas fa-flag-checkered" aria-hidden="true"></i><span>Défis de code</span></a><% } %>
                 <div class="cp-toolbar">
                     <button class="cp-btn-toolbar" onclick="clearEditor()" title="Vider l'éditeur" aria-label="Vider l'éditeur"><i class="fas fa-eraser" aria-hidden="true"></i></button>
                     <button class="cp-btn-toolbar" onclick="copyCode()" title="Copier le code dans le presse-papiers" aria-label="Copier le code dans le presse-papiers"><i class="fas fa-clipboard" aria-hidden="true"></i></button>
@@ -1262,6 +1265,8 @@
         <div id="practice-file-notice" class="practice-file-notice" hidden>
             Exercice chargé depuis le cours : <strong id="practice-file-name"></strong>. Modifiez-le puis cliquez sur « Exécuter le code ».
         </div>
+
+        <% if (challengesOn) { %><section id="cc-panel" class="cc-panel" aria-label="Défis de code" hidden></section><% } %>
 
         <% if (togetherOn) { %><%- include('../../partials/practice-ensemble-controls') %><% } %>
         <!-- WORKSPACE -->
@@ -1302,6 +1307,7 @@
                             <button class="cp-run-btn" id="run-btn" onclick="runPython()" title="Exécuter le code (Ctrl + Entrée)" aria-label="Exécuter le code">
                                 <i class="fas fa-play" aria-hidden="true"></i><span class="cp-action-label">Exécuter le code</span>
                             </button>
+                            <% if (challengesOn) { %><button class="cp-run-btn cc-verify-btn" id="cc-verify-btn" type="button" hidden><i class="fas fa-list-check" aria-hidden="true"></i><span class="cp-action-label">Vérifier ma solution</span></button><% } %>
                             <% if (togetherOn) { %><button class="cp-export-btn" id="cp-stop-room-run" type="button" hidden>Arrêter</button><% } %>
                             <button class="cp-export-btn" onclick="exportPythonCode()" title="Exporter en .py" aria-label="Exporter en .py">
                                 <i class="fas fa-download" aria-hidden="true"></i><span class="cp-action-label">Exporter</span>
@@ -2954,7 +2960,8 @@ function initEditors() {
         extraKeys: { 'Ctrl-Enter': runWeb }
     });
 
-    pyEditor.on('change', editor => saveCodeDraft('python', editor.getValue()));
+    // « Défis de code »: while a challenge is open its code goes to the challenge's own draft, never the normal one.
+    pyEditor.on('change', editor => { if (!window.syntaChallenges?.onEditorChange(editor.getValue())) saveCodeDraft('python', editor.getValue()); });
     webHtmlEditor.on('change', editor => saveCodeDraft('html', editor.getValue()));
     webCssEditor.on('change', editor => saveCodeDraft('css', editor.getValue()));
     webJsEditor.on('change', editor => saveCodeDraft('javascript', editor.getValue()));
@@ -3028,6 +3035,7 @@ function loadPracticeStarterFile() {
         return;
     }
     if (!starter || typeof starter.code !== 'string') return;
+    window.syntaChallenges?.leave(); // a course file replaces an open challenge (its draft is kept)
     switchMode('python');
     pyEditor.setValue(starter.code);
     saveCodeDraft('python', starter.code);
@@ -3063,5 +3071,6 @@ document.addEventListener('turbo:load', function() {
 });
 </script>
 <% if (togetherOn) { %><script type="module" src="/api/practice-ensemble/editor-v2.js" data-turbo-track="reload"></script><% } %>
+<% if (challengesOn) { %><script src="/js/code-challenges.js?v=1"></script><% } %>
 </body>
 </html>

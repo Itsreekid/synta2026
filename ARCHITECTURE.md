@@ -1,3 +1,10 @@
+### Learning engine Phase 3C v1 (« Défis de code ») — 2026-12-08, local, migration HELD
+
+- **Type:** `code_challenge` (`services/learning/types/code.js`, `evaluationMode: "browser"`). Content: statement, optional starter code, examples, hints. Evaluation: ≤ 10 visible tests (`lines-trimmed` comparison, 500–5000 ms per test). Solution: explanation + reference code. Authored with the existing Banque d'activités / JSON importer; Studio preview is read-only.
+- **Where it runs:** only in Code Pratique Solo (`?defis=1[&matiere=]`, `?defi=<activity>&programme=<programme>`; `public/js/code-challenges.js`). « Exécuter » keeps Skulpt/Pyodide. « Vérifier ma solution » runs each test in a **fresh dedicated worker** (`public/js/code-challenge-worker.js`, vendored pinned Skulpt 1.2.0 in `public/js/vendor/skulpt/`), terminated by the page: scripted stdin, 10 000-character output cap, per-test and 30 s total limits, no network globals, imports limited to `math`/`random`, `match/case` and other imports refused with an explanation. No server-side Python.
+- **Records:** the existing attempt routes. `submitAttempt` stores browser types with `verification = 'browser'` and never writes a learning event or XP (`practice.js`). Challenges are excluded from Entraînement modes, the Quiz du jour, programme lists and counts; the hub returns `codeChallenges {total, bySubject}` for its entry link. Catalogue: `GET /api/learning/challenges`.
+- **Gate:** same flag, pilot list and readiness as Entraînement; hidden in Ensemble and lesson embeds. Drafts: `localStorage synta:code-pratique:challenge:<activityId>`, separate from the normal draft. Report: `docs/LEARNING_ENGINE_PHASE3C_REPORT.md`.
+
 ### Entraînement by matière — 2026-12-08, local, no migration
 
 - **Model:** the hub groups activities by the matière (`course_categories` kind `subject`) of each followed school programme that contains them (`learning_programmes.subject_category_id`). The activity's own matière field is not used for grouping.

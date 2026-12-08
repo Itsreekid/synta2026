@@ -8,7 +8,7 @@
 import { randomUUID } from "node:crypto";
 import { recordAdminAction } from "../audit-log.js";
 import { ACTIVITY_TYPES, contentHash, typeCatalogue } from "./types/index.js";
-import { UUID, badRequest, inTransaction } from "./common.js";
+import { LearningError, UUID, badRequest, inTransaction } from "./common.js";
 import { audienceWarnings, checkReferences, insertActivity, parseActivityInput, parseCompetency, updateActivity, writeCompetency } from "./studio.js";
 
 export const IMPORT_FORMAT = "synta-activities";
@@ -237,7 +237,7 @@ export async function runImport(db, adminId, body, { dryRun }) {
       results.push({ index: item.index, externalId: item.externalId, action: item.action, id });
     } catch (error) {
       // A concurrent import may have created the same externalId meanwhile: report it, keep going (re-run is safe).
-      results.push({ index: item.index, externalId: item.externalId, action: "error", errors: [{ path: `activities[${item.index}]`, message: error.code === "23505" ? "externalId déjà utilisé (import concurrent ?) : relance l'import." : "écriture impossible." }] });
+      results.push({ index: item.index, externalId: item.externalId, action: "error", errors: [{ path: `activities[${item.index}]`, message: error.code === "23505" ? "externalId déjà utilisé (import concurrent ?) : relance l'import." : error instanceof LearningError ? error.message : "écriture impossible." }] });
       if (!["23505", "23503", "23514"].includes(error.code)) console.error("[learning] import write failed:", error.code ?? error.name);
     }
   }

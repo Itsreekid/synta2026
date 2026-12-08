@@ -430,13 +430,20 @@ async function replaceAssociations(client, activityId, meta) {
 /** Creates a draft activity. `meta` and `body` come from parseActivityInput (full, not partial). */
 export async function insertActivity(client, adminId, meta, body) {
   const draft = { title: meta.title, ...body };
-  const { rows: [row] } = await client.query(
+  const insert = client.query(
     `INSERT INTO learning_activities (external_id, type, title, subject_category_id, content_locale, programming_language, difficulty,
        estimated_seconds, audience_type, access_level, status, draft, content_hash, created_by, updated_by)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'draft', $11, $12, $13, $13) RETURNING id`,
     [meta.externalId ?? null, meta.type, meta.title, meta.subjectId ?? null, meta.contentLocale ?? "fr", meta.programmingLanguage ?? null,
       meta.difficulty ?? 2, meta.estimatedSeconds ?? 60, meta.audienceType ?? "general", meta.access ?? "free",
       JSON.stringify(draft), contentHash(meta.type, body.content, body.solution), adminId]);
+  const { rows: [row] } = await insert.catch(error => {
+    // Before the held migration 202612080001 the database refuses the new type: say so instead of a server error.
+    if (error.code === "23514" && meta.type === "code_challenge") {
+      throw new LearningError(409, "Les défis de code seront disponibles après la migration 202612080001_learning_code_challenge.sql.");
+    }
+    throw error;
+  });
   await replaceAssociations(client, row.id, meta);
   return row.id;
 }

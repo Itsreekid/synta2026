@@ -397,6 +397,23 @@
     return tracks;
   }
 
+  // « Défis de code » (Phase 3C): solved in Code Pratique, never in these sessions. Shown only when the selected
+  // matière (or « Toutes ») has at least one challenge this student can open; the link keeps the matière.
+  function codeChallengeEntry(hub, subject) {
+    var counts = hub.codeChallenges;
+    var count = counts ? (subject ? counts.bySubject[subject.id] || 0 : counts.total) : 0;
+    if (!count) return null;
+    var link = el('a', 'px-code-entry');
+    link.href = '/app/code-pratique?defis=1' + (subject ? '&matiere=' + encodeURIComponent(subject.id) : '');
+    var text = el('span', 'px-code-entry-text');
+    text.appendChild(el('strong', '', 'Défis de code'));
+    text.appendChild(el('span', '', plural(count, 'programme à écrire', 'programmes à écrire') + (subject ? ' en ' + subject.label : '') + ', vérifiés dans Code Pratique.'));
+    link.appendChild(el('span', 'px-code-entry-mark', '</>'));
+    link.appendChild(text);
+    link.appendChild(el('span', 'px-code-entry-go', 'Ouvrir'));
+    return link;
+  }
+
   function renderHub(hub) {
     hubBox.textContent = '';
     renderHero(hub);
@@ -428,10 +445,14 @@
       } else {
         modes.appendChild(el('p', 'px-empty', view.stats.available
           ? 'Pas encore assez d’exercices ouverts pour un entraînement guidé. Ouvre ton programme ci-dessous.'
-          : 'Les exercices de tes programmes arrivent bientôt.'));
+          : subject && hub.codeChallenges && hub.codeChallenges.bySubject[subject.id]
+            ? 'Dans cette matière, tu t’entraînes avec les défis de code ci-dessous.'
+            : 'Les exercices de tes programmes arrivent bientôt.'));
       }
       hubBox.appendChild(modes);
     }
+    var codeEntry = codeChallengeEntry(hub, subject);
+    if (codeEntry) hubBox.appendChild(codeEntry);
     // School programmes under their matière; the rest under « Autres programmes »; independent ones under « Programmes libres ».
     var school = hub.following.filter(function (p) { return p.kind !== 'independent'; });
     var joined = hub.following.filter(function (p) { return p.kind === 'independent'; });

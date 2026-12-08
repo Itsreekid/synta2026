@@ -26,7 +26,7 @@ function assertNoLeak(v, seed = "seed") {
 }
 
 test("every type example validates, renders without the answer and grades its own correction as correct", () => {
-  assert.equal(ACTIVITY_TYPES.length, 9);
+  assert.equal(ACTIVITY_TYPES.length, 10);
   for (const { type, example } of typeCatalogue()) {
     const v = version(type, example);
     const view = assertNoLeak(v);
@@ -43,6 +43,8 @@ test("every type example validates, renders without the answer and grades its ow
       fill_code: () => ({ blanks: correction.blanks }),
       predict_output: () => ({ output: correction.output }),
       find_error: () => ({ line: correction.lines[0] }),
+      // Browser-checked (Phase 3C): the response is the program and the browser's per-test report.
+      code_challenge: () => ({ code: correction.referenceCode, results: v.evaluation.tests.map(() => ({ passed: true })) }),
     }[type]();
     const graded = gradeResponse(v, perfect);
     assert.equal(graded.isCorrect, true, `${type} perfect response`);

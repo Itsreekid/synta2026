@@ -328,7 +328,41 @@
     };
   }
 
+  // ── Code challenge (Phase 3C): solved and checked in Code Pratique. Here (Studio preview) it is shown read-only. ──
+  function codeChallenge(root, view) {
+    root.appendChild(el('p', 'px-prompt', view.statement));
+    if (view.starterCode) {
+      root.appendChild(el('p', 'px-explanation-title', 'Code de départ'));
+      root.appendChild(codeBlock(view.starterCode));
+    }
+    var table = function (title, cases) {
+      root.appendChild(el('p', 'px-explanation-title', title));
+      var list = el('ol', 'px-io-cases');
+      cases.forEach(function (item) {
+        var li = el('li');
+        li.appendChild(el('span', '', 'Entrée'));
+        li.appendChild(codeBlock(item.input === '' ? '(rien)' : item.input));
+        li.appendChild(el('span', '', 'Affichage attendu'));
+        li.appendChild(codeBlock(item.output));
+        list.appendChild(li);
+      });
+      root.appendChild(list);
+    };
+    table('Exemples', view.examples || []);
+    if (view.tests) table('Tests (' + view.tests.length + ', ' + (view.timeLimitMs / 1000) + ' s par test)', view.tests);
+    hints(root, view);
+    root.appendChild(el('p', 'px-explanation', 'Ce défi se résout dans Code Pratique : « Vérifier ma solution » exécute ces tests dans le navigateur.'));
+    return {
+      response: function () { return null; },
+      reveal: function (correction) {
+        explanation(root, correction);
+        if (correction && correction.referenceCode) root.appendChild(codeBlock(correction.referenceCode));
+      },
+    };
+  }
+
   var RENDERERS = {
+    code_challenge: codeChallenge,
     single_choice: function (root, view) { return choices(root, view, false); },
     multi_choice: function (root, view) { return choices(root, view, true); },
     true_false: trueFalse,

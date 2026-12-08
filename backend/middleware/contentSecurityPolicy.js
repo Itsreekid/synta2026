@@ -14,8 +14,9 @@ const NONCE_PATTERN = /^[A-Za-z0-9_-]{22,64}$/;
 const NONCE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
 // Skulpt compiles Python to JavaScript with eval, and Pyodide compiles WebAssembly. Only the Code
-// Pratique page (also embedded in lessons with ?embed=1) and its Pyodide sandbox need that.
-const EVAL_PATHS = new Set(["/app/code-pratique", "/pyodide-runner.html"]);
+// Pratique page (also embedded in lessons with ?embed=1), its Pyodide sandbox and the « Défis de code »
+// verification worker (a dedicated worker takes the policy of its own script response) need that.
+const EVAL_PATHS = new Set(["/app/code-pratique", "/pyodide-runner.html", "/js/code-challenge-worker.js"]);
 
 function originOf(value) {
   try {

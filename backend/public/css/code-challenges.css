@@ -1,0 +1,105 @@
+/* Code Pratique — « Défis de code » (Learning engine Phase 3C v1). Same white ribbon surface as the page header;
+   navy text, teal for passing tests, orange for actions and failures. The test pips are the one emphatic element. */
+.cc-entry { display:inline-flex; align-items:center; gap:7px; min-height:40px; padding:8px 13px; border:1px solid #99e2d6; border-radius:9px; background:#effcf9; color:#0f5e55; font-size:13.5px; font-weight:700; text-decoration:none; white-space:nowrap; }
+.cc-entry:hover { background:#dcf7f1; border-color:#5fcfbf; }
+.cc-entry[aria-current] { background:#0f766e; border-color:#0f766e; color:#fff; }
+.cc-entry:focus-visible, .cc-panel a:focus-visible, .cc-panel button:focus-visible, .cc-panel summary:focus-visible, .cc-verify-btn:focus-visible { outline:3px solid rgba(249,115,22,.45); outline-offset:2px; }
+
+.cc-panel { flex:none; display:flex; flex-direction:column; gap:12px; max-height:min(46vh,430px); overflow:auto; padding:14px 16px; background:#fff; border:1px solid #dfe5ef; border-radius:14px; box-shadow:0 5px 18px rgba(23,36,59,.06); color:#172235; font-size:14px; line-height:1.5; }
+.cc-panel[hidden] { display:none !important; }
+.cc-panel--catalogue { max-height:min(62vh,560px); }
+.cc-panel.is-collapsed .cc-body { display:none; }
+.cc-head { display:flex; align-items:center; gap:12px; }
+.cc-head > div:first-child, .cc-head-titles { flex:1; min-width:0; }
+.cc-head-titles { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.cc-title { margin:0; color:#172235; font-size:17px; font-weight:800; line-height:1.3; }
+.cc-lead { margin:2px 0 0; color:#526079; font-size:13.5px; }
+.cc-close, .cc-back, .cc-collapse, .cc-link, .cc-open { min-height:40px; border-radius:9px; font:inherit; font-weight:700; cursor:pointer; }
+.cc-close { width:40px; flex:none; border:1px solid #dfe5ef; background:#fff; color:#475569; }
+.cc-back { flex:none; padding:0 12px; border:1px solid #dfe5ef; background:#f8fafc; color:#334155; font-size:13px; }
+.cc-collapse { flex:none; padding:0 12px; border:0; background:transparent; color:#0f766e; font-size:13px; }
+.cc-link { padding:0 2px; border:0; background:none; color:#c2410c; font-size:13px; text-decoration:underline; text-underline-offset:3px; }
+.cc-loading, .cc-empty, .cc-error { margin:0; color:#526079; }
+.cc-error { color:#b42318; }
+
+/* Catalogue */
+.cc-subjects { display:flex; gap:6px; width:0; min-width:100%; overflow-x:auto; padding-bottom:2px; }
+.cc-subject { flex:none; display:inline-flex; align-items:center; min-height:36px; padding:0 13px; border:1px solid #dfe5ef; border-radius:999px; background:#f8fafc; color:#334155; font-size:13px; font-weight:700; text-decoration:none; }
+.cc-subject[aria-current] { background:#172235; border-color:#172235; color:#fff; }
+.cc-list { display:flex; flex-direction:column; margin:0; padding:0; list-style:none; border-top:1px solid #edf1f6; }
+.cc-item { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:14px; padding:11px 2px; border-bottom:1px solid #edf1f6; }
+.cc-item-main { display:flex; flex-direction:column; gap:3px; min-width:0; }
+.cc-item-title { font-weight:800; overflow-wrap:anywhere; }
+.cc-item-meta { display:flex; align-items:center; gap:10px; color:#64748b; font-size:12.5px; }
+.cc-level { display:inline-flex; gap:3px; }
+.cc-level span { width:7px; height:7px; border-radius:2px; background:#dbe2ec; }
+.cc-level span.is-on { background:#f97316; }
+.cc-status { font-size:12.5px; font-weight:700; color:#64748b; white-space:nowrap; }
+.cc-status--passed { color:#0f766e; }
+.cc-status--attempted { color:#c2410c; }
+.cc-status--locked { color:#64748b; }
+.cc-open { display:inline-flex; align-items:center; padding:0 15px; border:0; background:#f97316; color:#fff; font-size:13px; text-decoration:none; }
+.cc-open:hover { background:#ea580c; }
+.cc-item.is-passed .cc-open { background:#fff; color:#0f766e; border:1px solid #99e2d6; }
+.cc-item.is-locked .cc-item-title { color:#64748b; }
+
+/* One challenge */
+.cc-body { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(260px,1fr); gap:16px; align-items:start; }
+.cc-brief { display:flex; flex-direction:column; gap:10px; min-width:0; }
+.cc-statement { margin:0; white-space:pre-line; font-size:14.5px; }
+.cc-examples { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:8px; }
+.cc-example { display:flex; flex-direction:column; gap:6px; padding:9px 10px; border:1px solid #e4e9f1; border-radius:10px; background:#f8fafc; }
+.cc-example-title { color:#526079; font-size:12px; font-weight:800; }
+.cc-io { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.cc-io-label { color:#64748b; font-size:11.5px; font-weight:700; }
+.cc-io-text { margin:0; padding:6px 8px; border-radius:7px; background:#191f2d; color:#e2e8f0; font:13px/1.5 'Fira Code','Courier New',monospace; white-space:pre-wrap; overflow-wrap:anywhere; max-height:150px; overflow:auto; }
+.cc-io-text.is-empty { color:#8b96aa; font-style:italic; }
+.cc-hints summary { cursor:pointer; color:#0f766e; font-weight:700; font-size:13px; min-height:32px; display:flex; align-items:center; }
+.cc-hints ul { margin:4px 0 0; padding-left:20px; color:#334155; }
+.cc-tools { display:flex; gap:12px; }
+
+.cc-results { display:flex; flex-direction:column; gap:9px; min-width:0; padding:12px; border:1px solid #e4e9f1; border-radius:12px; background:#fbfcfe; }
+.cc-results.is-success { border-color:#99e2d6; background:#f2fcf9; }
+.cc-results-title { margin:0; font-size:15px; font-weight:800; }
+.cc-pips { display:flex; gap:5px; margin:0; padding:0; list-style:none; }
+.cc-pips li { flex:1; max-width:46px; height:9px; border-radius:3px; background:#dbe2ec; }
+.cc-pips li.is-pass { background:#14b8a6; }
+.cc-pips li.is-fail { background:#f97316; }
+.cc-pips li.is-skip { background:repeating-linear-gradient(45deg,#cbd5e1 0 3px,#e2e8f0 3px 6px); }
+.cc-pips li.is-running { background:#fdba74; animation:cc-pulse 0.9s ease-in-out infinite alternate; }
+@keyframes cc-pulse { from { opacity:.45; } to { opacity:1; } }
+.cc-note, .cc-browser-note { margin:0; color:#526079; font-size:12.5px; }
+.cc-browser-note .fas { color:#0f766e; }
+.cc-blocked { margin:0; padding:9px 11px; border:1px solid #fed7aa; border-radius:9px; background:#fff8ef; color:#9a3412; font-size:13px; }
+.cc-test-list { display:flex; flex-direction:column; gap:4px; margin:0; padding:0; list-style:none; }
+.cc-test summary { display:flex; align-items:center; gap:7px; min-height:34px; cursor:pointer; font-weight:700; font-size:13.5px; }
+.cc-test.is-pass summary .fas { color:#0f766e; }
+.cc-test.is-fail summary .fas { color:#ea580c; }
+.cc-test-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; padding:2px 0 6px; }
+.cc-test-why { margin:0 0 6px; color:#9a3412; font-size:13px; }
+.cc-correction { display:flex; flex-direction:column; gap:6px; padding:10px; border-left:3px solid #14b8a6; border-radius:4px 10px 10px 4px; background:#fff; }
+.cc-correction p { margin:0; }
+.cc-correction-title { font-weight:800; color:#0f5e55; }
+
+/* « Vérifier ma solution » sits next to « Exécuter » in the editor footer and keeps its words. */
+.cp-run-btn.cc-verify-btn, .cp-code-window .cp-run-btn.cc-verify-btn { width:auto; flex:0 0 auto; gap:8px; padding:8px 14px; background:#2dd4bf; color:#012235; box-shadow:none; font-size:15px; }
+.cp-run-btn.cc-verify-btn:hover, .cp-code-window .cp-run-btn.cc-verify-btn:hover { background:#5eead4; }
+.cp-run-btn.cc-verify-btn[hidden] { display:none !important; }
+.cc-verify-btn .cp-action-label { display:inline; font-size:13.5px; font-weight:700; }
+
+@media (max-width:900px) {
+  .cc-body { grid-template-columns:minmax(0,1fr); }
+  .cc-panel { max-height:none; }
+}
+@media (max-width:700px) {
+  .cc-entry span { display:none; }
+  .cc-entry { width:44px; min-height:44px; justify-content:center; padding:0; }
+  .cc-panel { padding:12px; border-radius:12px; }
+  .cc-item { grid-template-columns:minmax(0,1fr) auto; }
+  .cc-item .cc-status { grid-column:1; grid-row:2; }
+  .cc-item .cc-open { grid-column:2; grid-row:1 / span 2; min-height:44px; }
+  .cc-test-grid { grid-template-columns:minmax(0,1fr); }
+  .cc-head { flex-wrap:wrap; }
+  .cc-collapse, .cc-back { min-height:44px; }
+}
+@media (prefers-reduced-motion:reduce) { .cc-pips li.is-running { animation:none; } }

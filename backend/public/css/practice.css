@@ -450,3 +450,17 @@ html.px-sheet-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .px-rank-bar span, .px-step-dot, .px-mode-btn { transition: none; }
 }
+
+/* « Défis de code » entry (Phase 3C): a link to Code Pratique, never a session in this player. */
+.px-code-entry { display: flex; align-items: center; gap: 14px; margin: 0 0 24px; padding: 14px 16px; min-height: 64px;
+  border: 1px solid var(--px-line); border-left: 4px solid var(--px-teal); border-radius: 12px; background: #fff;
+  color: var(--px-ink); text-decoration: none; }
+.px-code-entry:hover { border-color: #bcd9e1; border-left-color: var(--px-teal); background: var(--px-teal-soft); }
+.px-code-entry:focus-visible { outline: 3px solid rgba(246, 133, 31, .45); outline-offset: 2px; }
+.px-code-entry-mark { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px;
+  background: var(--px-navy); color: #fff; font: 700 14px/1 'Fira Code', 'Courier New', monospace; }
+.px-code-entry-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.px-code-entry-text strong { font-size: 1.02rem; }
+.px-code-entry-text span { color: var(--px-muted); font-size: .92rem; line-height: 1.4; }
+.px-code-entry-go { flex: none; padding: 9px 16px; border-radius: 10px; background: var(--px-orange); color: #fff; font-weight: 700; }
+@media (max-width: 480px) { .px-code-entry-go { display: none; } }

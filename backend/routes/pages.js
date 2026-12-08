@@ -16,6 +16,7 @@ import { fileURLToPath } from "url";
 import pool from "../config/db.js";
 import { ensembleEnabled, ensembleReady } from "../services/practice-ensemble.js";
 import { practiceEnsembleConfig } from "../services/practice-ensemble-config.js";
+import { learningReady, practiceEnabledFor } from "../services/learning/flags.js";
 import { BUGI_MESSAGES } from "../services/bugi-character.js";
 import { requireAuth, verifyToken } from "../middleware/requireAuth.js";
 import { safeReturnPath } from "../utils/returnPath.js";
@@ -372,8 +373,10 @@ router.get("/app/code-pratique", ...protect, async (req, res) => {
       "Permissions-Policy": 'cross-origin-isolated=(self "' + config.runner + '")',
     });
   }
+  // « Défis de code » (Learning engine Phase 3C): Solo only, with the same flag, pilot list and migration as Entraînement.
+  const codeChallenges = !embed && !ensemble && practiceEnabledFor(req.user) && await learningReady(pool).catch(() => false);
   renderPage(res, "pages/code/index", { user: req.user, profile: req.userProfile, bugiMessages: BUGI_MESSAGES, embed,
-    ensembleAvailable, ensemble });
+    ensembleAvailable, ensemble, codeChallenges });
 });
 
 export default router;

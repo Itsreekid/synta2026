@@ -1,3 +1,12 @@
+### 2026-12-08 — Phase 3C v1 « Défis de code » — committed locally, not pushed; migration HELD
+
+- **Built:** `code_challenge` type, catalogue and challenge mode in Code Pratique Solo, browser verification in a terminable Skulpt worker, Entraînement entry by matière, read-only Studio preview, four free pilot challenges (JSON, not imported anywhere). Details and limitations: `docs/LEARNING_ENGINE_PHASE3C_REPORT.md`.
+- **Migration:** `database/pending-migrations/202612080001_learning_code_challenge.sql`, SHA-256 `ec87f17c0777b5ba33e13f998a341210d1fc150fde3a472933c99739f6abd149`. Not promoted. Until it is, the Studio and the importer refuse the type with a clear message, and nothing else changes.
+- **Rewards:** browser-checked results never create learning events, XP, achievements or verified mastery. `LEARNING_PRACTICE_XP_ENABLED` stays false.
+- **Tests:** `learning-code-challenges` 8/8 (Chrome), plus `learning-types`, `learning-player`, `learning-engine`, `learning-xp`, `learning-practice-hub`, `learning-daily-quiz`, `content-security-policy` green.
+  - `sidebar-rail-browser` has 2 failures (tooltip; CodeMirror height). They also fail on the unchanged previous commit `30136f0`.
+- **Next:** owner review. Then, with separate approval: promote the migration, push and deploy. After deployment, import `docs/learning-pilot/code-challenges-pilote.json` and publish it for the staff pilot only.
+
 ### 2026-12-08 — Free session simplified: reserve with the student account, quiz optional (local, NOT committed/pushed/deployed)
 
 - **Finding:** free-session sign-ups already create normal `users` rows (`signup_source='free_session'`); `session_registrations` is only a pending pre-account record. No duplicate identities, no account merge needed. The real friction was the quiz: every reservation (guest or member) required a submitted quiz attempt.

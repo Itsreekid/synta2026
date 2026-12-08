@@ -8,17 +8,21 @@ import { createHash } from "node:crypto";
 import { multiChoice, singleChoice, trueFalse } from "./choice.js";
 import { matching, ordering, reorderInstructions } from "./sequence.js";
 import { fillCode, findError, predictOutput } from "./text.js";
+import { codeChallenge } from "./code.js";
 
 export { ResponseShapeError } from "./common.js";
 
-const MODULES = [singleChoice, multiChoice, trueFalse, ordering, reorderInstructions, matching, fillCode, predictOutput, findError];
+const MODULES = [singleChoice, multiChoice, trueFalse, ordering, reorderInstructions, matching, fillCode, predictOutput, findError, codeChallenge];
 const REGISTRY = new Map(MODULES.map(module => [module.type, module]));
 
 export const ACTIVITY_TYPES = Object.freeze(MODULES.map(module => module.type));
-/** Phase 1 types are all graded on the server. Later modes: 'browser' (Code Pratique), 'manual' (review). */
+/** Default: graded on the server. A module may declare evaluationMode 'browser' (code_challenge: Code Pratique). */
 export const EVALUATION_MODE = "server";
+/** Types solved in Code Pratique, never in Entraînement sessions, modes or the Quiz du jour (Phase 3C). */
+export const CODE_PRATIQUE_TYPES = Object.freeze(["code_challenge"]);
 
 export function activityType(type) { return REGISTRY.get(type) ?? null; }
+export function evaluationModeOf(type) { return REGISTRY.get(type)?.evaluationMode ?? EVALUATION_MODE; }
 
 export function typeCatalogue() {
   return MODULES.map(module => ({ type: module.type, label: module.label, example: module.example }));

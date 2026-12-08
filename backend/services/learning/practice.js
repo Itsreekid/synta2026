@@ -10,7 +10,7 @@
 // =====================================================
 import { consumeDurable } from "../social/rate-limits.js";
 import { levelLabel } from "../course-catalog.js";
-import { ResponseShapeError, activityType, gradeResponse, publicActivity, revealCorrection } from "./types/index.js";
+import { CODE_PRATIQUE_TYPES, ResponseShapeError, activityType, evaluationModeOf, gradeResponse, publicActivity, revealCorrection } from "./types/index.js";
 import { LearningError, UUID, activityAudienceMatch, conflict, inTransaction, notFound, premiumUnlocked, programmeFollowed, viewerLevel } from "./common.js";
 import { awardIfEnabled } from "./xp.js";
 import { dailyQuiz, practicePlan, tunisDay } from "./practice-modes.js";
@@ -42,7 +42,8 @@ export async function loadViewer(db, userId) {
 const PROGRAMME_COLUMNS = `p.id, p.slug, p.title, p.description, p.kind, p.content_locale, cc.label AS subject,
   p.subject_category_id AS subject_id, cc.kind AS subject_kind, cc.sort_order AS subject_sort,
   (SELECT COUNT(*)::int FROM learning_activity_programmes ap JOIN learning_activities a ON a.id = ap.activity_id
-     WHERE ap.programme_id = p.id AND a.status = 'published' AND ${activityAudienceMatch("a", "$2", "$3")}) AS activity_count,
+     WHERE ap.programme_id = p.id AND a.status = 'published' AND a.type <> ALL ('{${CODE_PRATIQUE_TYPES.join(",")}}'::text[])
+       AND ${activityAudienceMatch("a", "$2", "$3")}) AS activity_count,
   (SELECT COUNT(DISTINCT e.source_id)::int FROM learning_events e JOIN learning_activity_programmes ap ON ap.activity_id::text = e.source_id
      WHERE e.user_id = $1 AND e.event_type = 'activity.solved' AND ap.programme_id = p.id) AS solved_count,
   m.status AS membership_status, ml.label AS membership_level`;
@@ -121,10 +122,10 @@ export async function listProgrammeActivities(db, viewer, programmeId) {
      FROM learning_activity_programmes ap
      JOIN learning_activities a ON a.id = ap.activity_id
      LEFT JOIN learning_programme_levels l ON l.id = ap.level_id
-     WHERE ap.programme_id = $1 AND a.status = 'published' AND ${activityAudienceMatch("a", "$3", "$4")}
+     WHERE ap.programme_id = $1 AND a.status = 'published' AND a.type <> ALL ($5::text[]) AND ${activityAudienceMatch("a", "$3", "$4")}
      ORDER BY ap.sort_order, a.difficulty, a.title, a.id
      LIMIT 500`,
-    [programme.id, viewer.id, viewer.class, viewer.branch]);
+    [programme.id, viewer.id, viewer.class, viewer.branch, CODE_PRATIQUE_TYPES]);
   return {
     programme: { id: programme.id, slug: programme.slug, title: programme.title, kind: programme.kind, description: programme.description },
     activities: rows.map(({ unlocked, sort_order: _order, ...row }) => ({ ...row, typeLabel: activityType(row.type)?.label ?? row.type, locked: !unlocked })),
@@ -168,7 +169,14 @@ export async function practiceHub(db, viewer, { now = new Date() } = {}) {
   for (const row of rows) if (!programmeOrder.has(row.programme_id)) programmeOrder.set(row.programme_id, programmeOrder.size);
   const perProgramme = new Map();
   const cards = new Map();
+  const challenges = new Map(); // Code Pratique challenges (Phase 3C): counted for the hub entry, never planned here
   for (const row of rows) {
+    if (CODE_PRATIQUE_TYPES.includes(row.type)) {
+      const owner = programmeById.get(row.programme_id);
+      if (!challenges.has(row.id)) challenges.set(row.id, { open: Boolean(row.unlocked), subjectIds: new Set() });
+      if (owner?.kind === "academic" && owner.subject_id && owner.subject_kind === "subject") challenges.get(row.id).subjectIds.add(owner.subject_id);
+      continue;
+    }
     const card = {
       id: row.id, programmeId: row.programme_id, programmeOrder: programmeOrder.get(row.programme_id), sortOrder: row.sort_order,
       type: row.type, typeLabel: activityType(row.type)?.label ?? row.type, title: row.title, difficulty: row.difficulty,
@@ -203,9 +211,11 @@ export async function practiceHub(db, viewer, { now = new Date() } = {}) {
     }
     subjects.get(programme.subject_id).programmeIds.push(programme.id);
   }
+  const codeChallenges = challengeCounts(challenges);
   const subjectPlans = [...subjects.values()]
     .map(({ sort, ...subject }) => ({ sort, ...subject, ...practicePlan(activities.filter(card => card.subjectIds.has(subject.id))) }))
-    .filter(subject => subject.stats.available > 0)
+    // A matière stays selectable when it only holds code challenges (its entry then leads to Code Pratique).
+    .filter(subject => subject.stats.available > 0 || codeChallenges.bySubject[subject.id] > 0)
     .sort((a, b) => (a.sort - b.sort) || a.label.localeCompare(b.label, "fr"))
     .map(({ sort: _sort, ...subject }) => subject);
   return {
@@ -215,9 +225,63 @@ export async function practiceHub(db, viewer, { now = new Date() } = {}) {
     subjects: subjectPlans,
     ...practicePlan(activities),
     dailyQuiz: dailyQuiz(activities, { userId: viewer.id, day: day.key }),
+    // « Défis de code » entry: how many challenges this student can open, in total and per matière (same grouping rule).
+    codeChallenges,
     // Titles and formats for the session player; locked premium activities are listed without content, as on cards.
     activities: activities.map(({ programmeOrder: _o, sortOrder: _s, solvedBefore: _sb, attemptedBefore: _ab, lastBefore: _lb,
       doneToday: _dt, correctToday: _ct, subjectIds, ...card }) => ({ ...card, subjectIds: [...subjectIds] })),
+  };
+}
+
+function challengeCounts(challenges) {
+  const bySubject = {};
+  let total = 0;
+  for (const challenge of challenges.values()) {
+    if (!challenge.open) continue;
+    total += 1;
+    for (const id of challenge.subjectIds) bySubject[id] = (bySubject[id] ?? 0) + 1;
+  }
+  return { total, bySubject };
+}
+
+/**
+ * « Défis de code » catalogue (Phase 3C): published code challenges in the programmes this student follows, filtered
+ * by audience like every activity. Locked premium challenges are listed without content. The status comes from the
+ * student's own attempts: browser-checked, never a learning event or a reward.
+ */
+export async function listCodeChallenges(db, viewer) {
+  const programmes = await listStudentProgrammes(db, viewer);
+  const programmeById = new Map(programmes.following.map(programme => [programme.id, programme]));
+  const { rows } = await db.query(
+    `SELECT a.id, a.title, a.difficulty, a.estimated_seconds, a.access_level, ap.programme_id,
+            ${premiumUnlocked("a", "$1")} AS unlocked,
+            EXISTS (SELECT 1 FROM learning_attempts t WHERE t.user_id = $1 AND t.activity_id = a.id AND t.status = 'submitted' AND t.is_correct) AS passed,
+            EXISTS (SELECT 1 FROM learning_attempts t WHERE t.user_id = $1 AND t.activity_id = a.id AND t.status = 'submitted') AS attempted
+     FROM learning_activity_programmes ap
+     JOIN learning_programmes p ON p.id = ap.programme_id
+     JOIN learning_activities a ON a.id = ap.activity_id
+     WHERE p.status = 'published' AND ${programmeFollowed("p", "$1", "$2", "$3")}
+       AND a.status = 'published' AND a.type = ANY ($4::text[]) AND ${activityAudienceMatch("a", "$2", "$3")}
+     ORDER BY p.kind, p.sort_order, p.title, ap.sort_order, a.difficulty, a.title, a.id
+     LIMIT 500`,
+    [viewer.id, viewer.class, viewer.branch, CODE_PRATIQUE_TYPES]);
+  const list = new Map();
+  const subjects = new Map();
+  for (const row of rows) {
+    if (!list.has(row.id)) {
+      list.set(row.id, { id: row.id, programmeId: row.programme_id, title: row.title, difficulty: row.difficulty,
+        estimatedSeconds: row.estimated_seconds, access: row.access_level, locked: !row.unlocked,
+        status: row.passed ? "passed" : row.attempted ? "attempted" : "new", subjectIds: new Set() });
+    }
+    const owner = programmeById.get(row.programme_id);
+    if (owner?.kind === "academic" && owner.subject_id && owner.subject_kind === "subject") {
+      list.get(row.id).subjectIds.add(owner.subject_id);
+      if (!subjects.has(owner.subject_id)) subjects.set(owner.subject_id, { id: owner.subject_id, label: owner.subject, sort: owner.subject_sort ?? 0 });
+    }
+  }
+  return {
+    subjects: [...subjects.values()].sort((a, b) => (a.sort - b.sort) || a.label.localeCompare(b.label, "fr")).map(({ id, label }) => ({ id, label })),
+    challenges: [...list.values()].map(({ subjectIds, ...challenge }) => ({ ...challenge, subjectIds: [...subjectIds] })),
   };
 }
 
@@ -300,13 +364,16 @@ export async function submitAttempt(db, viewer, attemptId, response) {
       if (error instanceof ResponseShapeError) throw new LearningError(422, error.message);
       throw error;
     }
+    // Browser-checked types (code_challenge) store the student's reported result for history only: no learning event,
+    // no XP, no achievement, no verified mastery. Only server-graded answers can become « activity.solved ».
+    const verification = evaluationModeOf(version.type) === "browser" ? "browser" : "server";
     await client.query(
       `UPDATE learning_attempts SET status = 'submitted', response = $2, score = $3, max_score = $4, is_correct = $5,
-         verification = 'server', submitted_at = NOW() WHERE id = $1`,
-      [attempt.id, JSON.stringify(response), graded.score, graded.maxScore, graded.isCorrect]);
+         verification = $6, submitted_at = NOW() WHERE id = $1`,
+      [attempt.id, JSON.stringify(response), graded.score, graded.maxScore, graded.isCorrect, verification]);
     let firstSolve = false;
     let xp = null;
-    if (graded.isCorrect) {
+    if (graded.isCorrect && verification === "server") {
       // Reward eligibility: one event per student and activity, across every programme and context. The difficulty is
       // snapshotted here, so a later edit of the activity never changes the XP of this event.
       const metadata = { version: version.version, attemptKind: attempt.attempt_kind, context: attempt.context_type, programmeId: attempt.context_id,
@@ -320,7 +387,7 @@ export async function submitAttempt(db, viewer, attemptId, response) {
       if (event) xp = await awardIfEnabled(client, viewer, { eventId: event.id, eventType: "activity.solved", metadata });
     }
     return { alreadySubmitted: false, isCorrect: graded.isCorrect, score: graded.score, maxScore: graded.maxScore,
-      details: graded.details ?? null, attemptKind: attempt.attempt_kind, firstSolve, correction: revealCorrection(version),
+      details: graded.details ?? null, attemptKind: attempt.attempt_kind, firstSolve, verification, correction: revealCorrection(version),
       ...(xp ? { xp } : {}) };
   });
 }
