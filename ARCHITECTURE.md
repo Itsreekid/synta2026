@@ -1,4 +1,8 @@
-### Learning engine Phase 2 (XP) — 2026-12-07, migration PROMOTED 2026-12-08 (not yet deployed), flags off
+### Learning engine Phase 3A (« Entraînement » practice hub) — 2026-12-08, local, no migration
+
+Report: `docs/LEARNING_ENGINE_PHASE3A_REPORT.md`. `GET /api/learning/hub` (practice guards: flag → auth → pilot/role → readiness) returns the programmes plus practice modes built by the pure, deterministic `services/learning/practice-modes.js` from the student's eligible activity cards. Plans contain unlocked activities only. Sessions are a front-end sequence over the existing `/api/learning/attempts` endpoints (grading, access re-checks and XP unchanged); the plan and step results are kept in `sessionStorage` per account.
+
+### Learning engine Phase 2 (XP) — 2026-12-07, migration PROMOTED 2026-12-08, deployed 2026-12-08, flags pilot-only
 
 Report: `docs/LEARNING_ENGINE_PHASE2_REPORT.md`.
 

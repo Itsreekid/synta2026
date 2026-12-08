@@ -19,6 +19,24 @@
 - The date saved in the campaign form is now published on the public page automatically (unless another valid date is already published).
 - Sign-up reached from a free session uses a compact « Réserve ta place gratuite » form that fits on a phone screen (Google below the form).
 - Tests: `free-session-funnel` 20/20 (new API + browser booking tests, legacy browser tests adapted), `live-discovery` updated; focused regression 111/111.
+### 2026-12-08 — Learning engine Phase 3A: « Entraînement » practice hub (local)
+
+- `GET /api/learning/hub` and the pure `services/learning/practice-modes.js`: quick session (unsolved first, mixed formats, about 10 minutes at most), competencies with factual counts, « Logique algorithmique » and « Trouve l'erreur » when there is enough content. Premium activities are never planned.
+- Redesigned `/app/entrainement`:
+  - progression hero (official rank badge, level, XP, Mini Bugi) and one recommended action;
+  - mode tiles and programme cards;
+  - a session player (steps, skip, leave/resume, summary) on the existing attempt endpoints;
+  - amber « Pas encore » feedback for wrong answers.
+- Fixed in passing: practice results were keyed by an id missing from the public activity view. The single-activity sheet had a URL fallback; sessions now remember the opened activity.
+- New test `learning-practice-hub.test.js`. No migration, no XP change.
+- Polish:
+  - Mini Bugi has its own hero column;
+  - the mobile hero is more compact;
+  - the session modal has an adaptive height;
+  - the summary celebrates level/rank progression once and acknowledges it, with no stacked toasts;
+  - singular/plural copy is fixed;
+  - inline SVG for the close button, mode icons and status marks, so they work without the icon CDN.
+
 ### 2026-12-08 — Phase 2 production verification and staff pilot plan (docs only)
 
 - Production verified on `9b2bdc5`: Phase 2 code live and migrations applied; studio, practice, XP and quiz-grading flags off.

@@ -1,0 +1,111 @@
+// =====================================================
+// LEARNING ENGINE — practice modes for « Entraînement » (Phase 3A)
+// Pure and deterministic: no database, no randomness, no AI. Input is the student's eligible activity cards (already
+// filtered by programme, audience and publication); output is session plans that only reference UNLOCKED activities, so
+// a premium activity is never recommended. Each plan item names the programme used as attempt context, so attempts,
+// grading and XP keep going through the existing /api/learning/attempts endpoints. No mode creates XP of its own.
+// =====================================================
+
+export const QUICK_TARGET_SECONDS = 600; // « 5–10 minutes »
+export const QUICK_MAX_ITEMS = 8;
+export const QUICK_MIN_ITEMS = 2;
+export const THEME_MIN_ITEMS = 2; // a mode is shown only when it has at least this many unlocked activities
+export const THEME_MAX_ITEMS = 8;
+
+// Reasoning and code interpretation: the types where the student reads or orders code rather than recalls a fact.
+export const LOGIC_TYPES = new Set(["predict_output", "reorder_instructions", "ordering", "fill_code"]);
+export const DEBUG_TYPES = new Set(["find_error"]);
+
+const byOrder = (a, b) => (a.programmeOrder - b.programmeOrder) || (a.sortOrder - b.sortOrder)
+  || (a.difficulty - b.difficulty) || a.title.localeCompare(b.title, "fr") || a.id.localeCompare(b.id);
+const byDifficulty = (a, b) => (a.difficulty - b.difficulty) || byOrder(a, b);
+const item = activity => ({ activityId: activity.id, programmeId: activity.programmeId });
+const seconds = list => list.reduce((sum, activity) => sum + (activity.estimatedSeconds || 60), 0);
+
+/** Interleaves activity types (round robin, keeping each type's order) so a session mixes formats. */
+export function interleaveByType(list) {
+  const queues = new Map();
+  for (const activity of list) {
+    if (!queues.has(activity.type)) queues.set(activity.type, []);
+    queues.get(activity.type).push(activity);
+  }
+  const out = [];
+  while (out.length < list.length) {
+    for (const queue of queues.values()) if (queue.length) out.push(queue.shift());
+  }
+  return out;
+}
+
+/** Not yet solved first (in authored order), then solved ones as revision. */
+function prioritised(list) {
+  return [...list.filter(a => !a.solved).sort(byOrder), ...list.filter(a => a.solved).sort(byOrder)];
+}
+
+/** Quick session: mixed formats, unsolved first, about 5–10 minutes, easiest first. */
+export function quickSession(activities) {
+  const open = activities.filter(a => !a.locked);
+  const unsolved = interleaveByType(open.filter(a => !a.solved).sort(byOrder));
+  const solved = interleaveByType(open.filter(a => a.solved).sort(byOrder));
+  const picked = [];
+  for (const activity of [...unsolved, ...solved]) {
+    if (picked.length >= QUICK_MAX_ITEMS) break;
+    if (picked.length >= QUICK_MIN_ITEMS && seconds(picked) + (activity.estimatedSeconds || 60) > QUICK_TARGET_SECONDS) break;
+    picked.push(activity);
+  }
+  if (picked.length < QUICK_MIN_ITEMS) return null;
+  const ordered = [...picked].sort(byDifficulty);
+  return {
+    items: ordered.map(item), count: ordered.length, seconds: seconds(ordered),
+    unsolved: ordered.filter(a => !a.solved).length, revision: ordered.every(a => a.solved),
+  };
+}
+
+function themedSession(list) {
+  const open = list.filter(a => !a.locked);
+  if (open.length < THEME_MIN_ITEMS) return null;
+  const picked = prioritised(open).slice(0, THEME_MAX_ITEMS).sort(byDifficulty);
+  return { items: picked.map(item), count: picked.length, seconds: seconds(picked), unsolved: picked.filter(a => !a.solved).length,
+    revision: picked.every(a => a.solved) };
+}
+
+/** Competencies with factual counts (activities available / solved), never a mastery percentage. */
+export function competencySummaries(activities) {
+  const map = new Map();
+  for (const activity of activities) {
+    for (const competency of activity.competencies || []) {
+      if (!map.has(competency.slug)) map.set(competency.slug, { slug: competency.slug, label: competency.label, activities: [] });
+      map.get(competency.slug).activities.push(activity);
+    }
+  }
+  return [...map.values()]
+    .map(({ activities: list, ...competency }) => {
+      const open = list.filter(a => !a.locked);
+      return { ...competency, total: open.length, solved: open.filter(a => a.solved).length, session: themedSession(list) };
+    })
+    .filter(competency => competency.total > 0)
+    .sort((a, b) => a.label.localeCompare(b.label, "fr"));
+}
+
+/**
+ * Everything the hub needs from the student's eligible activity cards.
+ * activities: [{ id, programmeId, programmeOrder, sortOrder, type, title, difficulty, estimatedSeconds, solved, attempted,
+ *               locked, competencies: [{ slug, label }] }] — one card per activity (deduplicated by the caller).
+ */
+export function practicePlan(activities) {
+  const open = activities.filter(a => !a.locked);
+  const quick = quickSession(activities);
+  const competencies = competencySummaries(activities);
+  const logic = themedSession(activities.filter(a => LOGIC_TYPES.has(a.type)));
+  const debug = themedSession(activities.filter(a => DEBUG_TYPES.has(a.type)));
+  const modes = [];
+  if (quick) modes.push({ key: "rapide", ...quick });
+  if (competencies.some(c => c.session)) modes.push({ key: "competences", count: competencies.filter(c => c.session).length });
+  if (logic) modes.push({ key: "logique", ...logic });
+  if (debug) modes.push({ key: "erreur", ...debug });
+  const solvedCount = open.filter(a => a.solved).length;
+  const unsolvedCount = open.length - solvedCount;
+  // One obvious next action. « continue » once the student has solved something, « review » when everything is solved.
+  const recommendation = !quick ? null
+    : { mode: "rapide", kind: solvedCount === 0 ? "start" : unsolvedCount > 0 ? "continue" : "review" };
+  return { stats: { available: open.length, solved: solvedCount, locked: activities.length - open.length }, recommendation, modes, competencies };
+}

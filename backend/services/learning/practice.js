@@ -13,6 +13,7 @@ import { levelLabel } from "../course-catalog.js";
 import { ResponseShapeError, activityType, gradeResponse, publicActivity, revealCorrection } from "./types/index.js";
 import { LearningError, UUID, activityAudienceMatch, conflict, inTransaction, notFound, premiumUnlocked, programmeFollowed, viewerLevel } from "./common.js";
 import { awardIfEnabled } from "./xp.js";
+import { practicePlan } from "./practice-modes.js";
 
 const SUBMIT_LIMIT = { limit: 60, windowSeconds: 300 };
 const START_LIMIT = { limit: 120, windowSeconds: 300 };
@@ -126,6 +127,62 @@ export async function listProgrammeActivities(db, viewer, programmeId) {
   return {
     programme: { id: programme.id, slug: programme.slug, title: programme.title, kind: programme.kind, description: programme.description },
     activities: rows.map(({ unlocked, sort_order: _order, ...row }) => ({ ...row, typeLabel: activityType(row.type)?.label ?? row.type, locked: !unlocked })),
+  };
+}
+
+/**
+ * « Entraînement » hub (Phase 3A): the student's programmes plus practice modes built from the activities they can
+ * actually see (published programme they follow + published activity + audience). Locked premium activities are
+ * counted but never planned (practice-modes.js). One query; no content, no answers.
+ */
+export async function practiceHub(db, viewer) {
+  const programmes = await listStudentProgrammes(db, viewer);
+  const { rows } = await db.query(
+    `SELECT a.id, a.type, a.title, a.difficulty, a.estimated_seconds, ap.programme_id, ap.sort_order,
+            ${premiumUnlocked("a", "$1")} AS unlocked,
+            EXISTS (SELECT 1 FROM learning_events e WHERE e.user_id = $1 AND e.dedupe_key = 'activity.solved:' || a.id::text) AS solved,
+            EXISTS (SELECT 1 FROM learning_attempts t WHERE t.user_id = $1 AND t.activity_id = a.id AND t.status = 'submitted') AS attempted,
+            COALESCE((SELECT json_agg(json_build_object('slug', c.slug, 'label', c.label) ORDER BY c.label) FROM learning_activity_competencies ac
+                      JOIN learning_competencies c ON c.id = ac.competency_id WHERE ac.activity_id = a.id AND c.status = 'active'), '[]') AS competencies
+     FROM learning_activity_programmes ap
+     JOIN learning_programmes p ON p.id = ap.programme_id
+     JOIN learning_activities a ON a.id = ap.activity_id
+     WHERE p.status = 'published' AND ${programmeFollowed("p", "$1", "$2", "$3")}
+       AND a.status = 'published' AND ${activityAudienceMatch("a", "$2", "$3")}
+     ORDER BY p.kind, p.sort_order, p.title, ap.sort_order, a.difficulty, a.title, a.id
+     LIMIT 2000`,
+    [viewer.id, viewer.class, viewer.branch]);
+  // Rows arrive in programme order (same keys as the listing): the first appearance gives each programme its rank.
+  const programmeOrder = new Map();
+  for (const row of rows) if (!programmeOrder.has(row.programme_id)) programmeOrder.set(row.programme_id, programmeOrder.size);
+  const perProgramme = new Map();
+  const cards = new Map();
+  for (const row of rows) {
+    const card = {
+      id: row.id, programmeId: row.programme_id, programmeOrder: programmeOrder.get(row.programme_id), sortOrder: row.sort_order,
+      type: row.type, typeLabel: activityType(row.type)?.label ?? row.type, title: row.title, difficulty: row.difficulty,
+      estimatedSeconds: row.estimated_seconds, solved: row.solved, attempted: row.attempted, locked: !row.unlocked, competencies: row.competencies,
+    };
+    if (!perProgramme.has(row.programme_id)) perProgramme.set(row.programme_id, { competencies: new Map(), next: null, locked: 0 });
+    const summary = perProgramme.get(row.programme_id);
+    for (const competency of card.competencies) summary.competencies.set(competency.slug, competency.label);
+    if (card.locked) summary.locked += 1;
+    else if (!card.solved && !summary.next) summary.next = card.id;
+    if (!cards.has(card.id)) cards.set(card.id, card); // an activity in several programmes counts once in the modes
+  }
+  const decorate = programme => {
+    const summary = perProgramme.get(programme.id);
+    return { ...programme, competencies: summary ? [...summary.competencies.values()].slice(0, 4) : [], locked_count: summary?.locked ?? 0,
+      next_activity_id: summary?.next ?? null };
+  };
+  const activities = [...cards.values()];
+  return {
+    level: programmes.level,
+    following: programmes.following.map(decorate),
+    discover: programmes.discover,
+    ...practicePlan(activities),
+    // Titles and formats for the session player; locked premium activities are listed without content, as on cards.
+    activities: activities.map(({ programmeOrder: _o, sortOrder: _s, ...card }) => card),
   };
 }
 

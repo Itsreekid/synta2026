@@ -11,25 +11,44 @@
         <%- include('../../partials/sidebar', { active: 'entrainement' }) %>
 
         <section id="main-section" class="main-section">
-            <%# Learning engine Phase 1. Content comes from /api/learning/*; answers are graded on the server only. %>
-            <main class="px-page" id="practice-root" data-offer-link="/app/offers">
-                <header class="px-head">
-                    <h1>Entraînement</h1>
-                    <% if (typeof profile !== 'undefined' && profile && profile.xp) { %>
-                    <a class="xp-chip" href="/app/profile#progression" aria-label="Ma progression">
-                        <img src="/source/gamification/xp-shield-96.webp" width="28" height="28" alt="" data-xp-badge>
-                        <span data-xp-level>Niveau …</span>
-                    </a>
-                    <% } %>
-                    <p class="px-sub" id="practice-level">Des exercices courts, corrigés tout de suite.</p>
-                </header>
+            <%# Learning engine. Phase 1 grading and attempts, Phase 2 XP, Phase 3A practice hub (/api/learning/hub).
+                Content comes from /api/learning/*; answers are graded on the server only. %>
+            <% const xpOn = typeof profile !== 'undefined' && profile && profile.xp; %>
+            <main class="px-page" id="practice-root" data-offer-link="/app/offers" data-xp="<%= xpOn ? '1' : '' %>" data-user="<%= (typeof profile !== 'undefined' && profile && profile.id) || '' %>">
+                <section class="px-hero" aria-labelledby="practice-hero-title">
+                    <div class="px-hero-text">
+                        <p class="px-hero-hello"><%= (typeof profile !== 'undefined' && profile && profile.firstName) ? 'Salut ' + profile.firstName + ',' : 'Salut,' %></p>
+                        <h1 id="practice-hero-title">À toi de jouer !</h1>
+                        <p class="px-hero-sub" id="practice-level">Des exercices courts, corrigés tout de suite.</p>
+                        <div class="px-hero-cta" id="practice-cta" hidden>
+                            <button type="button" class="px-primary px-primary-lg" id="practice-start">Commencer mon entraînement</button>
+                            <p class="px-hero-hint" id="practice-cta-hint"></p>
+                        </div>
+                    </div>
+                    <div class="px-hero-card">
+                        <% if (xpOn) { %>
+                        <a class="px-rank" href="/app/profile#progression" aria-label="Ma progression" data-xp-panel>
+                            <img class="px-rank-badge" src="/source/gamification/xp-shield-96.webp" width="76" height="76" alt="" data-xp-badge>
+                            <span class="px-rank-text">
+                                <span class="px-rank-level" data-xp-level>Niveau …</span>
+                                <span class="px-rank-name" data-xp-rank></span>
+                            </span>
+                            <span class="px-rank-total"><img src="/source/gamification/xp-bolt.svg" width="18" height="18" alt=""><span data-xp-total>0</span> XP</span>
+                        </a>
+                        <div class="px-rank-bar" role="progressbar" aria-label="Progression vers le niveau suivant" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-xp-bar><span data-xp-fill></span></div>
+                        <p class="px-rank-next" data-xp-next></p>
+                        <% } %>
+                        <p class="px-hero-stat" id="practice-solved" hidden></p>
+                    </div>
+                    <img class="px-hero-bugi" src="/source/study-mini-bugi.webp" alt="" width="148" height="148" aria-hidden="true">
+                </section>
 
-                <div id="practice-programmes" class="px-programmes" aria-live="polite">
-                    <p class="px-loading">Chargement de tes programmes…</p>
+                <div id="practice-hub" aria-live="polite">
+                    <p class="px-loading">Chargement de ton entraînement…</p>
                 </div>
 
                 <section id="practice-programme" class="px-programme" hidden aria-labelledby="practice-programme-title">
-                    <button type="button" class="px-back" id="practice-back"><i class="fas fa-arrow-left" aria-hidden="true"></i> Mes programmes</button>
+                    <button type="button" class="px-back" id="practice-back"><i class="fas fa-arrow-left" aria-hidden="true"></i> Entraînement</button>
                     <div class="px-programme-head">
                         <h2 id="practice-programme-title"></h2>
                         <p id="practice-programme-meta" class="px-sub"></p>
@@ -38,19 +57,23 @@
                 </section>
             </main>
 
-            <%# Activity sheet: full screen on phones, centred panel on desktop. Opening it adds a history entry (Android back closes it). %>
+            <%# Activity sheet: full screen on phones, centred panel on desktop. Opening it adds a history entry (Android back closes it).
+                A practice session reuses it with a progress header; steps replace the URL, so back leaves the session. %>
             <div id="practice-sheet" class="px-sheet" hidden>
                 <div class="px-sheet-panel" role="dialog" aria-modal="true" aria-labelledby="practice-sheet-title">
                     <header class="px-sheet-head">
-                        <button type="button" class="px-icon-btn" id="practice-close" aria-label="Fermer l'exercice"><i class="fas fa-xmark" aria-hidden="true"></i></button>
-                        <div>
+                        <button type="button" class="px-icon-btn" id="practice-close" aria-label="Fermer l'exercice"><svg class="px-svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+                        <div class="px-sheet-titles">
                             <p class="px-sheet-kind" id="practice-sheet-kind"></p>
                             <h2 id="practice-sheet-title"></h2>
                         </div>
+                        <p class="px-step" id="practice-step" hidden></p>
                     </header>
+                    <ol class="px-steps" id="practice-steps" hidden aria-label="Progression de l'entraînement"></ol>
                     <div class="px-sheet-body" id="practice-sheet-body"></div>
                     <footer class="px-sheet-foot" id="practice-sheet-foot">
                         <p class="px-error" id="practice-error" role="alert" hidden></p>
+                        <button type="button" class="px-text-btn" id="practice-skip" hidden>Passer</button>
                         <button type="button" class="px-primary" id="practice-submit">Vérifier</button>
                     </footer>
                 </div>
@@ -61,6 +84,6 @@
     <script src="/js/authentication.js"></script>
     <script src="/js/user.js?v=20261204-logout1"></script>
     <script src="/js/practice-renderers.js?v=1"></script>
-    <script src="/js/practice-player.js?v=1"></script>
+    <script src="/js/practice-player.js?v=2"></script>
 </body>
 </html>

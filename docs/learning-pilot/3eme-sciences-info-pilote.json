@@ -1,0 +1,112 @@
+{
+  "format": "synta-activities",
+  "version": 1,
+  "options": { "onExisting": "skip", "onDuplicateContent": "skip" },
+  "competencies": [
+    { "slug": "py-types-operateurs", "label": "Types et opérateurs (Python)", "programmes": ["3eme-sciences-info-pilote"] },
+    { "slug": "py-structures-conditionnelles", "label": "Structures conditionnelles (Python)", "programmes": ["3eme-sciences-info-pilote"] },
+    { "slug": "py-structures-iteratives", "label": "Structures itératives (Python)", "programmes": ["3eme-sciences-info-pilote"] }
+  ],
+  "activities": [
+    {
+      "externalId": "pilote-3sc-info-001",
+      "type": "single_choice",
+      "title": "Division entière en Python",
+      "contentLocale": "fr", "programmingLanguage": "python", "difficulty": 1, "estimatedSeconds": 45,
+      "audience": { "type": "academic", "levels": [{ "class": "3eme", "branch": "sciences" }] },
+      "access": "free",
+      "competencies": ["py-types-operateurs"],
+      "programmes": [{ "slug": "3eme-sciences-info-pilote", "order": 10 }],
+      "content": {
+        "prompt": "Quelle valeur affiche ce programme ?",
+        "code": "print(17 // 5)",
+        "options": ["3.4", "3", "2", "4"]
+      },
+      "solution": { "answer": "b", "explanation": "// est la division entière : 17 = 5 × 3 + 2, le quotient entier est 3." },
+      "evaluation": { "shuffle": true }
+    },
+    {
+      "externalId": "pilote-3sc-info-002",
+      "type": "true_false",
+      "title": "Concaténation de chaînes",
+      "contentLocale": "fr", "programmingLanguage": "python", "difficulty": 2, "estimatedSeconds": 45,
+      "audience": { "type": "academic", "levels": [{ "class": "3eme", "branch": "sciences" }] },
+      "access": "free",
+      "competencies": ["py-types-operateurs"],
+      "programmes": [{ "slug": "3eme-sciences-info-pilote", "order": 20 }],
+      "content": {
+        "prompt": "Ce programme affiche 8.",
+        "code": "a = \"5\"\nb = \"3\"\nprint(a + b)"
+      },
+      "solution": { "answer": false, "explanation": "a et b sont des chaînes : + les concatène et le programme affiche 53. Il faudrait int(a) + int(b) pour obtenir 8." }
+    },
+    {
+      "externalId": "pilote-3sc-info-003",
+      "type": "matching",
+      "title": "Associer chaque expression à sa valeur",
+      "contentLocale": "fr", "programmingLanguage": "python", "difficulty": 3, "estimatedSeconds": 90,
+      "audience": { "type": "academic", "levels": [{ "class": "3eme", "branch": "sciences" }] },
+      "access": "free",
+      "competencies": ["py-types-operateurs"],
+      "programmes": [{ "slug": "3eme-sciences-info-pilote", "order": 30 }],
+      "content": {
+        "prompt": "Associe chaque expression Python à la valeur qu'elle donne.",
+        "pairs": [
+          { "left": "len(\"bac\")", "right": "3" },
+          { "left": "int(\"12\") + 1", "right": "13" },
+          { "left": "\"ab\" * 2", "right": "\"abab\"" },
+          { "left": "10 % 3", "right": "1" }
+        ]
+      },
+      "solution": { "explanation": "len compte les caractères ; int convertit la chaîne en entier ; * répète une chaîne ; % donne le reste de la division." }
+    },
+    {
+      "externalId": "pilote-3sc-info-004",
+      "type": "fill_code",
+      "title": "Admis ou ajourné",
+      "contentLocale": "fr", "programmingLanguage": "python", "difficulty": 3, "estimatedSeconds": 90,
+      "audience": { "type": "academic", "levels": [{ "class": "3eme", "branch": "sciences" }] },
+      "access": "free",
+      "competencies": ["py-structures-conditionnelles"],
+      "programmes": [{ "slug": "3eme-sciences-info-pilote", "order": 40 }],
+      "content": {
+        "prompt": "Complète le programme : il affiche « Admis » si la moyenne est au moins 10, sinon « Ajourné ».",
+        "code": "moy = float(input(\"Moyenne : \"))\n[[1]] moy >= 10:\n    print(\"Admis\")\n[[2]]:\n    print(\"Ajourné\")",
+        "hints": ["La première ligne d'une structure conditionnelle commence par un mot-clé.", "Le cas « sinon » s'écrit en un seul mot."]
+      },
+      "solution": { "blanks": [["if"], ["else"]], "explanation": "if teste la condition ; else traite tous les autres cas." },
+      "evaluation": { "ignoreCase": false, "collapseSpaces": true }
+    },
+    {
+      "externalId": "pilote-3sc-info-005",
+      "type": "find_error",
+      "title": "Somme des entiers de 1 à n",
+      "contentLocale": "fr", "programmingLanguage": "python", "difficulty": 4, "estimatedSeconds": 120,
+      "audience": { "type": "academic", "levels": [{ "class": "3eme", "branch": "sciences" }] },
+      "access": "free",
+      "competencies": ["py-structures-iteratives"],
+      "programmes": [{ "slug": "3eme-sciences-info-pilote", "order": 50 }],
+      "content": {
+        "prompt": "Ce programme doit afficher la somme 1 + 2 + … + n. Pour n = 4 il affiche 6 au lieu de 10. Quelle ligne contient l'erreur ?",
+        "code": "n = int(input(\"n = \"))\ns = 0\nfor i in range(1, n):\n    s = s + i\nprint(\"Somme =\", s)"
+      },
+      "solution": { "lines": [3], "explanation": "range(1, n) s'arrête à n − 1. Il faut range(1, n + 1) pour inclure n." }
+    },
+    {
+      "externalId": "pilote-3sc-info-006",
+      "type": "predict_output",
+      "title": "Somme des chiffres avec while",
+      "contentLocale": "fr", "programmingLanguage": "python", "difficulty": 4, "estimatedSeconds": 150,
+      "audience": { "type": "academic", "levels": [{ "class": "3eme", "branch": "sciences" }] },
+      "access": "free",
+      "competencies": ["py-structures-iteratives"],
+      "programmes": [{ "slug": "3eme-sciences-info-pilote", "order": 60 }],
+      "content": {
+        "prompt": "Qu'affiche ce programme ?",
+        "code": "n = 2047\ns = 0\nwhile n > 0:\n    s = s + n % 10\n    n = n // 10\nprint(s)"
+      },
+      "solution": { "output": "13", "explanation": "La boucle ajoute le dernier chiffre (n % 10) puis le retire (n // 10) : 7 + 4 + 0 + 2 = 13." },
+      "evaluation": { "collapseSpaces": true }
+    }
+  ]
+}

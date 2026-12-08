@@ -15,6 +15,30 @@
 - **Bug fixed with it:** the reminder refresh marked any open popup missing from `/api/live/upcoming` as « Séance terminée »; bookable free and locked premium discovery events are never in that list, so they flipped to « terminée » after 15–60 s. Now only events with a join link are marked. Tests: free-session-funnel, live-discovery, calendar-design, important-popup, live-reminder 34/34 (popup checked at 320×568, 375×667, 390×844, 1440×900).
 - **Dashboard free-session event card (same day, committed locally, not pushed):** `#free-event-section` under the greeting (`views/pages/dashboard/index.ejs`, `renderFreeEventCard` in `public/js/dashboard.js` v24, styles at the end of `public/css/dashboard.css`). Built from the data « À venir » already loads (`/api/live/upcoming` + `/api/live/discover`, server audience rules); picks a joinable session first, else the nearest. States: « Réserver ma place gratuite » (books through `window.syntaFreeSessions.book`, the popup's single booking path, exposed in `live-session-popup.js`), « Ta place est réservée ! » + « Voir les détails » (opens the free popup), « Rejoindre la séance » (`/api/live/:id/join`); hidden when ended/cancelled/not relevant. Its grid row exists only with `.has-free-event`, so without an event the dashboard is unchanged. Re-renders at join-open/start/end; any reservation (`synta:free-session-reserved`) reloads sessions. The « Séance gratuite · » title prefix of booked sessions is hidden in the card and the free popup. Tests: + dashboard states at 320–1440 px (none, other class, free, premium, reserved, joinable, ended, cancelled); focused suites 43/43. Caveat: the admin « allowed section controls » browser step in free-session-funnel timed out in 2 of ~6 full runs under load (pre-existing area, untouched).
 - **Next:** owner review → push → deploy (no migration). Before the session: publish its date in « Configuration de la Session » and check the real page on a phone.
+### 2026-12-08 — Phase 3A « Entraînement » practice hub committed locally — not pushed, not deployed
+
+- **Owner status before this work:** the Phase 2 staff pilot is active in production. Mini-défi XP, duplicate prevention, levels/ranks, progression, programme creation, import and Entraînement listing were confirmed manually.
+- **Built:**
+  - hub hero reusing `xp.js`;
+  - one recommended action;
+  - quick, competency, logic and debug modes (deterministic, `services/learning/practice-modes.js`);
+  - programme cards;
+  - session player with steps, skip, leave/resume and summary;
+  - empty states.
+
+  New endpoint: `GET /api/learning/hub`. No migration, no flag, no XP change.
+- **Tests:** `learning-practice-hub` 7/7 (with the browser pass), `learning-engine` 24/24, `learning-xp` 18/18, `learning-types` 9/9. Screenshots are in `docs/learning-pilot/phase3a-screenshots/`.
+- **Polish after the owner's review (approved in principle):**
+  - Mini Bugi no longer overlaps the XP panel;
+  - the mobile hero is more compact;
+  - the session modal has an adaptive height and scrolls;
+  - the summary is the only level-up celebration (toasts are suppressed, and the level-up is acknowledged on the server);
+  - singular/plural forms are fixed;
+  - essential icons are inline SVG and work without the icon CDN.
+
+  Details are in report §5b.
+- **Next:** push and deploy only with the owner's approval. The Phase 2 pilot checks still open (video XP, class change, next-day cap, rollback drill, real phone) are in report §7. The owner's direction for the next phases is in report §8 and none of it is started: 3B Quiz du jour, 3C Code Pratique Challenges (inspect the runtime first), 3D Achievements.
+
 ### 2026-12-08 — Phase 2 is DEPLOYED with all flags off; staff pilot prepared, NOT activated
 
 - **Production runs `origin/main` `9b2bdc5`** (built 01:25 CET). Its static files are byte-identical to `origin/main`. The local commits `849f953` and `72a9a50` (free session) are not pushed and not deployed.

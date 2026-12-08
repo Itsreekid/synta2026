@@ -1,16 +1,20 @@
 // =====================================================
-// « Entraînement » — student practice page (learning engine Phase 1)
-// Programmes → activities → an activity sheet. URLs stay deep-linkable:
+// « Entraînement » — student practice hub (learning engine Phase 1 → Phase 3A)
+// Hub (GET /api/learning/hub): progression hero, one recommended action, practice modes, programme cards.
+// Sessions reuse the activity sheet and the existing attempt endpoints; nothing is graded or rewarded here.
+// URLs stay deep-linkable and Android back works:
 //   /app/entrainement?programme=<id>                 a programme's activities
 //   /app/entrainement?programme=<id>&activite=<id>   an open activity (the sheet is a history entry: back closes it)
-// The server picks the version, grades the answer and returns the correction; this page never sees an answer first.
+//   /app/entrainement?session=<mode>                 a practice session (one history entry; steps replace the URL)
+// Session progress lives in sessionStorage so leaving and coming back resumes it; attempts, grades and XP are stored by
+// the server and never depend on it. The server picks the version and grades; this page never sees an answer first.
 // =====================================================
 (function () {
   var root = document.getElementById('practice-root');
   if (!root || root.dataset.ready) return;
   root.dataset.ready = '1';
 
-  var programmesBox = document.getElementById('practice-programmes');
+  var hubBox = document.getElementById('practice-hub');
   var programmeBox = document.getElementById('practice-programme');
   var activitiesList = document.getElementById('practice-activities');
   var sheet = document.getElementById('practice-sheet');
@@ -18,9 +22,25 @@
   var sheetTitle = document.getElementById('practice-sheet-title');
   var sheetKind = document.getElementById('practice-sheet-kind');
   var submitButton = document.getElementById('practice-submit');
+  var skipButton = document.getElementById('practice-skip');
   var errorBox = document.getElementById('practice-error');
+  var stepLabel = document.getElementById('practice-step');
+  var stepsList = document.getElementById('practice-steps');
+  var cta = document.getElementById('practice-cta');
+  var startButton = document.getElementById('practice-start');
+  var ctaHint = document.getElementById('practice-cta-hint');
+  var xpOn = root.dataset.xp === '1';
 
-  var state = { programmes: null, programme: null, activities: [], attempt: null, renderer: null, opener: null };
+  // Per account: a shared device never offers one student another student's session.
+  var STORE = 'synta.practice.session:' + (root.dataset.user || 'anonymous');
+  var MODE_TEXT = {
+    rapide: { title: 'Entraînement rapide', icon: 'fa-bolt', text: 'Quelques exercices variés, ceux que tu n’as pas encore réussis d’abord.' },
+    competences: { title: 'Par compétence', icon: 'fa-shapes', text: 'Choisis une notion et entraîne-toi dessus.' },
+    logique: { title: 'Logique algorithmique', icon: 'fa-diagram-project', text: 'Lire du code, prévoir son résultat, le compléter.' },
+    erreur: { title: 'Trouve l’erreur', icon: 'fa-bug', text: 'Repère la ligne qui ne fait pas ce qu’elle devrait.' },
+  };
+
+  var state = { hub: null, programme: null, activities: [], attempt: null, renderer: null, opener: null, session: null };
 
   function el(tag, className, text) {
     var node = document.createElement(tag);
@@ -28,6 +48,29 @@
     if (text !== undefined && text !== null) node.textContent = text;
     return node;
   }
+  function icon(name) {
+    var node = el('i', 'fas ' + name);
+    node.setAttribute('aria-hidden', 'true');
+    return node;
+  }
+  // Essential icons are inline SVG (stroke, currentColor), so they stay visible when the icon CDN is unavailable.
+  var SVG_PATHS = {
+    bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/>',
+    shapes: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><circle cx="17.5" cy="17.5" r="3.5"/>',
+    code: '<path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/>',
+    bug: '<rect x="8" y="6" width="8" height="14" rx="4"/><path d="M12 10v10M9.5 3.5 11 6M14.5 3.5 13 6M3 11h5M16 11h5M4 17h4M16 17h4"/>',
+    chevron: '<path d="m9 6 6 6-6 6"/>',
+    check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+    lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  };
+  function svgIcon(name, className) {
+    var holder = document.createElement('span');
+    holder.innerHTML = '<svg class="px-svg' + (className ? ' ' + className : '') + '" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" '
+      + 'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + SVG_PATHS[name] + '</svg>';
+    return holder.firstChild;
+  }
+  var MODE_ICON = { rapide: 'bolt', competences: 'shapes', logique: 'code', erreur: 'bug' };
+  function plural(count, one, many) { return count + ' ' + (count > 1 ? many : one); }
 
   /** Purchase entry point, kept in one place so a store build (TWA) can hide it by clearing data-offer-link. */
   function practiceOfferLink() {
@@ -63,27 +106,146 @@
     var text = query.toString();
     return location.pathname + (text ? '?' + text : '');
   }
+  function sessionUrl(key) { return location.pathname + '?session=' + encodeURIComponent(key); }
 
   function difficulty(level) {
     var dots = el('span', 'px-difficulty');
     dots.setAttribute('aria-label', 'Difficulté ' + level + ' sur 5');
+    dots.setAttribute('role', 'img');
     for (var i = 1; i <= 5; i += 1) dots.appendChild(el('span', i <= level ? 'is-on' : ''));
     return dots;
   }
+  function minutes(seconds) { return Math.max(1, Math.round(seconds / 60)) + ' min'; }
 
-  function minutes(seconds) {
-    var value = Math.max(1, Math.round(seconds / 60));
-    return value + ' min';
+  function progressBar(done, total, label) {
+    var bar = el('div', 'px-progress');
+    bar.setAttribute('role', 'progressbar');
+    bar.setAttribute('aria-valuemin', '0');
+    bar.setAttribute('aria-valuemax', String(total));
+    bar.setAttribute('aria-valuenow', String(done));
+    bar.setAttribute('aria-label', label);
+    var fill = el('span');
+    fill.style.width = (total ? Math.round(done / total * 100) : 0) + '%';
+    bar.appendChild(fill);
+    return bar;
   }
 
-  // ── Programmes ──
+  // ── Stored session (sessionStorage: survives reloads and visits to other pages in this tab) ──
+  function readStored() {
+    try { var value = JSON.parse(sessionStorage.getItem(STORE) || 'null'); return value && value.items && value.items.length ? value : null; } catch (e) { return null; }
+  }
+  function writeStored(session) {
+    try { if (session) sessionStorage.setItem(STORE, JSON.stringify(session)); else sessionStorage.removeItem(STORE); } catch (e) { /* private mode: progress is still on the server */ }
+  }
+
+  // ── Hub ──
+  function flash(message) {
+    var note = hubBox.querySelector('.px-flash') || el('p', 'px-flash');
+    note.setAttribute('role', 'alert');
+    note.textContent = message;
+    hubBox.prepend(note);
+  }
+
+  function renderHero(hub) {
+    if (hub.level) document.getElementById('practice-level').textContent = 'Classe : ' + hub.level + '. Des exercices courts, corrigés tout de suite.';
+    var solved = document.getElementById('practice-solved');
+    if (hub.stats.available) {
+      solved.hidden = false;
+      solved.textContent = '';
+      var strong = el('strong', '', String(hub.stats.solved));
+      solved.appendChild(strong);
+      solved.appendChild(document.createTextNode(' ' + (hub.stats.solved > 1 ? 'exercices réussis' : 'exercice réussi') + ' sur ' + hub.stats.available));
+    } else {
+      solved.hidden = true;
+    }
+    var stored = readStored();
+    var resume = stored && !stored.finished && hub.following.length > 0;
+    var quick = hub.modes.filter(function (mode) { return mode.key === 'rapide'; })[0];
+    if (!resume && !hub.recommendation) { cta.hidden = true; return; }
+    cta.hidden = false;
+    if (resume) {
+      var answered = Object.keys(stored.results || {}).length;
+      startButton.textContent = 'Continuer mon entraînement';
+      ctaHint.textContent = stored.title + ' : ' + answered + ' sur ' + stored.items.length + ' fait' + (answered > 1 ? 's' : '') + '.';
+      startButton.onclick = function () { openSession(stored.key); };
+      return;
+    }
+    var kind = hub.recommendation.kind;
+    startButton.textContent = kind === 'start' ? 'Commencer mon entraînement' : kind === 'continue' ? 'Continuer mon entraînement' : 'Réviser mes exercices';
+    ctaHint.textContent = plural(quick.count, 'exercice', 'exercices') + ', environ ' + minutes(quick.seconds) + '.'
+      + (kind === 'review' ? ' Tout est réussi : c’est une révision, sans nouveaux XP.' : '');
+    startButton.onclick = function () { startSession('rapide'); };
+  }
+
+  function modeTile(mode, hub) {
+    var text = MODE_TEXT[mode.key];
+    var tile = el('li', 'px-mode px-mode-' + mode.key);
+    var button = el('button', 'px-mode-btn');
+    button.type = 'button';
+    var badge = el('span', 'px-mode-icon');
+    badge.appendChild(svgIcon(MODE_ICON[mode.key]));
+    button.appendChild(badge);
+    var body = el('span', 'px-mode-body');
+    body.appendChild(el('span', 'px-mode-title', text.title));
+    body.appendChild(el('span', 'px-mode-text', text.text));
+    var facts = mode.key === 'competences' ? plural(mode.count, 'compétence', 'compétences')
+      : plural(mode.count, 'exercice', 'exercices') + ', ' + minutes(mode.seconds) + (mode.revision ? ', révision' : '');
+    body.appendChild(el('span', 'px-mode-facts', facts));
+    button.appendChild(body);
+    button.appendChild(svgIcon('chevron', 'px-mode-go'));
+    if (mode.key === 'competences') {
+      button.setAttribute('aria-expanded', 'false');
+      button.setAttribute('aria-controls', 'practice-competencies');
+      button.addEventListener('click', function () {
+        var panel = document.getElementById('practice-competencies');
+        var open = panel.hidden;
+        panel.hidden = !open;
+        button.setAttribute('aria-expanded', String(open));
+        if (open) panel.querySelector('button, a') && panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      });
+    } else {
+      button.addEventListener('click', function () { startSession(mode.key); });
+    }
+    tile.appendChild(button);
+    return tile;
+  }
+
+  function competencyPanel(hub) {
+    var panel = el('div', 'px-competencies');
+    panel.id = 'practice-competencies';
+    panel.hidden = true;
+    var list = el('ul', 'px-competency-list');
+    hub.competencies.forEach(function (competency) {
+      var row = el('li', 'px-competency');
+      var text = el('div', 'px-competency-text');
+      text.appendChild(el('h3', '', competency.label));
+      text.appendChild(el('p', 'px-sub', competency.solved + ' réussi' + (competency.solved > 1 ? 's' : '') + ' sur ' + competency.total));
+      row.appendChild(text);
+      row.appendChild(progressBar(competency.solved, competency.total, competency.solved + ' exercices réussis sur ' + competency.total));
+      if (competency.session) {
+        var go = el('button', 'px-secondary', 'S’entraîner');
+        go.type = 'button';
+        go.setAttribute('aria-label', 'S’entraîner : ' + competency.label);
+        go.addEventListener('click', function () { startSession('competence:' + competency.slug); });
+        row.appendChild(go);
+      } else {
+        row.appendChild(el('span', 'px-competency-soon', 'Bientôt plus d’exercices'));
+      }
+      list.appendChild(row);
+    });
+    panel.appendChild(list);
+    return panel;
+  }
+
   function programmeRow(programme, discover) {
     var item = el('li', 'px-track' + (discover ? ' is-discover' : ''));
     var text = el('div', 'px-track-text');
+    var kind = el('p', 'px-track-kind', programme.kind === 'academic' ? 'Programme de ta classe' : 'Programme libre');
+    text.appendChild(kind);
     text.appendChild(el('h3', '', programme.title));
-    var meta = [programme.kind === 'academic' ? 'Programme de ta classe' : 'Programme libre'];
+    var meta = [];
     if (programme.subject) meta.push(programme.subject);
-    meta.push(programme.activity_count + (programme.activity_count > 1 ? ' exercices' : ' exercice'));
+    meta.push(plural(programme.activity_count, 'exercice', 'exercices'));
     text.appendChild(el('p', 'px-sub', meta.join(', ')));
     if (programme.description && discover) text.appendChild(el('p', 'px-track-desc', programme.description));
     item.appendChild(text);
@@ -93,76 +255,107 @@
       join.addEventListener('click', function () {
         join.disabled = true;
         api('POST', '/api/learning/programmes/' + programme.id + '/join', {}).then(function () {
-          return loadProgrammes();
+          return loadHub();
         }).catch(function (error) { join.disabled = false; flash(error.message); });
       });
       item.appendChild(join);
-    } else {
-      var total = Math.max(programme.activity_count, 0);
-      var done = Math.min(programme.solved_count, total);
-      var bar = el('div', 'px-progress');
-      bar.setAttribute('role', 'progressbar');
-      bar.setAttribute('aria-valuemin', '0');
-      bar.setAttribute('aria-valuemax', String(total));
-      bar.setAttribute('aria-valuenow', String(done));
-      bar.setAttribute('aria-label', done + ' exercices réussis sur ' + total);
-      var fill = el('span');
-      fill.style.width = (total ? Math.round(done / total * 100) : 0) + '%';
-      bar.appendChild(fill);
-      var count = el('span', 'px-progress-count', done + ' / ' + total);
-      var open = el('a', 'px-track-link');
-      open.href = urlFor(programme.id);
-      open.setAttribute('aria-label', 'Ouvrir ' + programme.title);
-      open.addEventListener('click', function (event) {
-        event.preventDefault();
-        history.pushState({ practice: 'programme' }, '', urlFor(programme.id));
-        route();
-      });
-      item.appendChild(bar);
-      item.appendChild(count);
-      item.appendChild(open);
+      return item;
     }
+    var total = Math.max(programme.activity_count, 0);
+    var done = Math.min(programme.solved_count, total);
+    if (programme.competencies && programme.competencies.length) {
+      var chips = el('ul', 'px-chips');
+      chips.setAttribute('aria-label', 'Compétences');
+      programme.competencies.forEach(function (label) { chips.appendChild(el('li', 'px-chip', label)); });
+      item.appendChild(chips);
+    }
+    var foot = el('div', 'px-track-foot');
+    foot.appendChild(progressBar(done, total, done + ' exercices réussis sur ' + total));
+    foot.appendChild(el('span', 'px-progress-count', done + ' / ' + total));
+    var open = el('a', 'px-track-link', !total ? 'Voir' : done === 0 ? 'Commencer' : done >= total ? 'Revoir' : 'Continuer');
+    open.href = urlFor(programme.id);
+    open.setAttribute('aria-label', open.textContent + ' : ' + programme.title);
+    open.addEventListener('click', function (event) {
+      event.preventDefault();
+      history.pushState({ practice: 'programme' }, '', urlFor(programme.id));
+      route();
+    });
+    foot.appendChild(open);
+    item.appendChild(foot);
     return item;
   }
 
-  function flash(message) {
-    var note = programmesBox.querySelector('.px-flash') || el('p', 'px-flash');
-    note.setAttribute('role', 'alert');
-    note.textContent = message;
-    programmesBox.prepend(note);
+  function emptyState(title, text) {
+    var box = el('div', 'px-empty-state');
+    var art = el('img', 'px-empty-art');
+    art.src = '/source/flying-bugi.webp'; art.alt = ''; art.width = 120; art.height = 120;
+    box.appendChild(art);
+    var copy = el('div');
+    copy.appendChild(el('h2', '', title));
+    copy.appendChild(el('p', 'px-sub', text));
+    var courses = el('a', 'px-secondary px-link-btn', 'Aller à mes cours');
+    courses.href = '/app/courses';
+    copy.appendChild(courses);
+    box.appendChild(copy);
+    return box;
   }
 
-  function renderProgrammes(data) {
-    programmesBox.textContent = '';
-    if (data.level) document.getElementById('practice-level').textContent = 'Classe : ' + data.level + '. Des exercices courts, corrigés tout de suite.';
+  function renderHub(hub) {
+    hubBox.textContent = '';
+    renderHero(hub);
+    if (!hub.following.length && !hub.discover.length) {
+      hubBox.appendChild(emptyState('Ton entraînement arrive bientôt',
+        'Tes enseignants préparent des exercices pour ta classe. En attendant, continue tes cours : tes progrès y sont déjà comptés.'));
+      return;
+    }
+    if (hub.following.length) {
+      var modes = el('section', 'px-group px-modes-group');
+      modes.setAttribute('aria-labelledby', 'practice-modes-title');
+      var heading = el('h2', '', 'Choisis ta façon de t’entraîner');
+      heading.id = 'practice-modes-title';
+      modes.appendChild(heading);
+      if (hub.modes.length) {
+        var list = el('ul', 'px-modes');
+        hub.modes.forEach(function (mode) { list.appendChild(modeTile(mode, hub)); });
+        modes.appendChild(list);
+        if (hub.competencies.length) modes.appendChild(competencyPanel(hub));
+      } else {
+        modes.appendChild(el('p', 'px-empty', hub.stats.available
+          ? 'Pas encore assez d’exercices ouverts pour un entraînement guidé. Ouvre ton programme ci-dessous.'
+          : 'Les exercices de tes programmes arrivent bientôt.'));
+      }
+      hubBox.appendChild(modes);
+    }
     var mine = el('section', 'px-group');
     mine.appendChild(el('h2', '', 'Mes programmes'));
-    if (data.following.length) {
-      var list = el('ul', 'px-tracks');
-      data.following.forEach(function (programme) { list.appendChild(programmeRow(programme, false)); });
-      mine.appendChild(list);
+    if (hub.following.length) {
+      var tracks = el('ul', 'px-tracks');
+      hub.following.forEach(function (programme) { tracks.appendChild(programmeRow(programme, false)); });
+      mine.appendChild(tracks);
     } else {
       mine.appendChild(el('p', 'px-empty', 'Aucun programme pour ta classe pour le moment. Rejoins un programme libre ci-dessous ou reviens bientôt.'));
     }
-    programmesBox.appendChild(mine);
-    if (data.discover.length) {
+    hubBox.appendChild(mine);
+    if (hub.discover.length) {
       var other = el('section', 'px-group');
       other.appendChild(el('h2', '', 'Programmes libres'));
       other.appendChild(el('p', 'px-sub', 'Ouverts à tous, en plus de ta classe. Tu peux les quitter quand tu veux.'));
       var discover = el('ul', 'px-tracks');
-      data.discover.forEach(function (programme) { discover.appendChild(programmeRow(programme, true)); });
+      hub.discover.forEach(function (programme) { discover.appendChild(programmeRow(programme, true)); });
       other.appendChild(discover);
-      programmesBox.appendChild(other);
+      hubBox.appendChild(other);
     }
   }
 
-  function loadProgrammes() {
-    return api('GET', '/api/learning/programmes').then(function (data) {
-      state.programmes = data;
-      renderProgrammes(data);
+  function loadHub() {
+    return api('GET', '/api/learning/hub').then(function (data) {
+      state.hub = data;
+      renderHub(data);
+      return data;
     }).catch(function (error) {
-      programmesBox.textContent = '';
-      programmesBox.appendChild(el('p', 'px-error', error.message));
+      hubBox.textContent = '';
+      hubBox.appendChild(el('p', 'px-error', error.message));
+      return null;
     });
   }
 
@@ -170,8 +363,8 @@
   function activityRow(activity) {
     var item = el('li', 'px-activity' + (activity.locked ? ' is-locked' : '') + (activity.solved ? ' is-solved' : ''));
     var status = el('span', 'px-activity-status');
-    status.innerHTML = activity.locked ? '<i class="fas fa-lock" aria-hidden="true"></i>'
-      : activity.solved ? '<i class="fas fa-check" aria-hidden="true"></i>' : '';
+    if (activity.locked) status.appendChild(svgIcon('lock'));
+    else if (activity.solved) status.appendChild(svgIcon('check'));
     status.setAttribute('aria-label', activity.locked ? 'Verrouillé' : activity.solved ? 'Réussi' : 'À faire');
     status.setAttribute('role', 'img');
     item.appendChild(status);
@@ -207,8 +400,16 @@
     return item;
   }
 
+  /** A programme session: its open activities, not yet solved first (authored order), at most 10. */
+  function programmePlan() {
+    var open = state.activities.filter(function (a) { return !a.locked; });
+    var ordered = open.filter(function (a) { return !a.solved; }).concat(open.filter(function (a) { return a.solved; })).slice(0, 10);
+    return ordered.map(function (a) { return { activityId: a.id, programmeId: state.programme.id }; });
+  }
+
   function showProgramme(programmeId) {
-    programmesBox.hidden = true;
+    hubBox.hidden = true;
+    document.querySelector('.px-hero').hidden = true;
     programmeBox.hidden = false;
     if (state.programme && state.programme.id === programmeId) return Promise.resolve();
     document.getElementById('practice-programme-title').textContent = 'Chargement…';
@@ -222,9 +423,15 @@
       document.getElementById('practice-programme-meta').textContent = solved + ' réussi' + (solved > 1 ? 's' : '') + ' sur ' + data.activities.length;
       var actions = document.getElementById('practice-programme-actions');
       if (actions) actions.remove();
+      actions = el('div', 'px-programme-actions');
+      actions.id = 'practice-programme-actions';
+      if (programmePlan().length) {
+        var run = el('button', 'px-primary', solved && solved < data.activities.length ? 'Continuer ce programme' : solved ? 'Réviser ce programme' : 'Commencer ce programme');
+        run.type = 'button';
+        run.addEventListener('click', function () { startSession('programme:' + data.programme.id); });
+        actions.appendChild(run);
+      }
       if (data.programme.kind === 'independent') {
-        actions = el('p', 'px-programme-actions');
-        actions.id = 'practice-programme-actions';
         var leave = el('button', 'px-text-btn', 'Quitter ce programme');
         leave.type = 'button';
         leave.addEventListener('click', function () {
@@ -236,8 +443,8 @@
           }).catch(function (error) { window.alert(error.message); });
         });
         actions.appendChild(leave);
-        document.querySelector('.px-programme-head').appendChild(actions);
       }
+      document.querySelector('.px-programme-head').appendChild(actions);
       if (!data.activities.length) {
         activitiesList.appendChild(el('li', 'px-empty', 'Les exercices de ce programme arrivent bientôt.'));
       }
@@ -251,23 +458,25 @@
 
   function showHome() {
     programmeBox.hidden = true;
-    programmesBox.hidden = false;
-    if (!state.programmes) return loadProgrammes();
-    return loadProgrammes();
+    hubBox.hidden = false;
+    document.querySelector('.px-hero').hidden = false;
+    return loadHub();
   }
 
-  // ── Activity sheet ──
+  // ── Sheet (single activity or session step) ──
   function setError(message) {
     errorBox.hidden = !message;
     errorBox.textContent = message || '';
   }
 
-  function openSheet(activityId) {
-    var activity = state.activities.filter(function (item) { return item.id === activityId; })[0];
+  function openPanel() {
     sheet.hidden = false;
     document.documentElement.classList.add('px-sheet-open');
-    sheetKind.textContent = activity ? activity.typeLabel : '';
-    sheetTitle.textContent = activity ? activity.title : 'Chargement…';
+  }
+
+  /** Starts (or resumes) the server attempt and draws the activity. Resolves to false when it cannot be opened. */
+  function loadActivity(activityId, programmeId, fallbackTitle) {
+    sheetTitle.textContent = fallbackTitle || 'Chargement…';
     sheetBody.textContent = '';
     sheetBody.appendChild(el('p', 'px-loading', 'Préparation de l’exercice…'));
     setError('');
@@ -276,83 +485,355 @@
     submitButton.textContent = 'Vérifier';
     submitButton.dataset.mode = 'submit';
     state.attempt = null;
-    api('POST', '/api/learning/attempts', { activityId: activityId, programmeId: state.programme.id }).then(function (data) {
+    state.activityId = activityId; // the public activity view carries no id: remember which one was opened
+    return api('POST', '/api/learning/attempts', { activityId: activityId, programmeId: programmeId }).then(function (data) {
       state.attempt = data;
       sheetTitle.textContent = data.activity.title;
       state.renderer = window.SyntaPractice.render(sheetBody, data.activity);
       if (data.attemptKind !== 'first') {
-        sheetBody.prepend(el('p', 'px-note', data.attemptKind === 'revision' ? 'Tu as déjà réussi cet exercice : c’est une révision.' : 'Nouvel essai.'));
+        sheetBody.prepend(el('p', 'px-note', data.attemptKind === 'revision' ? 'Tu as déjà réussi cet exercice : c’est une révision, sans nouveaux XP.' : 'Nouvel essai : prends ton temps.'));
       }
       submitButton.disabled = false;
       var first = sheetBody.querySelector('input, select, textarea, button');
       if (first && window.matchMedia('(pointer: fine)').matches) first.focus();
       else document.getElementById('practice-close').focus();
+      return true;
     }).catch(function (error) {
       sheetBody.textContent = '';
       var message = el('div', 'px-sheet-message');
       message.appendChild(el('p', '', error.message));
       var link = practiceOfferLink();
-      if (error.data && error.data.locked && link) {
+      if (error.data && error.data.locked && link && !state.session) {
         var offer = el('a', 'px-offer-link', 'Découvrir l’offre');
         offer.href = link;
         message.appendChild(offer);
       }
       sheetBody.appendChild(message);
       submitButton.hidden = true;
+      return false;
     });
+  }
+
+  function openSheet(activityId) {
+    var activity = state.activities.filter(function (item) { return item.id === activityId; })[0];
+    state.session = null;
+    setSessionChrome(false);
+    openPanel();
+    sheetKind.textContent = activity ? activity.typeLabel : '';
+    loadActivity(activityId, state.programme.id, activity ? activity.title : null);
   }
 
   function closeSheet() {
     sheet.hidden = true;
     document.documentElement.classList.remove('px-sheet-open');
     sheetBody.textContent = '';
-    state.attempt = null; state.renderer = null;
+    state.attempt = null; state.renderer = null; state.session = null;
+    setSessionChrome(false);
     if (state.opener && document.contains(state.opener)) state.opener.focus();
   }
 
+  function verdictFor(result) {
+    var verdict = el('div', 'px-verdict ' + (result.isCorrect ? 'is-right' : 'is-wrong'));
+    verdict.setAttribute('role', 'status');
+    var head = el('p', 'px-verdict-title');
+    head.appendChild(icon(result.isCorrect ? 'fa-circle-check' : 'fa-lightbulb'));
+    head.appendChild(document.createTextNode(result.isCorrect ? ' Bonne réponse' : ' Pas encore'));
+    verdict.appendChild(head);
+    if (!result.isCorrect && result.maxScore && result.score > 0) {
+      verdict.appendChild(el('p', '', Math.round(result.score / result.maxScore * 100) + ' % juste. Compare avec la correction ci-dessous.'));
+    } else if (!result.isCorrect) {
+      verdict.appendChild(el('p', '', 'Lis la correction : c’est comme ça qu’on progresse. Tu pourras le refaire, rien n’est perdu.'));
+    }
+    // XP (Phase 2): present only when the server awarded something, the objective is reached, or it was already earned.
+    if (result.isCorrect && window.SyntaXP) {
+      var xpLine = window.SyntaXP.inline(result.xp, { already: !result.firstSolve });
+      if (xpLine) verdict.appendChild(xpLine);
+      // In a session the inline line is the XP feedback and the summary celebrates any level or rank change once:
+      // no stacked toasts. The progress bars still update through the shared helper (the award itself is unchanged).
+      var shown = result.xp && state.session
+        ? Object.assign({}, result.xp, { awarded: 0, status: 'shown-inline', levelUp: null, rankUp: null }) : result.xp;
+      window.SyntaXP.reward(shown);
+    }
+    return verdict;
+  }
+
   function submit() {
-    if (submitButton.dataset.mode === 'next') { history.back(); return; }
+    var mode = submitButton.dataset.mode;
+    if (mode === 'next') { if (state.session) nextStep(); else history.back(); return; }
+    if (mode === 'finish') { leaveSession(); return; }
     if (!state.attempt || !state.renderer) return;
     var response = state.renderer.response();
     if (!response) { setError('Réponds avant de vérifier.'); return; }
     setError('');
     submitButton.disabled = true;
+    skipButton.hidden = true;
     submitButton.textContent = 'Vérification…';
+    var activityId = state.activityId;
     api('POST', '/api/learning/attempts/' + state.attempt.attemptId + '/submit', { response: response }).then(function (result) {
       state.renderer.reveal(result.correction, result);
-      var verdict = el('div', 'px-verdict ' + (result.isCorrect ? 'is-right' : 'is-wrong'));
-      verdict.setAttribute('role', 'status');
-      verdict.appendChild(el('p', 'px-verdict-title', result.isCorrect ? 'Bonne réponse' : 'Pas encore'));
-      if (!result.isCorrect && result.maxScore && result.score > 0) {
-        verdict.appendChild(el('p', '', Math.round(result.score / result.maxScore * 100) + ' % juste. Compare avec la correction.'));
-      } else if (!result.isCorrect) {
-        verdict.appendChild(el('p', '', 'Lis la correction, puis réessaie plus tard.'));
-      }
-      // XP (Phase 2): present only when the server awarded something (or the daily objective is reached).
-      if (result.isCorrect && window.SyntaXP) {
-        var xpLine = window.SyntaXP.inline(result.xp, { already: !result.firstSolve });
-        if (xpLine) verdict.appendChild(xpLine);
-        window.SyntaXP.reward(result.xp);
-      }
-      sheetBody.prepend(verdict);
+      sheetBody.prepend(verdictFor(result));
       sheetBody.scrollTop = 0;
-      var row = state.activities.filter(function (item) { return item.id === state.attempt.activity.id || item.id === params().get('activite'); })[0];
-      if (row && result.isCorrect) row.solved = true;
+      if (state.session) {
+        recordResult(activityId, { correct: !!result.isCorrect, xp: result.xp && result.xp.awarded > 0 ? result.xp.awarded : 0, first: !!result.firstSolve });
+        submitButton.textContent = state.session.index >= state.session.items.length - 1 ? 'Voir mon bilan' : 'Suivant';
+      } else {
+        var row = state.activities.filter(function (item) { return item.id === activityId; })[0];
+        if (row && result.isCorrect) row.solved = true;
+        if (result.isCorrect) state.programme = Object.assign({}, state.programme, { stale: true });
+        submitButton.textContent = 'Continuer';
+      }
       submitButton.disabled = false;
-      submitButton.textContent = 'Continuer';
       submitButton.dataset.mode = 'next';
       submitButton.focus();
-      if (result.isCorrect) state.programme = Object.assign({}, state.programme, { stale: true });
     }).catch(function (error) {
       submitButton.disabled = false;
       submitButton.textContent = 'Vérifier';
+      if (state.session) skipButton.hidden = false;
       setError(error.message);
     });
+  }
+
+  // ── Practice session ──
+  function planFor(key) {
+    var hub = state.hub;
+    if (key.indexOf('programme:') === 0) {
+      return state.programme && state.programme.id === key.slice(10)
+        ? { title: state.programme.title, items: programmePlan() } : null;
+    }
+    if (!hub) return null;
+    if (key.indexOf('competence:') === 0) {
+      var competency = hub.competencies.filter(function (c) { return c.slug === key.slice(11); })[0];
+      return competency && competency.session ? { title: competency.label, items: competency.session.items } : null;
+    }
+    var mode = hub.modes.filter(function (m) { return m.key === key; })[0];
+    return mode && mode.items ? { title: MODE_TEXT[key].title, items: mode.items } : null;
+  }
+
+  function cardFor(activityId) {
+    var pool = (state.hub && state.hub.activities || []).concat(state.activities.map(function (a) {
+      return { id: a.id, title: a.title, typeLabel: a.typeLabel };
+    }));
+    return pool.filter(function (a) { return a.id === activityId; })[0] || null;
+  }
+
+  function setSessionChrome(on) {
+    stepLabel.hidden = !on;
+    stepsList.hidden = !on;
+    skipButton.hidden = !on;
+    sheet.classList.toggle('is-session', !!on);
+    document.getElementById('practice-close').setAttribute('aria-label', on ? 'Quitter l’entraînement (tes réponses restent enregistrées)' : 'Fermer l’exercice');
+  }
+
+  function drawSteps() {
+    var session = state.session;
+    stepsList.textContent = '';
+    session.items.forEach(function (step, index) {
+      var result = session.results[step.activityId];
+      var dot = el('li', 'px-step-dot' + (index === session.index ? ' is-current' : '') + (result ? (result.skipped ? ' is-skipped' : result.correct ? ' is-right' : ' is-wrong') : ''));
+      dot.setAttribute('aria-label', 'Exercice ' + (index + 1) + (result ? (result.skipped ? ', passé' : result.correct ? ', réussi' : ', à revoir') : index === session.index ? ', en cours' : ''));
+      stepsList.appendChild(dot);
+    });
+    stepLabel.textContent = (session.index + 1) + ' / ' + session.items.length;
+  }
+
+  function recordResult(activityId, result) {
+    state.session.results[activityId] = result;
+    writeStored(state.session);
+    drawSteps();
+  }
+
+  function showStep() {
+    var session = state.session;
+    var step = session.items[session.index];
+    var card = cardFor(step.activityId);
+    sheetKind.textContent = session.title + (card && card.typeLabel ? ', ' + card.typeLabel.toLowerCase() : '');
+    drawSteps();
+    skipButton.hidden = false;
+    loadActivity(step.activityId, step.programmeId, card ? card.title : null).then(function (opened) {
+      if (opened) return;
+      // Not available any more (class change, unpublished, premium expired): count it as passed and offer to continue.
+      recordResult(step.activityId, { skipped: true });
+      skipButton.hidden = true;
+      submitButton.hidden = false;
+      submitButton.disabled = false;
+      submitButton.dataset.mode = 'next';
+      submitButton.textContent = session.index >= session.items.length - 1 ? 'Voir mon bilan' : 'Suivant';
+    });
+  }
+
+  function nextStep() {
+    var session = state.session;
+    if (session.index >= session.items.length - 1) { showSummary(); return; }
+    session.index += 1;
+    writeStored(session);
+    history.replaceState({ practice: 'session' }, '', sessionUrl(session.key));
+    showStep();
+  }
+
+  function skipStep() {
+    var step = state.session.items[state.session.index];
+    if (!state.session.results[step.activityId]) recordResult(step.activityId, { skipped: true });
+    nextStep();
+  }
+
+  function xpSnapshot() {
+    if (!xpOn) return Promise.resolve(null);
+    return api('GET', '/api/learning/xp/summary').then(function (data) {
+      var rank = data.progress.rank;
+      return { level: data.progress.level, total: data.progress.total, rank: rank ? rank.label : null, rankKey: rank ? rank.key : null };
+    }).catch(function () { return null; });
+  }
+
+  /** Builds a new session from the current plan, or resumes the stored one with the same key. */
+  function startSession(key, fresh) {
+    var stored = readStored();
+    if (!fresh && stored && stored.key === key && !stored.finished) { openSession(key); return; }
+    var plan = planFor(key);
+    if (!plan || !plan.items.length) { flash('Cet entraînement n’est plus disponible. Choisis-en un autre.'); return; }
+    xpSnapshot().then(function (start) {
+      var session = { key: key, title: plan.title, items: plan.items, index: 0, results: {}, start: start, finished: false, startedAt: Date.now() };
+      writeStored(session);
+      if (params().get('session')) history.replaceState({ practice: 'session' }, '', sessionUrl(key));
+      else history.pushState({ practice: 'session' }, '', sessionUrl(key));
+      route();
+    });
+  }
+
+  function openSession(key) {
+    if (params().get('session') !== key) { history.pushState({ practice: 'session' }, '', sessionUrl(key)); }
+    route();
+  }
+
+  function enterSession(key) {
+    var stored = readStored();
+    if (!stored || stored.key !== key) {
+      // Deep link without a stored plan: build it from the hub (needs the hub for every mode but programme sessions).
+      var ready = state.hub ? Promise.resolve(state.hub) : loadHub();
+      return ready.then(function () {
+        if (key.indexOf('programme:') === 0 && (!state.programme || state.programme.id !== key.slice(10))) {
+          return showProgramme(key.slice(10)).then(function () { programmeBox.hidden = true; });
+        }
+      }).then(function () {
+        var plan = planFor(key);
+        if (!plan || !plan.items.length) { history.replaceState({}, '', urlFor()); return route(); }
+        return xpSnapshot().then(function (start) {
+          writeStored({ key: key, title: plan.title, items: plan.items, index: 0, results: {}, start: start, finished: false, startedAt: Date.now() });
+          return enterSession(key);
+        });
+      });
+    }
+    state.session = stored;
+    setSessionChrome(true);
+    openPanel();
+    if (stored.finished) { showSummary(); return Promise.resolve(); }
+    // Resume at the first step without a result (a reload after « Suivant » or a return from another page).
+    for (var i = 0; i < stored.items.length; i += 1) {
+      if (!stored.results[stored.items[i].activityId]) { stored.index = i; break; }
+      if (i === stored.items.length - 1) { showSummary(); return Promise.resolve(); }
+    }
+    showStep();
+    return Promise.resolve();
+  }
+
+  function showSummary() {
+    var session = state.session;
+    session.finished = true;
+    writeStored(session);
+    drawSteps();
+    stepLabel.textContent = 'Bilan';
+    skipButton.hidden = true;
+    setError('');
+    sheetKind.textContent = session.title;
+    sheetTitle.textContent = 'Bien joué ! Tu as terminé ton entraînement.';
+    sheetBody.textContent = '';
+    var results = session.items.map(function (step) { return session.results[step.activityId]; });
+    var attempted = results.filter(function (r) { return r && !r.skipped; }).length;
+    var correct = results.filter(function (r) { return r && r.correct; }).length;
+    var xp = results.reduce(function (sum, r) { return sum + (r && r.xp ? r.xp : 0); }, 0);
+    var box = el('div', 'px-summary');
+    var art = el('img', 'px-summary-art');
+    art.alt = ''; art.width = 112; art.height = 112;
+    art.src = '/source/gamification/xp-bolt.svg';
+    box.appendChild(art);
+    var stats = el('dl', 'px-summary-stats');
+    [[String(attempted), attempted > 1 ? 'exercices faits' : 'exercice fait'],
+     [String(correct), correct > 1 ? 'réussis' : 'réussi'],
+     [(xp ? '+' + xp : '0'), 'XP gagnés']].forEach(function (pair, index) {
+      if (index === 2 && !xpOn) return;
+      var item = el('div', 'px-summary-stat');
+      item.appendChild(el('dt', '', pair[1]));
+      item.appendChild(el('dd', '', pair[0]));
+      stats.appendChild(item);
+    });
+    box.appendChild(stats);
+    var note = el('p', 'px-summary-note');
+    var wrong = attempted - correct;
+    note.textContent = attempted === 0 ? 'Aucun exercice fait cette fois. Tu peux reprendre quand tu veux.'
+      : wrong === 1 ? '1 exercice reste à revoir : il reviendra en priorité dans ton prochain entraînement.'
+      : wrong > 1 ? wrong + ' exercices restent à revoir : ils reviendront en priorité dans ton prochain entraînement.'
+      : 'Tout est juste. Bravo !';
+    if (xpOn && attempted > 0 && correct > 0 && xp === 0) {
+      note.textContent += correct > 1
+        ? ' Pas de nouveaux XP : ces exercices étaient déjà réussis, ou l’objectif XP du jour est atteint.'
+        : ' Pas de nouveaux XP : cet exercice était déjà réussi, ou l’objectif XP du jour est atteint.';
+    }
+    box.appendChild(note);
+    var level = el('p', 'px-summary-level');
+    box.appendChild(level);
+    sheetBody.appendChild(box);
+    xpSnapshot().then(function (end) {
+      if (!end) return;
+      if (session.start && end.level > session.start.level) {
+        var rankUp = end.rankKey && end.rankKey !== session.start.rankKey;
+        art.src = rankUp ? '/source/gamification/rank-' + end.rankKey + '-192.webp' : '/source/gamification/level-up-192.webp';
+        art.alt = rankUp ? 'Rang ' + end.rank : 'Niveau supérieur';
+        level.textContent = rankUp
+          ? 'Nouveau rang : ' + end.rank + '. Tu passes du niveau ' + session.start.level + ' au niveau ' + end.level + '.'
+          : 'Tu passes du niveau ' + session.start.level + ' au niveau ' + end.level + '.';
+        // This summary is the celebration: mark it seen so the same level-up is not announced again on the next page.
+        fetch('/api/learning/xp/celebrated', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ level: end.level }) }).catch(function () {});
+      } else {
+        level.textContent = 'Niveau ' + end.level + ', ' + end.total.toLocaleString('fr-FR') + ' XP au total.';
+      }
+    });
+    submitButton.hidden = false;
+    submitButton.disabled = false;
+    submitButton.dataset.mode = 'finish';
+    submitButton.textContent = 'Terminer';
+    var again = sheetBody.querySelector('.px-summary-again') || el('button', 'px-secondary px-summary-again', 'Nouvel entraînement rapide');
+    again.type = 'button';
+    again.onclick = function () {
+      writeStored(null);
+      state.hub = null;
+      loadHub().then(function () { startSession('rapide', true); });
+    };
+    box.appendChild(again);
+    submitButton.focus();
+  }
+
+  function leaveSession() {
+    var stored = readStored();
+    if (stored && stored.finished) writeStored(null);
+    if (history.state && history.state.practice === 'session') history.back();
+    else { history.replaceState({}, '', urlFor()); route(); }
   }
 
   // ── Router (URL = state; popstate closes the sheet on Android back) ──
   function route() {
     var query = params();
+    var sessionKey = query.get('session');
+    if (sessionKey) {
+      if (!state.hub && sessionKey.indexOf('programme:') !== 0) {
+        programmeBox.hidden = true; hubBox.hidden = false;
+        return loadHub().then(function () { return enterSession(sessionKey); });
+      }
+      return enterSession(sessionKey);
+    }
+    if (state.session || sheet.classList.contains('is-session')) {
+      closeSheet();
+      if (state.programme) state.programme = Object.assign({}, state.programme, { stale: true });
+    }
     var programmeId = query.get('programme');
     var activityId = query.get('activite');
     if (!programmeId) { if (!sheet.hidden) closeSheet(); return showHome(); }
@@ -369,10 +850,12 @@
     route();
   });
   document.getElementById('practice-close').addEventListener('click', function () {
+    if (state.session) { leaveSession(); return; }
     if (history.state && history.state.practice === 'sheet') history.back();
     else { history.replaceState({}, '', urlFor(state.programme && state.programme.id)); closeSheet(); route(); }
   });
   submitButton.addEventListener('click', submit);
+  skipButton.addEventListener('click', skipStep);
   sheet.addEventListener('keydown', function (event) {
     if (event.key === 'Escape') document.getElementById('practice-close').click();
   });

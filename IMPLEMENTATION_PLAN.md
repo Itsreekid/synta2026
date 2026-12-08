@@ -14,7 +14,13 @@ Next steps:
      - push with the owner's approval and back up;
      - deploy with the flags off;
      - a pilot through `LEARNING_PILOT_USER_IDS`.
-4. Phase 3+ (not started; not before the owner says so): daily/weekly challenges, achievements and streak assets, and browser-coding XP.
+4. Phase 3A « Entraînement » practice hub: **COMPLETED LOCALLY 2026-12-08** (hero, recommended action, quick/competency/logic/debug modes, programme cards, sessions with summary; no migration; `docs/LEARNING_ENGINE_PHASE3A_REPORT.md`). Not pushed.
+5. Next phases (not started; not before the owner says so):
+   - 3B Quiz du jour, built automatically from the published activity bank with the existing audience and access rules;
+   - 3C Code Pratique Challenges, after inspecting the execution environment;
+   - 3D Achievements, using the official assets.
+
+   Out of scope: no roadmap editor, curriculum system, complex unlocking or AI infrastructure.
 
 ### TASK-028 — Android app via PWA + Trusted Web Activity: PLANNED / DEFERRED 2026-11-29
 

@@ -1,6 +1,7 @@
 // =====================================================
 // LEARNING ENGINE — student practice « Entraînement » (Phase 1)
 //   GET  /app/entrainement                          page (requireAuth)
+//   GET  /api/learning/hub                          programmes + practice modes (Phase 3A; unlocked activities only)
 //   GET  /api/learning/programmes                   followed + discoverable programmes
 //   POST /api/learning/programmes/:id/join|leave    independent programmes only
 //   GET  /api/learning/programmes/:id/activities    activity cards (no content, locked premium = metadata only)
@@ -15,7 +16,7 @@ import { authApiMiddleware, requireAuth } from "../middleware/requireAuth.js";
 import { attachUserProfile } from "../middleware/attachUserProfile.js";
 import { learningFlags, learningGuard, learningReady, practiceEnabledFor } from "../services/learning/flags.js";
 import { LearningError } from "../services/learning/common.js";
-import { joinProgramme, leaveProgramme, listProgrammeActivities, listStudentProgrammes, loadViewer, startAttempt, submitAttempt } from "../services/learning/practice.js";
+import { joinProgramme, leaveProgramme, listProgrammeActivities, listStudentProgrammes, loadViewer, practiceHub, startAttempt, submitAttempt } from "../services/learning/practice.js";
 
 const NOT_FOUND = { success: false, error: "Route not found" };
 
@@ -50,6 +51,7 @@ export function createLearningRouter(db = pool) {
     return attachUserProfile(req, res, () => res.render("pages/practice/index", { user: req.user, profile: req.userProfile }));
   });
 
+  router.get("/api/learning/hub", ...api, handle(viewer => practiceHub(db, viewer)));
   router.get("/api/learning/programmes", ...api, handle(viewer => listStudentProgrammes(db, viewer)));
   router.post("/api/learning/programmes/:id/join", ...api, handle((viewer, req) => joinProgramme(db, viewer, req.params.id, req.body?.levelCode ?? null)));
   router.post("/api/learning/programmes/:id/leave", ...api, handle((viewer, req) => leaveProgramme(db, viewer, req.params.id)));
