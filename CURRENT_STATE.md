@@ -1,3 +1,18 @@
+### 2026-12-09 — Phase 3D pushed; migration 202612090001 promoted; profile-menu test fixed (local)
+
+- **Pushed:** the four Phase 3D commits are on `origin/main` (`1318073`).
+- **Migration promoted:** owner-approved promotion of `202612090001_learning_achievements_streaks.sql` to `database/migrations/` is pushed as `a46f80d`.
+  - Content unchanged, SHA-256 `8b958f1f…f6ae`.
+  - It runs at the next deploy, before the app starts. The Phase 3D features stay invisible until it has been applied.
+  - Pilot flags are unchanged.
+- **Profile menu « focus moves into the menu »:** this was a test-setup problem, not an accessibility bug.
+  - The fixture student is new, so `/dashboard` opens the modal « Bienvenue » sheet, and the modal makes the header inert.
+  - The test now closes the sheet first, the same way `free-session-funnel` does. No assertion was changed.
+  - `profile-menu-browser`: 12 of 12 pass. That covers keyboard navigation, Escape, outside click, the bell and the drawer, and mobile widths.
+- **Achievements test:** `learning-achievements.test.js` now reads the promoted migration from `migrations/`. The bulk run leaves it out so the « before the migration » checks still apply, the same pattern as `learning-code-challenges`. 17 of 17 pass.
+- **Local only:** these test fixes are committed locally and not pushed.
+- **Not rerun after the promotion:** the other suites that apply every file in `migrations/`.
+
 ### 2026-12-09 — Phase 3D FROZEN; official sounds installed — committed locally, not pushed; migration still HELD
 
 - **Owner decision:** Phase 3D functionality and UX/UI are approved and frozen. The next priorities are educational content, teacher productivity and the production launch, not more gamification.

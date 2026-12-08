@@ -1,6 +1,6 @@
 // Learning engine Phase 3D — achievements (« Mes succès ») and the learning streak, on disposable PostgreSQL through the
-// real routes, with the HELD migration database/pending-migrations/202612090001_learning_achievements_streaks.sql applied
-// here only. Covers: readiness before the migration, additive/idempotent migration, unlock rules, duplicate and concurrent
+// real routes, with the promoted migration database/migrations/202612090001_learning_achievements_streaks.sql applied
+// here. Covers: readiness before the migration, additive/idempotent migration, unlock rules, duplicate and concurrent
 // unlocks, quiet reconciliation of history, First Code (browser, personal, no XP, no day, no verified achievement),
 // forged browser results, Africa/Tunis day boundaries, same-day dedupe, missing days and the longest streak, revision
 // without XP, Quiz du jour « Sans faute », class change, pilot isolation, header markup (wallet balance removed) and the
@@ -55,9 +55,10 @@ test("learning engine phase 3D: achievements and streak", { skip: !process.env.B
     db = new pg.Pool({ ...connection, database: name });
     await db.query(await readFile(new URL("schema_postgres.sql", root), "utf8"));
     const files = new Map();
-    for (const file of (await readdir(new URL("migrations/", root))).sort()) if (file.endsWith(".sql")) files.set(file, await readFile(new URL("migrations/" + file, root), "utf8"));
+    // Promoted 2026-12-08: replay production's order — everything before it first, then this migration (tested below).
+    for (const file of (await readdir(new URL("migrations/", root))).sort()) if (file.endsWith(".sql") && file !== MIGRATION) files.set(file, await readFile(new URL("migrations/" + file, root), "utf8"));
     assert.equal((await runMigrations(db, files)).code, 0);
-    const migrationSql = await readFile(new URL("pending-migrations/" + MIGRATION, root), "utf8");
+    const migrationSql = await readFile(new URL("migrations/" + MIGRATION, root), "utf8");
 
     Object.assign(process.env, {
       DATABASE_URL: `postgresql://${connection.user}:${connection.password}@127.0.0.1:${connection.port}/${name}`, DB_SSL: "false",
