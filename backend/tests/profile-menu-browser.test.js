@@ -188,6 +188,10 @@ test("student profile menu: sections, Camarades entries, deep links, keyboard an
 
       await t.test("keyboard, outside click, Escape, and no conflict with the bell or the mobile drawer", async () => {
         await go(amira, "/dashboard", 390);
+        // amira is a new student: /dashboard opens the modal « Bienvenue » sheet, which makes the page (header
+        // included) inert. Close it as a student would before testing keyboard focus in the menu.
+        await evaluate("document.querySelector('#welcome-sheet[open] [data-welcome-close]')?.click()");
+        await until(() => evaluate("!document.querySelector('#welcome-sheet[open]')"), "welcome sheet closed");
         await openMenu();
         assert.equal(await evaluate("document.activeElement.textContent.trim()"), "Mon profil", "focus moves into the menu");
         assert.equal(await evaluate("document.querySelector('#app-header-top .profile-picture').getAttribute('aria-expanded')"), "true");
