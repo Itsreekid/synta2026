@@ -10,6 +10,7 @@ import { avatarChoicesReady, socialFlags, socialSchemaReady } from "../services/
 import { ownAvatarSummary } from "../services/social/profiles.js";
 import { ownPersonalAvatar } from "../services/social/personal-avatars.js";
 import { learningFeatureFor, learningReady, practiceEnabledFor, xpReadySafe } from "../services/learning/flags.js";
+import { achievementsReadySafe } from "../services/learning/achievements.js";
 
 /**
  * Camarades state for server-rendered pages: null unless the feature is enabled for THIS student
@@ -97,6 +98,8 @@ export async function attachUserProfile(req, res, next) {
     req.userProfile.learning = practiceEnabledFor(req.user) ? await learningReady(pool).catch(() => false) : false;
     // XP UI (Phase 2): XP flag on for this student (pilot list applies) AND the Phase 2 tables exist. Private to the student.
     req.userProfile.xp = learningFeatureFor(req.user, "xp") ? await xpReadySafe(pool) : false;
+    // Header XP + streak indicators and « Mes succès » (Phase 3D): XP on AND migration 202612090001 applied.
+    req.userProfile.progression = req.userProfile.xp ? await achievementsReadySafe(pool) : false;
   } catch (err) {
     console.warn("[attachUserProfile] Failed to fetch profile:", err.message);
     req.userProfile = buildProfile(req.user, null);

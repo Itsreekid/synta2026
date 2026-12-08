@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 import { LearningError, UUID, conflict, inTransaction, notFound } from "./common.js";
 import { gradeLessonQuestion, lessonForStudent, publicLessonQuestion } from "./lesson-quiz.js";
 import { awardIfEnabled, loadXpConfig, quizPassed } from "./xp.js";
+import { recordProgress } from "./achievements.js";
 
 const GRACE_SECONDS = 10;
 const DEFAULT_LIMIT = 90;
@@ -124,6 +125,8 @@ export async function finishLessonQuiz(db, viewer, attemptId) {
           [viewer.id, attempt.lesson_id, `quiz.passed:${attempt.lesson_id}`, JSON.stringify(metadata)]);
         firstPass = Boolean(event);
         if (event) xp = await awardIfEnabled(client, viewer, { eventId: event.id, eventType: "quiz.passed", metadata });
+        // Phase 3D: any pass (a revision too, even without new XP) is a learning day; may unlock achievements.
+        await recordProgress(client, viewer);
       }
     }
     return { alreadyFinished: false, correct, total: attempt.total, passed, firstPass, answered: Object.keys(attempt.answers ?? {}).length, ...(xp ? { xp } : {}) };

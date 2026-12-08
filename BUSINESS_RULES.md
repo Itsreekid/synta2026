@@ -1,3 +1,17 @@
+### BR-38: Achievements and learning streak (Learning engine Phase 3D) — implemented locally 2026-12-09, migration HELD, pilot only
+
+- **Who:** same audience as XP (`LEARNING_XP_ENABLED` + pilot list, students only). Same rules for free and premium students; class, subscription and subject changes keep every achievement and day.
+- **Achievements (one per account, automatic, no XP, no currency, no leaderboard):**
+  - Premier code: first passed « Défi de code ». Personal milestone, checked in the browser (`verification = 'browser'`); never XP, an event, a learning day or a verified achievement.
+  - Objectif atteint / Pro de l'entraînement: 10 / 25 distinct exercises with a server-verified `activity.solved`.
+  - Apprentissage rapide: level 5. Élite Synta: rank Légende. Evaluated at the next learning action (an admin bonus alone does not trigger it).
+  - Sans faute: a completed Quiz du jour where every question's first submission of the day was right. Not reconstructed for past days.
+  - Série de 7 jours: 7 consecutive learning days (longest streak).
+  - Postponed (no trustworthy evidence yet): Complete Course, Course Master, Helper. Not shown.
+- **Learning day (Africa/Tunis date, at most one per date):** a correct server-graded practice answer (revision included, even without new XP), a passed lesson mini-défi, a completed verified video lesson, a completed Quiz du jour. Not: login, visits, opening Code Pratique, browser-checked code, wrong answers.
+- **Streak:** current = consecutive days ending today, or yesterday while today is not over; longest is kept forever. No freezes, penalties, lost XP or lost achievements. Messages are encouraging.
+- **History:** reconciled once per student (stored as already seen: no replayed celebrations). Unlocks from new actions are celebrated once, several at a time in one note.
+
 ### BR-37: « Défis de code » results (Learning engine Phase 3C v1) — implemented locally 2026-12-08, migration HELD
 
 - A code challenge is checked in the student's browser. Its result is saved as the student's own history (`verification = 'browser'`) and may show « Tous les tests passent ».

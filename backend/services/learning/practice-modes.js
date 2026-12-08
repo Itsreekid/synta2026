@@ -147,6 +147,8 @@ export function dailyQuiz(activities, { userId, day }) {
     count: ordered.length, seconds: seconds(ordered),
     done, correct: ordered.filter(a => a.correctToday).length,
     status: done === 0 ? "available" : done >= ordered.length ? "completed" : "in_progress",
+    // Every question answered right on its first submission of the day (« Sans faute », Phase 3D).
+    perfect: done >= ordered.length && ordered.every(a => a.firstCorrectToday),
     revision: ordered.every(a => a.solvedBefore),
   };
 }

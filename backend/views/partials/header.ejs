@@ -4,8 +4,7 @@
 <div id="app-header-top"
      data-turbo-permanent
      class="header-top"
-     data-user-name="<%= (typeof profile !== 'undefined' && profile) ? profile.full_name : '' %>"
-     data-user-balance="<%= (typeof profile !== 'undefined' && profile) ? profile.balance : '0.00' %>">
+     data-user-name="<%= (typeof profile !== 'undefined' && profile) ? profile.full_name : '' %>">
 
     <!-- Mobile Menu Button -->
     <button type="button" class="mobile-menu-toggle" onclick="toggleMobileMenu()" aria-label="Ouvrir le menu" aria-controls="app-sidebar" aria-expanded="false">
@@ -14,13 +13,53 @@
         <span></span>
     </button>
 
-    <!-- Currency Balance -->
-    <div class="currency-balance">
-        <img src="/source/dt.png" alt="DT" class="currency-icon">
-        <span class="balance-amount" id="userBalance">
-            <%= (typeof profile !== 'undefined' && profile) ? profile.balance : '0.00' %>
-        </span>
+    <%# The wallet balance is no longer shown here (Phase 3D): it stays in « Mon portefeuille » and at checkout.
+        Learning pilot students see their lifetime XP and learning streak instead (profile.progression: XP flag + pilot
+        list + Phase 2 and 3D tables). Numbers are filled by /js/xp.js from /api/learning/xp/summary. %>
+    <% if (typeof profile !== 'undefined' && profile && profile.progression) { %>
+    <div class="hdr-progress">
+        <button type="button" class="hdr-stat" id="hdrXpButton" aria-haspopup="dialog" aria-controls="hdrXpPopover" aria-expanded="false"
+                aria-label="Mes XP" title="Tes XP gagnés en apprenant" data-progress-open="hdrXpPopover" data-xp-button>
+            <img src="/source/gamification/xp-bolt.svg" width="22" height="22" alt="">
+            <span class="hdr-stat__value" data-xp-total></span>
+        </button>
+        <button type="button" class="hdr-stat" id="hdrStreakButton" aria-haspopup="dialog" aria-controls="hdrStreakPopover" aria-expanded="false"
+                aria-label="Ma série d’apprentissage" title="Ta série : jours d’apprentissage d’affilée" data-progress-open="hdrStreakPopover" data-streak-button>
+            <img src="/source/gamification/streak-inactive-64.webp" width="24" height="24" alt="" data-streak-icon="64">
+            <span class="hdr-stat__value" data-streak-current></span>
+        </button>
+
+        <div class="dropdown-menu hdr-pop" id="hdrXpPopover" role="dialog" aria-labelledby="hdrXpTitle" tabindex="-1">
+            <div class="hdr-pop__head">
+                <img class="hdr-pop__badge" src="/source/gamification/xp-shield-96.webp" width="64" height="64" alt="" data-xp-badge>
+                <div>
+                    <p class="hdr-pop__title" id="hdrXpTitle" data-xp-level>Niveau …</p>
+                    <p class="hdr-pop__sub" data-xp-rank></p>
+                </div>
+            </div>
+            <p class="hdr-pop__total"><img src="/source/gamification/xp-bolt.svg" width="18" height="18" alt=""><strong data-xp-total></strong> XP au total</p>
+            <div class="hdr-pop__bar" role="progressbar" aria-label="Progression vers le niveau suivant" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-xp-bar><span data-xp-fill></span></div>
+            <p class="hdr-pop__note" data-xp-next></p>
+            <div class="hdr-pop__links">
+                <a class="hdr-pop__link" href="/app/profile#progression">Ma progression</a>
+                <a class="hdr-pop__link" href="/app/succes">Mes succès <span class="hdr-pop__count" data-achievements-count></span></a>
+            </div>
+        </div>
+
+        <div class="dropdown-menu hdr-pop" id="hdrStreakPopover" role="dialog" aria-labelledby="hdrStreakTitle" tabindex="-1">
+            <div class="hdr-pop__head">
+                <img class="hdr-pop__badge" src="/source/gamification/streak-inactive-192.webp" width="64" height="64" alt="" data-streak-icon="192">
+                <div>
+                    <p class="hdr-pop__title" id="hdrStreakTitle" data-streak-title>Ta série</p>
+                    <p class="hdr-pop__sub" data-streak-longest></p>
+                </div>
+            </div>
+            <ol class="hdr-week" aria-label="Tes 7 derniers jours" data-streak-week></ol>
+            <p class="hdr-pop__note" data-streak-message></p>
+            <p class="hdr-pop__fine">Une journée compte dès que tu réussis un exercice, un mini-défi, une leçon vidéo ou le Quiz du jour.</p>
+        </div>
     </div>
+    <% } %>
 
     <!-- Notification Icon -->
     <button type="button" class="notification-icon" onclick="toggleNotifications()" aria-label="Notifications" aria-haspopup="true" aria-controls="notificationDropdown" aria-expanded="false">
@@ -110,6 +149,11 @@
                         <span class="xp-menu__next" data-xp-next></span>
                     </span><%- chevron %>
                 </a>
+                <% if (profile.progression) { %>
+                <a class="dropdown-item" role="menuitem" href="/app/succes" data-menu="achievements">
+                    <span class="profile-menu__icon"><i class="fas fa-award" aria-hidden="true"></i></span><span class="profile-menu__label">Mes succès</span><%- chevron %>
+                </a>
+                <% } %>
             </div>
             <% } %>
 

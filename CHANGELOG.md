@@ -1,3 +1,12 @@
+### 2026-12-09 — Phase 3D: achievements, learning streak and header progression (local, not pushed; migration held)
+
+- « Mes succès » (`/app/succes`): 7 achievements with the official artwork. Premier code is a personal, browser-checked milestone.
+- Learning streak: Africa/Tunis days, current and record, last 7 days, encouraging messages only.
+- Student header: the wallet balance is removed for everyone. Pilot students see XP and streak with popovers. The wallet page, checkout and balances are unchanged.
+- Celebration: one note with the artwork for everything unlocked together; history is credited quietly.
+- Held migration `202612090001_learning_achievements_streaks.sql`. Report: `docs/LEARNING_ENGINE_PHASE3D_REPORT.md`.
+- Tests: the two Phase 3C suites now read the promoted `202612080001` from `database/migrations/`.
+
 ### 2026-12-08 — Code Pratique: split workspace and Focus Mode (local, not pushed)
 
 - **Solo layout:** the editor sits over one Console / Tests / Variables panel. In a challenge, the statement is a resizable, collapsible column on the left. The catalogue opens as a drawer.

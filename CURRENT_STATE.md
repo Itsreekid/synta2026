@@ -1,3 +1,16 @@
+### 2026-12-09 — Phase 3D: achievements, learning streak, header progression — committed locally, not pushed; migration HELD
+
+- **Built:** `services/learning/achievements.js`; hooks in practice submit, lesson mini-défi finish, video lesson evidence and the hub (Quiz du jour). Also: the `/app/succes` page, the header XP and streak buttons with popovers (wallet balance removed from the header for everyone), and the achievement celebration in `public/js/xp.js` v2. Rules: BR-38. Details: `docs/LEARNING_ENGINE_PHASE3D_REPORT.md`. Screenshots: `docs/learning-pilot/phase3d-screenshots/`.
+- **Migration:** `database/pending-migrations/202612090001_learning_achievements_streaks.sql`, SHA-256 `8b958f1ff76229098c469a3f4878cbbb65bd4ff378417e1b9f87b34fba23f6ae`. Not promoted. Without it, the only visible change is that the wallet balance leaves the header.
+- **Unchanged:** XP amounts, caps, dedupe, levels and ranks; flags (no new one; `LEARNING_PRACTICE_XP_ENABLED` stays false); pilot isolation; wallet page and checkout; Code Pratique, Focus Mode, Ensemble.
+- **Tests (2026-12-09, local PostgreSQL 18 + Chrome):** `learning-achievements` 16/16 (Chrome part included).
+  - Also passing: `learning-xp` 18/18, `learning-practice-hub` 7/7, `learning-daily-quiz` 7/7, `learning-practice-subjects` 6/6, `learning-engine` 24/24, `learning-types` 9/9, `learning-player`, `security` 41/41, `content-security-policy` 7/7, `live-multi-audience` 20/20, `timed-offers` 18/18 and `code-workspace-browser`.
+  - Three test files still read `202612080001` from `pending-migrations/`: `learning-code-challenges`, `code-workspace-browser` and `learning-engine`. Fixed to read it from `migrations/`, where commit 49de645 moved it.
+- **Failures not caused by Phase 3D:**
+  - `learning-code-challenges`: the browser step « mobile failing » times out (verification at 375 px). It fails the same way on a clean checkout of 49de645 (with the path fix only). It passed on 2026-12-08. Not investigated.
+  - `sidebar-rail-browser`: the tooltip failure, plus the CodeMirror width check that follows from it. `profile-menu-browser`: « focus moves into the menu ». Both are the known earlier failures.
+- **Next:** owner review in the pilot. With separate approval: push the code, then promote 202612090001 in its own commit. Investigate the code-challenge mobile verification timeout separately.
+
 ### 2026-12-08 — Code Pratique workspace + Focus Mode — committed locally, not pushed
 
 - **Built:**

@@ -1,3 +1,11 @@
+### Learning engine Phase 3D (achievements and learning streak) — 2026-12-09, local, migration HELD
+
+- **Service:** `services/learning/achievements.js` (catalogue, readiness probe, streak, awarding, one-time reconciliation, reads). No new flag: visible when `learningFeatureFor(user, "xp")` (XP flag + pilot list) and the 202612090001 tables exist (`profile.progression`).
+- **Hooks (inside the existing transactions, in a savepoint, never failing the action):** `practice.submitAttempt` (correct server-graded = learning day; correct browser code challenge = « Premier code » only), `lesson-quiz-attempts.finishLessonQuiz` (any pass), `lesson-evidence` (first completion). `practiceHub` records a completed Quiz du jour and « Sans faute » (first submission of the day right for every item).
+- **Reads:** `/api/learning/xp/summary` now also returns `streak` and `achievements.celebrate` (one request per page, no polling). `POST /api/learning/achievements/seen`. `/app/succes` page (server-rendered, `views/pages/achievements/index.ejs`).
+- **Header:** the wallet balance is removed for everyone. Pilot students see XP (bolt) and streak (flame) buttons with popovers, filled by `public/js/xp.js` (v2). Focus Mode still hides the whole header.
+- **Assets:** official artwork from the owner's `Synta_Gamification_HD_Complete` pack, resized with alpha (achievements 96/192/320, streak 64/192) into `public/source/gamification/`.
+
 ### Code Pratique workspace and Focus Mode — 2026-12-08, local
 - **Layout only** (`public/js/code-workspace.js`, `public/css/code-workspace.css`; loaded on `/app/code-pratique` except `?embed=1`). In **Solo** the script moves the existing panels, without recreating CodeMirror, into this layout:
   - `#cp-brief` (the challenge statement, or the catalogue as a drawer) | vertical gutter | editor;

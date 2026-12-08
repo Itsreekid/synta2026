@@ -1,5 +1,5 @@
-// Phase 3C v1 — « Défis de code » in Code Pratique, through the real routes and the HELD migration
-// database/pending-migrations/202612080001_learning_code_challenge.sql (applied here only, locally).
+// Phase 3C v1 — « Défis de code » in Code Pratique, through the real routes and the migration
+// database/migrations/202612080001_learning_code_challenge.sql (promoted 2026-12-08; applied last here).
 // Covers:
 // - the migration (before: clear refusal; idempotent; nothing else changed) and the type validation;
 // - JSON import (dry run, import, publish) of the four pilot challenges;
@@ -38,9 +38,11 @@ test("Défis de code (Phase 3C v1) through the real routes", { skip: !process.en
     db = new pg.Pool({ ...connection, database: name });
     await db.query(await readFile(new URL("schema_postgres.sql", root), "utf8"));
     const files = new Map();
-    for (const file of (await readdir(new URL("migrations/", root))).sort()) if (file.endsWith(".sql")) files.set(file, await readFile(new URL("migrations/" + file, root), "utf8"));
+    // Promoted 2026-12-08: replay production's order — everything before it first, then this migration (tested below).
+    const CODE_MIGRATION = "202612080001_learning_code_challenge.sql";
+    for (const file of (await readdir(new URL("migrations/", root))).sort()) if (file.endsWith(".sql") && file !== CODE_MIGRATION) files.set(file, await readFile(new URL("migrations/" + file, root), "utf8"));
     assert.equal((await runMigrations(db, files)).code, 0);
-    const pending = await readFile(new URL("pending-migrations/202612080001_learning_code_challenge.sql", root), "utf8");
+    const pending = await readFile(new URL("migrations/" + CODE_MIGRATION, root), "utf8");
     Object.assign(process.env, {
       DATABASE_URL: `postgresql://${connection.user}:${connection.password}@127.0.0.1:${connection.port}/${name}`, DB_SSL: "false",
       JWT_SECRET: "code-challenges-" + randomUUID(), CLOUDFLARE_ACCOUNT_ID: "0".repeat(32),

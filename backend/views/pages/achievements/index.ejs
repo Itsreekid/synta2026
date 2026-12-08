@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr">
+<head>
+    <%- include('../../partials/head', { turboReload: true, title: 'Mes succès', css: 'practice' }) %>
+</head>
+<body>
+    <div id="global-hydration-overlay"><div class="spinner"></div></div>
+    <%- include('../../partials/header') %>
+
+    <div class="content-wrapper">
+        <%- include('../../partials/sidebar', { active: 'succes' }) %>
+
+        <section id="main-section" class="main-section">
+            <%# « Mes succès » (Learning engine Phase 3D): server-rendered from services/learning/achievements.js.
+                Private to the student. Locked artwork is the same file shown in grey by CSS. %>
+            <% const dateFormat = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Tunis' }); %>
+            <main class="px-page ach-page">
+                <section class="ach-hero" aria-labelledby="ach-title">
+                    <div>
+                        <h1 id="ach-title">Mes succès</h1>
+                        <p class="ach-hero__sub">Chaque succès récompense un vrai progrès. Ils restent à toi, même si tu changes de classe ou d’offre.</p>
+                    </div>
+                    <p class="ach-hero__count"><strong><%= collection.earned %></strong> sur <%= collection.total %> obtenus</p>
+                </section>
+
+                <ul class="ach-grid">
+                    <% collection.items.forEach(item => { %>
+                    <li class="ach-card<%= item.earned ? ' is-earned' : ' is-locked' %>">
+                        <img class="ach-card__art" src="<%= item.art %>" width="112" height="112" alt="" loading="lazy">
+                        <div class="ach-card__body">
+                            <h2 class="ach-card__title"><%= item.title %></h2>
+                            <p class="ach-card__condition"><%= item.condition %></p>
+                            <% if (item.personal) { %>
+                            <p class="ach-card__tag">Succès personnel, vérifié par les tests dans ton navigateur</p>
+                            <% } %>
+                            <% if (item.earned) { %>
+                            <p class="ach-card__state"><i class="fas fa-circle-check" aria-hidden="true"></i> Obtenu le <%= dateFormat.format(new Date(item.earnedAt)) %></p>
+                            <% } else if (item.progress) { %>
+                            <div class="ach-card__bar" role="progressbar" aria-label="Progression : <%= item.progress.value %> sur <%= item.progress.goal %>"
+                                 aria-valuemin="0" aria-valuemax="<%= item.progress.goal %>" aria-valuenow="<%= item.progress.value %>">
+                                <span style="width:<%= Math.round(item.progress.value / item.progress.goal * 100) %>%"></span>
+                            </div>
+                            <p class="ach-card__state ach-card__state--todo"><%= item.progress.value %> / <%= item.progress.goal %></p>
+                            <% } else { %>
+                            <p class="ach-card__state ach-card__state--todo">À débloquer</p>
+                            <% } %>
+                        </div>
+                    </li>
+                    <% }) %>
+                </ul>
+                <p class="ach-foot"><a href="/app/profile#progression">Voir ma progression</a></p>
+            </main>
+        </section>
+    </div>
+
+    <script src="/js/authentication.js"></script>
+    <script src="/js/user.js?v=20261204-logout1"></script>
+</body>
+</html>

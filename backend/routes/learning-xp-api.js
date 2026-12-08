@@ -3,6 +3,8 @@
 //   GET  /api/learning/xp/summary                          level, rank, progress, today's XP, pending celebration
 //   GET  /api/learning/xp/history?before=<id>              the student's own private XP history
 //   POST /api/learning/xp/celebrated  { level }            level-up celebration seen (shown once, never a dialog)
+//   POST /api/learning/achievements/seen  { keys }         achievement celebrations seen (Phase 3D)
+//   GET  /app/succes                                       « Mes succès » page (Phase 3D; requireAuth, 404 when off)
 //   POST /api/learning/lesson-quiz/attempts  { lessonId }  start or resume a mini-défi → public questions (no answers)
 //   POST /api/learning/lesson-quiz/attempts/:id/answers  { index, response } → { isCorrect, correction }
 //   POST /api/learning/lesson-quiz/attempts/:id/finish     → { correct, total, passed, xp? }
@@ -12,7 +14,9 @@
 // =====================================================
 import express from "express";
 import pool from "../config/db.js";
-import { authApiMiddleware } from "../middleware/requireAuth.js";
+import { authApiMiddleware, requireAuth } from "../middleware/requireAuth.js";
+import { attachUserProfile } from "../middleware/attachUserProfile.js";
+import { achievementCollection, markAchievementsSeen, progressionEnabledFor, progressionSummary } from "../services/learning/achievements.js";
 import { LearningError } from "../services/learning/common.js";
 import { learningFeatureFor, learningFlags, xpReady } from "../services/learning/flags.js";
 import { acknowledgeCelebration, xpHistory, xpSummary } from "../services/learning/xp.js";
@@ -50,7 +54,22 @@ export function createLearningXpRouter(db = pool) {
     }
   };
 
-  router.get("/api/learning/xp/summary", ...feature("xp"), handle(viewer => xpSummary(db, viewer.id)));
+  // Phase 3D: the same request also carries the streak and the achievements to celebrate (once the tables exist).
+  router.get("/api/learning/xp/summary", ...feature("xp"), handle(async viewer => ({
+    ...(await xpSummary(db, viewer.id)),
+    ...(await progressionSummary(db, viewer).catch(error => { console.error("[learning] progression summary failed:", error.code ?? error.name); return {}; })),
+  })));
+  router.post("/api/learning/achievements/seen", ...feature("xp"), handle((viewer, req) => markAchievementsSeen(db, viewer.id, req.body?.keys)));
+  // « Mes succès » page: XP feature for this student and the Phase 3D tables, else the app's 404.
+  router.get("/app/succes", (req, res, next) => next(learningFlags().xp ? undefined : "router"), requireAuth, async (req, res, next) => {
+    if (!(await progressionEnabledFor(db, req.user)) || !(await xpReady(db).catch(() => false))) return next();
+    try {
+      const collection = await achievementCollection(db, { id: req.user.id, role: req.user.role });
+      return attachUserProfile(req, res, () => res.render("pages/achievements/index", { user: req.user, profile: req.userProfile, collection }));
+    } catch (error) {
+      return next(error);
+    }
+  });
   router.get("/api/learning/xp/history", ...feature("xp"), handle((viewer, req) => xpHistory(db, viewer.id, { before: req.query.before ?? null })));
   router.post("/api/learning/xp/celebrated", ...feature("xp"), handle((viewer, req) => acknowledgeCelebration(db, viewer.id, req.body?.level)));
 

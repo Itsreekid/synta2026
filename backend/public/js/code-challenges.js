@@ -459,7 +459,12 @@
       var unavailable = outcomes.some(function (o) { return o.status === 'unavailable'; });
       var save = unavailable ? Promise.resolve(null) : ensureAttempt.then(function () {
         return api('POST', '/api/learning/attempts/' + encodeURIComponent(state.attempt.id) + '/submit', { response: response });
-      }).then(function (data) { state.attempt.open = false; state.catalogue = null; return data; }, function () { return { failed: true }; });
+      }).then(function (data) {
+        state.attempt.open = false; state.catalogue = null;
+        // Phase 3D: a passed challenge may unlock the personal « Premier code » (header summary + celebration). No XP.
+        if (data && data.isCorrect && window.SyntaXP) window.SyntaXP.refresh();
+        return data;
+      }, function () { return { failed: true }; });
       return save.then(function (saved) { showFinal(results, outcomes, allPassed, saved, unavailable); });
     }).then(function () {
       state.running = false;

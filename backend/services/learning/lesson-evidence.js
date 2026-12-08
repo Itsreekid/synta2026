@@ -9,6 +9,7 @@
 // The « terminé » checkmark and course progress are unchanged: evidence is used for XP only.
 // =====================================================
 import { awardIfEnabled } from "./xp.js";
+import { recordProgress } from "./achievements.js";
 
 const BUCKETS = 100;
 const MAX_SEGMENTS = 20;
@@ -115,6 +116,7 @@ export async function recordLessonEvidence(client, user, lesson, { segments, dur
       if (event) {
         await client.query("UPDATE lesson_watch_coverage SET completed_event_id = $3 WHERE user_id = $1 AND lesson_id = $2", [user.id, lesson.id, event.id]);
         xp = await awardIfEnabled(client, user, { eventId: event.id, eventType: "lesson.completed", metadata });
+        await recordProgress(client, user); // Phase 3D: a completed verified lesson is a learning day
       }
       completed = true;
     }

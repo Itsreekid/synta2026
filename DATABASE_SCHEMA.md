@@ -1,3 +1,13 @@
+### HELD 2026-12-09 — achievements and learning streak (Phase 3D), 202612090001 — local only
+
+File: `database/pending-migrations/202612090001_learning_achievements_streaks.sql` (sha256 `8b958f1ff76229098c469a3f4878cbbb65bd4ff378417e1b9f87b34fba23f6ae`). Not promoted; promotion needs owner approval. Additive only: 3 new tables and 1 partial index. No existing table, column or row changes, and there is no backfill in SQL: the application reconciles each student's history once (`services/learning/achievements.js`, `RECONCILE_VERSION`). It requires `learning_events` and `user_xp_totals` (fails closed without them). It can be re-run (`IF NOT EXISTS`). Until it is applied, the code detects the tables are missing and shows nothing.
+
+| Table | Purpose / key constraints |
+|---|---|
+| `learning_days` | `(user_id, day)` PK; `user_id` → users CASCADE. One row per Africa/Tunis date with qualifying learning (server-graded success, passed mini-défi, verified video lesson, completed Quiz du jour). Never login, visits or browser-checked code |
+| `user_achievements` | `(user_id, achievement_key)` PK (idempotent, concurrency-safe award); `verification` 'server' or 'browser' (personal milestone); `earned_at`; `seen_at` NULL = still to celebrate (reconciled history is stored as seen). Partial index on unseen rows |
+| `learning_progress_state` | `user_id` PK; `reconciled_version` (which one-time history reconciliation has run) |
+
 ### PROMOTED 2026-12-08 — learning XP (Phase 2), 202612070001 — approved, not yet applied in production
 
 File: `database/migrations/202612070001_learning_xp.sql` (sha256 `b82b6f6786a052cb5aaf87fba68b15bb35a14e27bd6844c9d7d5ed6244382d7b`; seed values from the owner's 2026-12-07 review: curve and Arabic labels). The owner authorized the promotion on 2026-12-08 after confirming `202612060003_learning_core.sql` in production `schema_migrations`. It was moved unchanged; never edit it now. The next deploy applies it before the app starts; `tests/learning-xp.test.js` asserts the checksum. It is additive only: 9 new tables, their indexes, 2 triggers and seed rows. No existing table, column or row changes, and no CHECK swap on `learning_events`. It requires `learning_events` and `lessons` (202612060003). It can be re-run (`IF NOT EXISTS`, `ON CONFLICT DO NOTHING`). It was rehearsed on a disposable Phase 1 staging copy: only `schema_migrations` changed among existing tables, and a second run was a no-op.

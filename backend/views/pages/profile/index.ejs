@@ -107,6 +107,9 @@
                                 <p class="xp-panel__today" data-xp-today></p>
                                 <ol class="xp-ranks" aria-label="Les rangs" data-xp-ranks></ol>
                                 <button type="button" class="xp-panel__history" data-xp-history-open><img src="/source/gamification/xp-bolt.svg" width="18" height="18" alt=""> Historique de mes XP</button>
+                                <% if (p.progression) { %>
+                                <a class="xp-panel__history" href="/app/succes"><i class="fas fa-award" aria-hidden="true"></i> Mes succès</a>
+                                <% } %>
                                 <p class="xp-panel__private"><i class="fas fa-lock" aria-hidden="true"></i> Visible par toi seulement.</p>
                             </div>
                             <% } else { %>

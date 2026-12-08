@@ -6,7 +6,9 @@
 // history). The first correct server-verified submission of an activity — whatever the programme — records one
 // « activity.solved » learning event (reward eligibility, deduplicated per student and activity).
 // Phase 2: the event carries a snapshot of the activity difficulty, and XP is awarded in the same transaction when
-// LEARNING_XP_ENABLED is on for the student (services/learning/xp.js). No challenge or achievement exists yet.
+// LEARNING_XP_ENABLED is on for the student (services/learning/xp.js).
+// Phase 3D: a correct server-graded submission (revision included) marks a learning day and may unlock achievements;
+// a passed browser-checked code challenge may only unlock the personal « Premier code » (services/learning/achievements.js).
 // =====================================================
 import { consumeDurable } from "../social/rate-limits.js";
 import { levelLabel } from "../course-catalog.js";
@@ -14,6 +16,7 @@ import { CODE_PRATIQUE_TYPES, ResponseShapeError, activityType, evaluationModeOf
 import { LearningError, UUID, activityAudienceMatch, conflict, inTransaction, notFound, premiumUnlocked, programmeFollowed, viewerLevel } from "./common.js";
 import { awardIfEnabled } from "./xp.js";
 import { dailyQuiz, practicePlan, tunisDay } from "./practice-modes.js";
+import { recordProgress, recordProgressNow } from "./achievements.js";
 
 const SUBMIT_LIMIT = { limit: 60, windowSeconds: 300 };
 const START_LIMIT = { limit: 120, windowSeconds: 300 };
@@ -153,6 +156,9 @@ export async function practiceHub(db, viewer, { now = new Date() } = {}) {
                AND t.status = 'submitted' AND t.submitted_at < $4) AS last_before,
             (SELECT BOOL_OR(t.is_correct) FROM learning_attempts t WHERE t.user_id = $1 AND t.activity_id = a.id
                AND t.status = 'submitted' AND t.context_type = 'practice' AND t.submitted_at >= $4 AND t.submitted_at < $5) AS correct_today,
+            (SELECT t.is_correct FROM learning_attempts t WHERE t.user_id = $1 AND t.activity_id = a.id AND t.status = 'submitted'
+               AND t.context_type = 'practice' AND t.submitted_at >= $4 AND t.submitted_at < $5
+               ORDER BY t.submitted_at LIMIT 1) AS first_correct_today,
             COALESCE((SELECT json_agg(json_build_object('slug', c.slug, 'label', c.label) ORDER BY c.label) FROM learning_activity_competencies ac
                       JOIN learning_competencies c ON c.id = ac.competency_id WHERE ac.activity_id = a.id AND c.status = 'active'), '[]') AS competencies
      FROM learning_activity_programmes ap
@@ -182,7 +188,7 @@ export async function practiceHub(db, viewer, { now = new Date() } = {}) {
       type: row.type, typeLabel: activityType(row.type)?.label ?? row.type, title: row.title, difficulty: row.difficulty,
       estimatedSeconds: row.estimated_seconds, solved: row.solved, attempted: row.attempted, locked: !row.unlocked, competencies: row.competencies,
       solvedBefore: row.solved_before, attemptedBefore: Boolean(row.last_before), lastBefore: row.last_before ? row.last_before.getTime() : null,
-      doneToday: row.correct_today !== null, correctToday: row.correct_today === true,
+      doneToday: row.correct_today !== null, correctToday: row.correct_today === true, firstCorrectToday: row.first_correct_today === true,
     };
     if (!perProgramme.has(row.programme_id)) perProgramme.set(row.programme_id, { competencies: new Map(), next: null, locked: 0 });
     const summary = perProgramme.get(row.programme_id);
@@ -212,6 +218,9 @@ export async function practiceHub(db, viewer, { now = new Date() } = {}) {
     subjects.get(programme.subject_id).programmeIds.push(programme.id);
   }
   const codeChallenges = challengeCounts(challenges);
+  const quiz = dailyQuiz(activities, { userId: viewer.id, day: day.key });
+  // Phase 3D: a completed Quiz du jour is a learning day; all first answers right unlocks « Sans faute ». Idempotent.
+  if (quiz?.status === "completed") await recordProgressNow(db, viewer, { dailyPerfect: quiz.perfect, now }).catch(() => null);
   const subjectPlans = [...subjects.values()]
     .map(({ sort, ...subject }) => ({ sort, ...subject, ...practicePlan(activities.filter(card => card.subjectIds.has(subject.id))) }))
     // A matière stays selectable when it only holds code challenges (its entry then leads to Code Pratique).
@@ -224,12 +233,12 @@ export async function practiceHub(db, viewer, { now = new Date() } = {}) {
     discover: programmes.discover,
     subjects: subjectPlans,
     ...practicePlan(activities),
-    dailyQuiz: dailyQuiz(activities, { userId: viewer.id, day: day.key }),
+    dailyQuiz: quiz,
     // « Défis de code » entry: how many challenges this student can open, in total and per matière (same grouping rule).
     codeChallenges,
     // Titles and formats for the session player; locked premium activities are listed without content, as on cards.
     activities: activities.map(({ programmeOrder: _o, sortOrder: _s, solvedBefore: _sb, attemptedBefore: _ab, lastBefore: _lb,
-      doneToday: _dt, correctToday: _ct, subjectIds, ...card }) => ({ ...card, subjectIds: [...subjectIds] })),
+      doneToday: _dt, correctToday: _ct, firstCorrectToday: _fc, subjectIds, ...card }) => ({ ...card, subjectIds: [...subjectIds] })),
   };
 }
 
@@ -386,6 +395,8 @@ export async function submitAttempt(db, viewer, attemptId, response) {
       firstSolve = Boolean(event);
       if (event) xp = await awardIfEnabled(client, viewer, { eventId: event.id, eventType: "activity.solved", metadata });
     }
+    // After the XP (the level may have changed). Browser-checked code never qualifies a day nor a verified achievement.
+    if (graded.isCorrect) await recordProgress(client, viewer, { qualifies: verification === "server" });
     return { alreadySubmitted: false, isCorrect: graded.isCorrect, score: graded.score, maxScore: graded.maxScore,
       details: graded.details ?? null, attemptKind: attempt.attempt_kind, firstSolve, verification, correction: revealCorrection(version),
       ...(xp ? { xp } : {}) };

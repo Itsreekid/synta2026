@@ -112,8 +112,7 @@ test("Code Pratique workspace in Chrome", { skip: !ready, timeout: 600000 }, asy
     await db.query(await readFile(new URL("schema_postgres.sql", root), "utf8"));
     const files = new Map();
     for (const file of (await readdir(new URL("migrations/", root))).sort()) if (file.endsWith(".sql")) files.set(file, await readFile(new URL("migrations/" + file, root), "utf8"));
-    assert.equal((await runMigrations(db, files)).code, 0);
-    await db.query(await readFile(new URL("pending-migrations/202612080001_learning_code_challenge.sql", root), "utf8"));
+    assert.equal((await runMigrations(db, files)).code, 0); // includes 202612080001_learning_code_challenge.sql (promoted 2026-12-08)
     Object.assign(process.env, {
       DATABASE_URL: `postgresql://${connection.user}:${connection.password}@127.0.0.1:${connection.port}/${name}`, DB_SSL: "false",
       JWT_SECRET: "code-ws-" + randomUUID(), CLOUDFLARE_ACCOUNT_ID: "0".repeat(32),

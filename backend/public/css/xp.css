@@ -118,7 +118,102 @@
 .xp-inline img { width: 20px; height: 20px; }
 .xp-inline--muted { font-weight: 500; color: var(--xp-muted); }
 
+/* ── Header indicators (Phase 3D): lifetime XP and the learning streak, official artwork + number only ── */
+.hdr-progress { position: relative; display: flex; align-items: center; gap: 8px; }
+.hdr-stat {
+  display: inline-flex; align-items: center; gap: 6px; min-width: 44px; height: 44px; padding: 0 12px 0 9px;
+  border: 1px solid #dfe8ee; border-radius: 999px; background: #fff; color: var(--xp-ink);
+  font: inherit; font-weight: 700; font-size: .95rem; font-variant-numeric: tabular-nums; line-height: 1; cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+.hdr-stat img { width: 22px; height: 22px; object-fit: contain; flex: none; }
+.hdr-stat [data-streak-icon] { width: 24px; height: 24px; }
+.hdr-stat__value:empty::before { content: "–"; color: var(--xp-muted); }
+.hdr-stat:hover, .hdr-stat[aria-expanded='true'] { background: var(--xp-mist); border-color: #c9dbe6; }
+.hdr-stat:focus-visible, .hdr-pop:focus-visible, .hdr-pop__link:focus-visible, .xp-toast__action:focus-visible { outline: 3px solid var(--xp-teal); outline-offset: 2px; }
+
+#app-header-top .hdr-pop { width: 290px; padding: 16px; overflow: visible; }
+.hdr-pop__head { display: flex; align-items: center; gap: 12px; }
+.hdr-pop__badge { width: 64px; height: 64px; object-fit: contain; flex: none; }
+.hdr-pop__title { margin: 0; font-size: 1.2rem; font-weight: 700; line-height: 1.2; color: var(--xp-ink); font-variant-numeric: tabular-nums; }
+.hdr-pop__sub { margin: 3px 0 0; font-size: .92rem; font-weight: 500; color: var(--xp-teal); }
+.hdr-pop__sub:empty { display: none; }
+.hdr-pop__total { display: flex; align-items: center; gap: 6px; margin: 14px 0 0; color: var(--xp-ink); font-variant-numeric: tabular-nums; }
+.hdr-pop__total strong { font-size: 1.1rem; }
+.hdr-pop__bar { display: block; height: 8px; margin: 10px 0 6px; border-radius: 4px; background: var(--xp-mist); overflow: hidden; }
+.hdr-pop__bar > span { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--xp-teal); transition: width .5s ease-out; }
+.hdr-pop__note { margin: 0; font-size: .9rem; line-height: 1.45; color: var(--xp-muted); }
+.hdr-pop__fine { margin: 10px 0 0; font-size: .78rem; line-height: 1.4; color: var(--xp-muted); }
+.hdr-pop__links { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+.hdr-pop__link {
+  display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 10px; border-radius: 10px;
+  background: var(--xp-mist); color: var(--xp-ink); font-weight: 700; font-size: .9rem; text-decoration: none; text-align: center;
+}
+.hdr-pop__link:hover { background: #d7e9f1; }
+.hdr-pop__count { font-weight: 500; color: var(--xp-muted); font-variant-numeric: tabular-nums; }
+
+/* Last 7 days: a filled dot for a learning day, today ringed. Missed days stay neutral (no red, no reproach). */
+.hdr-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 14px 0 12px; padding: 0; list-style: none; }
+.hdr-week li { display: grid; justify-items: center; gap: 5px; }
+.hdr-week__day { font-size: .75rem; font-weight: 700; color: var(--xp-muted); text-transform: uppercase; }
+.hdr-week__dot { width: 26px; height: 26px; border-radius: 50%; background: var(--xp-mist); }
+.hdr-week .is-done .hdr-week__dot { background: radial-gradient(circle at 35% 30%, #ffc75a, #f6851f 70%); }
+.hdr-week .is-today .hdr-week__dot { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--xp-teal); }
+.hdr-week .is-today .hdr-week__day { color: var(--xp-ink); }
+.hdr-week .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media (max-width: 768px) {
+  .hdr-progress { gap: 6px; position: static; }
+  .hdr-stat { padding: 0 10px 0 7px; gap: 4px; font-size: .9rem; }
+  .hdr-stat img { width: 20px; height: 20px; }
+  /* Under the header, inside the screen whatever its width. */
+  #app-header-top .hdr-pop { position: fixed; top: 64px; left: 12px; right: 12px; width: auto; max-width: 360px; margin-left: auto; }
+}
+
+/* ── Achievement celebration: the official artwork, large; one note for everything unlocked together ── */
+.xp-toast--achievement { align-items: center; padding: 14px 8px 14px 12px; background: linear-gradient(135deg, #013047 0%, #06506f 100%); }
+.xp-toast--achievement .xp-toast__icon { width: 96px; height: 96px; animation: xp-badge 1s ease-out .15s both; }
+.xp-toast--achievement .xp-toast__label { line-height: 1.4; }
+.xp-toast__eyebrow { font-size: .78rem; font-weight: 700; color: #8fd0e6; }
+.xp-toast__action {
+  justify-self: start; display: inline-flex; align-items: center; min-height: 44px; margin-top: 4px; padding: 0 14px; border-radius: 10px;
+  background: #f6851f; color: #fff; font-weight: 700; font-size: .9rem; text-decoration: none;
+}
+.xp-toast__action:hover { background: #e06a0c; }
+@media (max-width: 380px) { .xp-toast--achievement .xp-toast__icon { width: 72px; height: 72px; } }
+
+/* ── « Mes succès » (Phase 3D): Entraînement's navy hero; earned artwork in colour, locked in grey (same file) ── */
+.ach-hero {
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; padding: 26px 30px; border-radius: 22px;
+  color: #fff; background: linear-gradient(125deg, #013047 0%, #0c4a63 55%, #1a7f99 100%);
+}
+.ach-hero h1 { margin: 0; font-size: 2.1rem; line-height: 1.1; font-weight: 700; }
+.ach-hero__sub { margin: 8px 0 0; max-width: 52ch; color: #d9ecf2; line-height: 1.5; }
+.ach-hero__count { margin: 0; color: #d9ecf2; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ach-hero__count strong { font-size: 2rem; color: #ffd36a; }
+.ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; margin: 20px 0 0; padding: 0; list-style: none; }
+.ach-card { display: flex; align-items: center; gap: 16px; padding: 16px; border: 1px solid #e3e9ef; border-radius: 16px; background: #fff; }
+.ach-card.is-earned { border-color: #f3d9b8; background: linear-gradient(180deg, #fffaf3 0%, #fff 60%); }
+.ach-card__art { width: 112px; height: 112px; object-fit: contain; flex: none; }
+.ach-card.is-locked .ach-card__art { filter: grayscale(1); opacity: .38; }
+.ach-card__body { min-width: 0; flex: 1; }
+.ach-card__title { margin: 0; font-size: 1.1rem; font-weight: 700; color: var(--xp-ink); }
+.ach-card__condition { margin: 4px 0 0; font-size: .92rem; line-height: 1.45; color: var(--xp-muted); }
+.ach-card__tag { margin: 6px 0 0; font-size: .8rem; color: var(--xp-teal); }
+.ach-card__state { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; font-size: .88rem; font-weight: 700; color: #15803d; }
+.ach-card__state--todo { color: var(--xp-muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+.ach-card__bar { height: 6px; margin-top: 10px; border-radius: 3px; background: var(--xp-mist); overflow: hidden; }
+.ach-card__bar > span { display: block; height: 100%; border-radius: inherit; background: var(--xp-teal); }
+.ach-card__bar + .ach-card__state { margin-top: 4px; }
+.ach-foot { margin: 20px 0 0; }
+.ach-foot a { display: inline-flex; align-items: center; min-height: 44px; color: var(--xp-teal); font-weight: 700; }
+@media (max-width: 480px) {
+  .ach-hero { padding: 20px; }
+  .ach-hero h1 { font-size: 1.7rem; }
+  .ach-card__art { width: 84px; height: 84px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .xp-toast, .xp-toast.is-leaving, .xp-toast--rank .xp-toast__icon { animation: none; }
-  .xp-menu__bar > span, .xp-panel__bar > span { transition: none; }
+  .xp-toast, .xp-toast.is-leaving, .xp-toast--rank .xp-toast__icon, .xp-toast--achievement .xp-toast__icon { animation: none; }
+  .xp-menu__bar > span, .xp-panel__bar > span, .hdr-pop__bar > span { transition: none; }
 }
