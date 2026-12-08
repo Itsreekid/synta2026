@@ -57,8 +57,10 @@ test("learning engine phase 2: XP, ranks, mini-défis, evidence, admin", { skip:
     db = new pg.Pool({ ...connection, database: name });
     await db.query(await readFile(new URL("schema_postgres.sql", root), "utf8"));
     const files = new Map();
-    // Promoted 2026-12-08: replay production's order — everything before Phase 2 first, then the XP migration.
-    for (const file of (await readdir(new URL("migrations/", root))).sort()) if (file.endsWith(".sql") && file !== XP_MIGRATION) files.set(file, await readFile(new URL("migrations/" + file, root), "utf8"));
+    // Promoted 2026-12-08: replay production's order — everything before Phase 2 first, then the XP migration. The
+    // Phase 3D achievements migration (promoted 2026-12-09) builds on Phase 2, so it stays out of this Phase 2 scenario.
+    const LATER = new Set([XP_MIGRATION, "202612090001_learning_achievements_streaks.sql"]);
+    for (const file of (await readdir(new URL("migrations/", root))).sort()) if (file.endsWith(".sql") && !LATER.has(file)) files.set(file, await readFile(new URL("migrations/" + file, root), "utf8"));
     assert.equal((await runMigrations(db, files)).code, 0, "the inventory before Phase 2 applies");
     const xpSql = await readFile(new URL("migrations/" + XP_MIGRATION, root), "utf8");
     assert.equal(createHash("sha256").update(xpSql).digest("hex"), "b82b6f6786a052cb5aaf87fba68b15bb35a14e27bd6844c9d7d5ed6244382d7b", "promoted unchanged (approved checksum)");

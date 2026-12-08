@@ -293,6 +293,13 @@ test("practice hub (Phase 3A) through the real routes", { skip: !process.env.BUG
           await shot("5-summary_1280.png");
           await evaluate("document.getElementById('practice-submit').click()");
           await until(() => evaluate("location.search === '' && document.getElementById('practice-start').textContent === 'Continuer mon entraînement'"), "back on the hub");
+          await new Promise(resolve => setTimeout(resolve, 500));
+          assert.equal(await evaluate("document.querySelectorAll('.xp-toast--level, .xp-cel').length"), 0, "the summary's level-up is not announced a second time");
+          // A session left before its summary keeps the level-up pending on the server: the next page shows it once.
+          await db.query("UPDATE user_xp_totals SET celebrated_level = 2 WHERE user_id = $1", [lina]);
+          await open("/app/entrainement", token(lina), 1280);
+          await until(() => evaluate("[...document.querySelectorAll('.xp-toast--level')].some(n => n.textContent.includes('Niveau 3 atteint'))"), "deferred level-up shown on the next page");
+          await until(async () => Number((await db.query("SELECT celebrated_level FROM user_xp_totals WHERE user_id = $1", [lina])).rows[0].celebrated_level) === 3, "and acknowledged once");
           await open("/app/entrainement", token(lina), 375);
           await until(() => evaluate("!document.getElementById('practice-cta').hidden"), "cta mobile");
           await evaluate("document.getElementById('practice-start').click()");

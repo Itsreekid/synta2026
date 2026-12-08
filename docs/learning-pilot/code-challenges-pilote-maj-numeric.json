@@ -1,0 +1,70 @@
+{
+  "format": "synta-activities",
+  "version": 1,
+  "options": { "onExisting": "update_draft", "onDuplicateContent": "skip" },
+  "activities": [
+    {
+      "externalId": "pilote-3sc-defi-002",
+      "type": "code_challenge",
+      "title": "Maximum de trois entiers",
+      "contentLocale": "fr", "programmingLanguage": "python", "difficulty": 2, "estimatedSeconds": 360,
+      "audience": { "type": "academic", "levels": [{ "class": "3eme", "branch": "sciences" }] },
+      "access": "free",
+      "competencies": ["py-structures-conditionnelles"],
+      "programmes": [{ "slug": "3eme-sciences-info-pilote", "order": 120 }],
+      "content": {
+        "statement": "Écris un programme qui lit trois entiers a, b et c (un par ligne) et affiche le plus grand des trois.\nRésous-le avec des conditions : n'utilise pas la fonction max().",
+        "starterCode": "a = int(input())\nb = int(input())\nc = int(input())\n",
+        "examples": [{ "input": "3\n5\n2", "output": "5" }, { "input": "-1\n-7\n-3", "output": "-1" }],
+        "hints": ["Garde le plus grand dans une variable m : commence par m = a.", "Compare ensuite m à b, puis m à c."]
+      },
+      "evaluation": {
+        "tests": [
+          { "label": "Maximum au milieu", "input": "3\n5\n2", "output": "5" },
+          { "label": "Maximum en premier", "input": "9\n2\n4", "output": "9" },
+          { "label": "Maximum en dernier", "input": "1\n2\n8", "output": "8" },
+          { "label": "Nombres négatifs", "input": "-1\n-7\n-3", "output": "-1" },
+          { "label": "Égalités", "input": "6\n6\n1", "output": "6" },
+          { "label": "Trois valeurs égales", "input": "0\n0\n0", "output": "0" }
+        ],
+        "compare": "numeric",
+        "timeLimitMs": 2000
+      },
+      "solution": {
+        "explanation": "On suppose que a est le plus grand (m = a), puis on remplace m chaque fois qu'on trouve plus grand. Avec >, deux valeurs égales ne posent aucun problème : m garde l'une d'elles, et c'est la même valeur.",
+        "referenceCode": "a = int(input())\nb = int(input())\nc = int(input())\nm = a\nif b > m:\n    m = b\nif c > m:\n    m = c\nprint(m)"
+      }
+    },
+    {
+      "externalId": "pilote-3sc-defi-003",
+      "type": "code_challenge",
+      "title": "Somme des chiffres",
+      "contentLocale": "fr", "programmingLanguage": "python", "difficulty": 3, "estimatedSeconds": 480,
+      "audience": { "type": "academic", "levels": [{ "class": "3eme", "branch": "sciences" }] },
+      "access": "free",
+      "competencies": ["py-structures-iteratives"],
+      "programmes": [{ "slug": "3eme-sciences-info-pilote", "order": 130 }],
+      "content": {
+        "statement": "Écris un programme qui lit un entier positif ou nul n et affiche la somme de ses chiffres.\nPar exemple, pour 2047 : 2 + 0 + 4 + 7 = 13.",
+        "starterCode": "n = int(input())\n",
+        "examples": [{ "input": "2047", "output": "13" }, { "input": "5", "output": "5" }],
+        "hints": ["n % 10 donne le dernier chiffre de n.", "n // 10 retire le dernier chiffre : répète tant que n > 0."]
+      },
+      "evaluation": {
+        "tests": [
+          { "label": "Exemple de l'énoncé", "input": "2047", "output": "13" },
+          { "label": "Un seul chiffre", "input": "5", "output": "5" },
+          { "label": "Zéro", "input": "0", "output": "0" },
+          { "label": "Des zéros", "input": "1000", "output": "1" },
+          { "label": "Que des 9", "input": "99999", "output": "45" }
+        ],
+        "compare": "numeric",
+        "timeLimitMs": 2000
+      },
+      "solution": {
+        "explanation": "Tant que n est positif, on ajoute son dernier chiffre (n % 10) à la somme, puis on le retire (n // 10). Pour n = 0 la boucle ne tourne pas et la somme reste 0.",
+        "referenceCode": "n = int(input())\ns = 0\nwhile n > 0:\n    s = s + n % 10\n    n = n // 10\nprint(s)"
+      }
+    }
+  ]
+}

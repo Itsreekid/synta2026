@@ -129,7 +129,7 @@ Any other `compare` value is refused at import or in the Studio with « mode de 
 1. Re-import the file choosing « Mettre à jour le brouillon » (`onExisting: "update_draft"`). This creates a draft for **every** existing activity in the file, so import a file that contains only the activities to change, then « Publier » them.
 2. In the Studio, open the activity, add `"compare": "numeric"` to its `evaluation` JSON, save, and « Publier ».
 
-Publishing creates a new version. Earlier attempts stay pinned to the version they were made on (verified by `tests/learning-code-challenges.test.js`). Changing only `compare` does not change `content_hash`, which covers content and solution only.
+Ready-made example: `docs/learning-pilot/code-challenges-pilote-maj-numeric.json` switches the two pilot challenges this way. Publishing creates a new version. Earlier attempts stay pinned to the version they were made on (verified by `tests/learning-code-challenges.test.js`). Changing only `compare` does not change `content_hash`, which covers content and solution only.
 
 ## 5. Example
 

@@ -1,3 +1,17 @@
+### 2026-12-09 — Mid-session level-up toast fixed; comparison modes pushed
+
+- **Fix (owner-approved):** in an Entraînement session, `xp.js` `reward()` now refreshes with `deferLevel`. Streak and successes still update and show at once, but the pending level/rank note is left to the session summary, which marks it celebrated.
+  - If the session is left before its summary, the level-up stays pending on the server and shows once on the next page.
+  - Outside sessions nothing changed. `xp.js?v=4`.
+- **Tests, run one after another:**
+  - `learning-practice-hub` passes, with new checks: no repeat after the summary, and a pending level-up shown once on the next page.
+  - `learning-achievements` 17/17, `learning-xp` 18/18, `learning-daily-quiz` and `learning-practice-subjects` (13 together) pass.
+  - `learning-xp.test.js` now leaves `202612090001` out of its Phase 2 scenario, the same test-setup consequence of the promotion as `learning-engine`.
+- **Production update for the two numeric challenges:** after the deploy, import `docs/learning-pilot/code-challenges-pilote-maj-numeric.json` (« Vérifier », then « Importer »), then « Publier » both activities.
+  - The file contains only these two activities, identical to the pilot file, with `onExisting: "update_draft"`.
+  - Each activity gets version N+1, and earlier attempts stay on their version.
+- The KNOWN BUG below is fixed by this entry.
+
 ### 2026-12-09 — Code challenge output comparison modes — committed locally, not pushed
 
 - **Feature:** `evaluation.compare` = `lines-trimmed` (default, unchanged) | `whitespace` | `numeric` (BR-37, `docs/LEARNING_ACTIVITY_IMPORT_FORMAT.md` §4.1).

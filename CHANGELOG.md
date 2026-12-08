@@ -1,3 +1,8 @@
+### 2026-12-09 — Entraînement: level-up celebrated once, in the session summary
+
+- During an Entraînement session, XP, header progression, streak and successes update as before. The « Niveau N atteint » note no longer appears mid-session: the summary celebrates it once. A session left early still shows it once on the next page.
+- `docs/learning-pilot/code-challenges-pilote-maj-numeric.json` updates only « Maximum de trois entiers » and « Somme des chiffres » to numeric comparison.
+
 ### 2026-12-09 — Code challenges: output comparison modes (local, not pushed; no migration)
 
 - `evaluation.compare` can now be `lines-trimmed` (default, unchanged), `whitespace` or `numeric`.

@@ -326,10 +326,18 @@
   }
 
   let actionAfterLoad = false;
-  async function refresh({ fromAction = false } = {}) {
+  let queuedDeferLevel = true;
+  // deferLevel: an Entraînement session celebrates level and rank changes in its summary (practice-player.js, which
+  // then marks them celebrated), so this refresh leaves the pending level note for it. Not lost: a session left before
+  // its summary still gets the note on the next page load (the server keeps it pending until marked).
+  async function refresh({ fromAction = false, deferLevel = false } = {}) {
     if (!document.querySelector('[data-xp-menu], [data-xp-panel]')) return null;
     // A page-load refresh already in flight may predate the action: ask again once it ends.
-    if (fromAction && loading) { if (!actionAfterLoad) { actionAfterLoad = true; loading.then(() => { actionAfterLoad = false; refresh({ fromAction: true }); }); } return loading; }
+    if (fromAction && loading) {
+      queuedDeferLevel = actionAfterLoad ? queuedDeferLevel && deferLevel : deferLevel;
+      if (!actionAfterLoad) { actionAfterLoad = true; loading.then(() => { actionAfterLoad = false; refresh({ fromAction: true, deferLevel: queuedDeferLevel }); }); }
+      return loading;
+    }
     loading ??= fetch('/api/learning/xp/summary', { credentials: 'include', headers: { Accept: 'application/json' } })
       .then(response => (response.ok ? response.json() : null))
       .then(data => {
@@ -340,7 +348,7 @@
         if (fromAction && before && data.streak?.learnedToday && !before.learnedToday) streakExtended(data.streak);
         // Successes first: a level note then waits for « Continuer », and a rank joins the same card.
         celebrateAchievements(data.achievements?.celebrate, { withSound: fromAction });
-        if (data.celebrate && data.celebrate.level > celebratedHere) celebrate(data.celebrate.level, data.celebrate.rankUp ? data.celebrate.rank : null, { withSound: fromAction });
+        if (!deferLevel && data.celebrate && data.celebrate.level > celebratedHere) celebrate(data.celebrate.level, data.celebrate.rankUp ? data.celebrate.rank : null, { withSound: fromAction });
         return data;
       })
       .catch(() => null)
@@ -442,7 +450,8 @@
     }
     if (xp.levelUp) celebrate(xp.levelUp.to, xp.rankUp || null, { withSound: true });
     // Phase 3D: the same action may have extended the streak or unlocked a success (one summary request, no polling).
-    if (document.querySelector('[data-streak-button]')) refresh({ fromAction: true });
+    // In a session (status 'shown-inline') the summary owns the level/rank celebration: streak and successes still show.
+    if (document.querySelector('[data-streak-button]')) refresh({ fromAction: true, deferLevel: xp.status === 'shown-inline' });
   }
 
   /** A short line for result screens; null when there is nothing to say. */
