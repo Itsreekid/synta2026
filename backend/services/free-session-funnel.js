@@ -1,7 +1,8 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { UUID, fail, transaction } from './timed-offers.js';
 import { saveLearnerProfile } from './learner-onboarding.js';
-import { campaignPublicPolicy, publishedCampaignOccurrence } from './free-campaigns.js';
+import { liveSessionAccess } from '../utils/offerAccess.js';
+import { campaignAudienceMatches, campaignPublicPolicy, publishedCampaignOccurrence } from './free-campaigns.js';
 
 const digest = value => createHash('sha256').update(value).digest('hex');
 const tokenName = campaignId => 'synta_free_' + campaignId.replaceAll('-', '');
@@ -237,6 +238,83 @@ export async function reservePrevious(db, userId, campaign, occurrenceId) {
       AND claimed_at IS NOT NULL ORDER BY submitted_at DESC LIMIT 1 FOR UPDATE`, [userId, campaign.id])).rows[0];
     if (!attempt) fail(409, 'Termine le défi avant de réserver.');
     return reserve(client, userId, campaign, attempt, occurrenceId);
+  });
+}
+
+function bookingSession(row) {
+  if (!row) return null;
+  const tunisDate = new Date(new Date(row.scheduled_at).getTime() + 3600000).toISOString().slice(0, 10);
+  return { id: row.id, title: row.title, scheduled_at: row.scheduled_at, duration_minutes: row.duration_minutes, status: row.status,
+    calendar_link: '/app/calendar?session=' + encodeURIComponent(row.id) + '&date=' + tunisDate };
+}
+
+/** The occurrence a student books now: the admin-published one, or the next scheduled one before that migration. */
+async function bookableOccurrence(db, campaignId) {
+  const policy = await campaignPublicPolicy(db, campaignId);
+  if (policy.ready) return publishedCampaignOccurrence(db, campaignId);
+  return (await db.query(`SELECT id,title,scheduled_at,duration_minutes,status FROM live_sessions
+    WHERE free_session_id=$1 AND status='scheduled' AND scheduled_at>now() ORDER BY scheduled_at,id LIMIT 1`, [campaignId])).rows[0] || null;
+}
+
+async function bookingStudent(db, userId, lock = false) {
+  return (await db.query(`SELECT id,role,class,branch,signup_free_session_id FROM users WHERE id=$1 ${lock ? 'FOR SHARE' : ''}`, [userId])).rows[0];
+}
+
+function audienceProblem(campaign, user) {
+  if (!user || user.role !== 'user') return { status: 403, code: 'not_student', error: 'Réservé aux comptes étudiants.' };
+  if (!user.class || !user.branch) return { status: 409, code: 'profile_incomplete', error: 'Complète ta classe et ta section pour réserver.' };
+  if (!campaignAudienceMatches(campaign, user)) return { status: 403, code: 'audience', error: 'Cette séance gratuite est prévue pour une autre classe ou section.' };
+  return null;
+}
+
+/** Read-only booking state for the campaign page (no quiz involved). */
+export async function bookingStatus(db, userId, campaign) {
+  const policy = await campaignPublicPolicy(db, campaign.id);
+  const target = { ...campaign, target_branches: policy.target_branches };
+  const user = await bookingStudent(db, userId);
+  const problem = audienceProblem(target, user);
+  const occurrence = await bookableOccurrence(db, campaign.id);
+  // An upcoming or live session the student can already open (reserved, or a legacy participant session).
+  const reserved = (await db.query(`SELECT ls.id,ls.title,ls.scheduled_at,ls.duration_minutes,ls.status FROM live_sessions ls
+    WHERE ls.free_session_id=$2 AND ls.status IN ('scheduled','live')
+      AND ls.scheduled_at+make_interval(mins=>COALESCE(ls.duration_minutes,60))>now() AND ${liveSessionAccess('$1')}
+    ORDER BY ls.scheduled_at LIMIT 1`, [userId, campaign.id])).rows[0];
+  return { eligible: !problem, reason: problem?.code || null, message: problem?.error || null,
+    reserved: Boolean(reserved), session: bookingSession(reserved || occurrence) };
+}
+
+
+/**
+ * One-click reservation for a signed-in student (free or premium). No quiz, no registration form:
+ * identity comes from the JWT, class/branch are read and never changed. Idempotent per occurrence.
+ */
+export async function bookFreeSession(db, userId, campaign) {
+  return transaction(db, async client => {
+    const current = (await client.query('SELECT id,is_active,target_class,target_branch FROM free_sessions WHERE id=$1 FOR SHARE', [campaign.id])).rows[0];
+    if (!current?.is_active) fail(409, 'Cette séance gratuite n’est plus disponible.');
+    const policy = await campaignPublicPolicy(client, campaign.id);
+    const user = await bookingStudent(client, userId, true);
+    const problem = audienceProblem({ ...current, target_branches: policy.target_branches }, user);
+    if (problem) throw Object.assign(new Error(problem.error), { status: problem.status, code: problem.code });
+    const occurrence = await bookableOccurrence(client, campaign.id);
+    if (!occurrence) return { reserved: false, message: 'La prochaine séance sera annoncée bientôt.' };
+    const live = (await client.query(`SELECT id,title,scheduled_at,duration_minutes,status,
+        COALESCE(to_jsonb(live_sessions)->>'free_reservation_required','false')::boolean AS required
+      FROM live_sessions WHERE id=$1 AND free_session_id=$2 AND status='scheduled' AND scheduled_at>now() FOR SHARE`,
+    [occurrence.id, campaign.id])).rows[0];
+    if (!live) fail(409, 'Cette séance a changé. Actualise la page.');
+    await client.query(`INSERT INTO free_session_participants(free_session_id,user_id,source)
+      VALUES($1,$2,$3) ON CONFLICT(free_session_id,user_id) DO NOTHING`,
+    [campaign.id, userId, String(user.signup_free_session_id) === String(campaign.id) ? 'new_signup' : 'existing_student']);
+    let already = false;
+    if (await funnelReady(client)) {
+      const inserted = await client.query(`INSERT INTO free_session_reservations(live_session_id,user_id)
+        VALUES($1,$2) ON CONFLICT(live_session_id,user_id) DO NOTHING`, [live.id, userId]);
+      already = inserted.rowCount === 0;
+      const reservation = (await client.query('SELECT status FROM free_session_reservations WHERE live_session_id=$1 AND user_id=$2', [live.id, userId])).rows[0];
+      if (reservation.status !== 'reserved') fail(409, 'Cette réservation a été annulée. Contacte Synta Academy.');
+    } else if (live.required) fail(503, 'La réservation est momentanément indisponible.');
+    return { reserved: true, alreadyReserved: already, session: bookingSession(live) };
   });
 }
 

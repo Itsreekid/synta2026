@@ -65,6 +65,8 @@ body:has(#event-modal[open]) { overflow:hidden; }
 #event-modal .modal-access--free { background:#e5f6ec; color:#17663a; }
 #event-modal .modal-access--included { background:#eef4f9; color:#173d54; }
 #event-modal .modal-locked-hint { margin:10px 0 0; font-size:14px; line-height:1.5; color:#738596; }
+#event-modal .modal-reserve-note { margin:10px 0 0; font-size:14px; line-height:1.5; color:#17663a; font-weight:600; }
+#event-modal .modal-reserve-note.is-error { color:#9b1c1c; }
 #event-modal a.modal-btn { display:flex; align-items:center; justify-content:center; }
 #event-modal a.modal-btn-primary { background:linear-gradient(135deg,#f2700f,#d9560a); border-color:#d9560a; }
 #event-modal a.modal-btn:focus-visible { outline:3px solid #ed9d61; outline-offset:3px; }

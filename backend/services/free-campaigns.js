@@ -14,6 +14,15 @@ export async function campaignPublicPolicy(db, campaignId) {
   return row || { ready: false, published_occurrence_id: null, target_branches: null };
 }
 
+const norm = value => String(value ?? '').trim().toLowerCase();
+/** Audience rule shared by discovery and booking: campaign class, then allowed sections (or the single section). */
+export function campaignAudienceMatches(campaign, profile) {
+  if (campaign.target_class && norm(campaign.target_class) !== norm(profile?.class)) return false;
+  const branches = Array.isArray(campaign.target_branches) ? campaign.target_branches.map(norm).filter(Boolean) : [];
+  if (branches.length) return branches.includes(norm(profile?.branch));
+  return !campaign.target_branch || norm(campaign.target_branch) === norm(profile?.branch);
+}
+
 export async function publishedCampaignOccurrence(db, campaignId) {
   const policy = await campaignPublicPolicy(db, campaignId);
   if (!policy.published_occurrence_id) return null;

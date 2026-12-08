@@ -457,7 +457,7 @@ function eventVisible(event) {
 function accessState(event){
     const state=calendarSessionState(event);
     if(state.key!=='ended'&&event.access==='locked')return {key:state.key,label:'Premium'};
-    if(state.key!=='ended'&&event.reserve_url)return {key:state.key,label:'Gratuit'};
+    if(state.key!=='ended'&&event.reserve_url)return {key:state.key,label:'Gratuite'};
     return state;
 }
 function lockIcon(){const icon=document.createElement('i');icon.className='fas fa-lock';icon.setAttribute('aria-hidden','true');return icon;}
@@ -714,7 +714,7 @@ function renderAgenda(days) {
         } else if (discoveredEvents.length) {
             // Nothing joinable yet, but sessions for their class exist: say where they are instead of « nothing ».
             card.append(calendarNode('h3', 'calendar-next-title', 'Aucune séance incluse pour l’instant'),
-                calendarNode('p', 'calendar-next-meta', 'Les séances de ta classe sont dans le calendrier : « Gratuit » se réserve, « Premium » s’ouvre avec une offre.'));
+                calendarNode('p', 'calendar-next-meta', 'Les séances de ta classe sont dans le calendrier : « Gratuite » se réserve, « Premium » s’ouvre avec une offre.'));
         } else {
             card.append(calendarNode('h3', 'calendar-next-title', 'Aucune séance programmée'),
                 calendarNode('p', 'calendar-next-meta', 'Les nouvelles séances de tes cours apparaîtront ici et dans tes notifications.'));

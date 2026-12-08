@@ -441,28 +441,31 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
       assert.equal(response.status,201,await response.clone().text());
       assert.equal((await(await call('/api/session/campaign?slug=empty-challenge')).json()).count,0);
       await withTimedOfferBrowser(process.env.TIMED_QA_CHROME,origin,async({open,evaluate,until,errors})=>{
+        // 2026-12-08: no quiz is needed; an undated campaign says the date comes soon and never shows a quiz to visitors.
         for(const width of [320,390,1440]){
           await open('/session/empty-challenge','',width);
-          await until(()=>evaluate("document.querySelector('#challenge-start').textContent==='Défi bientôt disponible'"),'empty campaign ready');
-          assert.equal(await evaluate("document.querySelector('#challenge-start').disabled"),true);
-          assert.equal(await evaluate("getComputedStyle(document.querySelector('#challenge-start')).cursor"),'not-allowed');
-          assert.match(await evaluate("document.querySelector('#guest-note').textContent"),/questions.*préparation/);
+          await until(()=>evaluate("document.querySelector('#booking-status').textContent.includes('annoncée')"),'empty campaign ready');
+          assert.equal(await evaluate("document.querySelector('#experience').hidden"),true);
           assert.equal(await evaluate('document.documentElement.scrollWidth>innerWidth+1'),false);
         }
         assert.deepEqual(errors,[]);
       });
     });
 
-    if (process.env.TIMED_QA_CHROME) await t.test('public quiz at 320/375/390/430/768/1440px with keyboard ordering and resume', async () => {
+    if (process.env.TIMED_QA_CHROME) await t.test('optional member diagnostic at 320/375/390/430/768/1440px with keyboard ordering and resume', async () => {
       await withTimedOfferBrowser(process.env.TIMED_QA_CHROME, origin, async ({ open, evaluate, until, errors, screenshot,pressKey,command }) => {
         await open('/session/' + campaign.slug, '', 390);
-        await until(() => evaluate("document.querySelector('#challenge-start').textContent==='Commencer le défi gratuit'"), 'campaign ready');
+        await until(() => evaluate("document.querySelector('#booking-status').textContent.length>0"), 'visitor landing');
+        assert.equal(await evaluate("document.querySelector('#experience').hidden"),true,'visitors are not asked to take a quiz');
         assert.equal(await evaluate("performance.getEntriesByType('resource').some(r=>new URL(r.name).pathname==='/api/session/status')"),false,'new guest does not probe protected placement status');
+        const member=token(existing);
+        await open('/session/' + campaign.slug, member, 390);
+        await until(() => evaluate("document.querySelector('#challenge-start').disabled===false && !document.querySelector('#experience').hidden"), 'optional diagnostic offered');
         await evaluate("document.querySelector('#challenge-start').click()");
         await until(() => evaluate("document.querySelectorAll('.option-card').length===2"), 'question cards');
         await evaluate("document.querySelector('.option-card input').click();document.querySelector('#btn-next').click()");
         for (const width of [320, 375, 390, 430, 768, 1440]) {
-          await open('/session/' + campaign.slug, '', width);
+          await open('/session/' + campaign.slug, member, width);
           await until(() => evaluate("document.querySelectorAll('.order-row').length===2"), 'resumed ordering question');
           assert.equal(await evaluate('document.documentElement.scrollWidth>innerWidth+1'), false);
           if (process.env.FREE_QA_SCREENSHOTS) await screenshot(process.env.FREE_QA_SCREENSHOTS + '-' + width + '.png');
@@ -478,18 +481,7 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
         await until(() => evaluate("!document.querySelector('#result-panel').hidden || document.querySelector('#quiz-error').textContent"), 'server result');
         assert.equal(await evaluate("document.querySelector('#result-panel').hidden"),false,await evaluate("document.querySelector('#quiz-error').textContent"));
         assert.ok(!await evaluate("document.querySelector('#result-panel').textContent.includes('20%')"));
-        await evaluate("document.querySelector('#save-result').click()");
-        assert.equal(await evaluate("document.querySelector('#identity-panel').hidden"), false);
-        assert.equal(await evaluate("document.querySelector('#profile-class').closest('label').hidden"),false,'open campaign retains normal selection');
-        await open('/session/2eme-info','',390);
-        await until(()=>evaluate("document.querySelector('#challenge-start').disabled===false"),'targeted landing');
-        await evaluate("document.querySelector('#challenge-start').click()");
-        await until(()=>evaluate("document.querySelector('.option-card input')!==null"),'targeted quiz');
-        await evaluate("document.querySelector('.option-card input').click();document.querySelector('#btn-submit').click()");
-        await until(()=>evaluate("document.querySelector('#result-panel').hidden===false"),'targeted result');
-        await evaluate("document.querySelector('#save-result').click()");
-        assert.equal(await evaluate("document.querySelector('#profile-class').closest('label').hidden && document.querySelector('#profile-branch').closest('label').hidden"),true);
-        assert.match(await evaluate("document.querySelector('#campaign-profile-info').textContent"),/2ème.*Informatique/);
+        assert.equal(await evaluate("document.querySelector('#identity-panel').hidden"), true, 'members never see a registration form');
         assert.equal(await evaluate('document.documentElement.scrollWidth>innerWidth+1'),false);
         assert.deepEqual(errors, []);
       });
@@ -564,30 +556,29 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
       await assert.rejects(db.query("UPDATE free_sessions SET target_branches=ARRAY['forged'] WHERE id=$1",[c.id]),error=>error.code==='23514');
       if(process.env.TIMED_QA_CHROME)await withTimedOfferBrowser(process.env.TIMED_QA_CHROME,origin,async({open,evaluate,until,errors,command})=>{
         for(const width of [320,375,390,430,768,1440]){
-          await open('/session/'+c.slug,'',width);await until(()=>evaluate("document.querySelector('#challenge-start').disabled===false"),'published card');
+          await open('/session/'+c.slug,'',width);await until(()=>evaluate("document.querySelector('#booking-actions a.primary')!==null"),'published card');
           assert.equal(await evaluate("document.querySelector('#occurrence-select')"),null);
           assert.match(await evaluate("document.querySelector('#public-session-duration').textContent"),/90 min/);
+          assert.equal(await evaluate("document.querySelector('#experience').hidden"),true,'reservation is not gated by the quiz');
           assert.equal(await evaluate('document.documentElement.scrollWidth>innerWidth+1'),false);
         }
-        await evaluate("document.querySelector('#challenge-start').click()");await until(()=>evaluate("!!document.querySelector('.option-card input')"),'anonymous first quiz');
-        assert.equal(await evaluate("document.querySelector('#identity-panel').hidden"),true);
-        await evaluate("document.querySelector('.option-card input').click();document.querySelector('#btn-submit').click()");await until(()=>evaluate("!document.querySelector('#result-panel').hidden"),'result before identity');
-        assert.equal(await evaluate("document.querySelector('#identity-panel').hidden"),true);
+        // An earlier guest result on this device still finishes through the preserved registration step.
+        const legacyGuest=jar();await submit(legacyGuest);
+        for(const [name,value]of legacyGuest)if(name.startsWith('synta_free_'))await command('Network.setCookie',{name,value,url:origin,path:'/api/session',httpOnly:true});
+        await open('/session/'+c.slug,'',390);await until(()=>evaluate("!document.querySelector('#result-panel').hidden"),'resumed earlier result');
         await evaluate("document.querySelector('#save-result').click()");
         assert.equal(await evaluate("document.querySelector('#profile-class').closest('label').hidden"),true);
         assert.equal(await evaluate("[...document.querySelector('#profile-branch').options].filter(o=>o.value&&!o.disabled).map(o=>o.value).join(',')"),'informatique,sciences');
         await command('Network.deleteCookies',{name:'synta_free_'+c.id.replaceAll('-',''),url:origin+'/api/session'});
-        await open('/session/'+c.slug,token(stranger),390);await until(()=>evaluate("document.querySelector('#challenge-start').disabled===false"),'member landing');
-        await evaluate("document.querySelector('#challenge-start').click()");await until(()=>evaluate("!!document.querySelector('.option-card input')"),'member quiz');
-        await evaluate("document.querySelector('.option-card input').click();document.querySelector('#btn-submit').click()");await until(()=>evaluate("document.querySelector('#reservation-confirmation').textContent.includes('Ta place est réservée')"),'automatic member reservation');
+        // A member of another class is told why and is never moved to this class.
+        await open('/session/'+c.slug,token(stranger),390);await until(()=>evaluate("document.querySelector('#booking-status').textContent.includes('autre classe')"),'member audience');
         assert.equal(await evaluate("document.querySelector('#identity-panel').hidden"),true);
-        assert.equal(await evaluate("document.querySelector('#save-result').hidden"),true);
         assert.deepEqual(errors,[]);
       });
       if(process.env.TIMED_QA_CHROME)await withTimedOfferBrowser(process.env.TIMED_QA_CHROME,origin,async({open,evaluate,until,command,errors})=>{
-        await open('/session/'+c.slug,'',390);await until(()=>evaluate("!document.querySelector('#challenge-start').disabled"),'new student landing');
-        await evaluate("document.querySelector('#challenge-start').click()");await until(()=>evaluate("!!document.querySelector('.option-card input')"),'new student quiz');
-        await evaluate("document.querySelector('.option-card input').click();document.querySelector('#btn-submit').click()");await until(()=>evaluate("!document.querySelector('#result-panel').hidden"),'new student result');
+        const earlier=jar();await submit(earlier);
+        for(const [name,value]of earlier)if(name.startsWith('synta_free_'))await command('Network.setCookie',{name,value,url:origin,path:'/api/session',httpOnly:true});
+        await open('/session/'+c.slug,'',390);await until(()=>evaluate("!document.querySelector('#result-panel').hidden"),'new student result');
         await evaluate("document.querySelector('#save-result').click();document.querySelector('#full_name').value='Browser student';document.querySelector('#email').value='browser-final@example.invalid';document.querySelector('#phone').value='22112236';document.querySelector('#profile-branch').value='sciences';document.querySelector('#identity-form').requestSubmit()");
         await until(()=>evaluate("!document.querySelector('#identity-notice').hidden && document.querySelector('#identity-notice').textContent.includes('confirmation')"),'verification email sent');
         assert.match(await evaluate("document.querySelector('#identity-notice strong').textContent"),/confirmer ton e-mail.*plus tard/);
@@ -604,9 +595,9 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
         assert.deepEqual(errors,[]);
       });
       if(process.env.TIMED_QA_CHROME)await withTimedOfferBrowser(process.env.TIMED_QA_CHROME,origin,async({open,evaluate,until,command,errors})=>{
-        await open('/session/'+c.slug,'',390);await until(()=>evaluate("!document.querySelector('#challenge-start').disabled"),'logged-out landing');
-        await evaluate("document.querySelector('#challenge-start').click()");await until(()=>evaluate("!!document.querySelector('.option-card input')"),'logged-out quiz');
-        await evaluate("document.querySelector('.option-card input').click();document.querySelector('#btn-submit').click()");await until(()=>evaluate("!document.querySelector('#result-panel').hidden"),'logged-out result');
+        const earlier=jar();await submit(earlier);
+        for(const [name,value]of earlier)if(name.startsWith('synta_free_'))await command('Network.setCookie',{name,value,url:origin,path:'/api/session',httpOnly:true});
+        await open('/session/'+c.slug,'',390);await until(()=>evaluate("!document.querySelector('#result-panel').hidden"),'logged-out result');
         await command('Page.navigate',{url:origin+'/login?next='+encodeURIComponent('/session/'+c.slug)});
         await until(()=>evaluate("!!document.querySelector('#loginForm')"),'normal login');
         await evaluate("document.querySelector('#email').value='final-flow@example.invalid';document.querySelector('#password').value='final-test-password';document.querySelector('#loginForm').requestSubmit()");
@@ -651,8 +642,156 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
       const undatedVerified=jar();await call('/api/session/verify',undatedVerified,{token:emails.at(-1).token});
       const undatedActivation=await call('/api/session/set-password',undatedVerified,{password:'no-date-final-password'});assert.equal(undatedActivation.status,200);
       const undatedResult=await undatedActivation.json();assert.equal(undatedResult.reserved,false);assert.equal(undatedResult.session,null,'unpublished dates never leak through activation response');
-      if(process.env.TIMED_QA_CHROME)await withTimedOfferBrowser(process.env.TIMED_QA_CHROME,origin,async({open,evaluate,until})=>{await open('/session/'+c.slug,'',390);await until(()=>evaluate("document.querySelector('#upcoming-date').textContent.includes('annoncée bientôt')"),'no published date');assert.equal(await evaluate("document.querySelector('#occurrence-select')"),null);});
+      if(process.env.TIMED_QA_CHROME)await withTimedOfferBrowser(process.env.TIMED_QA_CHROME,origin,async({open,evaluate,until})=>{await open('/session/'+c.slug,'',390);await until(()=>evaluate("document.querySelector('#upcoming-date').textContent.includes('Bientôt annoncée') && document.querySelector('#booking-status').textContent.includes('annoncée')"),'no published date');assert.equal(await evaluate("document.querySelector('#occurrence-select')"),null);});
     });
+    let simple;
+    await t.test('simple booking (2026-12-08): one account, no quiz, audience rules, duplicates, calendar and join timing',async()=>{
+      const created=await call('/api/session/admin/campaigns',adminJar,{slug:'simple-booking',title:'Révision Python — Bac Sciences',subject:'Informatique',description:'Boucles et listes.',target_class:'bac',target_branch:'sciences',scheduled_at:null,duration_minutes:60,is_active:true,is_default:false});
+      assert.equal(created.status,201,await created.clone().text());const c=(await created.json()).campaign;
+      assert.equal((await db.query('SELECT count(*)::int n FROM session_questions WHERE free_session_id=$1',[c.id])).rows[0].n,0,'no quiz configured at all');
+      const occ=await call('/api/session/admin/campaigns/'+c.id+'/occurrences',adminJar,{id:randomUUID(),startTime:new Date(Date.now()+3*86400000).toISOString(),duration:60});
+      assert.equal(occ.status,201);const session=(await occ.json()).session;
+      const book=(cookies,body={slug:c.slug})=>call('/api/session/member/book',cookies,body);
+      const status=async cookies=>(await call('/api/session/member/booking?slug='+c.slug,cookies)).json();
+      // Before publication: nothing to book.
+      const unpublishedStudent=await createUser('simple-unpublished@example.invalid');
+      const early=await book(jar(unpublishedStudent));assert.equal(early.status,200);assert.equal((await early.json()).reserved,false);
+      assert.equal((await call('/api/session/admin/campaigns/'+c.id+'/public-occurrence',adminJar,{occurrenceId:session.id},'PUT')).status,200);
+      assert.equal((await call('/api/session/member/booking?slug='+c.slug,jar())).status,401);
+      assert.equal((await book(jar())).status,401,'visitors must sign in or create a normal account');
+      // New visitor: normal Synta account, then one-click booking with the same identity.
+      const visitorJar=jar();
+      const signup=await call('/api/auth/register',visitorJar,{email:'simple-new@example.invalid',password:'simple-new-password',name:'Nouvelle élève',phone:'22445566',class:'bac',branch:'sciences'});
+      assert.ok([200,201].includes(signup.status),await signup.clone().text());
+      assert.ok(visitorJar.has('synta_access'),'sign-up signs the student in');
+      const newUser=(await db.query("SELECT * FROM users WHERE email='simple-new@example.invalid'")).rows[0];
+      const before=await status(visitorJar);assert.equal(before.eligible,true);assert.equal(before.reserved,false);assert.equal(before.session.id,session.id);
+      const newBooking=await book(visitorJar);assert.equal(newBooking.status,200);const newResult=await newBooking.json();
+      assert.equal(newResult.reserved,true);assert.equal(newResult.session.id,session.id);assert.match(newResult.session.calendar_link,/^\/app\/calendar\?session=/);
+      assert.doesNotMatch(JSON.stringify(newResult),/zoom|PRIVATE-HOST/i);
+      assert.equal((await db.query("SELECT count(*)::int n FROM users WHERE lower(email)='simple-new@example.invalid'")).rows[0].n,1,'no second identity');
+      assert.equal((await db.query("SELECT count(*)::int n FROM session_registrations WHERE email='simple-new@example.invalid'")).rows[0].n,0,'no separate registration record');
+      const afterUser=(await db.query('SELECT * FROM users WHERE id=$1',[newUser.id])).rows[0];
+      assert.deepEqual({c:afterUser.class,b:afterUser.branch,s:afterUser.signup_source,bal:afterUser.balance},{c:newUser.class,b:newUser.branch,s:newUser.signup_source,bal:newUser.balance});
+      assert.equal((await status(visitorJar)).reserved,true);
+      // Existing free student: duplicates and concurrency give one reservation.
+      const free=await createUser('simple-free@example.invalid'),freeJar=jar(free);
+      const results=await Promise.all([1,2,3].map(()=>book(freeJar)));
+      assert.ok(results.every(res=>res.status===200));
+      const flags=await Promise.all(results.map(res=>res.json()));assert.equal(flags.filter(item=>item.alreadyReserved===false).length,1);
+      assert.equal((await db.query('SELECT count(*)::int n FROM free_session_reservations WHERE user_id=$1',[free.id])).rows[0].n,1);
+      assert.equal((await db.query('SELECT count(*)::int n FROM free_session_participants WHERE user_id=$1 AND free_session_id=$2',[free.id,c.id])).rows[0].n,1);
+      assert.equal((await db.query('SELECT attempt_id FROM free_session_reservations WHERE user_id=$1',[free.id])).rows[0].attempt_id,null,'no quiz attempt required');
+      // Existing premium student: paid access, balance and enrollments are untouched.
+      const premium=await createUser('simple-premium@example.invalid');
+      const course=(await db.query("INSERT INTO courses(title) VALUES('Cours payant') RETURNING id")).rows[0].id;
+      await db.query('INSERT INTO enrollments(user_id,course_id) VALUES($1,$2)',[premium.id,course]);
+      const paidSession=(await db.query("INSERT INTO live_sessions(course_id,title,scheduled_at,duration_minutes,zoom_join_url,status) VALUES($1,'Live payant',now()+interval '4 minutes',60,'https://zoom.us/j/paid','scheduled') RETURNING id",[course])).rows[0].id;
+      const premiumBefore=(await db.query('SELECT to_jsonb(u) row FROM users u WHERE id=$1',[premium.id])).rows;
+      const enrollmentsBefore=(await db.query('SELECT to_jsonb(e) row FROM enrollments e WHERE user_id=$1',[premium.id])).rows;
+      assert.equal((await book(jar(premium))).status,200);
+      assert.deepEqual((await db.query('SELECT to_jsonb(u) row FROM users u WHERE id=$1',[premium.id])).rows,premiumBefore);
+      assert.deepEqual((await db.query('SELECT to_jsonb(e) row FROM enrollments e WHERE user_id=$1',[premium.id])).rows,enrollmentsBefore);
+      assert.equal((await call('/api/live/'+paidSession+'/join',jar(premium))).status,302,'paid session joining unchanged');
+      assert.equal((await call('/api/live/'+paidSession+'/join',freeJar)).status,404,'free booking never opens a paid session');
+      // Audience: another class is refused and its class is never changed; incomplete profiles are asked to complete it.
+      const other=await createUser('simple-3eme@example.invalid');await db.query("UPDATE users SET class='3eme',branch='informatique' WHERE id=$1",[other.id]);
+      const refused=await book(jar(other));assert.equal(refused.status,403);assert.equal((await refused.json()).reason,'audience');
+      assert.deepEqual((await db.query('SELECT class,branch FROM users WHERE id=$1',[other.id])).rows[0],{class:'3eme',branch:'informatique'});
+      assert.equal((await db.query('SELECT count(*)::int n FROM free_session_reservations WHERE user_id=$1',[other.id])).rows[0].n,0);
+      assert.equal((await status(jar(other))).reason,'audience');
+      const incomplete=await createUser('simple-incomplete@example.invalid');await db.query('UPDATE users SET class=NULL WHERE id=$1',[incomplete.id]);
+      const incompleteRes=await book(jar(incomplete));assert.equal(incompleteRes.status,409);assert.equal((await incompleteRes.json()).reason,'profile_incomplete');
+      assert.equal((await book(adminJar)).status,403,'administrators do not book');
+      assert.equal((await book(freeJar,{slug:'does-not-exist'})).status,404);
+      // Dashboard/calendar: the booked student sees it as their own free session; an eligible one sees « Gratuite » to book.
+      const upcoming=await(await call('/api/live/upcoming',freeJar)).json();
+      const mine=upcoming.find(item=>item.id===session.id);assert.ok(mine,'booked session in upcoming list');assert.equal(mine.access,'free');
+      assert.doesNotMatch(JSON.stringify(mine),/zoom\.us|PRIVATE-HOST/);
+      const eligible=await createUser('simple-eligible@example.invalid');
+      const discovered=await(await call('/api/live/discover',jar(eligible))).json();
+      const offered=(Array.isArray(discovered)?discovered:discovered.sessions||[]).find(item=>item.id===session.id);
+      assert.ok(offered,'eligible student discovers the free session');assert.equal(offered.reserve_slug,c.slug);assert.equal(offered.access,'free');
+      const discoveredBooked=await(await call('/api/live/discover',freeJar)).json();
+      assert.ok(!(Array.isArray(discoveredBooked)?discoveredBooked:discoveredBooked.sessions||[]).some(item=>item.id===session.id),'a booked session is not offered again');
+      const otherDiscover=await(await call('/api/live/discover',jar(other))).json();
+      assert.ok(!(Array.isArray(otherDiscover)?otherDiscover:otherDiscover.sessions||[]).some(item=>item.id===session.id),'other classes do not see it');
+      // Join timing: closed before the 5-minute window, open inside it, unbooked students refused, closed after the end.
+      assert.equal((await call('/api/live/'+session.id+'/join',freeJar)).status,403);
+      await db.query("UPDATE live_sessions SET scheduled_at=now()+interval '4 minutes' WHERE id=$1",[session.id]);
+      assert.equal((await call('/api/live/'+session.id+'/join',freeJar)).status,302);
+      assert.equal((await call('/api/live/'+session.id+'/join',jar(eligible))).status,404,'no reservation, no join');
+      assert.equal((await call('/api/live/'+session.id+'/join',jar(other))).status,404);
+      await db.query("UPDATE live_sessions SET scheduled_at=now()-interval '61 minutes' WHERE id=$1",[session.id]);
+      assert.equal((await call('/api/live/'+session.id+'/join',freeJar)).status,410);
+      const nextStart=new Date(Date.now()+2*86400000).toISOString();
+      await db.query('UPDATE live_sessions SET scheduled_at=$2 WHERE id=$1',[session.id,nextStart]);
+      // Cancelled reservation is not silently revived.
+      await db.query("UPDATE free_session_reservations SET status='cancelled',cancelled_at=now() WHERE user_id=$1",[premium.id]);
+      assert.equal((await book(jar(premium))).status,409);
+      simple={campaign:c,session,free,eligible,other};
+    });
+
+    if(process.env.TIMED_QA_CHROME)await t.test('simple booking pages: visitor, one-click member, reserved, audience and calendar popup at mobile and desktop widths',async()=>{
+      const {campaign:c,session,free,eligible,other}=simple;
+      await withTimedOfferBrowser(process.env.TIMED_QA_CHROME,origin,async({open,evaluate,until,command,errors,screenshot})=>{
+        for(const width of [320,375,390,430,768,1440]){
+          await open('/session/'+c.slug,'',width);
+          await until(()=>evaluate("document.querySelector('#booking-actions a.primary')!==null"),'visitor CTA');
+          assert.equal(await evaluate("new URL(document.querySelector('#booking-actions a.primary').href).pathname+new URL(document.querySelector('#booking-actions a.primary').href).search"),'/register?next='+encodeURIComponent('/session/'+c.slug+'?reserver=1'));
+          assert.equal(await evaluate("document.querySelector('#experience').hidden"),true,'no quiz for visitors');
+          assert.match(await evaluate("document.querySelector('#campaign-target').textContent"),/Bac Sciences expérimentales/);
+          assert.match(await evaluate("document.querySelector('#public-session-duration').textContent"),/60 min/);
+          assert.equal(await evaluate('document.documentElement.scrollWidth>innerWidth+1'),false);
+          assert.ok(await evaluate("[...document.querySelectorAll('#booking-actions .button')].every(b=>b.getBoundingClientRect().height>=44)"),'touch targets');
+          if(process.env.FREE_QA_SCREENSHOTS)await screenshot(process.env.FREE_QA_SCREENSHOTS+'-simple-visitor-'+width+'.png');
+        }
+        // Visitor follows « J’ai déjà un compte », logs in and lands on an automatic reservation.
+        const loginUser=await createUser('simple-login@example.invalid');
+        const bcrypt=(await import('bcrypt')).default;await db.query('UPDATE users SET password_hash=$2 WHERE id=$1',[loginUser.id,await bcrypt.hash('simple-login-password',4)]);
+        await open('/session/'+c.slug,'',390);await until(()=>evaluate("document.querySelector('#booking-actions a.ghost')!==null"),'login link');
+        await evaluate("document.querySelector('#booking-actions a.ghost').click()");
+        await until(()=>evaluate("!!document.querySelector('#loginForm')"),'login page');
+        await evaluate("document.querySelector('#email').value='simple-login@example.invalid';document.querySelector('#password').value='simple-login-password';document.querySelector('#loginForm').requestSubmit()");
+        await until(()=>evaluate("location.pathname==='/session/"+c.slug+"' && document.querySelector('#booking-status').textContent.includes('confirmé')"),'login returns and reserves');
+        assert.equal(await evaluate('location.search'),'','reserve intent removed from the URL');
+        assert.equal((await db.query('SELECT count(*)::int n FROM free_session_reservations WHERE user_id=$1 AND live_session_id=$2',[loginUser.id,session.id])).rows[0].n,1);
+        // Eligible member: one click.
+        for(const width of [390,1440]){
+          await open('/session/'+c.slug,token(eligible),width);
+          await until(()=>evaluate("document.querySelector('#booking-actions button.primary')?.textContent==='Réserver ma place gratuite' || document.querySelector('#booking').classList.contains('is-reserved')"),'member state');
+          if(process.env.FREE_QA_SCREENSHOTS)await screenshot(process.env.FREE_QA_SCREENSHOTS+'-simple-member-'+width+'.png');
+        }
+        await evaluate("document.querySelector('#booking-actions button.primary').click()");
+        await until(()=>evaluate("document.querySelector('#booking').classList.contains('is-reserved')"),'reserved state');
+        assert.match(await evaluate("document.querySelector('#booking-actions').textContent"),/Voir dans mon calendrier/);
+        if(process.env.FREE_QA_SCREENSHOTS)await screenshot(process.env.FREE_QA_SCREENSHOTS+'-simple-reserved-390.png');
+        // Join opens on the page inside the 5-minute window.
+        await db.query("UPDATE live_sessions SET scheduled_at=now()+interval '3 minutes' WHERE id=$1",[session.id]);
+        await open('/session/'+c.slug,token(eligible),390);
+        await until(()=>evaluate("[...document.querySelectorAll('#booking-actions a')].some(a=>a.textContent==='Rejoindre la séance' && a.getAttribute('href')==='/api/live/"+session.id+"/join')"),'join button');
+        await db.query("UPDATE live_sessions SET scheduled_at=now()+interval '2 days' WHERE id=$1",[session.id]);
+        // Another class: explained, nothing to click that books.
+        await open('/session/'+c.slug,token(other),390);
+        await until(()=>evaluate("document.querySelector('#booking-status').textContent.includes('autre classe')"),'audience message');
+        assert.equal(await evaluate("document.querySelector('#booking-actions button')"),null);
+        // Calendar popup: « Gratuite » card books in place without the session page.
+        const calendarStudent=await createUser('simple-calendar@example.invalid');
+        await open('/app/calendar',token(calendarStudent),390);
+        await until(()=>evaluate("document.querySelector('.calendar-event.is-free-offer, .calendar-agenda-row.is-free-offer')!==null"),'free offer in calendar');
+        assert.match(await evaluate("document.querySelector('.is-free-offer').textContent"),/Gratuite/);
+        await evaluate("window.showEventDetails("+JSON.stringify({id:session.id,title:c.title,scheduled_at:new Date(Date.now()+2*86400000).toISOString(),duration_minutes:60,status:'scheduled',access:'free',reserve_url:'/session/'+c.slug,reserve_slug:c.slug})+",new Date())");
+        await until(()=>evaluate("[...document.querySelectorAll('#event-modal button')].some(b=>b.textContent.includes('Réserver ma place'))"),'popup reserve');
+        assert.match(await evaluate("document.querySelector('#event-modal .modal-access').textContent"),/Gratuite/);
+        await evaluate("[...document.querySelectorAll('#event-modal button')].find(b=>b.textContent.includes('Réserver ma place')).click()");
+        await until(()=>evaluate("document.querySelector('#event-modal .modal-reserve-note')?.textContent.includes('réservée')"),'popup reserved');
+        assert.equal((await db.query('SELECT count(*)::int n FROM free_session_reservations WHERE user_id=$1 AND live_session_id=$2',[calendarStudent.id,session.id])).rows[0].n,1);
+        await open('/dashboard',token(free),390);
+        await until(()=>evaluate("[...document.querySelectorAll('.up-badge--free')].some(b=>b.textContent.includes('réservée'))"),'dashboard reserved badge');
+        assert.deepEqual(errors,[]);
+      });
+    });
+
     await t.test('optional email confirmation retains unverified status, safe login and later verification without account takeover',async()=>{
       const response=await call('/api/session/admin/campaigns',adminJar,{slug:'deferred-email',title:'Séance découverte',subject:'Informatique',target_class:'3eme',target_branch:'informatique',scheduled_at:null,duration_minutes:90,is_active:true,is_default:false});
       assert.equal(response.status,201);const c=(await response.json()).campaign;
@@ -697,8 +836,9 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
       assert.equal((await(await call('/api/auth/verification/status',loginJar)).json()).emailVerified,true);
       const verifiedUser=(await db.query('SELECT * FROM users WHERE id=$1',[user.id])).rows[0];assert.equal(verifiedUser.password_hash,user.password_hash);assert.equal(verifiedUser.balance,user.balance);assert.equal(verifiedUser.verification_token,null);
       if(process.env.TIMED_QA_CHROME)await withTimedOfferBrowser(process.env.TIMED_QA_CHROME,origin,async({open,evaluate,until,command,errors})=>{
-        await open('/session/'+c.slug,'',390);await until(()=>evaluate("!document.querySelector('#challenge-start').disabled"),'deferred landing');await evaluate("document.querySelector('#challenge-start').click()");await until(()=>evaluate("!!document.querySelector('.option-card input')"),'deferred quiz');
-        await evaluate("document.querySelector('.option-card input').click();document.querySelector('#btn-submit').click()");await until(()=>evaluate("!document.querySelector('#result-panel').hidden"),'deferred result');
+        const earlier=jar();await call(startPath,earlier,{slug:c.slug});await call(submitPath,earlier,{slug:c.slug,answers:{[question]:'a'}});
+        for(const [name,value]of earlier)if(name.startsWith('synta_free_'))await command('Network.setCookie',{name,value,url:origin,path:'/api/session',httpOnly:true});
+        await open('/session/'+c.slug,'',390);await until(()=>evaluate("!document.querySelector('#result-panel').hidden"),'deferred result');
         await evaluate("document.querySelector('#save-result').click();document.querySelector('#full_name').value='Browser deferred';document.querySelector('#email').value='browser-deferred@example.invalid';document.querySelector('#phone').value='22113346'");
         assert.equal(await evaluate("document.querySelector('#skip-email-confirmation').hidden"),false,'skip is available without manually requesting an email');
         await evaluate("document.querySelector('#skip-email-confirmation').click()");await until(()=>evaluate("document.querySelector('#password-modal').open"),'direct skip creates pending registration');assert.match(await evaluate("document.querySelector('#password-verification-state').textContent"),/plus tard/);

@@ -11,13 +11,13 @@
         <main class="auth-main" id="auth-content">
             <header class="auth-topbar"><a class="mobile-brand brand" href="/"><img class="brand-logo" src="/source/logo.webp" alt="Synta Academy" width="94" height="87"></a><a class="back-home" href="/">↖ Retour à l’accueil</a><span class="topbar-note">Ton espace d’apprentissage</span></header>
             <div class="auth-card">
-                <nav class="auth-tabs" aria-label="Accès à ton compte"><a href="/login" data-auth-link>Connexion</a><a href="/register" aria-current="page">Inscription</a></nav>
+                <nav class="auth-tabs" aria-label="Accès à ton compte"><a href="/login<%= typeof nextPath !== 'undefined' && nextPath ? '?next='+encodeURIComponent(nextPath) : '' %>" data-auth-link>Connexion</a><a href="/register" aria-current="page">Inscription</a></nav>
                 <div id="authMessageMount" aria-live="polite" aria-atomic="true"></div>
                 <section id="registerFormPanel">
                     <div class="form-intro"><span class="eyebrow">Le début de quelque chose</span><h1>À toi de commencer.</h1><p>Un compte pour comprendre, pratiquer et progresser.</p></div>
                     <div id="registerGoogle"><div class="google-signin-container"><div id="googleSignInBtn" data-client-id="<%= googleClientId || '' %>" data-button-text="continue_with"></div></div><div class="divider"><span>ou avec ton e-mail</span></div></div>
                     <ol class="step-indicator" aria-label="Étapes de l’inscription"><li id="accountStepLabel" aria-current="step"><span>1</span> Ton compte</li><li id="profileStepLabel"><span>2</span> Ton parcours</li></ol>
-                    <form id="registerForm" method="post" novalidate>
+                    <form id="registerForm" method="post" novalidate data-next="<%= typeof nextPath !== 'undefined' && nextPath ? nextPath : '' %>">
                         <div id="accountStep">
                             <div class="form-group"><label for="fullName">Prénom et nom</label><input type="text" id="fullName" name="fullName" autocomplete="name" placeholder="Comment t’appelles-tu ?" required maxlength="150" aria-describedby="fullName-error"><span class="field-error" id="fullName-error"></span></div>
                             <div class="form-group"><label for="email">Adresse e-mail</label><input type="email" id="email" name="email" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" placeholder="toi@exemple.com" required aria-describedby="email-hint email-error"><span class="field-hint" id="email-hint">Tu recevras un lien pour activer ton compte.</span><span class="field-error" id="email-error"></span></div>
@@ -33,7 +33,7 @@
                             <p class="field-hint account-note">Tu pourras modifier ces informations dans ton profil.</p>
                         </div>
                     </form>
-                    <p class="form-switch">Déjà un compte ? <a href="/login" data-auth-link>Me connecter</a></p>
+                    <p class="form-switch">Déjà un compte ? <a href="/login<%= typeof nextPath !== 'undefined' && nextPath ? '?next='+encodeURIComponent(nextPath) : '' %>" data-auth-link>Me connecter</a></p>
                 </section>
                 <section id="registerSuccessState" class="status-panel" hidden tabindex="-1">
                     <div class="status-icon" aria-hidden="true">✉</div><span class="eyebrow">Ton compte est créé</span><h1>Un petit tour<br>dans ta boîte mail.</h1><p>Ouvre le lien de confirmation envoyé à <strong id="registeredEmailDisplay"></strong> pour activer ton compte.</p><p class="field-hint">Rien reçu ? Vérifie aussi les courriers indésirables.</p><a href="/login" class="button button-primary" data-auth-link>Aller à la connexion <span aria-hidden="true">→</span></a><button type="button" id="resendVerificationBtn" class="text-button">Renvoyer le lien de confirmation</button><p id="resendMessage" class="inline-status" role="status"></p>

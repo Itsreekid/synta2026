@@ -541,3 +541,93 @@ dialog::backdrop{
         width:44px
     }
 }
+
+/* ===== Free session landing (2026-12-08): one ticket, direct reservation with the student account. ===== */
+:root{
+    --navy:#013047;
+    --ink:#0f2a3d;
+    --blue:#1d5fd6;
+    --sky:#9fc4de;
+    --orange:#f97316;
+    --surface:#f3f7fb
+}
+body.campaign-page{font-family:"Tajawal",Arial,sans-serif;font-size:1.05rem}
+.visually-hidden{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.campaign-header{padding:14px 20px}
+.brand{color:var(--navy);font-size:1.1rem}
+.header-link{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:50px;border:1px solid var(--line);background:#fff;color:var(--navy);font-weight:700;text-decoration:none;font-size:.95rem}
+.campaign-shell{margin:8px auto 40px;padding:0 20px;max-width:1080px}
+.free-hero{display:grid;gap:12px;align-items:start}
+.free-tag{display:inline-block;margin:8px 0 0;padding:4px 14px;border-radius:50px;background:#fff0e3;color:#9a3d06;font-weight:700;font-size:.9rem}
+.free-copy h1{color:var(--navy);font-weight:800;font-size:clamp(2rem,7vw,3.3rem);line-height:1.08;letter-spacing:-.02em;margin:14px 0 10px}
+.free-audience{color:var(--blue);font-weight:700;font-size:1.1rem;margin:0 0 20px}
+.free-programme h2{font-size:1.15rem;color:var(--navy);margin:0 0 4px}
+.free-programme p{white-space:pre-line;max-width:60ch;color:#3e5566;margin:0;line-height:1.7}
+.ticket{position:relative;margin-top:84px;background:var(--navy);color:#fff;border-radius:28px;padding:26px 24px 24px;box-shadow:0 24px 48px -28px #01304799}
+.ticket-bugi{position:absolute;right:10px;top:-92px;width:128px;height:auto;pointer-events:none}
+.ticket-facts{display:grid;grid-template-columns:1fr 1fr;gap:16px 20px;margin:0}
+.ticket-facts div{min-width:0}
+.ticket-facts dt{color:var(--sky);font-size:.85rem}
+.ticket-facts dd{margin:2px 0 0;font-weight:700;font-size:1.05rem;overflow-wrap:anywhere}
+.ticket-facts .ticket-date{grid-column:1/-1;padding-right:110px}
+.ticket-facts .ticket-date dd{font-size:1.45rem;line-height:1.25;font-weight:800}
+.ticket-stub{position:relative;margin:24px -24px 0;padding:22px 24px 0;border-top:2px dashed #ffffff40}
+.ticket-stub::before,.ticket-stub::after{content:"";position:absolute;top:-13px;width:24px;height:24px;border-radius:50%;background:var(--surface)}
+.ticket-stub::before{left:-12px}
+.ticket-stub::after{right:-12px}
+.booking-status{color:#fff;font-weight:700;margin:0 0 14px;font-size:1.05rem}
+.ticket-stub.is-reserved .booking-status{display:flex;gap:10px;align-items:center}
+.ticket-stub.is-reserved .booking-status::before{content:"✓";flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#22c55e;color:var(--navy);font-weight:800}
+.booking-error{background:#fff1f0;color:#9b1c1c;border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:.95rem}
+.booking-actions{display:grid;gap:10px}
+.booking-actions:empty{display:none}
+.ticket .button{width:100%;min-height:52px;font-size:1.05rem}
+.ticket .primary{background:var(--orange);color:var(--navy)}
+.ticket .primary:hover{background:#fb8a3c}
+.button.ghost{background:transparent;color:#fff;border-color:#ffffff66}
+.button.ghost:hover{background:#ffffff14}
+.booking-hint{color:var(--sky);font-size:.9rem;margin:12px 0 0}
+.booking-hint:empty{display:none}
+.ticket :focus-visible{outline-color:var(--orange)}
+.free-steps{margin:44px 0 8px}
+.free-steps h2{font-size:1.3rem;color:var(--navy);margin:0 0 14px}
+.free-steps ol{list-style:none;counter-reset:step;margin:0;padding:0;display:grid;gap:12px}
+.free-steps li{counter-increment:step;display:grid;grid-template-columns:36px 1fr;column-gap:12px;align-items:start;background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px}
+.free-steps li::before{content:counter(step);grid-row:span 2;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#e8f0fd;color:var(--blue);font-weight:800}
+.free-steps strong{color:var(--navy)}
+.free-steps span{color:#4d6474;font-size:.95rem}
+#experience{margin-top:28px}
+#experience h2{color:var(--navy);margin-top:0}
+.free-empty{text-align:center;padding:60px 0}
+.campaign-footer{font-size:.85rem}
+.campaign-footer a{color:inherit}
+@media(min-width:860px){
+    .campaign-shell{margin-top:24px}
+    .free-hero{grid-template-columns:minmax(0,1.15fr) minmax(340px,.85fr);gap:56px}
+    .free-copy{padding-top:24px}
+    .ticket{margin-top:96px}
+    .ticket-bugi{width:150px;top:-112px}
+    .free-steps ol{grid-template-columns:repeat(3,1fr)}
+}
+@media(max-width:380px){
+    .ticket{padding:22px 18px 20px}
+    .ticket-stub{margin:22px -18px 0;padding:20px 18px 0}
+    .ticket-facts .ticket-date{padding-right:0}
+    .ticket-bugi{width:104px;top:-76px}
+}/* Mobile: title, then the ticket with its CTA, then the programme. Desktop: copy left, ticket right. */
+.free-hero{grid-template-areas:"copy" "ticket" "programme"}
+.free-copy{grid-area:copy}
+.ticket{grid-area:ticket}
+.free-programme{grid-area:programme;margin-top:20px}
+.free-audience{margin-bottom:0}
+@media(max-width:859px){
+    .ticket{margin-top:72px}
+    .ticket-bugi{width:108px;top:-80px}
+    .ticket-facts .ticket-date{padding-right:0}
+    .ticket-facts .ticket-date dd{font-size:1.3rem}
+}
+@media(min-width:860px){
+    .free-hero{grid-template-areas:"copy ticket" "programme ticket";grid-template-rows:auto 1fr;row-gap:0}
+    .free-programme{margin-top:28px}
+    .ticket{grid-row:1/3}
+}

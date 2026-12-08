@@ -455,7 +455,7 @@ function renderMiniCalendar() {
         if (!days.has(key)) days.set(key, { live: false, replay: false, titles: [] });
         const entry = days.get(key);
         entry[kind] = true;
-        entry.titles.push((kind === 'live' ? (session.access === 'locked' ? 'Premium : ' : session.reserve_url ? 'Gratuit : ' : 'Séance : ') : 'Replay : ') + (session.title || 'Séance'));
+        entry.titles.push((kind === 'live' ? (session.access === 'locked' ? 'Premium : ' : session.reserve_url ? 'Gratuite : ' : 'Séance : ') : 'Replay : ') + (session.title || 'Séance'));
     };
     (dashboardSessions.upcoming || []).forEach(session => add(session, 'live'));
     (dashboardSessions.replays || []).forEach(session => add(session, 'replay'));
@@ -517,7 +517,8 @@ function renderUpcomingList(events) {
         const href = '/app/calendar?' + new URLSearchParams(discovered ? { date: key, session: event.id } : { date: key });
         const badge = event.access === 'locked'
             ? '<span class="up-badge up-badge--locked"><i class="fas fa-lock" aria-hidden="true"></i> Premium</span>'
-            : event.reserve_url ? '<span class="up-badge up-badge--free">Gratuit</span>'
+            : event.reserve_url ? '<span class="up-badge up-badge--free">Gratuite</span>'
+            : event.access === 'free' && !live ? '<span class="up-badge up-badge--free">Gratuite · réservée</span>'
             : live ? '<span class="up-live">En direct</span>' : '<span class="up-go" aria-hidden="true"><i class="fas fa-chevron-right"></i></span>';
         return `
             <a class="up-item dashboard-event-link${live ? ' is-live' : ''}${event.access === 'locked' ? ' is-locked' : ''}" href="${href}">

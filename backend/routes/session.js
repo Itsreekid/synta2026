@@ -439,6 +439,35 @@ router.get("/member/status", authApiMiddleware, async (req, res) => {
   }
 });
 
+// Simple reservation (2026-12-08): signed-in free or premium students book with their own account.
+// No quiz, no registration form; the quiz stays optional. Identity always comes from the JWT.
+// GET /api/session/member/booking?slug=
+router.get("/member/booking", authApiMiddleware, async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
+  try {
+    const campaign = await findActiveCampaign(pool, req.query.slug);
+    if (!campaign) return res.status(404).json({ error: "Cette séance gratuite n’est plus disponible." });
+    return res.json(await funnel.bookingStatus(pool, req.user.id, campaign));
+  } catch (err) {
+    console.error("[free-session] Booking status failed:", err.code ?? err.name);
+    return res.status(500).json({ error: "Erreur serveur." });
+  }
+});
+
+// POST /api/session/member/book  { slug? }
+router.post("/member/book", authApiMiddleware, authRateLimit(20, 15 * 60 * 1000, req => req.user.id), requireJson, async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
+  try {
+    const campaign = await findActiveCampaign(pool, req.body?.slug);
+    if (!campaign) return res.status(404).json({ error: "Cette séance gratuite n’est plus disponible." });
+    return res.json(await funnel.bookFreeSession(pool, req.user.id, campaign));
+  } catch (err) {
+    if (err.status) return res.status(err.status).json({ error: err.message, ...(err.code && { reason: err.code }) });
+    console.error("[free-session] Booking failed:", err.code ?? err.name);
+    return res.status(500).json({ error: "Impossible de réserver pour le moment. Réessaie." });
+  }
+});
+
 // POST /api/session/member/submit  { slug?, answers }
 // Records the quiz for an existing account. Class, branch and signup source stay unchanged.
 router.post("/member/submit", authApiMiddleware, authRateLimit(20, 15 * 60 * 1000, req => req.user.id), requireJson, async (req, res) => {

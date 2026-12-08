@@ -29,7 +29,7 @@ const OFFERS = [
 ];
 
 function fakeDb({ profile = { class: "bac", branch: "informatique", role: "user" }, locked = [], campaigns = [],
-  policy = { ready: true, published_occurrence_id: "o1" }, occurrence = null, any = false } = {}) {
+  policy = { ready: true, published_occurrence_id: "o1" }, occurrence = null, any = false, booked = false } = {}) {
   const calls = [];
   return {
     calls,
@@ -39,9 +39,10 @@ function fakeDb({ profile = { class: "bac", branch: "informatique", role: "user"
       if (sql.includes("to_regclass('course_categories')")) return { rows: [{ ready: true }] };
       // Order matters: the access rule embedded in the first two queries mentions free_session_participants too.
       if (sql.includes("AS any")) return { rows: [{ any }] };
+      if (sql.includes("AS yes")) return { rows: [{ yes: booked }] };
       if (sql.includes("WITH viewer_courses")) return { rows: locked };
       if (sql.includes("FROM offers WHERE id = ANY")) return { rows: OFFERS.filter(offer => params[0].includes(offer.id)) };
-      if (sql.includes("free_session_participants")) return { rows: campaigns };
+      if (sql.includes("FROM free_sessions f")) return { rows: campaigns };
       if (sql.includes("published_occurrence_id")) return { rows: [policy] };
       if (sql.includes("FROM live_sessions")) return { rows: occurrence ? [occurrence] : [] };
       throw new Error("unexpected query: " + sql.slice(0, 80));
@@ -142,13 +143,21 @@ test("discovery: free campaign sessions for the student's class, with the public
   const [free] = sessions;
   assert.equal(free.title, "Séance découverte");
   assert.equal(free.reserve_url, "/session/bac-info");
+  assert.equal(free.reserve_slug, "bac-info", "the calendar popup books in one click with this slug");
   assert.equal(free.description, "Viens tester.");
   assert.doesNotMatch(JSON.stringify(free), LEAKS);
 
   const campaignQuery = fakeDb({ campaigns: [] });
   await discoverLiveSessions(campaignQuery, 7);
   const sql = campaignQuery.calls.find(item => item.sql.includes("FROM free_sessions f")).sql;
-  assert.match(sql, /NOT EXISTS \(SELECT 1 FROM free_session_participants/, "already-booked campaigns are not offered again");
+  assert.doesNotMatch(sql, /free_session_participants/, "a past participant is offered the next date again");
+  assert.deepEqual(await discoverLiveSessions(fakeDb({ campaigns, occurrence, booked: true }), 7), [],
+    "an occurrence the student can already open (reserved) is not offered again");
+  const booked = fakeDb({ campaigns, occurrence });
+  await discoverLiveSessions(booked, 7);
+  const check = booked.calls.find(item => item.sql.includes("AS yes"));
+  assert.deepEqual(check.params, [7, "o1"]);
+  assert.ok(check.sql.replace(/\s+/g, " ").includes(liveSessionAccess("$1").replace(/\s+/g, " ")), "same access rule as /join");
   assert.match(sql, /f\.is_active = true/);
 });
 

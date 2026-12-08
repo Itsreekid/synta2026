@@ -1,3 +1,10 @@
+### 2026-12-08 — Free session: simple reservation with the student account (local, not pushed)
+
+- Reservation no longer needs the quiz: `GET /api/session/member/booking`, `POST /api/session/member/book` (JWT identity, audience check, idempotent, no class change). No migration.
+- Public `/session/<slug>` page redesigned as a mobile-first « ticket » (date, duration, Zoom, free) with Mini Bugi; states: visitor, reserve, reserved, joinable, other class, profile incomplete, no date. Visitors go through normal `/register` or `/login` with `next` and are booked on return. Quiz kept as an optional diagnostic for signed-in students; old guest results/e-mail links still complete.
+- `/register` now honours a safe `next` (same `safeReturnPath` as login); login/register tabs keep it.
+- Calendar/dashboard: « Gratuite » label, one-click booking in the calendar popup, « Gratuite · réservée » badge. Discovery offers each new date to past participants who have not booked it.
+- Tests: `free-session-funnel` 20/20 (new API + browser booking tests, legacy browser tests adapted), `live-discovery` updated; focused regression 111/111.
 ### 2026-12-08 — Promote Phase 2 XP migration 202612070001 (unchanged)
 
 - Owner confirmed `202612060003_learning_core.sql` applied in production (2026-12-07 23:38:43 UTC) and authorized the promotion.

@@ -1,4 +1,4 @@
-import {publishedCampaignOccurrence} from '../services/free-campaigns.js';
+import {campaignPublicPolicy,publishedCampaignOccurrence} from '../services/free-campaigns.js';
 // =====================================================
 // PAGE ROUTES
 // Serves all HTML pages via EJS views.
@@ -104,6 +104,19 @@ function formatTunisDate(value) {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+const CLASS_LABELS = { "1ere": "1ère année", "2eme": "2ème année", "3eme": "3ème année", bac: "Bac", other: "Autres niveaux" };
+const BRANCH_LABELS = { informatique: "Informatique", sciences: "Sciences expérimentales", mathematiques: "Mathématiques",
+  technique: "Sciences techniques", economie: "Économie et gestion", lettres: "Lettres", other: "Autres sections" };
+/** « Pour les élèves de Bac Informatique », from the campaign's own class/section settings. */
+function campaignAudienceLabel(campaign, targetBranches) {
+  const branches = Array.isArray(targetBranches) && targetBranches.length ? targetBranches
+    : campaign.target_branch ? [campaign.target_branch] : [];
+  const klass = CLASS_LABELS[campaign.target_class] || "";
+  const sections = branches.map(value => BRANCH_LABELS[value] || value).join(", ");
+  if (!klass && !sections) return "Ouverte à tous les élèves";
+  return "Pour les élèves de " + [klass, sections].filter(Boolean).join(" ");
+}
+
 async function renderCampaignPage(req, res, next, slug) {
   try {
     const campaign = await findActiveCampaign(pool, slug);
@@ -128,6 +141,8 @@ async function renderCampaignPage(req, res, next, slug) {
         hasBranch: Boolean(campaign.target_branch),
         date: formatTunisDate(nextOccurrence?.scheduled_at),
         dateRaw: nextOccurrence?.scheduled_at ? new Date(nextOccurrence.scheduled_at).toISOString() : "",
+        duration: nextOccurrence?.duration_minutes || null,
+        audience: campaignAudienceLabel(campaign, (await campaignPublicPolicy(pool, campaign.id)).target_branches),
       },
       viewer: viewer ? { name: viewer.name || "", isStudent: viewer.role !== "admin" } : null,
       hasPlacement: Boolean(req.cookies?.synta_placement),
@@ -168,7 +183,7 @@ router.get("/login", redirectIfLoggedIn, (req, res) => {
 });
 
 router.get("/register", redirectIfLoggedIn, (req, res) => {
-  renderPage(res, "pages/auth/register", { googleClientId });
+  renderPage(res, "pages/auth/register", { googleClientId, nextPath: safeReturnPath(req.query.next) });
 });
 
 router.get("/password-reset", (req, res) => {

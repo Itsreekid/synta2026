@@ -421,10 +421,10 @@ document.addEventListener('DOMContentLoaded',()=>{
                 $('public-session-note').textContent='Ta place est réservée pour cette séance.';
             }
             $('save-result').hidden=true;
-            setTimeout(()=>window.location.assign('/dashboard'),6000);
+            await loadBooking();
         }
         catch(error){
-            notice('experience-error',error.message);
+            notice('experience-error','Ton résultat s’affiche ci-dessus mais n’a pas été enregistré : '+error.message);
         }
         finally{
             busy=false;
@@ -509,20 +509,90 @@ document.addEventListener('DOMContentLoaded',()=>{
         }
     }
     ;
+    // ---- Simple reservation (2026-12-08): the account books directly; the quiz is optional. ----
+    const reserveAsked=new URLSearchParams(location.search).get('reserver')==='1';
+    let booking=null,bookingTimer=null,autoBooked=false;
+    const shortDate=value=>{const text=new Intl.DateTimeFormat('fr-FR',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit',timeZone:'Africa/Tunis'}).format(new Date(value));return text.charAt(0).toUpperCase()+text.slice(1);};
+    function action(label,href,kind){const a=document.createElement('a');a.className='button '+kind;a.href=href;a.textContent=label;return a;}
+    function bookingView(status,actions=[],hint=''){
+        $('booking-status').textContent=status;
+        $('booking-actions').replaceChildren(...actions);
+        $('public-session-note').textContent=hint;
+        $('booking').classList.toggle('is-reserved',Boolean(booking?.reserved));
+    }
+    function showSession(session){
+        if(!session)return;
+        $('upcoming-date').textContent=shortDate(session.scheduled_at);
+        $('public-session-duration').textContent=session.duration_minutes+' min';
+    }
+    function renderBooking(){
+        clearTimeout(bookingTimer);
+        notice('booking-error','');
+        if(config.preview){bookingView('Aperçu administrateur : les comptes administrateurs ne réservent pas de place.');return;}
+        if(!config.member){
+            if(!meta.session)bookingView('La date sera annoncée ici très bientôt.',[action('Créer mon compte gratuit','/register?next='+encodeURIComponent(path),'ghost')]);
+            return;
+        }
+        if(!booking)return;
+        const session=booking.session;
+        showSession(session);
+        if(booking.reserved&&session){
+            const start=Date.parse(session.scheduled_at),end=start+Number(session.duration_minutes||60)*60000,now=Date.now();
+            const calendar=action('Voir dans mon calendrier',session.calendar_link||'/app/calendar','ghost');
+            if(now>=start-5*60000&&now<end){
+                bookingView('Ta séance est ouverte. Rejoins le live maintenant.',[action('Rejoindre la séance','/api/live/'+encodeURIComponent(session.id)+'/join','primary'),calendar]);
+            }else{
+                bookingView('Ta place est réservée.',[calendar,action('Aller à mon espace','/dashboard','ghost')],'Le bouton Rejoindre s’ouvre ici et dans ton calendrier 5 minutes avant le début.');
+                if(now<start-5*60000)bookingTimer=setTimeout(renderBooking,Math.min(start-5*60000-now+500,60000));
+            }
+            return;
+        }
+        if(!booking.eligible){
+            if(booking.reason==='profile_incomplete')bookingView('Complète ta classe et ta section pour réserver ta place.',[action('Compléter mon profil','/auth/complete-profile?next='+encodeURIComponent(path+'?reserver=1'),'primary')]);
+            else if(booking.reason==='audience')bookingView('Cette séance gratuite est prévue pour une autre classe ou section. Ta classe n’est pas modifiée.',[action('Voir mes séances','/app/calendar','ghost')],'Les séances prévues pour ta classe apparaissent dans ton calendrier.');
+            else bookingView(booking.message||'Cette séance est réservée aux comptes étudiants.');
+            return;
+        }
+        if(!session){bookingView('La date sera annoncée ici très bientôt.',[action('Aller à mon espace','/dashboard','ghost')]);return;}
+        const reserve=document.createElement('button');reserve.type='button';reserve.className='button primary';reserve.textContent='Réserver ma place gratuite';
+        reserve.onclick=()=>book(reserve);
+        bookingView('Une place t’attend. Réserve-la en un clic avec ton compte.',[reserve],'Aucun formulaire ni paiement.');
+        if(reserveAsked&&!autoBooked){autoBooked=true;history.replaceState(null,'',path);book(reserve);}
+    }
+    async function loadBooking(){
+        if(!config.member)return renderBooking();
+        try{booking=await request('/member/booking?slug='+encodeURIComponent(slug));}
+        catch(error){notice('booking-error',error.message);return;}
+        renderBooking();
+    }
+    async function book(button){
+        if(button.disabled)return;
+        button.disabled=true;button.textContent='Réservation…';
+        notice('booking-error','');
+        try{
+            const data=await request('/member/book',{slug});
+            if(!data.reserved){booking={...booking,session:null};renderBooking();return;}
+            booking={...booking,reserved:true,session:data.session};
+            renderBooking();
+            $('booking-status').textContent=data.alreadyReserved?'Ta place était déjà réservée.':'C’est confirmé : ta place est réservée.';
+            $('booking').focus?.({preventScroll:true});
+        }catch(error){
+            if(error.data?.reason){await loadBooking();}
+            notice('booking-error',error.message);
+            button.disabled=false;button.textContent='Réserver ma place gratuite';
+        }
+    }
     async function boot(){
         try{
             meta=await request('/campaign?slug='+encodeURIComponent(slug));
-            $('challenge-count').textContent=meta.count?meta.count+' questions':'Défi en préparation';
-            $('challenge-duration').textContent='Environ '+meta.minutes+' minutes';
-            $('campaign-target').textContent=[meta.campaign.subject,classNames[meta.campaign.target_class],meta.campaign.target_branch].filter(Boolean).join(' · ');
-            $('challenge-start').textContent=meta.count?'Commencer le défi gratuit':'Défi bientôt disponible';
+            $('challenge-count').textContent=meta.count?meta.count+' questions,':'';
+            $('challenge-duration').textContent=meta.count?'environ '+meta.minutes+' minutes.':'';
             $('challenge-start').disabled=config.preview||meta.count===0;
-            $('guest-note').textContent=meta.funnel?'Essaie le défi, puis crée ton compte pour garder ton résultat.':'Le défi invité sera disponible prochainement.';
-            if(!meta.count)$('guest-note').textContent='Les questions de ce défi sont en préparation. Reviens bientôt pour participer à la séance gratuite.';
-            $('upcoming-date').textContent=meta.session?date(meta.session.scheduled_at):'La prochaine séance sera annoncée bientôt.';
-            $('public-session-title').textContent=meta.session?.title||meta.campaign.title;
-            $('public-session-duration').textContent=meta.session?'Durée : '+meta.session.duration_minutes+' min':'';
-            $('public-session-note').textContent=meta.session?'Ta place sera réservée automatiquement après ton inscription.':'Tu peux découvrir ton niveau et enregistrer ton résultat. Aucune date n’est confirmée pour le moment.';
+            $('guest-note').textContent='';
+            // The optional diagnostic is offered to signed-in students only; visitors book with a normal account.
+            $('experience').hidden=!(config.member&&meta.funnel&&meta.count>0);
+            if(meta.session)showSession(meta.session);
+            await loadBooking();
             const params=new URLSearchParams(location.hash.slice(1)),proof=params.get('placement');
             if(proof)history.replaceState(null,'',location.pathname+location.search);
             if(proof||(!config.member&&meta.hasPlacement)){
@@ -537,6 +607,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                     }
                     verified=true;
                     mode='verified';
+                    $('experience').hidden=false; // e-mail link from an earlier registration: finish it here
                     if(data.registration.completed){
                         present({
                             ...data.registration,total:data.registration.quiz_total
@@ -570,6 +641,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                     const data=await request('/guest/status?slug='+encodeURIComponent(slug));
                     attempt=data.attempt;
                     questions=data.questions;
+                    $('experience').hidden=false; // an earlier diagnostic attempt on this device
                     if(attempt.submitted){
                         present(attempt);
                         if(config.member){
@@ -586,22 +658,11 @@ document.addEventListener('DOMContentLoaded',()=>{
                 }
                 catch(error){
                     if(error.status!==401)throw error;
-                    if(config.member){
-                        const saved=await request('/member/result?slug='+encodeURIComponent(slug));
-                        if(saved.attempt){
-                            attempt=saved.attempt;
-                            present(attempt);
-                            await confirmMemberReservation();
-                        }
-                    }
                 }
             }
         }
         catch(error){
-            notice('experience-error',error.message);
-            $('challenge-start').textContent='Réessayer';
-            $('challenge-start').disabled=false;
-            $('challenge-start').onclick=boot;
+            notice('booking-error',error.message);
         }
     }
     window.addEventListener('hashchange',()=>{

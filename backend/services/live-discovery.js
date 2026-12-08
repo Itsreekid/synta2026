@@ -8,7 +8,7 @@
 // Read-only, no new table.
 // =====================================================
 import { catalogVisibility, courseCatalogReady } from "./course-catalog.js";
-import { campaignPublicPolicy, publishedCampaignOccurrence } from "./free-campaigns.js";
+import { campaignAudienceMatches, campaignPublicPolicy, publishedCampaignOccurrence } from "./free-campaigns.js";
 import {
   hasExtendedLiveAccess, hasFreeSessionAccess, hasMultiLiveAccess, liveSessionAccess, matchesOfferTarget,
 } from "../utils/offerAccess.js";
@@ -97,15 +97,7 @@ async function lockedSessions(db, userId, profile) {
   });
 }
 
-function campaignTargets(campaign, profile) {
-  const klass = norm(profile.class), branch = norm(profile.branch);
-  if (campaign.target_class && norm(campaign.target_class) !== klass) return false;
-  const branches = Array.isArray(campaign.target_branches) ? campaign.target_branches.map(norm).filter(Boolean) : [];
-  if (branches.length) return branches.includes(branch);
-  return !campaign.target_branch || norm(campaign.target_branch) === branch;
-}
-
-/** Free campaign sessions the student can still book: active campaign for their class, not joined yet, next date. */
+/** Free campaign sessions the student can still book: active campaign for their class, next date not reserved yet. */
 async function freeCampaignSessions(db, userId, profile) {
   if (!hasFreeSessionAccess()) return [];
   const { rows: campaigns } = await db.query(
@@ -113,10 +105,9 @@ async function freeCampaignSessions(db, userId, profile) {
             to_jsonb(f)->'target_branches' AS target_branches
      FROM free_sessions f
      WHERE f.is_active = true
-       AND NOT EXISTS (SELECT 1 FROM free_session_participants fp WHERE fp.free_session_id = f.id AND fp.user_id = $1)
-     ORDER BY f.is_default DESC, f.title`, [userId]);
+     ORDER BY f.is_default DESC, f.title`);
   const found = [];
-  for (const campaign of campaigns.filter(item => campaignTargets(item, profile))) {
+  for (const campaign of campaigns.filter(item => campaignAudienceMatches(item, profile))) {
     const policy = await campaignPublicPolicy(db, campaign.id);
     const occurrence = policy.ready
       ? await publishedCampaignOccurrence(db, campaign.id)
@@ -126,11 +117,15 @@ async function freeCampaignSessions(db, userId, profile) {
            AND scheduled_at < NOW() + make_interval(days => $2)
          ORDER BY scheduled_at LIMIT 1`, [campaign.id, HORIZON_DAYS])).rows[0];
     if (!occurrence) continue;
+    // Already reserved (or a legacy participant session): it is in the student's own sessions, with Join.
+    const { rows: [booked] } = await db.query(
+      `SELECT EXISTS (SELECT 1 FROM live_sessions ls WHERE ls.id = $2 AND ${liveSessionAccess("$1")}) AS yes`, [userId, occurrence.id]);
+    if (booked?.yes) continue;
     found.push({
       id: occurrence.id, title: campaign.title || occurrence.title, description: publicDescription(campaign.description),
       scheduled_at: occurrence.scheduled_at, duration_minutes: occurrence.duration_minutes, status: occurrence.status,
       course: { title: "Séance gratuite", thumbnail_url: null },
-      access: "free", reserve_url: campaignHref(campaign),
+      access: "free", reserve_url: campaignHref(campaign), reserve_slug: campaign.slug,
     });
   }
   return found;

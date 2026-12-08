@@ -16,7 +16,30 @@ function popupIcon(kind){
 // Discovery links (GET /api/live/discover) are same-site paths to the offers page or a free campaign, nothing else.
 function pathLink(label,href,primary){if(typeof href!=='string'||!/^\/(?:app\/offers|session)(?:[/?]|$)/.test(href))return null;const a=document.createElement('a');a.className='modal-btn '+(primary?'modal-btn-primary':'modal-btn-secondary');a.href=href;a.textContent=label;return a;}
 // « Premium » (locked), « Gratuit » or « Inclus dans ton offre » above the title.
-function accessChip(event){const label={locked:'Premium',free:'Gratuit',included:'Inclus dans ton offre'}[event.access];if(!label)return null;const chip=document.createElement('p');chip.className='modal-access modal-access--'+event.access;chip.textContent=label;if(event.access==='locked')chip.prepend(popupIcon('lock'));return chip;}
+function accessChip(event){const label={locked:'Premium',free:event.reserve_url?'Gratuite':'Gratuite · place réservée',included:'Inclus dans ton offre'}[event.access];if(!label)return null;const chip=document.createElement('p');chip.className='modal-access modal-access--'+event.access;chip.textContent=label;if(event.access==='locked')chip.prepend(popupIcon('lock'));return chip;}
+// One-click booking of a free session with the student's own account (POST /api/session/member/book, no quiz).
+// Falls back to the campaign page when the slug is missing or the server needs the student to act there.
+function reserveButton(event,description,actions){
+ const reserve=button('Réserver ma place',true,async()=>{
+  if(typeof event.reserve_slug!=='string'){const link=pathLink('',event.reserve_url,true);if(link)location.assign(link.href);return;}
+  reserve.disabled=true;reserve.textContent='Réservation…';description.querySelector('.modal-reserve-note')?.remove();
+  const note=document.createElement('p');note.className='modal-reserve-note';note.setAttribute('role','status');
+  try{
+   const response=await fetch('/api/session/member/book',{method:'POST',credentials:'include',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({slug:event.reserve_slug})});
+   const data=await response.json().catch(()=>null);
+   if(!response.ok)throw Object.assign(new Error(data?.error||'Impossible de réserver pour le moment. Réessaie.'),{reason:data?.reason});
+   if(!data.reserved)throw new Error(data.message||'La date de cette séance a changé.');
+   note.textContent='C’est confirmé : ta place est réservée. Le bouton Rejoindre s’ouvrira 5 minutes avant le début.';description.append(note);
+   const target=typeof data.session?.calendar_link==='string'&&data.session.calendar_link.startsWith('/app/calendar?')?data.session.calendar_link:'/app/calendar';const done=button('Voir mon calendrier',true,()=>location.assign(target));reserve.replaceWith(done);done.focus();
+   document.dispatchEvent(new CustomEvent('synta:free-session-reserved',{detail:data.session}));
+  }catch(error){
+   note.textContent=error.message;note.classList.add('is-error');description.append(note);
+   reserve.disabled=false;reserve.textContent='Réserver ma place';
+   if(error.reason==='profile_incomplete'){const fix=pathLink('Compléter mon profil',event.reserve_url,false);if(fix)actions.prepend(fix);}
+  }
+ });
+ return reserve;
+}
 function button(label,primary,action){const b=document.createElement('button');b.type='button';b.className='modal-btn '+(primary?'modal-btn-primary':'modal-btn-secondary');b.textContent=label;const kind={'Rejoindre la séance':'video','Ajouter à calendrier':'calendar','Regarder le replay':'play','Plus tard':'clock'}[label];if(kind)b.prepend(popupIcon(kind));b.onclick=action;return b;}
 function showEventDetails(event,date,options={}){
  const modal=ensureModal();opener=document.activeElement;modalEvent=event;automatic=options.automatic===true;
@@ -35,7 +58,7 @@ function showEventDetails(event,date,options={}){
   const main=pathLink('Découvrir l’offre',event.offers?.[0]?.href,true);if(main)actions.append(main);
   const hint=document.createElement('p');hint.className='modal-locked-hint';hint.textContent='Cette séance fait partie d’une offre Premium. Le lien de connexion apparaît ici dès que l’offre est active.';description.append(hint);
   if(offers.length>1){const also=document.createElement('p');also.className='modal-offer-label';also.textContent='Offres qui ouvrent cette séance :';actions.append(also,...offers);}
- }else if(event.access==='free'&&event.reserve_url){const reserve=pathLink('Réserver ma place',event.reserve_url,true);if(reserve)actions.append(reserve);}
+ }else if(event.access==='free'&&event.reserve_url){actions.append(reserveButton(event,description,actions));}
  if(event.replay_url){const play=button('Regarder le replay',true,()=>{
   let player;try{player=window.createSessionReplayPlayer(event.replay_url,event.title,event.id);}catch(error){play.textContent=error.message;return;}
   const frame=document.createElement('div');frame.className='calendar-replay-frame';frame.append(player);body.querySelector('.calendar-replay-frame')?.remove();body.prepend(frame);modal.classList.add('has-replay');

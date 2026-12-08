@@ -263,6 +263,11 @@ Two roles exist: `user` (student) and `admin`.
 | Only participants see and join the session; the existing dashboard card, calendar popup, join endpoint and 5-minute unlock apply; reschedules send the existing « Séance reportée » notice to participants only | ✅ | `liveSessionAccess()` |
 | Admin student list shows a « Séance gratuite » badge (original source + campaigns joined) and filters: via free session, existing students who joined, several campaigns | ✅ | `GET /api/admin/students?sourceFilter=` |
 | Questions with answers are hidden instead of deleted, so past results stay readable | ✅ | `DELETE /api/session/admin/questions` |
+| **Simple reservation (owner request 2026-12-08):** a signed-in free or premium student books the published date in one click with their own account. No quiz, no registration form; class, branch, signup source, balance and paid access are never changed | ✅ | `POST /api/session/member/book`, `GET /api/session/member/booking` |
+| Booking eligibility = campaign class, then allowed sections (or the single section). Other classes get a clear refusal (`reason: audience`); missing class/section asks for profile completion (`profile_incomplete`); admins cannot book | ✅ | `campaignAudienceMatches()` in `services/free-campaigns.js` |
+| One reservation per student and date (concurrent clicks give one row); a cancelled reservation is not revived; no published date = nothing booked | ✅ | `free_session_reservations` PK, `bookFreeSession()` |
+| Visitors reserve by creating a normal account (`/register?next=/session/<slug>?reserver=1`) or logging in; on return the page books automatically. The quiz is optional (signed-in students only) and never blocks reservation or joining. Earlier guest results and e-mail links still finish through the preserved registration step | ✅ | `views/pages/session/index.ejs`, `public/js/session.js` |
+| Calendar/dashboard: bookable free sessions are labelled « Gratuite » and book in place from the calendar popup; booked ones show « Gratuite · place réservée » and the normal Join button (5-minute rule unchanged) | ✅ | `live-session-popup.js`, `services/live-discovery.js` |
 
 > ❓ **NEEDS CLARIFICATION:** The `beginner`/`advanced` group assignment from the placement quiz currently has no effect on course access or live session access. Is this intentional?
 
