@@ -103,6 +103,30 @@
     #session-section, #replay-section, #quick-section, #continue-section { grid-area: auto; }
 }
 
+/* Free-session event card: its grid row exists only while the card is shown (.has-free-event, set by
+   dashboard.js), so the dashboard without an event keeps exactly its previous layout. */
+#free-event-section { grid-area: event; }
+.dashboard-container.has-free-event {
+    grid-template-areas:
+        "greeting" "event" "stats" "learn" "session" "calendar" "replay" "quick" "continue";
+}
+@media (min-width: 760px) {
+    .dashboard-container.has-free-event {
+        grid-template-areas:
+            "greeting greeting"
+            "event    event"
+            "learn    learn"
+            "stats    calendar"
+            "session  calendar"
+            "replay   quick"
+            "continue continue";
+    }
+}
+@media (min-width: 1280px) {
+    .dashboard-container.has-free-event { grid-template-areas: none; }
+    #free-event-section { grid-area: auto; }
+}
+
 /* ── Cards ── */
 .dash-card {
     position: relative;
@@ -989,3 +1013,104 @@ a.mini-cal-day.is-today:hover { background: #024766; }
     .dashboard-container *, .dashboard-container *::before, .dashboard-container *::after { animation: none; transition: none; }
     .learn-item:hover, .replay-item:hover .replay-play { transform: none; }
 }
+
+/* ── Free-session event card (2026-12-08) ──
+   An occasional event, not permanent content: a compact « ticket » under the greeting.
+   Soft orange paper, navy type, a perforated edge before the action; one navy button. */
+.free-event-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.9rem 1rem;
+    padding: 0.9rem 1rem 0.9rem 0.9rem;
+    border: 1px solid #fbcf9f;
+    background:
+        radial-gradient(circle at 100% 0%, rgba(255, 255, 255, 0.75) 0, rgba(255, 255, 255, 0) 45%),
+        linear-gradient(120deg, #fff4e6 0%, #ffe6cc 100%);
+    box-shadow: 0 6px 18px rgba(214, 101, 33, 0.12);
+}
+.free-event-ticket {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #ff9a3c, #e2560b);
+    color: #fff;
+    font-size: 1.15rem;
+    transform: rotate(-8deg);
+    box-shadow: 0 4px 10px rgba(226, 86, 11, 0.28);
+}
+.free-event-info { min-width: 0; }
+.free-event-kicker { margin: 0 0 0.15rem; color: #a8430a; font-size: 0.8rem; font-weight: 800; }
+.free-event-title {
+    margin: 0;
+    color: var(--navy);
+    font-size: 1.08rem;
+    font-weight: 800;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+.free-event-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.2rem 0.75rem;
+    margin: 0.3rem 0 0;
+    color: #264b61;
+    font-size: 0.88rem;
+    font-weight: 600;
+}
+.free-event-ticket svg { width: 24px; height: 24px; }
+.free-event-when { display: inline-flex; align-items: center; gap: 0.35rem; }
+.free-event-when svg { flex: none; width: 15px; height: 15px; color: #e06a0c; }
+.free-event-cta svg { flex: none; width: 18px; height: 18px; }
+.free-event-status { color: #8a5a35; font-weight: 700; }
+.free-event-card.is-reserved .free-event-status,
+.free-event-card.is-joinable .free-event-status { color: #17663a; }
+.free-event-card.is-reserved .free-event-status::before,
+.free-event-card.is-joinable .free-event-status::before { content: '✓ '; }
+.free-event-status.is-error { color: #9b1c1c; }
+.free-event-action {
+    position: relative;
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    padding-left: 1rem;
+    border-left: 2px dashed #f6b67c;
+}
+.free-event-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    box-sizing: border-box;
+    min-height: 46px;
+    padding: 0.6rem 1.15rem;
+    border: 0;
+    border-radius: 12px;
+    background: var(--navy);
+    color: #fff;
+    font: inherit;
+    font-size: 0.95rem;
+    font-weight: 700;
+    white-space: nowrap;
+    text-decoration: none;
+    cursor: pointer;
+    box-shadow: 0 6px 14px rgba(1, 48, 71, 0.22);
+}
+.free-event-cta:hover:not(:disabled) { background: #0b3f5a; }
+.free-event-cta:focus-visible { outline: 3px solid #f6851f; outline-offset: 3px; }
+.free-event-cta:disabled { opacity: 0.6; cursor: progress; }
+.free-event-card.is-reserved .free-event-cta { background: #fff; color: var(--navy); box-shadow: inset 0 0 0 1.5px var(--navy); }
+.free-event-card.is-reserved .free-event-cta:hover { background: #f3f7fa; }
+
+/* Phones: icon + text, then the button full width under a perforated line. */
+@media (max-width: 559px) {
+    .free-event-card { grid-template-columns: auto minmax(0, 1fr); gap: 0.75rem; padding: 0.85rem; }
+    .free-event-ticket { width: 40px; height: 40px; font-size: 1rem; }
+    .free-event-title { font-size: 1rem; }
+    .free-event-action { grid-column: 1 / -1; padding: 0.75rem 0 0; border-left: 0; border-top: 2px dashed #f6b67c; }
+    .free-event-cta { width: 100%; min-height: 48px; }
+}
+@media (prefers-reduced-motion: reduce) { .free-event-ticket { transform: none; } }

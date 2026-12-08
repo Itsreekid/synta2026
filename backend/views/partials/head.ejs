@@ -35,10 +35,10 @@
 <link rel="icon" href="/source/favicon-64.png" type="image/png" sizes="64x64">
 <!-- App Shell CSS -->
 <link rel="stylesheet" href="/css/user.css?v=20261129-rail1" data-turbo-track="reload">
-<link rel="stylesheet" href="/css/popups.css?v=20261208-free-event2" data-turbo-track="reload">
+<link rel="stylesheet" href="/css/popups.css?v=20261208-free-event3" data-turbo-track="reload">
 <% if (typeof embed === 'undefined' || !embed) { %>
 <%# Embedded tools (Code Pratique inside a lesson) must not show live-session popups a second time. %>
-<script defer src="/js/live-session-popup.js?v=20261208-free-event2"></script>
+<script defer src="/js/live-session-popup.js?v=20261208-free-event4"></script>
 <% if (typeof profile !== 'undefined' && profile && profile.id && profile.emailVerified === false) { %>
 <link rel="stylesheet" href="/css/email-confirm-banner.css?v=2">
 <script defer src="/js/email-confirm-banner.js?v=2"></script>
@@ -46,7 +46,7 @@
 <% } %>
 <!-- Per-page CSS (loaded when a css variable is passed from the view) -->
 <% if (typeof css !== 'undefined' && css) { %>
-<link rel="stylesheet" href="/css/<%= css %>.css<%= css === 'calendar' ? '?v=20261206-discover' : css === 'course-details' ? '?v=20261204-coming-soon1' : css === 'dashboard' ? '?v=20261206-discover' : css === 'courses' ? '?v=20261204-bugi-size' : css === 'paiement' ? '?v=20261204-recharge1' : css === 'profile' ? '?v=20261204-account2' : '' %>" data-turbo-track="reload">
+<link rel="stylesheet" href="/css/<%= css %>.css<%= css === 'calendar' ? '?v=20261206-discover' : css === 'course-details' ? '?v=20261204-coming-soon1' : css === 'dashboard' ? '?v=20261208-free-event2' : css === 'courses' ? '?v=20261204-bugi-size' : css === 'paiement' ? '?v=20261204-recharge1' : css === 'profile' ? '?v=20261204-account2' : '' %>" data-turbo-track="reload">
 <% } %>
 <!-- Extra head content -->
 <%- (typeof extraHead !== 'undefined' && extraHead) ? extraHead : '' %>

@@ -1,3 +1,8 @@
+### 2026-12-08 — Dashboard: contextual free-session event card (local, not pushed)
+
+- A compact « Événement spécial · 100 % gratuit » ticket under the welcome banner, only while a free session for the student's class is bookable, reserved or joinable (free and premium students). One action: reserve (same booking path as the popup), see details (free popup) or join. No session → dashboard unchanged.
+- No new API, migration or dependency; same data as « À venir ».
+
 ### 2026-12-08 — Free session popup: special-event design (local, not pushed)
 
 - Free-session popups (calendar/dashboard/reminder) get their own look: orange hero with Mini Bugi, « 100 % gratuite », date, j/h/min/s countdown, one main action and a discreet « Plus tard ». Premium and included popups unchanged.

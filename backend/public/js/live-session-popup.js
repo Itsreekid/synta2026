@@ -19,19 +19,24 @@ function pathLink(label,href,primary){if(typeof href!=='string'||!/^\/(?:app\/of
 function accessChip(event){const label={locked:'Premium',free:event.reserve_url?'Gratuite':'Gratuite · place réservée',included:'Inclus dans ton offre'}[event.access];if(!label)return null;const chip=document.createElement('p');chip.className='modal-access modal-access--'+event.access;chip.textContent=label;if(event.access==='locked')chip.prepend(popupIcon('lock'));return chip;}
 // One-click booking of a free session with the student's own account (POST /api/session/member/book, no quiz).
 // Falls back to the campaign page when the slug is missing or the server needs the student to act there.
+// Shared with the dashboard event card (window.syntaFreeSessions.book): one booking path for every free-session button.
+async function bookFreeSession(slug){
+ const response=await fetch('/api/session/member/book',{method:'POST',credentials:'include',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({slug})});
+ const data=await response.json().catch(()=>null);
+ if(!response.ok)throw Object.assign(new Error(data?.error||'Impossible de réserver pour le moment. Réessaie.'),{reason:data?.reason});
+ if(!data.reserved)throw new Error(data.message||'La date de cette séance a changé.');
+ document.dispatchEvent(new CustomEvent('synta:free-session-reserved',{detail:data.session}));
+ return data;
+}
 function reserveButton(event,description,actions,label='Réserver ma place',onReserved=null){
  const reserve=button(label,true,async()=>{
   if(typeof event.reserve_slug!=='string'){const link=pathLink('',event.reserve_url,true);if(link)location.assign(link.href);return;}
   reserve.disabled=true;reserve.textContent='Réservation…';description.querySelector('.modal-reserve-note')?.remove();
   const note=document.createElement('p');note.className='modal-reserve-note';note.setAttribute('role','status');
   try{
-   const response=await fetch('/api/session/member/book',{method:'POST',credentials:'include',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({slug:event.reserve_slug})});
-   const data=await response.json().catch(()=>null);
-   if(!response.ok)throw Object.assign(new Error(data?.error||'Impossible de réserver pour le moment. Réessaie.'),{reason:data?.reason});
-   if(!data.reserved)throw new Error(data.message||'La date de cette séance a changé.');
+   const data=await bookFreeSession(event.reserve_slug);
    note.textContent='C’est confirmé : ta place est réservée. Le bouton Rejoindre s’ouvrira 5 minutes avant le début.';description.append(note);
    const target=typeof data.session?.calendar_link==='string'&&data.session.calendar_link.startsWith('/app/calendar?')?data.session.calendar_link:'/app/calendar';const done=button('Voir mon calendrier',true,()=>location.assign(target));reserve.replaceWith(done);onReserved?.();done.focus();
-   document.dispatchEvent(new CustomEvent('synta:free-session-reserved',{detail:data.session}));
   }catch(error){
    note.textContent=error.message;note.classList.add('is-error');description.append(note);
    reserve.disabled=false;reserve.textContent=label;
@@ -99,7 +104,7 @@ function showFreeEventDetails(event,date,options={}){
  const modal=ensureModal();opener=document.activeElement;modalEvent=event;automatic=options.automatic===true;modal.classList.add('is-free-event');
  const body=modal.querySelector('#modal-body');body.replaceChildren();
  const start=event.scheduled_at?new Date(event.scheduled_at):event.date&&event.time?new Date(event.date+'T'+event.time+':00'):new Date(date),end=getSessionEndTime(event,start);
- const title=document.createElement('h2');title.className='modal-event-title';title.id='live-popup-title';title.dir='auto';title.textContent=String(event.title||'Séance gratuite').replace(/^\s*(?:🔴\s*)?LIVE\s*[|:–-]\s*/i,'');modal.setAttribute('aria-labelledby',title.id);
+ const title=document.createElement('h2');title.className='modal-event-title';title.id='live-popup-title';title.dir='auto';title.textContent=String(event.title||'Séance gratuite').replace(/^\s*(?:🔴\s*)?LIVE\s*[|:–-]\s*/i,'').replace(/^\s*Séance gratuite\s*·\s*(?=\S)/i,''); // « 100 % gratuite » already says itmodal.setAttribute('aria-labelledby',title.id);
  const chip=document.createElement('p');chip.className='free-event-chip';chip.textContent='100 % gratuite';
  const when=new Intl.DateTimeFormat('fr-FR',{timeZone:'Africa/Tunis',weekday:'long',day:'numeric',month:'long'}).format(start);
  const line=document.createElement('p');line.className='free-event-date';line.textContent=when.charAt(0).toUpperCase()+when.slice(1)+' à '+new Intl.DateTimeFormat('fr-FR',{timeZone:'Africa/Tunis',hour:'2-digit',minute:'2-digit'}).format(start).replace(':','h');line.prepend(popupIcon('calendar'));
@@ -235,7 +240,7 @@ function joinZoomSession(link){
 }
 const closePrevious=window.closeModal;
 window.closeModal=function(){closePrevious();release();activeKey=null;document.dispatchEvent(new Event('synta:popup-available'));setTimeout(()=>present(),100);};
-window.showEventDetails=showEventDetails;window.addToCalendar=addToCalendar;
+window.showEventDetails=showEventDetails;window.addToCalendar=addToCalendar;window.syntaFreeSessions={book:bookFreeSession};
 /**
  * Upcoming sessions for page scripts (dashboard, calendar), shared with the reminder's own
  * request so a page never fetches /api/live/upcoming twice. Rejects when no fresh data could

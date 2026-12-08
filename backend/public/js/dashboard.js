@@ -545,6 +545,78 @@ async function fetchDiscoveredSessions() {
     } catch { return []; }
 }
 
+// ── Free-session event card (below the greeting) ──
+// Same data as « À venir »: booked sessions from /api/live/upcoming, bookable ones from /api/live/discover
+// (both already filtered by the server's audience rules). Booking goes through the popup's
+// window.syntaFreeSessions.book; joining through /api/live/:id/join. No session → no card, layout unchanged.
+let freeEventTimer = null;
+function freeEventState(event, now) {
+    if (event?.access !== 'free' || ['completed', 'cancelled'].includes(event.status)) return null;
+    const start = Date.parse(event.scheduled_at);
+    const end = Date.parse(event.ends_at) || start + (Number(event.duration_minutes) || 60) * 60000;
+    if (!Number.isFinite(start) || now >= end) return null;
+    if (event.reserve_url) return typeof event.reserve_slug === 'string' && now < start ? 'available' : null;
+    if (!event.has_join_link) return null;
+    return now >= (Date.parse(event.join_opens_at) || start) ? 'joinable' : 'reserved';
+}
+function freeEventWhen(event) {
+    const start = new Date(event.scheduled_at);
+    const day = start.toLocaleDateString('fr-FR', { timeZone: DASH_TZ, weekday: 'long', day: 'numeric', month: 'long' });
+    const time = start.toLocaleTimeString('fr-FR', { timeZone: DASH_TZ, hour: '2-digit', minute: '2-digit' }).replace(':', 'h');
+    return day.charAt(0).toUpperCase() + day.slice(1) + ' à ' + time;
+}
+function renderFreeEventCard(events) {
+    const card = document.getElementById('free-event-section');
+    if (!card) return;
+    clearTimeout(freeEventTimer);
+    const now = Date.now();
+    // Nearest actionable session: one that can be joined now first, then the earliest start.
+    const pick = (events || []).map(event => ({ event, state: freeEventState(event, now) })).filter(item => item.state)
+        .sort((a, b) => (b.state === 'joinable') - (a.state === 'joinable') || Date.parse(a.event.scheduled_at) - Date.parse(b.event.scheduled_at))[0];
+    card.closest('.dashboard-container')?.classList.toggle('has-free-event', Boolean(pick));
+    if (!pick) { card.hidden = true; card.replaceChildren(); return; }
+    const { event, state } = pick;
+    const status = { available: 'Réservation ouverte', reserved: 'Ta place est réservée !', joinable: 'La séance est ouverte' }[state];
+    const action = state === 'joinable'
+        ? `<a class="free-event-cta" href="/api/live/${encodeURIComponent(event.id)}/join" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 8l6-3v14l-6-3M3 6h12v12H3V6Z"/></svg>Rejoindre la séance</a>`
+        : `<button type="button" class="free-event-cta">${state === 'available' ? 'Réserver ma place gratuite' : 'Voir les détails'}</button>`;
+    card.className = 'dash-card free-event-card is-' + state;
+    card.innerHTML = `
+        <span class="free-event-ticket" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2.5a2.5 2.5 0 0 0 0 5V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2.5a2.5 2.5 0 0 0 0-5V7Z"/><path d="M15 5v2m0 4v2m0 4v2"/></svg></span>
+        <div class="free-event-info">
+            <p class="free-event-kicker">Événement spécial · 100 % gratuit</p>
+            <h2 class="free-event-title" id="free-event-title" dir="auto">${escapeDashboardHtml(String(event.title || 'Séance gratuite').replace(/^\s*Séance gratuite\s*·\s*(?=\S)/i, ''))}</h2>
+            <p class="free-event-meta"><span class="free-event-when"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M8 2v4m8-4v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14H3V6a2 2 0 0 1 2-2"/></svg>${escapeDashboardHtml(freeEventWhen(event))}</span>
+            <span class="free-event-status" role="status">${status}</span></p>
+        </div>
+        <div class="free-event-action">${action}</div>`;
+    card.hidden = false;
+    // After a booking from this card, keyboard focus follows the new button instead of falling back to the page.
+    if (card.dataset.refocus) { delete card.dataset.refocus; card.querySelector('.free-event-cta')?.focus(); }
+    const cta = card.querySelector('button.free-event-cta');
+    if (cta && state === 'reserved') cta.onclick = () => window.showEventDetails?.(event, new Date(event.scheduled_at));
+    if (cta && state === 'available') cta.onclick = async () => {
+        const note = card.querySelector('.free-event-status');
+        if (!window.syntaFreeSessions?.book) { window.showEventDetails?.(event, new Date(event.scheduled_at)); return; }
+        cta.disabled = true; cta.textContent = 'Réservation…'; card.dataset.refocus = '1';
+        try {
+            await window.syntaFreeSessions.book(event.reserve_slug); // fires synta:free-session-reserved → reload below
+        } catch (error) {
+            delete card.dataset.refocus; note.textContent = error.message; note.classList.add('is-error');
+            cta.disabled = false; cta.textContent = 'Réserver ma place gratuite'; cta.focus();
+        }
+    };
+    // Re-render at the next boundary (join window opens, start, end) so the card changes state without a reload.
+    const end = Date.parse(event.ends_at) || Date.parse(event.scheduled_at) + (Number(event.duration_minutes) || 60) * 60000;
+    const next = [Date.parse(event.join_opens_at), Date.parse(event.scheduled_at), end].filter(t => t > now).sort((a, b) => a - b)[0];
+    if (next) freeEventTimer = setTimeout(() => renderFreeEventCard(events), Math.min(next - now + 500, 2147483000));
+}
+// A reservation made here, in the popup or in another component: reload sessions so the card, « À venir » and the calendar agree.
+document.addEventListener('synta:free-session-reserved', async () => {
+    try { await window.syntaLiveReminders?.refresh(); } catch { /* loadEvents falls back to its own request */ }
+    if (document.getElementById('free-event-section')) loadEvents();
+});
+
 function loadReplays() {
     const list = document.getElementById('replay-list');
     if (!list) return;
@@ -600,6 +672,7 @@ function loadEvents() {
         dashboardSessions.upcoming = sorted;
         renderMiniCalendar();
         renderUpcomingList(sorted);
+        renderFreeEventCard(sorted);
     }, () => {
         const eventsList = document.getElementById('events-list');
         if (eventsList) eventsList.innerHTML = dashEmpty('fas fa-wifi', 'Connexion impossible. <button type="button" class="dash-retry" onclick="loadEvents()">Réessayer</button>');

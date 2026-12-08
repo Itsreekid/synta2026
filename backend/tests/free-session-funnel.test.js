@@ -836,7 +836,7 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
           assert.equal(await evaluate("[...document.querySelectorAll('#event-modal button')].some(b=>b.textContent.trim()==='Fermer')"),false,'no big Fermer');
           assert.equal(await evaluate("document.querySelector('#event-modal .free-event-later').textContent"),'Plus tard');
           const fit=JSON.parse(await evaluate("JSON.stringify((()=>{const m=document.querySelector('#event-modal'),r=m.getBoundingClientRect(),cta=("+primary+").getBoundingClientRect();return{cta:cta.bottom<=Math.min(innerHeight,r.bottom)&&cta.top>=r.top,modalX:m.scrollWidth<=m.clientWidth,page:document.documentElement.scrollWidth<=innerWidth+1,inside:r.left>=0&&r.right<=innerWidth,targets:[...m.querySelectorAll('button:not([hidden]),a')].every(b=>b.getBoundingClientRect().height>=44),scroll:m.scrollTop}})())"));
-          assert.deepEqual(fit,{cta:true,modalX:true,page:true,inside:true,targets:true,scroll:0},'popup fits at '+width+'x'+height);
+          assert.deepEqual(fit,{cta:true,modalX:true,page:true,inside:true,targets:true,scroll:0},'popup fits at '+width+'x'+height+': '+await evaluate("JSON.stringify([...document.querySelectorAll('#event-modal button:not([hidden]),#event-modal a')].map(b=>b.className+'|'+b.textContent.trim().slice(0,20)+'|'+Math.round(b.getBoundingClientRect().height)))"));
           assert.equal(await evaluate("document.activeElement?.classList.contains('close')"),true,'focus starts on the close button');
           if(process.env.FREE_QA_SCREENSHOTS){await until(()=>evaluate("!document.querySelector('#event-modal').getAnimations({subtree:true}).some(a=>a.playState==='running')"),'popup settled'); await screenshot(process.env.FREE_QA_SCREENSHOTS+'-popup-'+width+'.png');}
         }
@@ -870,6 +870,76 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
         await evaluate("window.closeModal()");
         await open('/dashboard',token(free),390);
         await until(()=>evaluate("[...document.querySelectorAll('.up-badge--free')].some(b=>b.textContent.includes('réservée'))"),'dashboard reserved badge');
+        // Dashboard event card: shown only for a relevant free session, built from the same data as « À venir ».
+        const settle="!document.querySelector('#event-modal')?.getAnimations({subtree:true}).some(a=>a.playState==='running')";
+        const dash=async(user,width,height)=>{
+          await open('/dashboard',token(user),width);
+          if(height)await command('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<500});
+          await until(()=>evaluate("!document.querySelector('#events-list .loading-state')"),'dashboard sessions');
+          await evaluate("document.querySelector('#welcome-sheet[open] [data-welcome-close]')?.click();if(document.querySelector('#event-modal')?.open)window.closeModal()");
+        };
+        const card="document.querySelector('#free-event-section')";
+        const cardShot=async name=>{if(process.env.FREE_QA_SCREENSHOTS){await until(()=>evaluate(settle),'settled');await screenshot(process.env.FREE_QA_SCREENSHOTS+'-dash-'+name+'.png');}};
+        const cardFits=async()=>JSON.parse(await evaluate("JSON.stringify((()=>{const c="+card+",r=c.getBoundingClientRect(),cta=c.querySelector('.free-event-cta').getBoundingClientRect(),g=document.querySelector('#greeting-section').getBoundingClientRect();return{below:r.top>=g.bottom&&r.top-g.bottom<40,page:document.documentElement.scrollWidth<=innerWidth+1,inside:cta.right<=r.right+0.5&&cta.left>=r.left,target:cta.height>=44,compact:r.height<=(innerWidth<560?250:130)}})())"));
+        // No relevant session (a class with no free campaign): no card, no empty row, layout as before.
+        const noEvent=await createUser('simple-dashboard-none@example.invalid');await db.query("UPDATE users SET class='2eme',branch='lettres' WHERE id=$1",[noEvent.id]);
+        await dash(noEvent,390);
+        assert.deepEqual(JSON.parse(await evaluate("JSON.stringify(["+card+".hidden,"+card+".childElementCount,document.querySelector('.dashboard-container').classList.contains('has-free-event'),getComputedStyle(document.querySelector('.dashboard-container')).gridTemplateAreas.includes('event')])")),[true,0,false,false]);
+        await cardShot('none-390');
+        // Session for another class: never shown to that student (a session of their own class may be).
+        await dash(other,390);
+        assert.equal(await evaluate(card+".hidden || "+card+".querySelector('.free-event-title').textContent!=="+JSON.stringify(c.title)),true);
+        // Eligible free student: « Réserver ma place gratuite » at every width.
+        const dashFree=await createUser('simple-dashboard-free@example.invalid');
+        for(const [width,height] of [[320,568],[375,667],[390,844],[1440,900]]){
+          await dash(dashFree,width,height);
+          await until(()=>evaluate(card+".classList.contains('is-available')"),'available card at '+width);
+          assert.equal(await evaluate(card+".querySelector('.free-event-kicker').textContent"),'Événement spécial · 100 % gratuit');
+          assert.equal(await evaluate(card+".querySelector('.free-event-title').textContent"),c.title);
+          assert.match(await evaluate(card+".querySelector('.free-event-when').textContent.trim()"),/^[A-Z][a-zé]+ \d{1,2} [a-zéû]+ à \d{2}h\d{2}$/);
+          assert.equal(await evaluate(card+".querySelector('.free-event-cta').textContent"),'Réserver ma place gratuite');
+          assert.deepEqual(await cardFits(),{below:true,page:true,inside:true,target:true,compact:true},'card layout at '+width);
+          await cardShot('available-'+width);
+        }
+        // One click books through the shared booking path; card, « À venir » and the database agree.
+        await evaluate(card+".querySelector('.free-event-cta').click()");
+        await until(()=>evaluate(card+".classList.contains('is-reserved')"),'card reserved');
+        assert.match(await evaluate(card+".querySelector('.free-event-status').textContent"),/Ta place est réservée !/);
+        assert.equal(await evaluate("document.activeElement?.classList.contains('free-event-cta')"),true,'focus stays on the card');
+        await until(()=>evaluate("[...document.querySelectorAll('.up-badge--free')].some(b=>b.textContent.includes('réservée'))"),'À venir updated');
+        assert.equal((await db.query("SELECT count(*)::int n FROM free_session_reservations WHERE user_id=$1 AND live_session_id=$2 AND status<>'cancelled'",[dashFree.id,session.id])).rows[0].n,1);
+        await cardShot('reserved-1440');
+        // Reserved: « Voir les détails » opens the special free-session popup.
+        await evaluate(card+".querySelector('.free-event-cta').click()");
+        await until(()=>evaluate("document.querySelector('#event-modal.is-free-event[open] .free-event-reserved')!==null"),'free popup from card');
+        await evaluate("window.closeModal()");
+        await dash(dashFree,390);await until(()=>evaluate(card+".classList.contains('is-reserved')"),'reserved after reload');
+        await cardShot('reserved-390');
+        // Eligible premium student: same compact card, course continuation still in place.
+        const dashPremium=await createUser('simple-dashboard-premium@example.invalid');
+        const premiumCourse=(await db.query("INSERT INTO courses(title) VALUES('Cours Premium') RETURNING id")).rows[0].id;
+        await db.query('INSERT INTO enrollments(user_id,course_id) VALUES($1,$2)',[dashPremium.id,premiumCourse]);
+        await dash(dashPremium,1440,900);
+        await until(()=>evaluate(card+".classList.contains('is-available')"),'premium card');
+        assert.equal(await evaluate("!document.querySelector('#learn-section').hidden && document.querySelector('#greeting-section').nextElementSibling.id==='free-event-section'"),true);
+        assert.deepEqual(await cardFits(),{below:true,page:true,inside:true,target:true,compact:true});
+        await cardShot('premium-1440');
+        // Joinable: « Rejoindre la séance » uses the authorized join route.
+        await db.query("UPDATE live_sessions SET scheduled_at=now()+interval '3 minutes' WHERE id=$1",[session.id]);
+        await dash(dashFree,390);
+        await until(()=>evaluate(card+".classList.contains('is-joinable')"),'joinable card');
+        assert.deepEqual(JSON.parse(await evaluate("JSON.stringify((a=>[a.tagName,a.textContent.trim(),a.getAttribute('href'),a.target])("+card+".querySelector('.free-event-cta')))")),['A','Rejoindre la séance','/api/live/'+session.id+'/join','_blank']);
+        await cardShot('joinable-390');
+        // Ended or cancelled: the card disappears.
+        await db.query("UPDATE live_sessions SET scheduled_at=now()-interval '2 hours' WHERE id=$1",[session.id]);
+        await dash(dashFree,390);
+        assert.equal(await evaluate(card+".hidden && !document.querySelector('.dashboard-container').classList.contains('has-free-event')"),true,'ended session hides the card');
+        await db.query("UPDATE live_sessions SET scheduled_at=$2,status='cancelled' WHERE id=$1",[session.id,realStart]);
+        await dash(dashFree,390);
+        assert.equal(await evaluate(card+".hidden"),true,'cancelled session hides the card');
+        await dash(dashPremium,390);
+        assert.equal(await evaluate(card+".hidden"),true,'cancelled session is not offered');
+        await db.query("UPDATE live_sessions SET status='scheduled' WHERE id=$1",[session.id]);
         assert.deepEqual(errors,[]);
       });
     });
