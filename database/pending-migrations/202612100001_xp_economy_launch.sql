@@ -51,8 +51,16 @@ INSERT INTO xp_settings (key, value) VALUES
 ON CONFLICT (key) DO NOTHING;
 
 -- ── 3. Levels and ranks ────────────────────────────────────────────────────────────────────────────────────────
-DELETE FROM xp_levels;
-INSERT INTO xp_levels (level, threshold) SELECT level, (level - 1) * (level + 23) FROM generate_series(1, 100) AS level;
+-- In place, without removing any row, in two stages so the UNIQUE threshold never collides mid-statement:
+-- (a) every level above 1 moves to threshold + 1 000 000 000 — a pure shift keeps them distinct, and above any new
+--     value (Studio thresholds are ≤ 100 000 000, so ≤ 1 100 000 000 < INTEGER max 2 147 483 647);
+-- (b) every level gets (L − 1)(L + 23): distinct, increasing, all far below the shifted values. Level 1 stays 0
+--     (xp_levels_first_is_zero). Levels missing up to 100 are added. The seed and the Studio both keep levels 1…N;
+--     a level above 100 added in the Studio would keep the same formula (12 177 at L100, increasing after it).
+UPDATE xp_levels SET threshold = threshold + 1000000000 WHERE level > 1;
+UPDATE xp_levels SET threshold = (level - 1) * (level + 23) WHERE level > 1;
+INSERT INTO xp_levels (level, threshold) SELECT level, (level - 1) * (level + 23) FROM generate_series(1, 100) AS level
+ON CONFLICT (level) DO NOTHING;
 
 UPDATE xp_ranks SET first_level = target.first_level
 FROM (VALUES (1, 1), (2, 8), (3, 16), (4, 25), (5, 35), (6, 46), (7, 56), (8, 67), (9, 79), (10, 92)) AS target(position, first_level)

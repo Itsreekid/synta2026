@@ -1,12 +1,12 @@
 ### HELD 2026-12-09 — launch XP economy, 202612100001 — local only
 
-File: `database/pending-migrations/202612100001_xp_economy_launch.sql` (sha256 `986d8cb6c2ed7c1ca9a3d7cd4a3d132fff4246e60966a4a54de0df0d88021762`, CRLF normalised as in `scripts/migrate.js`). Not promoted; promotion needs owner approval. It requires `202612070001` and `202612090001` (fails closed), runs in one transaction and can be re-run with no effect. No new table or column.
+File: `database/pending-migrations/202612100001_xp_economy_launch.sql` (sha256 `b29ca4716aa3f567ea3ca60bd87ce44deb03a502ad16ef4f752f2f7c894d471a`, CRLF normalised as in `scripts/migrate.js`; corrected 2026-12-09, previously `986d8cb6…1762`, which the runner refused and was never applied). Not promoted; promotion needs owner approval. It contains no statement refused by the runner's destructive-statement guard. It requires `202612070001` and `202612090001` (fails closed), runs in one transaction and can be re-run with no effect. No new table or column.
 
 | Object | Change |
 |---|---|
 | `xp_ledger` | `kind` adds `'bonus'`. `xp_ledger_admin_shape` lets 'award' and 'bonus' rows skip the admin fields. New `xp_ledger_bonus_shape`: amount > 0, no event, no reversal_of, no admin, `rule_event_type = 'discovery.<key>'` and `dedupe_key = 'discovery:<key>'`, so the existing UNIQUE (user_id, dedupe_key) allows one row per student and bonus |
 | `xp_settings` | New `discovery_bonuses` = {first_practice 20, first_video 15, first_quiz 15, daily_quiz 30, lifetime_max 80}. The code grants no bonus while it is absent |
-| `xp_levels` | All 100 thresholds replaced by (L − 1) × (L + 23) (L100 = 12 177) |
+| `xp_levels` | Updated in place, without deleting rows, to (L − 1) × (L + 23) (L100 = 12 177). Two stages keep the UNIQUE threshold collision-free: levels > 1 are first shifted by +1 000 000 000, then given their final value. Missing levels up to 100 are added. |
 | `xp_ranks` | `first_level` = 1, 8, 16, 25, 35, 46, 56, 67, 79, 92 (keys and labels unchanged) |
 | Data | Bonus rows credited from non-reversed awards and « Sans faute » (`computation.history = true`), added to `user_xp_totals.total`. `celebrated_level` is raised to each student's recalculated level. Counters, events and learning days are untouched |
 

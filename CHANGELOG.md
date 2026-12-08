@@ -1,4 +1,9 @@
-### 2026-12-09 — Launch XP economy (local, not pushed; migration held)
+### 2026-12-09 — XP economy migration fixed for the deploy runner (held)
+
+- The promotion of `202612100001` was reverted (`9de4516`): its `DELETE FROM xp_levels` would have been refused by the deploy runner's safety guard, stopping the deploy.
+- The held file now updates the level thresholds in place (sha256 `b29ca471…471a`). Its test now runs it through the real runner, including rollback and re-run checks.
+
+### 2026-12-09 — Launch XP economy (code pushed; migration held)
 
 - New level curve XP(L) = (L − 1)(L + 23), and ranks rebalanced (Apprenti at 8, Légende at 92). Same badges and labels.
 - One-time discovery bonuses, 80 XP at most in total:

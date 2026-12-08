@@ -1,6 +1,7 @@
 // Launch XP economy (held migration database/pending-migrations/202612100001_xp_economy_launch.sql) on disposable
 // PostgreSQL, through the real routes. Covers: the new curve XP(L) = (L − 1)(L + 23) and rank boundaries; the migration
-// (idempotent, constraints, ranks/artwork keys unchanged); fair credit for existing students from reliable evidence only
+// applied by the production runner (scripts/migrate.js, its destructive-statement guard included): rollback on failure,
+// recorded once, re-run safe, constraints, ranks/artwork keys unchanged; fair credit for existing students from reliable evidence only
 // (ledger awards not reversed, « Sans faute » for the Quiz du jour) without celebration spam; live discovery bonuses
 // (once per student, outside the daily caps, concurrency, lifetime maximum, class change, students who had no XP yet);
 // the first completed Quiz du jour; no extra learning events, counters or learning days.
@@ -55,7 +56,8 @@ test("launch XP economy through the real routes", { skip: !process.env.BUGI_QA_P
     assert.equal((await runMigrations(db, files)).code, 0, "the committed inventory applies");
     const economySql = await readFile(new URL("pending-migrations/" + ECONOMY, root), "utf8");
     // Same checksum rule as backend/scripts/migrate.js (CRLF normalised): reported for the owner's approval.
-    console.log(`[xp-economy] ${ECONOMY} sha256 ${createHash("sha256").update(economySql.replace(/\r\n/g, "\n")).digest("hex")}`);
+    const economyChecksum = createHash("sha256").update(economySql.replace(/\r\n/g, "\n")).digest("hex");
+    console.log(`[xp-economy] ${ECONOMY} sha256 ${economyChecksum}`);
 
     Object.assign(process.env, {
       DATABASE_URL: `postgresql://${connection.user}:${connection.password}@127.0.0.1:${connection.port}/${name}`, DB_SSL: "false",
@@ -183,11 +185,39 @@ test("launch XP economy through the real routes", { skip: !process.env.BUGI_QA_P
       };
     });
 
-    await t.test("migration: curve, ranks, ledger kind; idempotent", async () => {
-      await db.query(economySql);
+    await t.test("migration through the production runner: rollback on failure, then applied once, re-run safe", async () => {
+      const withEconomy = new Map([...files, [ECONOMY, economySql]]);
+      const snapshot = async () => ({
+        levels: (await db.query("SELECT level, threshold FROM xp_levels ORDER BY level")).rows,
+        ranks: (await db.query("SELECT key, first_level FROM xp_ranks ORDER BY position")).rows,
+        ledger: (await db.query("SELECT id, kind, amount FROM xp_ledger ORDER BY id")).rows,
+        totals: (await db.query("SELECT user_id, total, celebrated_level FROM user_xp_totals ORDER BY user_id")).rows,
+        settings: (await db.query("SELECT key FROM xp_settings ORDER BY key")).rows,
+        kindCheck: (await db.query("SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conname = 'xp_ledger_kind_check'")).rows,
+      });
+      const untouched = await snapshot();
+      assert.ok(untouched.levels.length === 100 && untouched.levels.every(row => row.threshold === 25 * (row.level - 1) + 2 * (row.level - 1) * (row.level - 2)),
+        "production-equivalent start: the 202612070001 seed curve");
+      // A failure late in the file (the history credit, after the ledger, level and rank changes) rolls everything back.
+      await db.query(`CREATE FUNCTION economy_test_fail() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'simulated failure'; END $$;
+        CREATE TRIGGER economy_test_fail BEFORE INSERT ON xp_ledger FOR EACH ROW WHEN (NEW.kind = 'bonus') EXECUTE FUNCTION economy_test_fail();`);
+      const failed = await runMigrations(db, withEconomy);
+      await db.query("DROP TRIGGER economy_test_fail ON xp_ledger; DROP FUNCTION economy_test_fail();");
+      assert.equal(failed.code, 1, "the runner stops on the failure");
+      assert.equal((await db.query("SELECT COUNT(*)::int AS n FROM schema_migrations WHERE filename = $1", [ECONOMY])).rows[0].n, 0, "not recorded");
+      assert.deepEqual(await snapshot(), untouched, "nothing of the migration remains after the rollback");
+      // The real run: passes the runner's destructive-statement guard, applies once and records the checksum.
+      const applied = await runMigrations(db, withEconomy);
+      assert.equal(applied.code, 0, applied.logs.join("\n"));
+      assert.ok(applied.logs.includes(`[migrate] applied: ${ECONOMY}`), applied.logs.join("\n"));
+      const { rows: [recorded] } = await db.query("SELECT checksum FROM schema_migrations WHERE filename = $1", [ECONOMY]);
+      assert.equal(recorded.checksum, economyChecksum);
       const ledgerAfterFirst = (await db.query("SELECT user_id, kind, amount, dedupe_key FROM xp_ledger ORDER BY id")).rows;
       const totalsAfterFirst = (await db.query("SELECT user_id, total, celebrated_level FROM user_xp_totals ORDER BY user_id")).rows;
-      await db.query(economySql); // a second run changes nothing
+      const again = await runMigrations(db, withEconomy); // the next deploy
+      assert.equal(again.code, 0);
+      assert.ok(again.logs.includes(`[migrate] already applied: ${ECONOMY}`));
+      await db.query(economySql); // even executed twice by hand, the SQL itself changes nothing more
       assert.deepEqual((await db.query("SELECT user_id, kind, amount, dedupe_key FROM xp_ledger ORDER BY id")).rows, ledgerAfterFirst);
       assert.deepEqual((await db.query("SELECT user_id, total, celebrated_level FROM user_xp_totals ORDER BY user_id")).rows, totalsAfterFirst);
       xp.invalidateXpConfig();

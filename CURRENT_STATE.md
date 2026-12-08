@@ -1,6 +1,25 @@
-### 2026-12-09 — Launch XP economy (BR-39) — committed locally, NOT pushed; migration HELD
+### 2026-12-09 — P0 fixed locally: XP economy migration refused by the deploy runner; promotion reverted
 
-- **Migration (owner approval needed to promote):** `database/pending-migrations/202612100001_xp_economy_launch.sql`, sha256 `986d8cb6…1762`. It changes:
+- **Incident:** the promoted `202612100001` (commit `3818e1c`) contained `DELETE FROM xp_levels`. `scripts/migrate.js` refuses any migration containing `DELETE FROM`, `TRUNCATE`, `DROP TABLE/SCHEMA/DATABASE` or `DROP COLUMN`, before opening its transaction. So a deploy would have stopped before the app started.
+  - The economy test had executed the SQL directly and missed it.
+  - All 8 learning suites failed at their migration setup step, not on application behaviour.
+- **Done:**
+  - The promotion was reverted and pushed: `9de4516`, so the file is held again in `pending-migrations/`. The code commit `ff19d85` stays; it grants nothing until the migration runs.
+  - The held file now updates the 100 `xp_levels` rows in place, in two stages (shift levels > 1 by +1 000 000 000, then set the final values). This keeps UNIQUE, `threshold >= 0` and the « level 1 = 0 » rule valid; the largest intermediate value is 1.1 × 10⁹, below the INTEGER maximum. No other change.
+  - New sha256 `b29ca4716aa3f567ea3ca60bd87ce44deb03a502ad16ef4f752f2f7c894d471a`.
+  - The runner guard is untouched.
+- **Tests (all run one after another):**
+  - `learning-xp-economy` 10/10 now goes through the production runner. It checks a forced late failure (nothing kept, not recorded), the real run, the recorded checksum, a re-run (« already applied ») and the upgrade from the seed curve with existing students.
+  - A scratch fresh-database run of the full sequence, with the file in its sorted place, applied it and then reported « already applied »: 100 levels, 0 off-curve, ranks 1/8/16/25/35/46/56/67/79/92.
+  - Regressions: `learning-xp` 18/18, `learning-achievements` 17/17, `learning-engine` 24/24, `learning-code-challenges` 10/10, `learning-daily-quiz` 7/7, `learning-practice-subjects` 6/6, `learning-practice-hub` 7/7, `lesson-completion` 1/1, `learning-player` 1/1.
+- **Before promoting again (owner):**
+  - Confirm that production `schema_migrations` has NO row for `202612100001_xp_economy_launch.sql`.
+  - Optionally check `SELECT COUNT(*), MIN(level), MAX(level) FROM xp_levels` (expected 100, 1, 100).
+  - Promotion needs separate approval. When it is promoted, the tests that replay `migrations/` may need setup updates; to be checked at that time.
+
+### 2026-12-09 — Launch XP economy (BR-39) — code pushed (`ff19d85`); migration HELD
+
+- **Migration (owner approval needed to promote):** `database/pending-migrations/202612100001_xp_economy_launch.sql`, sha256 `b29ca471…471a` (corrected; see the entry above). It changes:
   - the new curve and rank boundaries;
   - the ledger kind 'bonus';
   - `xp_settings.discovery_bonuses`;
