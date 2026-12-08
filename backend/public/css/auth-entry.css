@@ -166,3 +166,31 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border-color: #bd4d3a;
     @view-transition { navigation: none; }
     ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
+/* « Réserver ma place gratuite » → register (2026-12-08): short intro, Google after the form, so name, e-mail,
+   both passwords and Continuer fit on one phone screen. Desktop keeps the same order with the normal spacing. */
+.booking-for { overflow-wrap: anywhere; }
+.booking-for strong { color: var(--ink); font-weight: 650; }
+.auth-entry--booking #registerGoogle .divider { margin: 18px 0 14px; }
+@media (max-width: 900px) {
+    .auth-entry--booking .auth-main { min-height: 0; padding-top: max(14px, env(safe-area-inset-top)); }
+    .auth-entry--booking .auth-card { margin: 0 auto; padding: 12px 0 20px; }
+    .auth-entry--booking .auth-tabs { margin-bottom: 16px; }
+    .auth-entry--booking .auth-tabs a { padding: 8px; }
+    .auth-entry--booking h1 { font-size: 25px; margin: 0 0 4px; }
+    .auth-entry--booking .form-intro { margin-bottom: 12px; }
+    .auth-entry--booking .form-intro p { font-size: 13px; max-width: none; }
+    .auth-entry--booking .step-indicator { margin-bottom: 12px; }
+    .auth-entry--booking #email-hint { display: none; }
+    .auth-entry--booking .form-group { margin-bottom: 12px; }
+    .auth-entry--booking .form-group > label { margin-bottom: 5px; }
+    .auth-entry--booking .field-hint { margin-top: 4px; }
+}@media (max-width: 900px) and (max-height: 700px) {
+    /* Short phones: « Déjà un compte ? Me connecter » below the form replaces the tabs. */
+    .auth-entry--booking .auth-topbar { min-height: 28px; }
+    .auth-entry--booking .mobile-brand img { height: 30px; width: auto; }
+    .auth-entry--booking .auth-tabs, .auth-entry--booking .step-indicator, .auth-entry--booking #password-hint { display: none; }
+    .auth-entry--booking .auth-card { padding-top: 6px; }
+    .auth-entry--booking h1 { font-size: 22px; }
+    .auth-entry--booking .form-group { margin-bottom: 9px; }
+    .auth-entry--booking input:not([type="radio"]) { min-height: 44px; padding-top: 10px; padding-bottom: 10px; }
+}

@@ -4,7 +4,8 @@
     <%- include('../../partials/auth-head', { title: 'Créer mon compte' }) %>
     <% if (googleClientId) { %><script src="https://accounts.google.com/gsi/client?hl=fr" async></script><% } %>
 </head>
-<body class="auth-entry">
+<% const booking = typeof bookingTitle !== 'undefined' && bookingTitle; %>
+<body class="auth-entry<%= booking ? ' auth-entry--booking' : '' %>">
     <a class="skip-link" href="#auth-content">Aller à l’inscription</a>
     <div class="auth-layout">
         <%- include('../../partials/auth-story') %>
@@ -14,8 +15,12 @@
                 <nav class="auth-tabs" aria-label="Accès à ton compte"><a href="/login<%= typeof nextPath !== 'undefined' && nextPath ? '?next='+encodeURIComponent(nextPath) : '' %>" data-auth-link>Connexion</a><a href="/register" aria-current="page">Inscription</a></nav>
                 <div id="authMessageMount" aria-live="polite" aria-atomic="true"></div>
                 <section id="registerFormPanel">
+                    <% if (booking) { %>
+                    <div class="form-intro"><h1>Réserve ta place gratuite</h1><p class="booking-for">Crée ton compte pour <strong><%= bookingTitle %></strong>.</p></div>
+                    <% } else { %>
                     <div class="form-intro"><span class="eyebrow">Le début de quelque chose</span><h1>À toi de commencer.</h1><p>Un compte pour comprendre, pratiquer et progresser.</p></div>
                     <div id="registerGoogle"><div class="google-signin-container"><div id="googleSignInBtn" data-client-id="<%= googleClientId || '' %>" data-button-text="continue_with"></div></div><div class="divider"><span>ou avec ton e-mail</span></div></div>
+                    <% } %>
                     <ol class="step-indicator" aria-label="Étapes de l’inscription"><li id="accountStepLabel" aria-current="step"><span>1</span> Ton compte</li><li id="profileStepLabel"><span>2</span> Ton parcours</li></ol>
                     <form id="registerForm" method="post" novalidate data-next="<%= typeof nextPath !== 'undefined' && nextPath ? nextPath : '' %>">
                         <div id="accountStep">
@@ -33,6 +38,7 @@
                             <p class="field-hint account-note">Tu pourras modifier ces informations dans ton profil.</p>
                         </div>
                     </form>
+                    <% if (booking) { %><div id="registerGoogle"><div class="divider"><span>ou</span></div><div class="google-signin-container"><div id="googleSignInBtn" data-client-id="<%= googleClientId || '' %>" data-button-text="continue_with"></div></div></div><% } %>
                     <p class="form-switch">Déjà un compte ? <a href="/login<%= typeof nextPath !== 'undefined' && nextPath ? '?next='+encodeURIComponent(nextPath) : '' %>" data-auth-link>Me connecter</a></p>
                 </section>
                 <section id="registerSuccessState" class="status-panel" hidden tabindex="-1">

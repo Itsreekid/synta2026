@@ -182,8 +182,16 @@ router.get("/login", redirectIfLoggedIn, (req, res) => {
   renderPage(res, "pages/auth/login", { googleClientId, nextPath, sessionNotice });
 });
 
-router.get("/register", redirectIfLoggedIn, (req, res) => {
-  renderPage(res, "pages/auth/register", { googleClientId, nextPath: safeReturnPath(req.query.next) });
+router.get("/register", redirectIfLoggedIn, async (req, res) => {
+  const nextPath = safeReturnPath(req.query.next);
+  // Coming from « Réserver ma place gratuite »: compact form so name, e-mail and passwords fit on a phone screen.
+  let bookingTitle = null;
+  const fromSession = nextPath && /^\/session(?:\/([a-z0-9-]+))?(?:\?|$)/.exec(nextPath);
+  if (fromSession) {
+    try { bookingTitle = (await findActiveCampaign(pool, fromSession[1] || null))?.title || "Séance gratuite"; }
+    catch { bookingTitle = "Séance gratuite"; }
+  }
+  renderPage(res, "pages/auth/register", { googleClientId, nextPath, bookingTitle });
 });
 
 router.get("/password-reset", (req, res) => {

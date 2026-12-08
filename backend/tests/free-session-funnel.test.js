@@ -765,6 +765,20 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
           assert.ok(await evaluate("[...document.querySelectorAll('#booking-actions .button')].every(b=>b.getBoundingClientRect().height>=44)"),'touch targets');
           if(process.env.FREE_QA_SCREENSHOTS)await screenshot(process.env.FREE_QA_SCREENSHOTS+'-simple-visitor-'+width+'.png');
         }
+        // « Réserver ma place gratuite » opens a compact sign-up: name, e-mail, passwords and Continuer on one phone screen.
+        for(const [width,height] of [[320,568],[360,640],[375,667],[390,844],[1440,900]]){
+          await open('/session/'+c.slug,'',width);await until(()=>evaluate("document.querySelector('#booking-actions a.primary')!==null"),'CTA for register');
+          await evaluate("document.querySelector('#booking-actions a.primary').click()");
+          await until(()=>evaluate("location.pathname==='/register' && !!document.querySelector('#registerForm')"),'register page');
+          if(width<500)await command('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true});
+          assert.equal(await evaluate("document.body.classList.contains('auth-entry--booking')"),true);
+          assert.match(await evaluate("document.querySelector('.booking-for').textContent"),/Révision Python/);
+          assert.equal(await evaluate("document.querySelector('#registerForm').dataset.next"),'/session/'+c.slug+'?reserver=1');
+          const fits=await evaluate("['fullName','email','password','confirmPassword','nextStep'].every(id=>{const r=document.getElementById(id).getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight;})");
+          assert.equal(fits,true,'all account fields and Continuer visible without scrolling at '+width+'x'+height+': '+await evaluate("JSON.stringify(['fullName','nextStep'].map(id=>Math.round(document.getElementById(id).getBoundingClientRect().bottom)).concat(innerHeight))"));
+          assert.equal(await evaluate('document.documentElement.scrollWidth>innerWidth+1'),false);
+          if(process.env.FREE_QA_SCREENSHOTS)await screenshot(process.env.FREE_QA_SCREENSHOTS+'-register-'+width+'x'+height+'.png');
+        }
         // Visitor follows « J’ai déjà un compte », logs in and lands on an automatic reservation.
         const loginUser=await createUser('simple-login@example.invalid');
         const bcrypt=(await import('bcrypt')).default;await db.query('UPDATE users SET password_hash=$2 WHERE id=$1',[loginUser.id,await bcrypt.hash('simple-login-password',4)]);
