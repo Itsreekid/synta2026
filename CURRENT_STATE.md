@@ -1,3 +1,24 @@
+### 2026-12-09 — Code challenge output comparison modes — committed locally, not pushed
+
+- **Feature:** `evaluation.compare` = `lines-trimmed` (default, unchanged) | `whitespace` | `numeric` (BR-37, `docs/LEARNING_ACTIVITY_IMPORT_FORMAT.md` §4.1).
+  - The comparison code is in one module, `backend/public/js/code-output-compare.js`. The browser loads it with `import()`; `services/learning/types/code.js` imports it for validation.
+  - No migration (the field already lived in the `evaluation` JSONB). No server-side runner, no XP change, no new dependency.
+- **Pilot content:** `docs/learning-pilot/code-challenges-pilote.json` sets « Maximum de trois entiers » and « Somme des chiffres » to `numeric`.
+- **To apply in production (owner, after deploy):**
+  - Option 1: in the Studio, add `"compare": "numeric"` to these two activities' `evaluation` and « Publier ».
+  - Option 2: re-import a file containing only those two activities with « Mettre à jour le brouillon », then « Publier ».
+  - Do not re-import the whole pilot file with « Mettre à jour le brouillon »: it would create needless drafts for « Pair ou impair » and the table.
+- **Tests:**
+  - `code-output-compare` (new, unit): 12 of 12 pass.
+  - `learning-code-challenges` (with Chrome): 10 of 10 pass. This includes the published → draft → version 2 update workflow, the descriptive print accepted in numeric mode, the ambiguous print refused, and exact challenges unchanged.
+  - Related regressions, run one after another: `learning-achievements` 17/17, `code-workspace-browser`, `content-security-policy` and `learning-engine` (24/24 after the fix below) pass. `learning-practice-hub` fails one assertion, described below.
+- **Test setup after the migration promotion:** `learning-engine.test.js` now also leaves `202612090001` out of its « before Phase 1 » scenario, like the XP and code-challenge migrations. Separate commit.
+- **KNOWN BUG, found here and not fixed (Phase 3D frozen, owner decision needed):** `learning-practice-hub` reports « no stacked toasts: the summary is the celebration » (1 toast instead of 0).
+  - It shows up now because the promoted achievements migration applies in that test.
+  - Likely cause: in an Entraînement session, `practice-player.js` strips `levelUp`/`rankUp` before `SyntaXP.reward()`, but `reward()` then calls `refresh({ fromAction: true })`, which replays the pending `data.celebrate` level note. The result is a « Niveau N atteint » toast during the session, on top of the summary that celebrates it.
+  - Proposed fix (small, `xp.js` only): when a session already shows the result inline (`status: 'shown-inline'`), refresh without the level/rank note. Streak and achievements stay unchanged.
+  - Production impact: pilot students, once the next deploy applies the migration.
+
 ### 2026-12-09 — Phase 3D pushed; migration 202612090001 promoted; profile-menu test fixed (local)
 
 - **Pushed:** the four Phase 3D commits are on `origin/main` (`1318073`).

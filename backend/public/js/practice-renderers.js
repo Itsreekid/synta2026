@@ -349,7 +349,8 @@
       root.appendChild(list);
     };
     table('Exemples', view.examples || []);
-    if (view.tests) table('Tests (' + view.tests.length + ', ' + (view.timeLimitMs / 1000) + ' s par test)', view.tests);
+    var compareLabel = { whitespace: ', espaces libres entre les mots', numeric: ', résultat numérique (texte libre autour, un seul nombre)' }[view.compare] || '';
+    if (view.tests) table('Tests (' + view.tests.length + ', ' + (view.timeLimitMs / 1000) + ' s par test' + compareLabel + ')', view.tests);
     hints(root, view);
     root.appendChild(el('p', 'px-explanation', 'Ce défi se résout dans Code Pratique : « Vérifier ma solution » exécute ces tests dans le navigateur.'));
     return {

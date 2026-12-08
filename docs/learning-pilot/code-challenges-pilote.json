@@ -61,6 +61,7 @@
           { "label": "Égalités", "input": "6\n6\n1", "output": "6" },
           { "label": "Trois valeurs égales", "input": "0\n0\n0", "output": "0" }
         ],
+        "compare": "numeric",
         "timeLimitMs": 2000
       },
       "solution": {
@@ -91,6 +92,7 @@
           { "label": "Des zéros", "input": "1000", "output": "1" },
           { "label": "Que des 9", "input": "99999", "output": "45" }
         ],
+        "compare": "numeric",
         "timeLimitMs": 2000
       },
       "solution": {

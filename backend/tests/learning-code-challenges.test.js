@@ -159,6 +159,11 @@ test("Défis de code (Phase 3C v1) through the real routes", { skip: !process.en
       for (const { id } of (await db.query("SELECT id FROM learning_activities WHERE status = 'draft'")).rows) ok(await api(adminId, "POST", `/api/admin/learning/activities/${id}/publish`, {}));
       for (const row of (await db.query("SELECT id, external_id FROM learning_activities WHERE type = 'code_challenge'")).rows) ids[row.external_id] = row.id;
       assert.equal(Object.keys(ids).length, 4);
+      const compares = (await db.query(
+        `SELECT a.external_id, v.evaluation->>'compare' AS compare FROM learning_activities a
+         JOIN learning_activity_versions v ON v.id = a.current_version_id WHERE a.type = 'code_challenge' ORDER BY a.external_id`)).rows;
+      assert.deepEqual(compares.map(r => [r.external_id, r.compare]), [["pilote-3sc-defi-001", "lines-trimmed"], ["pilote-3sc-defi-002", "numeric"],
+        ["pilote-3sc-defi-003", "numeric"], ["pilote-3sc-defi-004", "lines-trimmed"]], "Maximum and Somme des chiffres are numeric; Pair ou impair and the table stay exact");
       ids.premium = ok(await api(adminId, "POST", "/api/admin/learning/activities", studioChallenge("Défi premium", pMaths, { access: "premium" })), 201).id;
       ids.second = ok(await api(adminId, "POST", "/api/admin/learning/activities", studioChallenge("Défi 2ème", p2eme, { levels: level2 })), 201).id;
       for (const id of [ids.premium, ids.second]) ok(await api(adminId, "POST", `/api/admin/learning/activities/${id}/publish`, {}));
@@ -380,6 +385,34 @@ test("Défis de code (Phase 3C v1) through the real routes", { skip: !process.en
             assert.equal(result.fail, 0, activity.title + " " + JSON.stringify(result));
             assert.equal(result.pass, activity.evaluation.tests.length);
           }
+          // Comparison modes. Numeric (« Maximum de trois entiers »): one short note, descriptive text accepted, but
+          // printing several numbers is refused even though the expected one is among them.
+          const readMax = "a = int(input())\nb = int(input())\nc = int(input())\nm = a\nif b > m:\n    m = b\nif c > m:\n    m = c\n";
+          await openChallenge("pilote-3sc-defi-002");
+          assert.equal(await evaluate("[...document.querySelectorAll('.cc-compare-note')].map(n => n.textContent).join('|')"),
+            "Tu peux accompagner ton résultat d’un message. Affiche un seul nombre.");
+          await setCode(readMax + "print(\"Le plus grand est :\", m)");
+          await verify("numeric with text");
+          result = await summary();
+          assert.deepEqual([result.pass, result.fail], [6, 0], JSON.stringify(result));
+          await shot("04b-numeric-text_1280.png");
+          await setCode(readMax + "print(\"Le max de\", a, b, c, \"est\", m)");
+          await verify("numeric ambiguous");
+          result = await summary();
+          assert.deepEqual([result.pass, result.fail], [0, 6], JSON.stringify(result));
+          assert.ok(result.why.every(text => text.startsWith("Plusieurs nombres affichés")), JSON.stringify(result.why));
+          await setCode(readMax + "print(\"Le plus grand est :\", m + 1)");
+          await verify("numeric wrong");
+          assert.ok((await summary()).why.every(text => text === "Le nombre affiché n’est pas le bon résultat."));
+          // Exact challenges keep the exact comparison and show no note.
+          await openChallenge("pilote-3sc-defi-001");
+          assert.equal(await evaluate("document.querySelectorAll('.cc-compare-note').length"), 0);
+          await setCode("n = int(input())\nprint(\"Résultat :\", \"pair\" if n % 2 == 0 else \"impair\")");
+          await verify("exact with text");
+          result = await summary();
+          assert.deepEqual([result.pass, result.fail], [0, 5], JSON.stringify(result));
+          assert.ok(result.why.every(text => text.startsWith("L’affichage est différent. Compare ligne par ligne")));
+
           const stored = (await db.query("SELECT verification, COUNT(*)::int AS n FROM learning_attempts WHERE user_id = $1 AND status = 'submitted' GROUP BY 1", [yasmine])).rows;
           assert.deepEqual(stored.map(r => r.verification), ["browser"]);
           assert.equal((await db.query("SELECT COUNT(*)::int AS n FROM learning_events WHERE user_id = $1", [yasmine])).rows[0].n, 0);
@@ -423,6 +456,60 @@ test("Défis de code (Phase 3C v1) through the real routes", { skip: !process.en
         });
       });
     }
+
+    // Last, so the extra activity does not change the catalogue counts above.
+    await t.test("switching a published challenge to numeric: re-import as draft, publish, earlier attempts keep their version", async () => {
+      const source = challengeFile.activities.find(a => a.externalId === "pilote-3sc-defi-002");
+      const { compare, ...exactEvaluation } = source.evaluation;
+      assert.equal(compare, "numeric");
+      const legacy = { ...source, externalId: "maj-defi-002", title: "Maximum (avant mise à jour)", evaluation: exactEvaluation };
+      const file = (activity, onExisting) => ({ format: challengeFile.format, version: challengeFile.version,
+        options: { onExisting, onDuplicateContent: "create" }, competencies: [], activities: [activity] });
+      const importFile = async (activity, onExisting) => ok(await api(adminId, "POST", "/api/admin/learning/import?dryRun=0", file(activity, onExisting))).report;
+      const versions = async id => (await db.query(
+        "SELECT id, version, evaluation->>'compare' AS compare FROM learning_activity_versions WHERE activity_id = $1 ORDER BY version", [id])).rows;
+
+      // Published first in the old (exact) form, and a student attempt on it.
+      const created = await importFile(legacy, "skip");
+      assert.equal(created.results[0].action, "create", JSON.stringify(created.results));
+      const id = created.results[0].id;
+      ok(await api(adminId, "POST", `/api/admin/learning/activities/${id}/publish`, {}));
+      const [v1] = await versions(id);
+      assert.equal(v1.compare, "lines-trimmed", "no compare field: the default");
+      const first = ok(await api(sami, "POST", "/api/learning/attempts", { activityId: id, programmeId: p1 }));
+      assert.equal(first.activity.content.compare, "lines-trimmed");
+      ok(await api(sami, "POST", `/api/learning/attempts/${first.attemptId}/submit`,
+        { response: { code: "print('Le plus grand est :', 5)", results: source.evaluation.tests.map(() => ({ passed: false })) } }));
+
+      // The pilot file's default option (« skip ») leaves a published activity untouched.
+      const skipped = await importFile({ ...legacy, evaluation: source.evaluation }, "skip");
+      assert.deepEqual([skipped.results[0].action, skipped.results[0].reason], ["skip", "existe déjà (même externalId)"]);
+      assert.deepEqual((await versions(id)).map(v => v.compare), ["lines-trimmed"]);
+
+      // « Mettre à jour le brouillon » writes the draft only: students still get version 1 until it is published.
+      const updated = await importFile({ ...legacy, evaluation: source.evaluation }, "update_draft");
+      assert.equal(updated.results[0].action, "update_draft", JSON.stringify(updated.results));
+      assert.deepEqual((await versions(id)).map(v => v.compare), ["lines-trimmed"]);
+      assert.equal((await db.query("SELECT draft->'evaluation'->>'compare' AS c FROM learning_activities WHERE id = $1", [id])).rows[0].c, "numeric");
+
+      // Publishing creates version 2; the earlier attempt stays pinned to version 1.
+      const published = ok(await api(adminId, "POST", `/api/admin/learning/activities/${id}/publish`, {}));
+      assert.equal(published.version, 2);
+      const [old, current] = await versions(id);
+      assert.deepEqual([old.compare, current.compare], ["lines-trimmed", "numeric"]);
+      assert.equal(old.id, v1.id, "version 1 unchanged");
+      const pinned = (await db.query("SELECT activity_version_id, status FROM learning_attempts WHERE id = $1", [first.attemptId])).rows[0];
+      assert.deepEqual([pinned.activity_version_id, pinned.status], [v1.id, "submitted"], "historical attempt kept on its version");
+      const next = ok(await api(sami, "POST", "/api/learning/attempts", { activityId: id, programmeId: p1 }));
+      assert.equal(next.activity.content.compare, "numeric");
+      assert.equal((await db.query("SELECT activity_version_id FROM learning_attempts WHERE id = $1", [next.attemptId])).rows[0].activity_version_id, current.id);
+
+      // An unsupported mode is refused at import with a French message (nothing written).
+      const refused = ok(await api(adminId, "POST", "/api/admin/learning/import?dryRun=1",
+        file({ ...legacy, externalId: "maj-defi-bad", evaluation: { ...exactEvaluation, compare: "contains" } }, "skip"))).report;
+      assert.equal(refused.ok, false);
+      assert.ok(JSON.stringify(refused.activities[0].errors).includes("mode de comparaison inconnu"), JSON.stringify(refused.activities[0]));
+    });
   } finally {
     await new Promise(resolve => server ? server.close(resolve) : resolve());
     await routePool?.end().catch(() => {});

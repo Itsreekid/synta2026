@@ -1,3 +1,12 @@
+### 2026-12-09 — Code challenges: output comparison modes (local, not pushed; no migration)
+
+- `evaluation.compare` can now be `lines-trimmed` (default, unchanged), `whitespace` or `numeric`.
+  - Numeric accepts `print("Le plus grand est :", m)` but refuses several numbers, malformed or non-finite numbers, and outputs with no number.
+  - One shared module, `public/js/code-output-compare.js`, is used by the browser verifier and the authoring/import validation.
+  - Unknown modes are refused with a French error.
+- Pilot file: « Maximum de trois entiers » and « Somme des chiffres » switch to numeric and show a one-line note under the statement. Already published copies change only after a « Mettre à jour le brouillon » re-import (or a Studio edit) and « Publier ». Earlier attempts keep their version.
+- `docs/LEARNING_ACTIVITY_IMPORT_FORMAT.md` now documents `code_challenge` (§4.1). The Studio preview shows the mode.
+
 ### 2026-12-09 — Official learning sounds installed (local, not pushed; migration still held)
 
 - The seven official Synta MP3s (`Synta_Official_Sounds_V3.zip`) are in `public/source/sounds/` and registered in `learning-sounds.js`. Nothing else changed: same service, priorities, volumes and « Sons » preference.

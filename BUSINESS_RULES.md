@@ -23,6 +23,13 @@
 - It never earns XP, never creates an « activity.solved » learning event, never unlocks an achievement and never counts as verified mastery or for a daily/weekly condition. This holds even when `LEARNING_PRACTICE_XP_ENABLED` is on.
 - Access follows the usual activity rules: audience (class/branch), free or premium per activity, programme followed. A matière never grants access.
 - Retries are unlimited. Challenges never appear in Entraînement modes or the Quiz du jour.
+- **Output comparison** (`evaluation.compare`, owner decision 2026-12-09) is chosen per challenge. Nothing is loosened globally.
+  - `lines-trimmed`, the default, accepts exactly the expected lines (trailing spaces and blank edge lines ignored).
+  - `whitespace` accepts the same words in the same order and case, with free spacing between them.
+  - `numeric` accepts optional descriptive text around exactly one well-formed number equal to the expected value. 5 = 5.0, and values are compared as exact decimals without rounding. Several numbers, a malformed or non-finite number, or no number all fail, so the expected value appearing somewhere is never enough.
+  - Numeric challenges show « Tu peux accompagner ton résultat d’un message. Affiche un seul nombre. »
+  - Unknown modes are refused at authoring and import. At runtime the browser falls back to `lines-trimmed`, never to a looser rule.
+  - Pilot: « Maximum de trois entiers » and « Somme des chiffres » are numeric. « Pair ou impair » and « Table de multiplication » stay exact.
 
 ### BR-36: XP, levels and ranks (Learning engine Phase 2) — implemented locally 2026-12-07, migration PROMOTED 2026-12-08 (not yet deployed), flags off
 

@@ -12,6 +12,7 @@
   if (window.syntaChallenges) { window.syntaChallenges.boot(); return; }
 
   var WORKER_URL = '/js/code-challenge-worker.js?v=1';
+  var COMPARE_URL = '/js/code-output-compare.js?v=1';
   var DRAFT_PREFIX = 'synta:code-pratique:challenge:';
   var LOAD_LIMIT_MS = 15000;   // worker start (engine download/parse), not counted in the test time
   var TOTAL_LIMIT_MS = 30000;  // whole verification; tests after it are reported as not run
@@ -298,6 +299,7 @@
     var body = el('div', 'cc-body');
     var brief = el('div', 'cc-brief');
     brief.appendChild(el('p', 'cc-statement', c.view.statement));
+    if (c.view.compare === 'numeric') brief.appendChild(el('p', 'cc-note cc-compare-note', 'Tu peux accompagner ton résultat d’un message. Affiche un seul nombre.'));
     var examples = el('div', 'cc-examples');
     c.view.examples.forEach(function (example, index) {
       var card = el('div', 'cc-example');
@@ -367,8 +369,11 @@
   }
 
   // ── Verification ────────────────────────────────────────────────────────────────────────────────────────────
-  function normalizeOutput(text) {
-    return String(text || '').replace(/\r\n?/g, '\n').split('\n').map(function (line) { return line.replace(/\s+$/, ''); }).join('\n').replace(/^\n+|\n+$/g, '');
+  // Output comparison (evaluation.compare) lives in one shared module, also used by the server's authoring checks.
+  var comparer = null;
+  function loadComparer() {
+    if (!comparer) comparer = import(COMPARE_URL).catch(function (error) { comparer = null; throw error; });
+    return comparer;
   }
 
   /** Features the verification engine cannot run, explained before anything starts. */
@@ -447,14 +452,16 @@
     showProgress(results, tests.length, outcomes);
     revealResultsOnMobile(results);
 
-    var chain = Promise.resolve();
+    var compareOutput = null;
+    var chain = loadComparer().then(function (module) { compareOutput = module.compareOutput; }, function () { compareOutput = null; });
     tests.forEach(function (test, index) {
       chain = chain.then(function () {
         if (state.challenge !== c) return;
-        return runTest(code, test.input, limit, deadline).then(function (run) {
-          var expected = normalizeOutput(test.output);
-          var passed = run.status === 'ok' && normalizeOutput(run.output) === expected;
-          outcomes.push({ index: index, test: test, run: run, passed: passed, status: run.status });
+        // Without the comparison module nothing can be judged: report it like a verifier that did not start.
+        var pending = compareOutput ? runTest(code, test.input, limit, deadline) : Promise.resolve({ status: 'unavailable' });
+        return pending.then(function (run) {
+          var verdict = run.status === 'ok' ? compareOutput(c.view.compare, test.output, run.output) : { passed: false, reason: null };
+          outcomes.push({ index: index, test: test, run: run, passed: verdict.passed, reason: verdict.reason, status: run.status });
           showProgress(results, tests.length, outcomes);
         });
       });
@@ -512,6 +519,16 @@
     unavailable: function () { return 'Le vérificateur n’a pas pu démarrer. Vérifie ta connexion puis réessaie.'; },
   };
 
+  // Why an output that ran fine does not match, per comparison mode (reasons from code-output-compare.js).
+  var MISMATCH_TEXT = {
+    different: 'L’affichage est différent. Compare ligne par ligne (les espaces en fin de ligne sont ignorés).',
+    words: 'L’affichage est différent : compare les mots et leur ordre (les espaces entre les mots sont libres).',
+    'no-number': 'Aucun nombre trouvé dans l’affichage : affiche ton résultat.',
+    'several-numbers': 'Plusieurs nombres affichés : n’affiche qu’un seul nombre, ton résultat.',
+    'malformed-number': 'Un nombre est mal écrit ou collé à des lettres : sépare ton résultat du texte par un espace.',
+    'wrong-number': 'Le nombre affiché n’est pas le bon résultat.',
+  };
+
   function showFinal(results, outcomes, allPassed, saved, unavailable) {
     var c = state.challenge;
     var total = c.view.tests.length;
@@ -548,7 +565,7 @@
       } else if (STATUS_TEXT[o.status]) {
         explain = STATUS_TEXT[o.status](c.view.timeLimitMs || 2000);
       } else if (!o.passed) {
-        explain = 'L’affichage est différent. Compare ligne par ligne (les espaces en fin de ligne sont ignorés).';
+        explain = (c.view.compare === 'whitespace' && o.reason === 'different' ? MISMATCH_TEXT.words : MISMATCH_TEXT[o.reason]) || MISMATCH_TEXT.different;
       }
       if (explain) details.appendChild(el('p', 'cc-test-why', explain));
       item.appendChild(details);

@@ -3,7 +3,10 @@
 // runs student code. A submission therefore only records what the browser reported (verification 'browser'): it is
 // history and feedback, never a reward, an « activity.solved » event or verified mastery (services/learning/practice.js).
 // In v1 every test is visible to the browser, so nothing here is secret except the reference correction.
+// evaluation.compare ("lines-trimmed" default, "whitespace", "numeric") is checked here and applied in the browser by
+// the same module, public/js/code-output-compare.js (docs/LEARNING_ACTIVITY_IMPORT_FORMAT.md §4.1).
 import { Checker, LIMITS, ResponseShapeError, result } from "./common.js";
+import { COMPARE_MODES, DEFAULT_COMPARE, isNumericAnswer, normalizeLines } from "../../../public/js/code-output-compare.js";
 
 export const CODE_LIMITS = Object.freeze({
   examples: 5, tests: 10, ioText: 500, evaluationBytes: 4000,
@@ -29,9 +32,28 @@ function ioCases(checker, value, path, { min, max, outputRequired }) {
   }).filter(Boolean);
 }
 
-/** Comparison used by the browser runner and documented for authors: trailing spaces and blank edge lines ignored. */
-export function normalizeProgramOutput(text) {
-  return String(text ?? "").replace(/\r\n?/g, "\n").split("\n").map(line => line.replace(/\s+$/g, "")).join("\n").replace(/^\n+|\n+$/g, "");
+/** Default comparison ("lines-trimmed"): trailing spaces and blank edge lines ignored. Shared with the browser. */
+export { normalizeLines as normalizeProgramOutput };
+
+const COMPARE_LABELS = "« lines-trimmed » (affichage exact, par défaut), « whitespace » (espaces libres entre les mots) ou « numeric » (un seul nombre, texte libre autour)";
+
+/** evaluation.compare: absent means the default; anything else must be a known mode (never silently loosened). */
+function compareMode(checker, value) {
+  if (value === undefined || value === null) return DEFAULT_COMPARE;
+  if (typeof value !== "string" || !COMPARE_MODES.includes(value)) {
+    checker.fail("evaluation.compare", `mode de comparaison inconnu : choisis ${COMPARE_LABELS}.`);
+    return DEFAULT_COMPARE;
+  }
+  return value;
+}
+
+/** In "numeric" mode every expected output (tests and examples) is exactly one number, so the answer is unambiguous. */
+function checkNumericOutputs(checker, cases, path) {
+  cases.forEach((item, index) => {
+    if (typeof item.output === "string" && !isNumericAnswer(item.output)) {
+      checker.fail(`${path}[${index}].output`, "doit être un seul nombre (par exemple 13, -1 ou 2.5) en mode « numeric ».");
+    }
+  });
 }
 
 export const codeChallenge = {
@@ -52,7 +74,12 @@ export const codeChallenge = {
       checker.fail("evaluation.timeLimitMs", `doit être un entier entre ${CODE_LIMITS.timeLimitMs.min} et ${CODE_LIMITS.timeLimitMs.max} (millisecondes par test).`);
       timeLimitMs = CODE_LIMITS.timeLimitMs.default;
     }
-    const evaluation = { tests, compare: "lines-trimmed", timeLimitMs };
+    const compare = compareMode(checker, input.evaluation?.compare);
+    if (compare === "numeric") {
+      checkNumericOutputs(checker, tests, "evaluation.tests");
+      checkNumericOutputs(checker, content.examples, "content.examples");
+    }
+    const evaluation = { tests, compare, timeLimitMs };
     if (Buffer.byteLength(JSON.stringify(evaluation)) > CODE_LIMITS.evaluationBytes) {
       checker.fail("evaluation.tests", `les tests dépassent ${CODE_LIMITS.evaluationBytes} octets : raccourcis les entrées ou les sorties.`);
     }
