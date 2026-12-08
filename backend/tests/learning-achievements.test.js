@@ -383,8 +383,26 @@ test("learning engine phase 3D: achievements and streak", { skip: !process.env.B
           };
           const filled = "document.querySelector('[data-streak-current]')?.textContent !== '' && document.querySelector('#hdrXpButton [data-xp-total]')?.textContent !== ''";
           // Every sound decision of learning-sounds.js, recorded from the first script of each page (no audio file needed).
-          await command("Page.addScriptToEvaluateOnNewDocument", { source: "window.__sounds = []; document.addEventListener('synta:sound', event => window.__sounds.push(event.detail.event));" });
+          // Real playback too: every HTMLMediaElement.play() with its file, the browser's answer and whether time advanced.
+          await command("Page.addScriptToEvaluateOnNewDocument", { source: `window.__sounds = []; document.addEventListener('synta:sound', event => window.__sounds.push(event.detail.event));
+            window.__plays = []; window.__audio = [];
+            const play = HTMLMediaElement.prototype.play;
+            HTMLMediaElement.prototype.play = function () {
+              const entry = { file: this.src.split('/').pop(), state: 'pending', t: 0 };
+              window.__plays.push(entry); if (!window.__audio.includes(this)) window.__audio.push(this);
+              const result = play.call(this);
+              result.then(() => { entry.state = 'playing'; setTimeout(() => { entry.t = this.currentTime; }, 250); }, error => { entry.state = error.name; });
+              return result;
+            };` });
           const sounds = async () => JSON.parse(await evaluate("JSON.stringify(window.__sounds || [])"));
+          const plays = async () => JSON.parse(await evaluate("JSON.stringify(window.__plays || [])"));
+          const overlapping = () => evaluate("window.__audio.filter(a => !a.paused && !a.ended).length > 1");
+          // A student action: the same code, run as a real user gesture (the browser's autoplay rule then allows sound).
+          const act = async expression => {
+            const result = await command("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true, userGesture: true });
+            if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
+            return result.result.value;
+          };
 
           // Desktop header for a student with a 7-day streak.
           await visit(amine, "/app/profile");
@@ -392,6 +410,7 @@ test("learning engine phase 3D: achievements and streak", { skip: !process.env.B
           // amine's rank-up from the earlier subtests is still unannounced: the centered card opens once, without sound.
           await waitFor("!!document.querySelector('.xp-cel--rank')", "pending rank-up shown on page load");
           assert.deepEqual(await sounds(), [], "page load: no sound");
+          assert.deepEqual(await plays(), [], "page load: no playback, even for a pending rank-up");
           await evaluate("document.querySelector('.xp-cel__go').click()");
           await waitFor("!document.querySelector('.xp-cel')", "rank-up dismissed");
           assert.equal(await evaluate("document.querySelector('[data-streak-current]').textContent"), "7");
@@ -436,12 +455,30 @@ test("learning engine phase 3D: achievements and streak", { skip: !process.env.B
             ["false", "off", true], "toggle stored, menu stays open");
           await visit(amine, "/app/profile");
           await waitFor("document.querySelector('[data-sound-toggle]')?.getAttribute('aria-checked') === 'false'", "sound preference kept");
-          await evaluate("SyntaSound.play('level-up'); new Promise(r => setTimeout(r, 300))");
+          await act("SyntaSound.play('level-up'); new Promise(r => setTimeout(r, 300))");
           assert.deepEqual(await sounds(), [], "muted: nothing plays");
-          await evaluate("SyntaSound.setEnabled(true); SyntaSound.play('answer-correct'); SyntaSound.play('achievement-unlocked'); SyntaSound.play('xp-gained'); new Promise(r => setTimeout(r, 300))");
+          assert.deepEqual(await plays(), [], "muted: no audio element is played");
+          // The seven official files are served and decode in Chrome (MP3: Chrome desktop and Android).
+          const decoded = JSON.parse(await evaluate(`Promise.all(SyntaSound.events.map(name => new Promise(resolve => {
+              const audio = new Audio('/source/sounds/' + name + '.mp3');
+              audio.addEventListener('loadedmetadata', () => resolve([name, Math.round(audio.duration * 100) / 100]), { once: true });
+              audio.addEventListener('error', () => resolve([name, 'error']), { once: true });
+              audio.load();
+            }))).then(list => JSON.stringify({ list, mpeg: new Audio().canPlayType('audio/mpeg') }))`));
+          assert.ok(decoded.mpeg !== "", "MP3 supported");
+          for (const [name, duration] of decoded.list) assert.ok(typeof duration === "number" && duration > 0 && duration < 3, `${name}: ${duration}`);
+          t.diagnostic("sound durations (s): " + decoded.list.map(([name, duration]) => `${name} ${duration}`).join(", "));
+          await act("SyntaSound.setEnabled(true); SyntaSound.play('answer-correct'); SyntaSound.play('achievement-unlocked'); SyntaSound.play('xp-gained'); new Promise(r => setTimeout(r, 600))");
           assert.deepEqual(await sounds(), ["achievement-unlocked"], "simultaneous rewards: only the highest priority sound");
-          await evaluate("SyntaSound.play('answer-correct'); new Promise(r => setTimeout(r, 300))");
+          let played = await plays();
+          assert.deepEqual(played.map(p => [p.file, p.state]), [["achievement-unlocked.mp3", "playing"]], JSON.stringify(played));
+          assert.ok(played[0].t > 0, "the sound actually advances " + JSON.stringify(played));
+          await act("SyntaSound.play('answer-correct'); new Promise(r => setTimeout(r, 300))");
           assert.deepEqual(await sounds(), ["achievement-unlocked"], "a lower sound never interrupts a playing higher one");
+          assert.equal((await plays()).length, 1);
+          await act("SyntaSound.setEnabled(false)");
+          assert.equal(await evaluate("window.__audio.every(a => a.paused)"), true, "muting stops a sound in progress");
+          await act("SyntaSound.setEnabled(true)");
 
           // Phones: compact header, nothing overflows, targets ≥ 44 px, popover inside the screen.
           for (const width of [375, 320]) {
@@ -472,7 +509,7 @@ test("learning engine phase 3D: achievements and streak", { skip: !process.env.B
           await evaluate("window.__marker = 'same-page'");
           assert.deepEqual(await sounds(), [], "no sound on page load");
           await evaluate("window.__floats = []; new MutationObserver(list => list.forEach(m => m.addedNodes.forEach(n => n.classList?.contains('xp-float') && __floats.push(n.className + ' ' + n.textContent)))).observe(document.body, { childList: true })");
-          await evaluate(`(async () => {
+          await act(`(async () => {
             const post = (url, body) => fetch(url, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
             const start = await post('/api/learning/attempts', { activityId: ${JSON.stringify(exercises[0])}, programmeId: ${JSON.stringify(programme)} });
             const result = await post('/api/learning/attempts/' + start.attemptId + '/submit', { response: { answer: 'a' } });
@@ -488,6 +525,9 @@ test("learning engine phase 3D: achievements and streak", { skip: !process.env.B
           await evaluate("new Promise(r => setTimeout(r, 400))");
           const afterAction = await sounds();
           assert.ok(afterAction.length <= 2 && new Set(afterAction).size === afterAction.length, JSON.stringify(afterAction));
+          const actionPlays = await plays();
+          assert.ok(actionPlays.some(p => p.file === "streak-extended.mp3" && p.state === "playing" && p.t > 0), "real playback after the action " + JSON.stringify(actionPlays));
+          assert.equal(await overlapping(), false, "never two sounds at once");
 
           // Unseen success at page load (nour): the centered card, without sound, then never again.
           await visit(nour, "/app/profile");
@@ -498,6 +538,7 @@ test("learning engine phase 3D: achievements and streak", { skip: !process.env.B
           assert.equal(await evaluate("!!document.querySelector('.xp-toast')"), false, "no bottom toast");
           await evaluate("new Promise(r => setTimeout(r, 300))");
           assert.deepEqual(await sounds(), [], "no sound for a celebration found on page load");
+          assert.deepEqual(await plays(), [], "no playback on page load");
           await shot("phase3d-first-code-celebration_1280.png");
           await command("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
           await waitFor("!document.querySelector('.xp-cel')", "Escape closes the celebration");
@@ -528,12 +569,15 @@ test("learning engine phase 3D: achievements and streak", { skip: !process.env.B
           const markBefore = await editorMark();
           await evaluate("window.syntaWorkspace.enterFocus()"); // untrusted: the CSS (immersive) Focus Mode
           await waitFor("document.documentElement.classList.contains('cp-focus')", "CSS focus");
-          await evaluate(passInPage);
+          await act(passInPage);
           await waitFor("!!document.querySelector('.xp-cel')", "First Code in Focus Mode");
           assert.equal(await evaluate(coversScreen), true, "visible above the workspace");
           assert.equal(await evaluate("document.querySelector('.xp-cel__title').textContent"), "Premier code");
-          await evaluate("new Promise(r => setTimeout(r, 300))");
+          await evaluate("new Promise(r => setTimeout(r, 600))");
           assert.deepEqual(await sounds(), ["achievement-unlocked"], "one special sound, after the action");
+          played = await plays();
+          assert.deepEqual(played.map(p => [p.file, p.state]), [["achievement-unlocked.mp3", "playing"]], "played in Focus Mode " + JSON.stringify(played));
+          assert.ok(played[0].t > 0, "the success sound advances " + JSON.stringify(played));
           await shot("phase3d-first-code-focus_1280.png");
           await command("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
           await waitFor("!document.querySelector('.xp-cel')", "closed");
@@ -541,6 +585,12 @@ test("learning engine phase 3D: achievements and streak", { skip: !process.env.B
           assert.equal(await editorMark(), markBefore, "code, cursor and undo history kept");
           assert.equal(await evaluate("pyEditor.hasFocus()"), true, "focus back in the editor");
           assert.equal(await evaluate("pyEditor.undo(), pyEditor.getValue()"), "n = 3\nprint(n * 2)", "undo still works");
+          // Duplicate reward: passing again unlocks nothing new, so no card and no sound.
+          await act(passInPage);
+          await evaluate("new Promise(r => setTimeout(r, 1200))");
+          assert.equal(await evaluate("!!document.querySelector('.xp-cel')"), false, "no second card");
+          assert.deepEqual(await sounds(), ["achievement-unlocked"], "no sound for a duplicate reward");
+          assert.equal((await plays()).length, 1);
 
           await visit(rania, "/app/code-pratique", 375);
           await prepareEditor();
@@ -553,8 +603,11 @@ test("learning engine phase 3D: achievements and streak", { skip: !process.env.B
           })()`);
           await evaluate("document.querySelector('.cp-focus-btn').click()");
           await waitFor("document.documentElement.classList.contains('cp-focus') && window.syntaWorkspace.state().nativeFocus && document.fullscreenElement === document.documentElement", "native focus");
-          await evaluate(passInPage);
+          assert.notEqual(await evaluate("new Audio().canPlayType('audio/mpeg')"), "", "MP3 on the mobile profile");
+          await act(passInPage);
           await waitFor("!!document.querySelector('.xp-cel')", "First Code in native fullscreen");
+          await waitFor("(window.__plays || []).some(p => p.file === 'achievement-unlocked.mp3' && p.state === 'playing' && p.t > 0)", "success sound played on the phone, in fullscreen");
+          assert.equal(await overlapping(), false);
           assert.equal(await evaluate("document.documentElement.contains(document.querySelector('.xp-cel')) && " + coversScreen), true, "inside the fullscreen element, on screen");
           await evaluate("new Promise(r => setTimeout(r, 300))");
           assert.equal(await evaluate("[...document.querySelectorAll('.xp-toast')].some(n => n.getClientRects().length)"), false, "no note stacked with the card");
@@ -563,7 +616,8 @@ test("learning engine phase 3D: achievements and streak", { skip: !process.env.B
           assert.ok(JSON.parse(await evaluate("JSON.stringify(document.querySelector('.xp-cel__go').getBoundingClientRect().height)")) >= 44, "Continuer ≥ 44 px");
           await shot("phase3d-first-code-native_375.png");
           await evaluate("document.querySelector('.xp-cel__go').click()");
-          await waitFor("!document.querySelector('.xp-cel')", "Continuer closes");          assert.equal(await evaluate("document.documentElement.classList.contains('cp-focus') && document.fullscreenElement === document.documentElement"), true, "still in fullscreen");
+          await waitFor("!document.querySelector('.xp-cel')", "Continuer closes");
+          assert.equal(await evaluate("document.documentElement.classList.contains('cp-focus') && document.fullscreenElement === document.documentElement"), true, "still in fullscreen");
           assert.equal(await editorMark(), markPhone, "editor state kept on the phone");
           await evaluate("delete document.fullscreenElement; delete document.documentElement.requestFullscreen; delete document.exitFullscreen");
 

@@ -15,7 +15,7 @@
   - Sounds play only right after a student action. Of rewards arriving together, only the highest-priority sound plays (success/rank > level > quiz completed > streak > XP > correct > incorrect).
   - Never on page load, navigation or replay.
   - Students can turn sounds off (« Sons », stored on the device).
-  - Official audio files are still to be delivered: until then every event is silent.
+  - The official Synta sound pack (V3, 7 files) is installed.
 
 ### BR-37: « Défis de code » results (Learning engine Phase 3C v1) — implemented locally 2026-12-08, migration HELD
 

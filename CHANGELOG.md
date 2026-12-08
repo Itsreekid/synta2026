@@ -1,3 +1,7 @@
+### 2026-12-09 — Official learning sounds installed (local, not pushed; migration still held)
+
+- The seven official Synta MP3s (`Synta_Official_Sounds_V3.zip`) are in `public/source/sounds/` and registered in `learning-sounds.js`. Nothing else changed: same service, priorities, volumes and « Sons » preference.
+
 ### 2026-12-09 — Phase 3D final adjustments (local, not pushed; migration still held)
 
 - Compact streak popover: the flame beside the number and record, then the week, then one status line.

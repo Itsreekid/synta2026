@@ -60,9 +60,15 @@ Achievement conditions, XP, streak rules, flags, pilot isolation and the migrati
 - Sounds follow a student action only: never a page load, a Turbo visit, a replay or a reconciliation.
 - « Sons » in the profile menu (Préférences) is a `menuitemcheckbox`, stored on the device (`localStorage` `synta.sounds`, on by default).
 - No dependency, no external call.
-- **No audio file is in the repository, and none was downloaded.** Until the official files arrive, every event stays silent and nothing is requested. To enable them:
-  1. Add `backend/public/source/sounds/{answer-correct,answer-incorrect,xp-gained,streak-extended,quiz-complete,level-up,achievement-unlocked}.mp3` (short, ideally under 1 s and 30 KB; achievement-unlocked can run up to about 2 s).
-  2. List each delivered name in `AVAILABLE` in `learning-sounds.js`.
+- **Official pack installed (2026-12-09):**
+  - `Synta_Official_Sounds_V3.zip`, original synthesized audio supplied by the owner.
+  - The seven MP3 files are in `backend/public/source/sounds/` (73 KB in total), all registered in `AVAILABLE`. Durations: answer-correct 0.30 s, answer-incorrect 0.32 s, xp-gained 0.40 s, streak-extended 0.56 s, quiz-complete 0.81 s, level-up 1.02 s, achievement-unlocked 1.62 s.
+- **Verified in Chrome (`learning-achievements`):**
+  - Real playback after student actions (sent as user gestures): it starts and time advances. This covers the streak sound after a practice answer, and the success sound in CSS Focus Mode and in native fullscreen on the 375 px mobile profile.
+  - Never two sounds at once, and simultaneous rewards play only the highest priority one.
+  - Muted: no playback, and turning sounds off stops a sound in progress.
+  - Never played on page load, for a pending rank-up or success found at load, for reconciled history, or for a duplicate reward.
+  - Not covered: a physical Android or iOS device. Chrome's mobile emulation and `canPlayType('audio/mpeg')` were checked instead.
 
 **Code challenge fix found while investigating the mobile test timeout** (`public/js/code-challenges.js` v4):
 - This was a genuine student-facing bug, not a flaky test.

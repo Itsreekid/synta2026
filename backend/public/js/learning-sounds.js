@@ -10,7 +10,8 @@
   if (window.SyntaSound) return;
   const EVENTS = { 'answer-incorrect': 1, 'answer-correct': 2, 'xp-gained': 3, 'streak-extended': 4, 'quiz-complete': 5, 'level-up': 6, 'achievement-unlocked': 7 };
   // Add an event here once its official file is in /source/sounds/<event>.mp3 (nothing is requested before that).
-  const AVAILABLE = new Set([]);
+  // Official Synta Academy pack (original synthesized audio, delivered 2026-12-09).
+  const AVAILABLE = new Set(['answer-correct', 'answer-incorrect', 'xp-gained', 'streak-extended', 'quiz-complete', 'level-up', 'achievement-unlocked']);
   const VOLUME = { 'achievement-unlocked': 0.6, 'level-up': 0.55 };
   const GROUP_MS = 160;
   const HOLD_MS = 900;

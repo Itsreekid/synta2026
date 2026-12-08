@@ -1,4 +1,14 @@
-### 2026-12-09 — Phase 3D final adjustments — committed locally, not pushed; migration still HELD
+### 2026-12-09 — Phase 3D FROZEN; official sounds installed — committed locally, not pushed; migration still HELD
+
+- **Owner decision:** Phase 3D functionality and UX/UI are approved and frozen. The next priorities are educational content, teacher productivity and the production launch, not more gamification.
+- **Sounds:**
+  - The 7 MP3s from `Synta_Official_Sounds_V3.zip` (original, synthesized) are in `backend/public/source/sounds/` and registered in `AVAILABLE` (`learning-sounds.js` v2). There are no other changes.
+  - Real playback, muting, priority, mobile profile, and no sound on navigation, reconciliation or duplicates were verified in Chrome. No physical device was tested.
+- **Migration:** `202612090001` is still HELD; SHA-256 unchanged, `8b958f1ff76229098c469a3f4878cbbb65bd4ff378417e1b9f87b34fba23f6ae`.
+- **Tests:** `learning-achievements` 17/17.
+  - The affected suites were run sequentially (`--test-concurrency=1`): `learning-xp`, `learning-practice-hub`, `learning-daily-quiz`, `learning-practice-subjects`, `learning-engine`, `learning-code-challenges`, `code-workspace-browser`, `security`, `content-security-policy` and `profile-menu-browser`. Result: 130 pass, 2 fail.
+  - The 2 failures are the known `profile-menu-browser` « focus moves into the menu » failure (the subtest and its parent), which already failed before Phase 3D.
+- **Next (owner approval required):** push the local Phase 3D commits; promote `202612090001` in its own commit; deploy; run the pilot smoke tests (header, streak, Mes succès, First Code in Code Pratique, sounds on a real phone).
 
 - **Visually approved (unchanged):** the gallery, the centered celebrations and the global header.
 - **Streak popover made compact:** about 280 × 150 px on desktop, with the 46 px flame beside the number and record, the week below, one status line and the (i) control. It adapts on phones.
@@ -7,7 +17,7 @@
   - An imperfect quiz now counts the moment its last answer is graded; reopening the hub is no longer needed. « Sans faute » is unchanged.
 - **Tests:** `learning-achievements` 17/17, including a new all-wrong quiz test (no hub revisit, no XP, no « Sans faute ») and size checks on the popover. `learning-practice-hub`, `learning-daily-quiz`, `learning-practice-subjects`, `learning-engine` and `learning-code-challenges` pass.
   - `learning-xp` passes 18/18 alone. It failed once only when run in parallel with the other suites on the same server.
-- **Next:** final owner approval and the 7 official sound files.
+- **Next:** superseded by the entry above.
 
 ### 2026-12-09 — Phase 3D UX and sound polish + code-challenge direct-link fix — committed locally, not pushed; migration still HELD
 
