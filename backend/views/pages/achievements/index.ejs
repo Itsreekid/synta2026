@@ -16,38 +16,54 @@
             <% const dateFormat = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Tunis' }); %>
             <main class="px-page ach-page">
                 <section class="ach-hero" aria-labelledby="ach-title">
-                    <div>
-                        <h1 id="ach-title">Mes succès</h1>
-                        <p class="ach-hero__sub">Chaque succès récompense un vrai progrès. Ils restent à toi, même si tu changes de classe ou d’offre.</p>
-                    </div>
-                    <p class="ach-hero__count"><strong><%= collection.earned %></strong> sur <%= collection.total %> obtenus</p>
+                    <h1 id="ach-title">Mes succès</h1>
+                    <p class="ach-hero__count"><strong><%= collection.earned %></strong> sur <%= collection.total %></p>
                 </section>
 
+                <%# Collection (polish): one badge per tile; the details (requirement, meaning, date) open in a dialog
+                    handled by /js/xp.js ([data-ach-open]). Locked badges are the same artwork in grey. %>
                 <ul class="ach-grid">
-                    <% collection.items.forEach(item => { %>
+                    <% collection.items.forEach(item => {
+                         const status = item.earned ? 'Obtenu le ' + dateFormat.format(new Date(item.earnedAt))
+                           : item.progress ? item.progress.value + ' sur ' + item.progress.goal : 'À débloquer'; %>
                     <li class="ach-card<%= item.earned ? ' is-earned' : ' is-locked' %>">
-                        <img class="ach-card__art" src="<%= item.art %>" width="112" height="112" alt="" loading="lazy">
-                        <div class="ach-card__body">
-                            <h2 class="ach-card__title"><%= item.title %></h2>
-                            <p class="ach-card__condition"><%= item.condition %></p>
-                            <% if (item.personal) { %>
-                            <p class="ach-card__tag">Succès personnel, vérifié par les tests dans ton navigateur</p>
-                            <% } %>
+                        <button type="button" class="ach-card__open" data-ach-open="ach-<%= item.key %>" aria-haspopup="dialog">
+                            <span class="ach-card__frame"><img class="ach-card__art" src="<%= item.art %>" width="128" height="128" alt="" loading="lazy"></span>
+                            <span class="ach-card__title"><%= item.title %></span>
                             <% if (item.earned) { %>
-                            <p class="ach-card__state"><i class="fas fa-circle-check" aria-hidden="true"></i> Obtenu le <%= dateFormat.format(new Date(item.earnedAt)) %></p>
+                            <span class="ach-card__state"><i class="fas fa-circle-check" aria-hidden="true"></i> Obtenu</span>
                             <% } else if (item.progress) { %>
-                            <div class="ach-card__bar" role="progressbar" aria-label="Progression : <%= item.progress.value %> sur <%= item.progress.goal %>"
-                                 aria-valuemin="0" aria-valuemax="<%= item.progress.goal %>" aria-valuenow="<%= item.progress.value %>">
-                                <span style="width:<%= Math.round(item.progress.value / item.progress.goal * 100) %>%"></span>
-                            </div>
-                            <p class="ach-card__state ach-card__state--todo"><%= item.progress.value %> / <%= item.progress.goal %></p>
+                            <span class="ach-card__bar" aria-hidden="true"><span style="width:<%= Math.round(item.progress.value / item.progress.goal * 100) %>%"></span></span>
+                            <span class="ach-card__state ach-card__state--todo"><%= item.progress.value %> / <%= item.progress.goal %></span>
                             <% } else { %>
-                            <p class="ach-card__state ach-card__state--todo">À débloquer</p>
+                            <span class="ach-card__state ach-card__state--todo"><i class="fas fa-lock" aria-hidden="true"></i> À débloquer</span>
                             <% } %>
+                            <% if (item.personal) { %><span class="ach-card__chip">Personnel</span><% } %>
+                            <span class="sr-only">, <%= status %><%= item.personal ? ', succès personnel' : '' %></span>
+                        </button>
+                        <div class="ach-detail" id="ach-<%= item.key %>" hidden>
+                            <img class="ach-detail__art" src="<%= item.artLarge %>" width="176" height="176" alt="">
+                            <h2 class="ach-detail__title"><%= item.title %></h2>
+                            <p class="ach-detail__message"><%= item.message %></p>
+                            <dl class="ach-detail__facts">
+                                <div><dt>Pour l’obtenir</dt><dd><%= item.condition %></dd></div>
+                                <div><dt>Statut</dt><dd><%= status %></dd></div>
+                                <% if (item.personal) { %>
+                                <div><dt>Vérification</dt><dd>Succès personnel : validé par les tests exécutés dans ton navigateur, sans XP.</dd></div>
+                                <% } else { %>
+                                <div><dt>Vérification</dt><dd>Validé par le serveur Synta.</dd></div>
+                                <% } %>
+                            </dl>
                         </div>
                     </li>
                     <% }) %>
                 </ul>
+                <dialog class="ach-dialog" id="achDialog" aria-labelledby="achDialogTitle">
+                    <button type="button" class="ach-dialog__close" aria-label="Fermer" data-ach-close>
+                        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+                    </button>
+                    <div class="ach-dialog__body" data-ach-body></div>
+                </dialog>
                 <p class="ach-foot"><a href="/app/profile#progression">Voir ma progression</a></p>
             </main>
         </section>

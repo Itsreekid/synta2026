@@ -1,3 +1,12 @@
+### 2026-12-09 — Phase 3D UX and sound polish (local, not pushed; migration still held)
+
+- New successes and ranks get one centered celebration with the official badge and « Continuer ». It shows right after the action, including in Code Pratique and both Focus Modes, and simultaneous unlocks share one card.
+- XP rises as a small bolt from the header; a new streak day lights the flame. The XP toast is gone.
+- Streak popover reduced to the flame, the number, the record and the week; the rule sits behind an (i) button.
+- « Mes succès » is now a badge gallery with a details dialog.
+- Learning sound service (`learning-sounds.js`): highest-priority-only, after actions only, with a « Sons » toggle in the profile menu. No audio file yet: official files are awaited.
+- Fix: a direct « Défi de code » link loaded the challenge twice and could silently abandon « Vérifier ma solution » (the mobile test timeout).
+
 ### 2026-12-09 — Phase 3D: achievements, learning streak and header progression (local, not pushed; migration held)
 
 - « Mes succès » (`/app/succes`): 7 achievements with the official artwork. Premier code is a personal, browser-checked milestone.

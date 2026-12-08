@@ -1,9 +1,12 @@
 /* XP, levels and ranks for the student (Learning engine Phase 2). Loaded only when XP is on for this student.
    window.SyntaXP.reward(xp)  shows the feedback of an award returned by the server (never computed here)
    window.SyntaXP.inline(xp)  a small inline line for result screens (practice sheet, mini-défi results)
-   window.SyntaXP.refresh()   reloads /api/learning/xp/summary into the profile menu and the profile page
-   Level-ups are shown once (acknowledged on the server), as notes near the bottom of the screen: never a dialog,
-   never a sound, no animation under prefers-reduced-motion. Everything here is private to the student. */
+   window.SyntaXP.refresh()   reloads /api/learning/xp/summary into the profile menu and the profile page;
+                              refresh({ fromAction: true }) after a student action may animate a streak and play sounds
+   Reward hierarchy (Phase 3D polish): XP floats from the header bolt, a streak day lights the flame, a level-up is a
+   compact note, a new rank or success is one centered celebration (queued, never stacked). Sounds go through
+   window.SyntaSound and only follow a student action, never a page load or a replay. Everything is shown once
+   (acknowledged on the server) and private to the student; reduced motion keeps only fades. */
 (function () {
   if (window.SyntaXP) { window.SyntaXP.refresh(); return; }
   const RANK_ART = new Set(['novice', 'learner', 'explorer', 'achiever', 'builder', 'specialist', 'expert', 'master', 'grandmaster', 'legend']);
@@ -75,16 +78,17 @@
   const plural = (count, word) => `${count} ${word}${count > 1 ? 's' : ''}`;
   const streakArt = current => (current >= 7 ? 'active' : current >= 1 ? 'warm' : 'inactive');
   function streakMessage(streak) {
-    if (streak.learnedToday) return 'Bravo, ta journée compte ! Reviens demain pour continuer ta série.';
-    if (streak.current > 0) return 'Ta série t’attend : un exercice réussi aujourd’hui la prolonge.';
-    if (streak.longest > 0) return 'Content de te revoir ! Un exercice réussi aujourd’hui relance ta série.';
-    return 'Réussis un exercice aujourd’hui pour lancer ta série.';
+    if (streak.learnedToday) return 'Journée validée. À demain !';
+    if (streak.current > 0) return 'Une réussite aujourd’hui prolonge ta série.';
+    if (streak.longest > 0) return 'Une réussite aujourd’hui relance ta série.';
+    return 'Une réussite aujourd’hui lance ta série.';
   }
   function renderStreak(streak) {
     if (!streak) return;
     const art = streakArt(streak.current);
     document.querySelectorAll('[data-streak-icon]').forEach(node => { node.src = `/source/gamification/streak-${art}-${node.dataset.streakIcon}.webp`; });
     document.querySelectorAll('[data-streak-current]').forEach(node => { node.textContent = String(streak.current); });
+    document.querySelectorAll('[data-streak-unit]').forEach(node => { node.textContent = streak.current > 1 ? 'jours d’affilée' : 'jour d’affilée'; });
     const title = streak.current > 0 ? `${plural(streak.current, 'jour')} d’affilée` : 'Pas encore de série';
     document.querySelectorAll('[data-streak-title]').forEach(node => { node.textContent = title; });
     document.querySelectorAll('[data-streak-longest]').forEach(node => { node.textContent = streak.longest > 0 ? `Record : ${plural(streak.longest, 'jour')}` : ''; });
@@ -119,6 +123,11 @@
   function closePopovers({ restoreFocus = false } = {}) {
     document.querySelectorAll('.hdr-pop.active').forEach(popover => {
       popover.classList.remove('active');
+      popover.querySelectorAll('[data-pop-info]').forEach(info => {
+        info.setAttribute('aria-expanded', 'false');
+        const rule = document.getElementById(info.getAttribute('aria-controls'));
+        if (rule) rule.hidden = true;
+      });
       const button = popoverButton(popover);
       button?.setAttribute('aria-expanded', 'false');
       if (restoreFocus) button?.focus();
@@ -139,6 +148,14 @@
       requestAnimationFrame(() => (popover.querySelector('a[href]') || popover).focus({ preventScroll: true }));
       return;
     }
+    const info = event.target.closest?.('[data-pop-info]');
+    if (info) {
+      const rule = document.getElementById(info.getAttribute('aria-controls'));
+      const show = info.getAttribute('aria-expanded') !== 'true';
+      info.setAttribute('aria-expanded', String(show));
+      if (rule) rule.hidden = !show;
+      return;
+    }
     if (!event.target.closest?.('.hdr-pop')) closePopovers();
     else if (event.target.closest('.hdr-pop a[href]')) closePopovers(); // the header survives Turbo visits
   });
@@ -154,36 +171,176 @@
   });
   document.addEventListener('turbo:visit', () => closePopovers());
 
-  // ── Achievement celebration: one note for everything unlocked together, official artwork first ──
+  // ── Where feedback is mounted: inside the fullscreen element when one is shown (Code Pratique uses <html>) ──
+  function layer() {
+    const full = document.fullscreenElement;
+    return full && full !== document.documentElement && !/^(VIDEO|IFRAME|CANVAS|IMG)$/.test(full.tagName) ? full : document.body;
+  }
+  const sound = event => window.SyntaSound?.play(event);
+  function announce(text) {
+    let node = document.getElementById('xp-live');
+    if (!node) {
+      node = document.createElement('p');
+      node.id = 'xp-live'; node.className = 'sr-only';
+      node.setAttribute('role', 'status'); node.setAttribute('aria-live', 'polite');
+    }
+    if (node.parentNode !== layer()) layer().appendChild(node);
+    node.textContent = '';
+    requestAnimationFrame(() => { node.textContent = text; });
+  }
+  function bump(node) {
+    if (!node || reducedMotion()) return;
+    node.classList.remove('is-bump');
+    void node.offsetWidth; // restart the animation when two rewards follow each other
+    node.classList.add('is-bump');
+    node.addEventListener('animationend', () => node.classList.remove('is-bump'), { once: true });
+  }
+  /** A small reward rising from a header control (XP bolt, streak flame), or from the top centre when the header is hidden. */
+  function floatReward({ icon, text, anchor, kind = 'xp' }) {
+    const node = document.createElement('div');
+    node.className = `xp-float xp-float--${kind}`;
+    node.setAttribute('aria-hidden', 'true');
+    const image = document.createElement('img');
+    image.src = icon; image.alt = ''; image.width = 22; image.height = 22;
+    const label = document.createElement('span');
+    label.textContent = text;
+    node.append(image, label);
+    const rect = anchor?.getBoundingClientRect();
+    if (rect && rect.width > 0 && rect.bottom > 0) {
+      node.style.left = `${Math.round(rect.left + rect.width / 2)}px`;
+      node.style.top = `${Math.round(rect.bottom + 4)}px`;
+    } else node.classList.add('is-free');
+    layer().appendChild(node);
+    const remove = () => node.remove();
+    node.addEventListener('animationend', remove, { once: true });
+    setTimeout(remove, 2200);
+  }
+
+  // ── Centered celebration: new ranks and permanent successes. One at a time; simultaneous unlocks share one card. ──
   const shownAchievements = new Set(); // a refresh racing the « seen » request never shows the same success twice
-  function celebrateAchievements(all) {
+  const afterCelebration = []; // notes waiting for the open celebration to close (never on top of it)
+  let open = null; // { node, entry, opener }
+
+  function fillMore(card, extras) {
+    card.querySelector('.xp-cel__more')?.remove();
+    if (!extras.length) return;
+    const list = document.createElement('ul');
+    list.className = 'xp-cel__more';
+    list.setAttribute('aria-label', 'Aussi débloqués');
+    extras.forEach(extra => {
+      const item = document.createElement('li');
+      const image = document.createElement('img');
+      image.src = extra.art; image.alt = ''; image.width = 56; image.height = 56;
+      const name = document.createElement('span');
+      name.textContent = extra.title;
+      item.append(image, name);
+      list.appendChild(item);
+    });
+    card.querySelector('.xp-cel__go').before(list);
+  }
+  function kickerFor(entry) {
+    if (entry.extras.length) return `${entry.extras.length + 1} nouveaux succès`;
+    return entry.kicker;
+  }
+  function showCelebration(entry) {
+    if (open) {
+      // Unlocked while a card is open: joins it instead of stacking a second dialog.
+      open.entry.extras.push({ art: entry.art, title: entry.title }, ...entry.extras);
+      fillMore(open.node, open.entry.extras);
+      open.node.querySelector('.xp-cel__kicker').textContent = kickerFor(open.entry);
+      if (entry.sound) sound('achievement-unlocked');
+      announce(`Aussi débloqué : ${entry.title}`);
+      return;
+    }
+    closePopovers();
+    const node = document.createElement('div');
+    node.className = 'xp-cel';
+    node.innerHTML = `<div class="xp-cel__card" role="dialog" aria-modal="true" aria-labelledby="xp-cel-title" aria-describedby="xp-cel-text">
+        <div class="xp-cel__art"><img alt="" width="200" height="200"></div>
+        <p class="xp-cel__kicker"></p>
+        <h2 class="xp-cel__title" id="xp-cel-title"></h2>
+        <p class="xp-cel__text" id="xp-cel-text"></p>
+        <button type="button" class="xp-cel__go">Continuer</button>
+      </div>`;
+    node.querySelector('.xp-cel__art img').src = entry.art;
+    node.querySelector('.xp-cel__kicker').textContent = kickerFor(entry);
+    node.querySelector('.xp-cel__title').textContent = entry.title;
+    node.querySelector('.xp-cel__text').textContent = entry.text;
+    if (entry.rank) node.classList.add('xp-cel--rank');
+    fillMore(node, entry.extras);
+    const go = node.querySelector('.xp-cel__go');
+    go.addEventListener('click', closeCelebration);
+    node.addEventListener('click', event => { if (event.target === node) closeCelebration(); });
+    node.addEventListener('keydown', event => {
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeCelebration(); }
+      else if (event.key === 'Tab') { event.preventDefault(); go.focus(); } // one control: focus stays on « Continuer »
+    });
+    open = { node, entry, opener: document.activeElement };
+    const notes = document.getElementById('xp-toasts');
+    if (notes) notes.hidden = true; // a note already shown waits under the card instead of stacking with it
+    layer().appendChild(node);
+    go.focus({ preventScroll: true });
+    if (entry.sound) sound('achievement-unlocked');
+  }
+  function closeCelebration() {
+    if (!open) return;
+    const { node, opener } = open;
+    open = null;
+    const done = () => {
+      node.remove();
+      const notes = document.getElementById('xp-toasts');
+      if (notes) notes.hidden = false;
+      // Back to where the student was: the editor keeps its text, cursor and undo history (nothing here touches it).
+      if (opener && opener !== document.body && document.contains(opener)) opener.focus({ preventScroll: true });
+      afterCelebration.splice(0).forEach(fn => fn());
+    };
+    if (reducedMotion()) done();
+    else { node.classList.add('is-leaving'); setTimeout(done, 180); }
+  }
+  function celebrateLater(fn) { if (open) afterCelebration.push(fn); else fn(); }
+  document.addEventListener('fullscreenchange', () => {
+    if (open && open.node.parentNode !== layer()) { layer().appendChild(open.node); open.node.querySelector('.xp-cel__go').focus({ preventScroll: true }); }
+  });
+
+  function celebrateAchievements(all, { withSound = false } = {}) {
     const list = (all || []).filter(item => !shownAchievements.has(item.key));
     if (!list.length) return;
     list.forEach(item => shownAchievements.add(item.key));
-    const [first] = list;
-    const many = list.length > 1;
-    toast({
-      kind: 'achievement', icon: first.artLarge, duration: 12000,
-      eyebrow: first.personal && !many ? 'Succès personnel' : null,
-      title: many ? `${list.length} nouveaux succès !` : `Nouveau succès : ${first.title}`,
-      text: many ? list.map(item => item.title).join(', ') : first.message,
-      action: { href: '/app/succes', label: 'Voir mes succès' },
+    const [first, ...rest] = list;
+    showCelebration({
+      art: first.artLarge, title: first.title, text: first.message, sound: withSound,
+      kicker: first.personal ? 'Nouveau succès personnel' : 'Nouveau succès',
+      extras: rest.map(item => ({ art: item.artLarge, title: item.title })),
     });
     fetch('/api/learning/achievements/seen', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ keys: list.map(item => item.key) }) }).catch(() => {});
     if (summary?.achievements) summary.achievements.celebrate = [];
   }
 
-  async function refresh() {
+  function streakExtended(streak) {
+    const button = document.querySelector('[data-streak-button]');
+    bump(button);
+    floatReward({ kind: 'streak', icon: `/source/gamification/streak-${streakArt(streak.current)}-64.webp`, text: String(streak.current), anchor: button });
+    announce(`Série : ${plural(streak.current, 'jour')} d’affilée`);
+    sound('streak-extended');
+  }
+
+  let actionAfterLoad = false;
+  async function refresh({ fromAction = false } = {}) {
     if (!document.querySelector('[data-xp-menu], [data-xp-panel]')) return null;
+    // A page-load refresh already in flight may predate the action: ask again once it ends.
+    if (fromAction && loading) { if (!actionAfterLoad) { actionAfterLoad = true; loading.then(() => { actionAfterLoad = false; refresh({ fromAction: true }); }); } return loading; }
     loading ??= fetch('/api/learning/xp/summary', { credentials: 'include', headers: { Accept: 'application/json' } })
       .then(response => (response.ok ? response.json() : null))
       .then(data => {
         if (!data?.success) return null;
+        const before = summary?.streak;
         summary = data;
         render();
-        if (data.celebrate && data.celebrate.level > celebratedHere) celebrate(data.celebrate.level, data.celebrate.rankUp ? data.celebrate.rank : null);
-        celebrateAchievements(data.achievements?.celebrate);
+        if (fromAction && before && data.streak?.learnedToday && !before.learnedToday) streakExtended(data.streak);
+        // Successes first: a level note then waits for « Continuer », and a rank joins the same card.
+        celebrateAchievements(data.achievements?.celebrate, { withSound: fromAction });
+        if (data.celebrate && data.celebrate.level > celebratedHere) celebrate(data.celebrate.level, data.celebrate.rankUp ? data.celebrate.rank : null, { withSound: fromAction });
         return data;
       })
       .catch(() => null)
@@ -200,8 +357,8 @@
       node.className = 'xp-toasts';
       node.setAttribute('role', 'status');
       node.setAttribute('aria-live', 'polite');
-      document.body.appendChild(node);
     }
+    if (node.parentNode !== layer()) layer().appendChild(node);
     return node;
   }
   function toast({ kind = 'xp', icon, title, text, amount = null, duration = 4000, eyebrow = null, action = null }) {
@@ -253,12 +410,16 @@
   }
 
   let celebratedHere = 0;
-  function celebrate(level, rank) {
+  function celebrate(level, rank, { withSound = false } = {}) {
     celebratedHere = Math.max(celebratedHere, level);
     if (rank) {
-      toast({ kind: 'rank', icon: badge(rank, 192), title: `Nouveau rang : ${rank.label}`, text: `Tu as atteint le niveau ${level}. Continue à ton rythme.`, duration: 9000 });
+      // A new rank is a permanent milestone: the centered celebration (a success unlocked with it joins the same card).
+      showCelebration({ art: badge(rank, 192), kicker: 'Nouveau rang', title: rank.label, text: `Tu as atteint le niveau ${level}. Continue à ton rythme.`, extras: [], rank: true, sound: withSound });
     } else {
-      toast({ kind: 'level', icon: '/source/gamification/level-up-192.webp', title: `Niveau ${level} atteint`, text: 'Bien joué ! Chaque exercice réussi te fait progresser.', duration: 7000 });
+      celebrateLater(() => {
+        toast({ kind: 'level', icon: '/source/gamification/level-up-192.webp', title: `Niveau ${level} atteint`, text: 'Chaque réussite te fait progresser.', duration: 6000 });
+        if (withSound) sound('level-up');
+      });
     }
     fetch('/api/learning/xp/celebrated', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ level }) }).catch(() => {});
     if (summary) summary.celebrate = null;
@@ -267,15 +428,21 @@
   /** Feedback for an award returned by the server ({ status, awarded, label, progress, levelUp, rankUp, today }). */
   function reward(xp) {
     if (!xp || typeof xp !== 'object') return;
-    if (xp.awarded > 0) toast({ icon: '/source/gamification/xp-bolt.svg', amount: xp.awarded, text: xp.status === 'partial' ? CAP_MESSAGE : xp.label });
-    else if (xp.status === 'capped') toast({ icon: '/source/gamification/xp-bolt.svg', title: 'Objectif XP atteint !', text: 'Bravo, tu peux continuer à apprendre à ton rythme.' });
+    if (xp.awarded > 0) {
+      const button = document.querySelector('[data-xp-button]');
+      floatReward({ icon: '/source/gamification/xp-bolt.svg', text: `+${xp.awarded} XP`, anchor: button });
+      bump(button);
+      announce(`+${xp.awarded} XP${xp.label ? ', ' + xp.label : ''}`);
+      sound('xp-gained');
+      if (xp.status === 'partial') toast({ icon: '/source/gamification/xp-bolt.svg', title: 'Objectif XP atteint !', text: 'Bravo, tu peux continuer à apprendre à ton rythme.' });
+    } else if (xp.status === 'capped') toast({ icon: '/source/gamification/xp-bolt.svg', title: 'Objectif XP atteint !', text: 'Bravo, tu peux continuer à apprendre à ton rythme.' });
     if (xp.progress) {
       summary = { ...(summary || {}), progress: xp.progress, today: xp.today || summary?.today || { earned: 0, cap: 150, reached: false } };
       render();
     }
-    if (xp.levelUp) celebrate(xp.levelUp.to, xp.rankUp || null);
+    if (xp.levelUp) celebrate(xp.levelUp.to, xp.rankUp || null, { withSound: true });
     // Phase 3D: the same action may have extended the streak or unlocked a success (one summary request, no polling).
-    if (document.querySelector('[data-streak-button]')) refresh();
+    if (document.querySelector('[data-streak-button]')) refresh({ fromAction: true });
   }
 
   /** A short line for result screens; null when there is nothing to say. */
@@ -362,11 +529,39 @@
     void loadHistory(list, more);
   }
   window.addEventListener('popstate', () => closeSheet(true));
+
+  // ── « Mes succès » details: native <dialog> (focus, Escape); a history entry so Android Back closes it ──
+  document.addEventListener('click', event => {
+    const opener = event.target.closest?.('[data-ach-open]');
+    const dialog = document.getElementById('achDialog');
+    if (!dialog) return;
+    if (opener) {
+      const detail = document.getElementById(opener.dataset.achOpen);
+      if (!detail) return;
+      const body = dialog.querySelector('[data-ach-body]');
+      body.replaceChildren(...[...detail.children].map(child => child.cloneNode(true)));
+      body.querySelector('.ach-detail__title')?.setAttribute('id', 'achDialogTitle');
+      dialog.classList.toggle('is-locked', opener.closest('.ach-card')?.classList.contains('is-locked'));
+      dialog.showModal();
+      history.pushState({ ...(history.state || {}), achDetail: true }, '');
+      return;
+    }
+    if (event.target.closest('[data-ach-close]') || event.target === dialog) dialog.close();
+  });
+  document.addEventListener('close', event => {
+    if (event.target?.id === 'achDialog' && history.state?.achDetail) history.back();
+  }, true);
+  window.addEventListener('popstate', () => { const dialog = document.getElementById('achDialog'); if (dialog?.open) dialog.close(); });
   document.addEventListener('click', event => {
     const opener = event.target.closest?.('[data-xp-history-open]');
     if (opener) { event.preventDefault(); openSheet(opener); }
   });
-  document.addEventListener('turbo:before-cache', () => { if (sheet) { sheet.remove(); sheet = null; } document.getElementById('xp-toasts')?.remove(); });
+  document.addEventListener('turbo:before-cache', () => {
+    if (sheet) { sheet.remove(); sheet = null; }
+    document.getElementById('xp-toasts')?.remove();
+    if (open) { open.node.remove(); open = null; afterCelebration.length = 0; }
+    document.querySelectorAll('.xp-float').forEach(node => node.remove());
+  });
 
   window.SyntaXP = { reward, inline, refresh, celebrate };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', refresh, { once: true });

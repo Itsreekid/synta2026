@@ -340,7 +340,7 @@ test("learning engine phase 3D: achievements and streak", { skip: !process.env.B
       assert.match(wallet, /42[.,]50?/, "the wallet page still shows the balance");
       const page = ok(await api(amine, "GET", "/app/succes"));
       for (const title of ["Mes succès", "Objectif atteint", "Série de 7 jours", "Élite Synta", "Premier code", "Sans faute"]) assert.ok(page.includes(title), title);
-      assert.match(page, /<strong>4<\/strong> sur 7 obtenus/);
+      assert.match(page, /<strong>4<\/strong> sur 7/);
       assert.match(page, /Obtenu le/);
       const solved = Number((await db.query("SELECT COUNT(*) FROM learning_events WHERE user_id = $1 AND event_type = 'activity.solved'", [amine])).rows[0].count);
       assert.ok(page.includes(`${solved} / 25`), "Study Pro shows its progress");
@@ -366,10 +366,18 @@ test("learning engine phase 3D: achievements and streak", { skip: !process.env.B
             await waitFor("document.readyState === 'complete'", path);
           };
           const filled = "document.querySelector('[data-streak-current]')?.textContent !== '' && document.querySelector('#hdrXpButton [data-xp-total]')?.textContent !== ''";
+          // Every sound decision of learning-sounds.js, recorded from the first script of each page (no audio file needed).
+          await command("Page.addScriptToEvaluateOnNewDocument", { source: "window.__sounds = []; document.addEventListener('synta:sound', event => window.__sounds.push(event.detail.event));" });
+          const sounds = async () => JSON.parse(await evaluate("JSON.stringify(window.__sounds || [])"));
 
           // Desktop header for a student with a 7-day streak.
           await visit(amine, "/app/profile");
           await waitFor(filled, "header numbers");
+          // amine's rank-up from the earlier subtests is still unannounced: the centered card opens once, without sound.
+          await waitFor("!!document.querySelector('.xp-cel--rank')", "pending rank-up shown on page load");
+          assert.deepEqual(await sounds(), [], "page load: no sound");
+          await evaluate("document.querySelector('.xp-cel__go').click()");
+          await waitFor("!document.querySelector('.xp-cel')", "rank-up dismissed");
           assert.equal(await evaluate("document.querySelector('[data-streak-current]').textContent"), "7");
           assert.match(await evaluate("document.querySelector('#hdrStreakButton img').src"), /streak-active-64\.webp$/);
           assert.match(await evaluate("document.getElementById('hdrXpButton').getAttribute('aria-label')"), /^Mes XP : .+ XP, niveau \d+/);
@@ -387,11 +395,29 @@ test("learning engine phase 3D: achievements and streak", { skip: !process.env.B
           await evaluate("document.getElementById('hdrStreakButton').click()");
           await waitFor("document.getElementById('hdrStreakPopover').classList.contains('active') && document.querySelectorAll('[data-streak-week] li.is-done').length === 7", "streak popover");
           assert.equal(await evaluate("document.getElementById('hdrXpPopover').classList.contains('active')"), false, "one popover at a time");
-          assert.match(await evaluate("document.querySelector('[data-streak-title]').textContent"), /7 jours d’affilée/);
+          assert.match(await evaluate("document.getElementById('hdrStreakTitle').textContent"), /^7\s+jours d’affilée$/);
+          assert.equal(await evaluate("document.getElementById('hdrStreakRule').hidden"), true, "the rule waits behind the info button");
+          assert.equal(await evaluate("document.querySelectorAll('#hdrStreakPopover p:not([hidden])').length <= 3"), true, "number, record, one line");
           await shot("phase3d-streak-popover_1280.png");
+          await evaluate("document.querySelector('#hdrStreakPopover [data-pop-info]').click()");
+          assert.deepEqual(JSON.parse(await evaluate("JSON.stringify([document.querySelector('[data-pop-info]').getAttribute('aria-expanded'), document.getElementById('hdrStreakRule').hidden, document.getElementById('hdrStreakPopover').classList.contains('active')])")),
+            ["true", false, true], "info shows the rule and keeps the popover open");
           await evaluate("document.querySelector('.profile-picture').click()");
           await waitFor("!document.getElementById('hdrStreakPopover').classList.contains('active') && document.getElementById('profileDropdown').classList.contains('active')", "outside click closes");
           assert.equal(await evaluate("[...document.querySelectorAll('#profileDropdown a')].some(a => a.getAttribute('href') === '/app/succes')"), true);
+          // « Sons »: a menuitemcheckbox, stored on this device, kept after a reload; off means no sound decision at all.
+          assert.equal(await evaluate("document.querySelector('[data-sound-toggle]').getAttribute('aria-checked')"), "true");
+          await evaluate("document.querySelector('[data-sound-toggle]').click()");
+          assert.deepEqual(JSON.parse(await evaluate("JSON.stringify([document.querySelector('[data-sound-toggle]').getAttribute('aria-checked'), localStorage.getItem('synta.sounds'), document.getElementById('profileDropdown').classList.contains('active')])")),
+            ["false", "off", true], "toggle stored, menu stays open");
+          await visit(amine, "/app/profile");
+          await waitFor("document.querySelector('[data-sound-toggle]')?.getAttribute('aria-checked') === 'false'", "sound preference kept");
+          await evaluate("SyntaSound.play('level-up'); new Promise(r => setTimeout(r, 300))");
+          assert.deepEqual(await sounds(), [], "muted: nothing plays");
+          await evaluate("SyntaSound.setEnabled(true); SyntaSound.play('answer-correct'); SyntaSound.play('achievement-unlocked'); SyntaSound.play('xp-gained'); new Promise(r => setTimeout(r, 300))");
+          assert.deepEqual(await sounds(), ["achievement-unlocked"], "simultaneous rewards: only the highest priority sound");
+          await evaluate("SyntaSound.play('answer-correct'); new Promise(r => setTimeout(r, 300))");
+          assert.deepEqual(await sounds(), ["achievement-unlocked"], "a lower sound never interrupts a playing higher one");
 
           // Phones: compact header, nothing overflows, targets ≥ 44 px, popover inside the screen.
           for (const width of [375, 320]) {
@@ -420,6 +446,8 @@ test("learning engine phase 3D: achievements and streak", { skip: !process.env.B
           await waitFor(filled, "hiba header");
           assert.equal(await evaluate("document.querySelector('[data-streak-current]').textContent"), "0");
           await evaluate("window.__marker = 'same-page'");
+          assert.deepEqual(await sounds(), [], "no sound on page load");
+          await evaluate("window.__floats = []; new MutationObserver(list => list.forEach(m => m.addedNodes.forEach(n => n.classList?.contains('xp-float') && __floats.push(n.className + ' ' + n.textContent)))).observe(document.body, { childList: true })");
           await evaluate(`(async () => {
             const post = (url, body) => fetch(url, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
             const start = await post('/api/learning/attempts', { activityId: ${JSON.stringify(exercises[0])}, programmeId: ${JSON.stringify(programme)} });
@@ -429,28 +457,117 @@ test("learning engine phase 3D: achievements and streak", { skip: !process.env.B
           await waitFor("document.querySelector('[data-streak-current]').textContent === '1' && document.querySelector('#hdrXpButton [data-xp-total]').textContent !== '0'", "header updated after the action");
           assert.equal(await evaluate("window.__marker"), "same-page", "no reload");
           assert.match(await evaluate("document.querySelector('#hdrStreakButton img').src"), /streak-warm-64\.webp$/);
+          await waitFor("__floats.length >= 2", "XP and flame rise from the header");
+          assert.match(await evaluate("__floats.join('|')"), /xp-float--xp.*\+\d+ XP.*\|.*xp-float--streak.*1|xp-float--streak.*1.*\|.*xp-float--xp.*\+\d+ XP/);
+          assert.equal(await evaluate("!!document.querySelector('.xp-toast--xp')"), false, "no XP toast any more");
+          await waitFor("window.__sounds.includes('streak-extended')", "streak sound after the action");
+          await evaluate("new Promise(r => setTimeout(r, 400))");
+          const afterAction = await sounds();
+          assert.ok(afterAction.length <= 2 && new Set(afterAction).size === afterAction.length, JSON.stringify(afterAction));
 
-          // First Code celebration (nour has it unseen), then the collection.
+          // Unseen success at page load (nour): the centered card, without sound, then never again.
           await visit(nour, "/app/profile");
-          await waitFor("!!document.querySelector('.xp-toast--achievement')", "celebration");
-          assert.match(await evaluate("document.querySelector('.xp-toast--achievement .xp-toast__icon').src"), /achievement-first-code-320\.webp$/);
-          assert.match(await evaluate("document.querySelector('.xp-toast--achievement').textContent"), /Succès personnel.*Nouveau succès : Premier code/);
-          assert.equal(await evaluate("document.querySelector('.xp-toast--achievement .xp-toast__action').getAttribute('href')"), "/app/succes");
+          await waitFor("!!document.querySelector('.xp-cel')", "celebration");
+          assert.match(await evaluate("document.querySelector('.xp-cel__art img').src"), /achievement-first-code-320\.webp$/);
+          assert.deepEqual(JSON.parse(await evaluate("JSON.stringify(['.xp-cel__kicker', '.xp-cel__title'].map(s => document.querySelector(s).textContent))")), ["Nouveau succès personnel", "Premier code"]);
+          assert.equal(await evaluate("document.activeElement === document.querySelector('.xp-cel__go') && document.querySelector('.xp-cel__card').getAttribute('aria-modal')"), "true");
+          assert.equal(await evaluate("!!document.querySelector('.xp-toast')"), false, "no bottom toast");
+          await evaluate("new Promise(r => setTimeout(r, 300))");
+          assert.deepEqual(await sounds(), [], "no sound for a celebration found on page load");
           await shot("phase3d-first-code-celebration_1280.png");
+          await command("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+          await waitFor("!document.querySelector('.xp-cel')", "Escape closes the celebration");
           await new Promise(r => setTimeout(r, 400));
           assert.equal((await earned(nour))[0].seen_at !== null, true, "seen once shown");
           await visit(nour, "/app/profile");
           await new Promise(r => setTimeout(r, 1200));
-          assert.equal(await evaluate("!!document.querySelector('.xp-toast--achievement')"), false, "never replayed");
+          assert.equal(await evaluate("!!document.querySelector('.xp-cel')"), false, "never replayed");
+
+          // Immediate First Code inside Code Pratique: CSS Focus Mode (desktop), then native fullscreen (phone).
+          // The submit is the one code-challenges.js sends after the browser tests pass, followed by its refresh.
+          const passInPage = `(async () => {
+            const post = (url, body) => fetch(url, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
+            const start = await post('/api/learning/attempts', { activityId: ${JSON.stringify(challenge)}, programmeId: ${JSON.stringify(programme)} });
+            const data = await post('/api/learning/attempts/' + start.attemptId + '/submit', { response: { code: pyEditor.getValue(), results: start.activity.content.tests.map(() => ({ passed: true })) } });
+            if (data.isCorrect) window.SyntaXP.refresh({ fromAction: true });
+          })()`;
+          const editorMark = () => evaluate("JSON.stringify({ value: pyEditor.getValue(), cursor: pyEditor.getCursor(), undo: pyEditor.historySize().undo })");
+          const prepareEditor = async () => {
+            await waitFor("typeof pyEditor !== 'undefined' && !!pyEditor && !!document.querySelector('.CodeMirror') && !!window.SyntaXP", "Code Pratique ready", 30000);
+            await evaluate("new Promise(r => setTimeout(r, 400))"); // the page puts the cursor at 0:0 50 ms after boot
+            await evaluate("pyEditor.setValue('n = 3\\nprint(n * 2)'); pyEditor.replaceRange('# mon code\\n', { line: 0, ch: 0 }); pyEditor.setCursor({ line: 2, ch: 4 }); pyEditor.focus()");
+          };
+          const coversScreen = "(() => { const hit = document.elementFromPoint(innerWidth / 2, innerHeight / 2); return !!hit?.closest('.xp-cel'); })()";
+
+          await visit(hiba, "/app/code-pratique");
+          await prepareEditor();
+          const markBefore = await editorMark();
+          await evaluate("window.syntaWorkspace.enterFocus()"); // untrusted: the CSS (immersive) Focus Mode
+          await waitFor("document.documentElement.classList.contains('cp-focus')", "CSS focus");
+          await evaluate(passInPage);
+          await waitFor("!!document.querySelector('.xp-cel')", "First Code in Focus Mode");
+          assert.equal(await evaluate(coversScreen), true, "visible above the workspace");
+          assert.equal(await evaluate("document.querySelector('.xp-cel__title').textContent"), "Premier code");
+          await evaluate("new Promise(r => setTimeout(r, 300))");
+          assert.deepEqual(await sounds(), ["achievement-unlocked"], "one special sound, after the action");
+          await shot("phase3d-first-code-focus_1280.png");
+          await command("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+          await waitFor("!document.querySelector('.xp-cel')", "closed");
+          assert.equal(await evaluate("document.documentElement.classList.contains('cp-focus')"), true, "Escape closed the celebration only, Focus Mode stays");
+          assert.equal(await editorMark(), markBefore, "code, cursor and undo history kept");
+          assert.equal(await evaluate("pyEditor.hasFocus()"), true, "focus back in the editor");
+          assert.equal(await evaluate("pyEditor.undo(), pyEditor.getValue()"), "n = 3\nprint(n * 2)", "undo still works");
+
+          await visit(rania, "/app/code-pratique", 375);
+          await prepareEditor();
+          const markPhone = await editorMark();
+          await evaluate(`(() => {
+            let current = null;
+            Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => current });
+            document.documentElement.requestFullscreen = function () { current = this; setTimeout(() => document.dispatchEvent(new Event('fullscreenchange'))); return Promise.resolve(); };
+            document.exitFullscreen = function () { current = null; document.dispatchEvent(new Event('fullscreenchange')); return Promise.resolve(); };
+          })()`);
+          await evaluate("document.querySelector('.cp-focus-btn').click()");
+          await waitFor("document.documentElement.classList.contains('cp-focus') && window.syntaWorkspace.state().nativeFocus && document.fullscreenElement === document.documentElement", "native focus");
+          await evaluate(passInPage);
+          await waitFor("!!document.querySelector('.xp-cel')", "First Code in native fullscreen");
+          assert.equal(await evaluate("document.documentElement.contains(document.querySelector('.xp-cel')) && " + coversScreen), true, "inside the fullscreen element, on screen");
+          await evaluate("new Promise(r => setTimeout(r, 300))");
+          assert.equal(await evaluate("[...document.querySelectorAll('.xp-toast')].some(n => n.getClientRects().length)"), false, "no note stacked with the card");
+          const card = JSON.parse(await evaluate("JSON.stringify(document.querySelector('.xp-cel__card').getBoundingClientRect())"));
+          assert.ok(card.left >= 0 && card.right <= 375 && card.top >= 0 && card.bottom <= 720, `card fits the phone ${JSON.stringify(card)}`);
+          assert.ok(JSON.parse(await evaluate("JSON.stringify(document.querySelector('.xp-cel__go').getBoundingClientRect().height)")) >= 44, "Continuer ≥ 44 px");
+          await shot("phase3d-first-code-native_375.png");
+          await evaluate("document.querySelector('.xp-cel__go').click()");
+          await waitFor("!document.querySelector('.xp-cel')", "Continuer closes");          assert.equal(await evaluate("document.documentElement.classList.contains('cp-focus') && document.fullscreenElement === document.documentElement"), true, "still in fullscreen");
+          assert.equal(await editorMark(), markPhone, "editor state kept on the phone");
+          await evaluate("delete document.fullscreenElement; delete document.documentElement.requestFullscreen; delete document.exitFullscreen");
+
+          // « Mes succès »: badge gallery, details in a dialog that Android Back closes.
           await visit(amine, "/app/succes");
           await waitFor("document.querySelectorAll('.ach-card').length === 7", "collection");
           assert.equal(await evaluate("document.querySelectorAll('.ach-card.is-earned').length"), 4);
           assert.equal(await evaluate("getComputedStyle(document.querySelector('.ach-card.is-locked .ach-card__art')).filter.includes('grayscale')"), true);
+          assert.equal(await evaluate("[...document.querySelectorAll('.ach-detail')].every(d => d.hidden)"), true, "details stay out of the grid");
           await shot("phase3d-collection_1280.png");
+          await evaluate("document.querySelector('.ach-card.is-earned .ach-card__open').click()");
+          await waitFor("document.getElementById('achDialog').open", "details dialog");
+          assert.match(await evaluate("document.getElementById('achDialog').textContent"), /Pour l’obtenir[\s\S]*Obtenu le[\s\S]*Validé par le serveur Synta/);
+          assert.equal(await evaluate("document.getElementById('achDialogTitle')?.textContent.length > 0"), true, "dialog named by the badge title");
+          await shot("phase3d-collection-detail_1280.png");
+          await command("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+          await waitFor("!document.getElementById('achDialog').open", "Escape closes the details");
           await visit(amine, "/app/succes", 375);
           await waitFor("document.querySelectorAll('.ach-card').length === 7", "collection 375");
           assert.equal(await evaluate("document.documentElement.scrollWidth > innerWidth"), false);
+          assert.ok(JSON.parse(await evaluate("JSON.stringify(Math.min(...[...document.querySelectorAll('.ach-card__open')].map(b => b.getBoundingClientRect().height)))")) >= 44);
           await shot("phase3d-collection_375.png");
+          await evaluate("document.querySelector('.ach-card.is-locked .ach-card__open').click()");
+          await waitFor("document.getElementById('achDialog').open", "details on the phone");
+          await shot("phase3d-collection-detail_375.png");
+          await evaluate("history.back()");
+          await waitFor("!document.getElementById('achDialog').open", "Back closes the details");
+          assert.match(await evaluate("location.pathname"), /\/app\/succes$/, "Back did not leave the page");
           assert.deepEqual(errors.filter(error => !/favicon|fonts\.googleapis|cdnjs|socket|live\/upcoming|ERR_|net::/i.test(String(error))), []);
         });
       });

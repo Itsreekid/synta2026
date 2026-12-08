@@ -227,8 +227,13 @@
   function openChallenge(id, programme) {
     var root = panel();
     if (state.mode === 'challenge' && state.challenge && state.challenge.id === id) return;
+    // A direct link boots twice (DOMContentLoaded, then Turbo's first turbo:load): one load per challenge. Without this,
+    // the second load opened another attempt and re-rendered the challenge while « Vérifier » was running, which
+    // silently abandoned the verification (seen first on phones, where students tap « Vérifier » right away).
+    if (state.mode === 'loading' && state.opening === id) return;
     if (state.mode === 'challenge') leaveEditor();
     state.mode = 'loading';
+    state.opening = id;
     setEntryCurrent(true);
     root.hidden = false;
     root.className = 'cc-panel cc-panel--challenge';
@@ -236,6 +241,7 @@
     workspaceMode('loading');
     root.appendChild(el('p', 'cc-loading', 'Ouverture du défi…'));
     Promise.all([startAttempt(id, programme), loadCatalogue().catch(function () { return null; })]).then(function (results) {
+      if (state.mode !== 'loading' || state.opening !== id) return; // the student went elsewhere meanwhile
       var data = results[0];
       if (!data.activity || data.activity.type !== 'code_challenge') throw new Error('Ce défi n’est pas disponible ici.');
       var listed = results[1] && (results[1].challenges || []).filter(function (c) { return c.id === id; })[0];
@@ -248,6 +254,7 @@
       renderChallenge();
       toggleVerify(true);
     }).catch(function (error) {
+      if (state.mode !== 'loading' || state.opening !== id) return;
       state.mode = 'off';
       root.textContent = '';
       root.appendChild(el('p', 'cc-error', error.message || 'Ce défi n’est pas disponible.'));
@@ -462,10 +469,13 @@
       }).then(function (data) {
         state.attempt.open = false; state.catalogue = null;
         // Phase 3D: a passed challenge may unlock the personal « Premier code » (header summary + celebration). No XP.
-        if (data && data.isCorrect && window.SyntaXP) window.SyntaXP.refresh();
+        if (data && data.isCorrect && window.SyntaXP) window.SyntaXP.refresh({ fromAction: true });
         return data;
       }, function () { return { failed: true }; });
-      return save.then(function (saved) { showFinal(results, outcomes, allPassed, saved, unavailable); });
+      return save.then(function (saved) {
+        showFinal(results, outcomes, allPassed, saved, unavailable);
+        if (window.SyntaSound && !unavailable) window.SyntaSound.play(allPassed ? 'answer-correct' : 'answer-incorrect');
+      });
     }).then(function () {
       state.running = false;
       if (verifyButton) verifyButton.disabled = false;

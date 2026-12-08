@@ -685,6 +685,8 @@
     head.appendChild(icon(result.isCorrect ? 'fa-circle-check' : 'fa-lightbulb'));
     head.appendChild(document.createTextNode(result.isCorrect ? ' Bonne réponse' : ' Pas encore'));
     verdict.appendChild(head);
+    // Sound (Phase 3D polish): learning-sounds.js keeps only the strongest of simultaneous rewards (XP, level…).
+    if (window.SyntaSound) window.SyntaSound.play(result.isCorrect ? 'answer-correct' : 'answer-incorrect');
     if (!result.isCorrect && result.maxScore && result.score > 0) {
       verdict.appendChild(el('p', '', Math.round(result.score / result.maxScore * 100) + ' % juste. Compare avec la correction ci-dessous.'));
     } else if (!result.isCorrect) {
@@ -909,6 +911,7 @@
 
   function showSummary() {
     var session = state.session;
+    var justFinished = !session.finished; // reopening a finished session later shows the summary without a sound
     session.finished = true;
     writeStored(session);
     drawSteps();
@@ -922,7 +925,8 @@
     var attempted = results.filter(function (r) { return r && !r.skipped; }).length;
     var correct = results.filter(function (r) { return r && r.correct; }).length;
     var xp = results.reduce(function (sum, r) { return sum + (r && r.xp ? r.xp : 0); }, 0);
-    var box = el('div', 'px-summary');
+    var box = el('div', 'px-summary' + (attempted > 0 && correct === attempted ? ' is-perfect' : ''));
+    if (justFinished && window.SyntaSound) window.SyntaSound.play('quiz-complete');
     var art = el('img', 'px-summary-art');
     art.alt = ''; art.width = 112; art.height = 112;
     art.src = '/source/gamification/xp-bolt.svg';

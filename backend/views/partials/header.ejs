@@ -47,16 +47,18 @@
         </div>
 
         <div class="dropdown-menu hdr-pop" id="hdrStreakPopover" role="dialog" aria-labelledby="hdrStreakTitle" tabindex="-1">
-            <div class="hdr-pop__head">
-                <img class="hdr-pop__badge" src="/source/gamification/streak-inactive-192.webp" width="64" height="64" alt="" data-streak-icon="192">
-                <div>
-                    <p class="hdr-pop__title" id="hdrStreakTitle" data-streak-title>Ta série</p>
-                    <p class="hdr-pop__sub" data-streak-longest></p>
-                </div>
+            <%# Streak popover (polish): flame, big number, record, 7 days, one line. The rule sits behind the info button. %>
+            <button type="button" class="hdr-pop__info" aria-expanded="false" aria-controls="hdrStreakRule" aria-label="Comment compter une journée" data-pop-info>
+                <i class="fas fa-circle-info" aria-hidden="true"></i>
+            </button>
+            <div class="hdr-streak">
+                <img class="hdr-streak__flame" src="/source/gamification/streak-inactive-192.webp" width="88" height="88" alt="" data-streak-icon="192">
+                <p class="hdr-streak__count" id="hdrStreakTitle"><strong data-streak-current>0</strong> <span data-streak-unit>jour</span></p>
+                <p class="hdr-streak__record" data-streak-longest></p>
             </div>
             <ol class="hdr-week" aria-label="Tes 7 derniers jours" data-streak-week></ol>
-            <p class="hdr-pop__note" data-streak-message></p>
-            <p class="hdr-pop__fine">Une journée compte dès que tu réussis un exercice, un mini-défi, une leçon vidéo ou le Quiz du jour.</p>
+            <p class="hdr-pop__note hdr-streak__note" data-streak-message></p>
+            <p class="hdr-pop__fine" id="hdrStreakRule" hidden>Une journée compte dès que tu réussis un exercice, un mini-défi, une leçon vidéo ou le Quiz du jour.</p>
         </div>
     </div>
     <% } %>
@@ -162,6 +164,13 @@
                 <a class="dropdown-item" role="menuitem" href="/app/profile#account-settings">
                     <span class="profile-menu__icon"><i class="fas fa-gear" aria-hidden="true"></i></span><span class="profile-menu__label">Paramètres</span><%- chevron %>
                 </a>
+                <% if (hasProfile && profile.xp) { %>
+                <%# Learning sounds (Phase 3D polish): on/off stored on this device by /js/learning-sounds.js. %>
+                <button type="button" class="dropdown-item sound-toggle" role="menuitemcheckbox" aria-checked="true" data-sound-toggle>
+                    <span class="profile-menu__icon"><i class="fas fa-volume-high" aria-hidden="true"></i></span><span class="profile-menu__label">Sons</span>
+                    <span class="sound-toggle__switch" aria-hidden="true"><span></span></span><span class="sr-only" data-sound-state>Activés</span>
+                </button>
+                <% } %>
                 <% if (socialOn) { %>
                 <a class="dropdown-item" role="menuitem" href="/app/profile#camarades-privacy" data-menu="privacy">
                     <span class="profile-menu__icon"><i class="fas fa-user-shield" aria-hidden="true"></i></span><span class="profile-menu__label">Confidentialité</span><%- chevron %>

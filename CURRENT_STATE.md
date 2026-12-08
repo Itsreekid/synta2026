@@ -1,3 +1,24 @@
+### 2026-12-09 — Phase 3D UX and sound polish + code-challenge direct-link fix — committed locally, not pushed; migration still HELD
+
+- **Changed:**
+  - a centered success/rank card; XP and streak rising from the header (no XP toast);
+  - a compact streak popover with the rule behind (i);
+  - the « Mes succès » badge gallery with a details dialog;
+  - the `learning-sounds.js` service with a « Sons » toggle (profile menu);
+  - answer and quiz-completion sound hooks (practice player, lesson mini-défi, Défis de code).
+  - Details: the « UX and sound polish » section of `docs/LEARNING_ENGINE_PHASE3D_REPORT.md`, BR-38. Achievement conditions, XP, streak rules, flags, pilot isolation and the migration are unchanged.
+- **Sounds — BLOCKED on assets:**
+  - No official audio file exists in the repository, and none was downloaded, so every event is silent.
+  - To enable them, add `backend/public/source/sounds/{answer-correct,answer-incorrect,xp-gained,streak-extended,quiz-complete,level-up,achievement-unlocked}.mp3` and list them in `AVAILABLE` (`learning-sounds.js`).
+- **Fixed — the `learning-code-challenges` « mobile failing » timeout:**
+  - It was a genuine bug, not a flaky test.
+  - A direct `?defi=` link booted twice (DOMContentLoaded + Turbo's first `turbo:load`). The second load opened a second attempt and re-rendered the challenge mid-verification, silently abandoning « Vérifier ma solution ».
+  - `code-challenges.js` v4 loads each challenge once. Test assertions are unchanged, plus a one-attempt check.
+- **Tests (local PostgreSQL 18 + Chrome):** `learning-achievements` 16/16 (twice), `learning-code-challenges` 9/9.
+  - Also passing: `learning-xp`, `learning-practice-hub`, `learning-daily-quiz`, `learning-practice-subjects`, `learning-engine`, `code-workspace-browser`, `security` and `content-security-policy`.
+  - Still failing, as before: `profile-menu-browser` « focus moves into the menu ».
+- **Next:** owner review of the polish in the pilot, and delivery of the 7 official sounds. With separate approval: push, then promote `202612090001` in its own commit.
+
 ### 2026-12-09 — Phase 3D: achievements, learning streak, header progression — committed locally, not pushed; migration HELD
 
 - **Built:** `services/learning/achievements.js`; hooks in practice submit, lesson mini-défi finish, video lesson evidence and the hub (Quiz du jour). Also: the `/app/succes` page, the header XP and streak buttons with popovers (wallet balance removed from the header for everyone), and the achievement celebration in `public/js/xp.js` v2. Rules: BR-38. Details: `docs/LEARNING_ENGINE_PHASE3D_REPORT.md`. Screenshots: `docs/learning-pilot/phase3d-screenshots/`.
@@ -7,7 +28,7 @@
   - Also passing: `learning-xp` 18/18, `learning-practice-hub` 7/7, `learning-daily-quiz` 7/7, `learning-practice-subjects` 6/6, `learning-engine` 24/24, `learning-types` 9/9, `learning-player`, `security` 41/41, `content-security-policy` 7/7, `live-multi-audience` 20/20, `timed-offers` 18/18 and `code-workspace-browser`.
   - Three test files still read `202612080001` from `pending-migrations/`: `learning-code-challenges`, `code-workspace-browser` and `learning-engine`. Fixed to read it from `migrations/`, where commit 49de645 moved it.
 - **Failures not caused by Phase 3D:**
-  - `learning-code-challenges`: the browser step « mobile failing » times out (verification at 375 px). It fails the same way on a clean checkout of 49de645 (with the path fix only). It passed on 2026-12-08. Not investigated.
+  - `learning-code-challenges`: the browser step « mobile failing » timed out (verification at 375 px). It failed the same way on a clean checkout of 49de645 (with the path fix only) and passed on 2026-12-08. **Resolved by the polish entry above:** it was the direct-link double load.
   - `sidebar-rail-browser`: the tooltip failure, plus the CodeMirror width check that follows from it. `profile-menu-browser`: « focus moves into the menu ». Both are the known earlier failures.
 - **Next:** owner review in the pilot. With separate approval: push the code, then promote 202612090001 in its own commit. Investigate the code-challenge mobile verification timeout separately.
 

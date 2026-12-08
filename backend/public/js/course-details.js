@@ -2809,6 +2809,7 @@ async function openQuizLesson(lessonId, loadedContent = null) {
                 </div>
                 <div class="quiz-footer"><button type="button" class="quiz-check-button" id="quiz-finish" disabled>Chargement…</button></div>`;
             modal.querySelector('.quiz-results h2').focus();
+            window.SyntaSound?.play('quiz-complete'); // learning pilot only (learning-sounds.js); XP sounds may outrank it
             if (earned && window.SyntaXP) {
                 const xpLine = window.SyntaXP.inline(earned.xp, { already: earned.passed && !earned.firstPass });
                 if (xpLine) modal.querySelector('#quiz-next-message').before(xpLine);

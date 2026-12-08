@@ -3,7 +3,7 @@
 - **Service:** `services/learning/achievements.js` (catalogue, readiness probe, streak, awarding, one-time reconciliation, reads). No new flag: visible when `learningFeatureFor(user, "xp")` (XP flag + pilot list) and the 202612090001 tables exist (`profile.progression`).
 - **Hooks (inside the existing transactions, in a savepoint, never failing the action):** `practice.submitAttempt` (correct server-graded = learning day; correct browser code challenge = « Premier code » only), `lesson-quiz-attempts.finishLessonQuiz` (any pass), `lesson-evidence` (first completion). `practiceHub` records a completed Quiz du jour and « Sans faute » (first submission of the day right for every item).
 - **Reads:** `/api/learning/xp/summary` now also returns `streak` and `achievements.celebrate` (one request per page, no polling). `POST /api/learning/achievements/seen`. `/app/succes` page (server-rendered, `views/pages/achievements/index.ejs`).
-- **Header:** the wallet balance is removed for everyone. Pilot students see XP (bolt) and streak (flame) buttons with popovers, filled by `public/js/xp.js` (v2). Focus Mode still hides the whole header.
+- **Header:** the wallet balance is removed for everyone. Pilot students see XP (bolt) and streak (flame) buttons with popovers, filled by `public/js/xp.js` (v3). Focus Mode still hides the whole header.
 - **Assets:** official artwork from the owner's `Synta_Gamification_HD_Complete` pack, resized with alpha (achievements 96/192/320, streak 64/192) into `public/source/gamification/`.
 
 ### Code Pratique workspace and Focus Mode — 2026-12-08, local
@@ -74,8 +74,16 @@ Report: `docs/LEARNING_ENGINE_PHASE2_REPORT.md`.
 - `routes/content.js` sends `publicQuizContent` in server-quiz mode, and `evidence: true` for eligible video lessons.
 
 **UI:**
-- `public/css/xp.css` and `public/js/xp.js` (`window.SyntaXP`) are loaded by `head.ejs` only when `profile.xp` (`attachUserProfile`).
-- Placements: the profile menu « Ma progression », the profile page `#progression`, the « Entraînement » header chip, the practice and mini-défi result lines, and bottom toasts (no dialog).
+- `public/css/xp.css`, `public/js/learning-sounds.js` (`window.SyntaSound`) and `public/js/xp.js` (`window.SyntaXP`) are loaded by `head.ejs` only when `profile.xp` (`attachUserProfile`).
+- Placements:
+  - the profile menu « Ma progression » (and « Sons »), the profile page `#progression` and the « Entraînement » header chip;
+  - the practice and mini-défi result lines;
+  - XP and streak rising from the header, compact level notes at the bottom;
+  - one centered card for a new rank or success (Phase 3D polish), mounted in the fullscreen element when there is one.
+- `learning-sounds.js` is the only place that plays learning sounds:
+  - a priority map, 160 ms grouping and one sound at a time;
+  - files in `/source/sounds/<event>.mp3`, requested only once they are listed in `AVAILABLE`;
+  - it dispatches a `synta:sound` event for tests.
 - The history sheet pushes a history entry, so Android back closes it.
 - Admin: `public/admin/pages/learning-xp.html` and `js/learning-xp-admin.js`, feature-gated like the other Studio pages.
 - Assets: `public/source/gamification/`.

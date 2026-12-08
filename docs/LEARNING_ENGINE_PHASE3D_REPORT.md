@@ -23,8 +23,52 @@ Status: implemented locally on 2026-12-09, committed locally and not pushed. The
   - Pilot students see an XP button (official bolt and lifetime XP) and a streak button (official flame and current streak), each with a popover.
   - The popovers support Escape, outside click, one open at a time, focus return and aria labels.
   - Focus Mode still hides the whole header.
-- **Celebration:** reuses the XP toast stack, with one note for everything unlocked together and the official artwork. It respects reduced motion and adds no dependency.
+- **Celebration:** a centered card replaces the bottom note (see « UX and sound polish » below).
 - **Links to « Mes succès »:** from the XP popover, the profile menu and the profile's « Ma progression ». No sidebar entry.
+
+## UX and sound polish (2026-12-09)
+
+Achievement conditions, XP, streak rules, flags, pilot isolation and the migration are unchanged.
+
+**Reward hierarchy** (`public/js/xp.js` v3, `public/css/xp.css` v3):
+
+| Event | Feedback |
+|---|---|
+| Correct / incorrect answer | the existing inline verdict, plus a sound |
+| XP earned | a small « +N XP » with the official bolt rises from the header bolt, which pops (top centre when the header is hidden, as in Focus Mode); announced to screen readers. It replaces the XP toast. |
+| Streak extended | the header flame pops and a small flame with the new count rises (only when today becomes a learning day after an action) |
+| Quiz completed | the existing summary; its artwork pops, with a gold glow when every answer is right |
+| Level up | the compact note, its badge pops |
+| New rank, new success | one centered card: large official badge, a short label, title, one sentence, « Continuer » |
+
+- **Centered card:**
+  - It is a modal dialog: focus goes to « Continuer » and stays there. Escape, « Continuer » or a click outside closes it, and focus returns to where it was (in Code Pratique, the editor keeps its text, cursor and undo history).
+  - It is mounted inside the fullscreen element when that element is not `<html>`. Code Pratique's native fullscreen is `<html>`, so `body` works.
+  - Successes unlocked together share one card: the first is large, the others in a row. Anything unlocked while it is open joins it.
+  - A level note waits until the card closes, and notes already shown are hidden while it is open.
+  - Only successes the server returns as unseen are shown, once. Reconciled history is never shown.
+  - Reduced motion keeps only fades.
+- **Streak popover:** flame, a large number, the record, the 7 days and one short line. The rule (« Une journée compte dès que… ») sits behind an (i) button with `aria-expanded`.
+- **« Mes succès »:** a gallery of badge tiles: the badge (grey when locked), a short title and a compact status (« Obtenu », progress, or « À débloquer »), plus a « Personnel » chip for Premier code.
+  - Tapping a tile opens a native `<dialog>` with the requirement, the meaning, the status or date, and how it is verified (personal and browser-checked, or server-verified).
+  - Android Back closes it through a history entry. Inactive achievements are still not shown.
+
+**Sound service** (`public/js/learning-sounds.js`, loaded with xp.js):
+- `window.SyntaSound.play(event)` handles `answer-correct`, `answer-incorrect`, `xp-gained`, `streak-extended`, `quiz-complete`, `level-up` and `achievement-unlocked`. New ranks use `achievement-unlocked`.
+- Events within 160 ms play only the highest priority one. A playing sound is never interrupted by a lower or equal one.
+- Volume is 0.45, or 0.55–0.6 for level-up and successes. A refused `play()` (autoplay policy) or a missing file is ignored.
+- Sounds follow a student action only: never a page load, a Turbo visit, a replay or a reconciliation.
+- « Sons » in the profile menu (Préférences) is a `menuitemcheckbox`, stored on the device (`localStorage` `synta.sounds`, on by default).
+- No dependency, no external call.
+- **No audio file is in the repository, and none was downloaded.** Until the official files arrive, every event stays silent and nothing is requested. To enable them:
+  1. Add `backend/public/source/sounds/{answer-correct,answer-incorrect,xp-gained,streak-extended,quiz-complete,level-up,achievement-unlocked}.mp3` (short, ideally under 1 s and 30 KB; achievement-unlocked can run up to about 2 s).
+  2. List each delivered name in `AVAILABLE` in `learning-sounds.js`.
+
+**Code challenge fix found while investigating the mobile test timeout** (`public/js/code-challenges.js` v4):
+- This was a genuine student-facing bug, not a flaky test.
+- A direct challenge link (`/app/code-pratique?defi=…`) booted twice: once on `DOMContentLoaded`, then on Turbo's first `turbo:load`. The second boot opened a second attempt. When it finished, it re-rendered the challenge in the middle of « Vérifier ma solution », and the verification was silently abandoned.
+- Phones showed it first because students tap « Vérifier » right away, but desktop direct links were affected too.
+- Fix: one load per challenge, and a late response is ignored once the student has moved on. The execution engine and the test assertions are unchanged; the test gained a check that a direct link opens exactly one attempt.
 
 ## Achievements actually supported
 
@@ -82,6 +126,14 @@ Status: implemented locally on 2026-12-09, committed locally and not pushed. The
 - pilot and flag isolation;
 - header markup and the wallet page;
 - the « Mes succès » page;
-- in Chrome: the header at 1280/375/320 px, the popovers (Escape, focus return, outside click), the live update without reload, the First Code celebration shown once, and the collection.
+- in Chrome:
+  - the header at 1280/375/320 px;
+  - the popovers (Escape, focus return, outside click, the streak info control);
+  - the « Sons » toggle persisted and muting, and highest-priority-only sound grouping;
+  - the live update without reload (floating XP and flame, no XP toast, no sound on page load);
+  - the pending rank-up card on page load (silent);
+  - First Code at page load (silent, once);
+  - **First Code right after the action inside Code Pratique**, in CSS Focus Mode (1280) and in native fullscreen (375, Fullscreen API stand-in). The card covers the workspace and fits the phone, « Continuer » is ≥ 44 px, nothing is stacked, Focus Mode survives Escape, and the code, cursor and undo history are kept;
+  - the gallery and its details dialog (Escape, Android Back) at 1280 and 375.
 
 Regression results and the failures not caused by this phase are listed in `CURRENT_STATE.md`.

@@ -400,7 +400,9 @@ test("Défis de code (Phase 3C v1) through the real routes", { skip: !process.en
           assert.equal(await evaluate("document.querySelector('.px-subjects')"), null);
           assert.match(await evaluate("document.querySelector('.px-code-entry').textContent"), /4 programmes à écrire/);
 
-          // Mobile.
+          // Mobile, through a direct link (the page boots twice: DOMContentLoaded, then Turbo's first turbo:load).
+          const attemptsOf = async activity => (await db.query("SELECT COUNT(*)::int AS n FROM learning_attempts WHERE user_id = $1 AND activity_id = $2", [yasmine, activity])).rows[0].n;
+          const attemptsBeforeMobile = await attemptsOf(ids["pilote-3sc-defi-004"]);
           await visit(`/app/code-pratique?defi=${ids["pilote-3sc-defi-004"]}&programme=${p1}`, yasmine, 375);
           await waitFor("document.querySelector('.cc-panel--challenge .cc-title')?.textContent === 'Table de multiplication'", "mobile challenge");
           assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth"), "no horizontal overflow at 375");
@@ -408,6 +410,9 @@ test("Défis de code (Phase 3C v1) through the real routes", { skip: !process.en
           await shot("06-challenge_375.png");
           await setCode("n = int(input())\nfor i in range(1, 10):\n    print(n, 'x', i, '=', n * i)");
           await verify("mobile failing");
+          assert.match((await summary()).title, /sur 4 réussi/, "the verification finished (it was abandoned when a second load re-rendered the challenge)");
+          await new Promise(r => setTimeout(r, 300));
+          assert.equal(await attemptsOf(ids["pilote-3sc-defi-004"]) - attemptsBeforeMobile, 1, "a direct link opens the challenge once (DOMContentLoaded + turbo:load)");
           await shot("07-failed_375.png");
           await visit("/app/code-pratique?defis=1", yasmine, 375);
           await waitFor("document.querySelectorAll('.cc-item').length === 5", "mobile catalogue");

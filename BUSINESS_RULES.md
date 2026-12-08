@@ -10,7 +10,12 @@
   - Postponed (no trustworthy evidence yet): Complete Course, Course Master, Helper. Not shown.
 - **Learning day (Africa/Tunis date, at most one per date):** a correct server-graded practice answer (revision included, even without new XP), a passed lesson mini-défi, a completed verified video lesson, a completed Quiz du jour. Not: login, visits, opening Code Pratique, browser-checked code, wrong answers.
 - **Streak:** current = consecutive days ending today, or yesterday while today is not over; longest is kept forever. No freezes, penalties, lost XP or lost achievements. Messages are encouraging.
-- **History:** reconciled once per student (stored as already seen: no replayed celebrations). Unlocks from new actions are celebrated once, several at a time in one note.
+- **History:** reconciled once per student (stored as already seen: no replayed celebrations). Unlocks from new actions are celebrated once, in one centered card for everything unlocked together (a new rank too).
+- **Feedback and sound (polish, 2026-12-09):**
+  - Sounds play only right after a student action. Of rewards arriving together, only the highest-priority sound plays (success/rank > level > quiz completed > streak > XP > correct > incorrect).
+  - Never on page load, navigation or replay.
+  - Students can turn sounds off (« Sons », stored on the device).
+  - Official audio files are still to be delivered: until then every event is silent.
 
 ### BR-37: « Défis de code » results (Learning engine Phase 3C v1) — implemented locally 2026-12-08, migration HELD
 
