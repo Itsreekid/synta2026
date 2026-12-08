@@ -39,13 +39,13 @@ So the code can be deployed before the migration is promoted.
 |----------|-------------|--------|
 | `LEARNING_STUDIO_ENABLED` | `true` (staff only, as in Phase 2) | Studio, import, publishing |
 | `LEARNING_PRACTICE_ENABLED` | `true` | Entraînement, Quiz du jour, matières filter, « Défis de code » |
-| `LEARNING_PILOT_USER_IDS` | the staff and pilot student ids | **Limits the learning features to those accounts.** Empty means the features are off for students |
+| `LEARNING_PILOT_USER_IDS` | the staff and pilot student ids — **must not be empty** | **Limits the learning features to those accounts.** Empty turns off only the XP features; Entraînement, Quiz du jour and « Défis de code » then go to **every** student (`learningFeatureFor` in `services/learning/flags.js`) |
 | `LEARNING_XP_ALL_STUDENTS` | `false` | Must stay false during the pilot |
 | `LEARNING_XP_ENABLED`, `LEARNING_QUIZ_SERVER_GRADING`, `LEARNING_LESSON_EVIDENCE` | keep the Phase 2 pilot values | Phase 2 behaviour, unchanged |
 | `LEARNING_PRACTICE_XP_ENABLED` | **`false`** | Browser coding gives no XP. Challenge results are history only |
 | `PRACTICE_ENSEMBLE_ENABLED`, `SOCIAL_ENABLED` | unchanged | Ensemble only |
 
-**Not behind a flag:** the Code Pratique workspace and Focus Mode apply to **every** Code Pratique user on deploy, not only the pilot list. They are layout only: the engines, drafts and course handoff are unchanged. Accept this or ask for a gate before pushing (§5, item 1).
+**Not behind a flag:** the Code Pratique workspace and Focus Mode apply to **every** Code Pratique user on deploy, not only the pilot list. They are layout only: the engines, drafts and course handoff are unchanged. **Owner decision (2026-12-08): accepted.** All students get the workspace, Focus Mode, resizable editor/console, the mobile views and the existing Bugi help with unchanged quotas. Défis de code, Entraînement, Quiz du jour and XP/levels/ranks stay pilot-only. Quiz du jour is planned to become free for all eligible students after validation. Achievements are not implemented.
 
 ## 4. Deployment order
 
@@ -75,9 +75,10 @@ So the code can be deployed before the migration is promoted.
 ## 5. Open items before or during the pilot
 
 ### Blockers (decide or do before step 3)
-1. **Workspace and Focus Mode go to every student** (not flag-gated). Owner decision: accept for this release, or request a gate.
+1. ~~Workspace and Focus Mode go to every student~~ — accepted by the owner on 2026-12-08.
 2. **Database backup** before deploying (step 1).
 3. **Confirm the production commit and the Phase 2 `schema_migrations` row** (step 2).
+4. **Confirm `LEARNING_PILOT_USER_IDS` is set in Coolify** (not empty). With `LEARNING_PRACTICE_ENABLED=true`, an empty list releases Entraînement, Quiz du jour and Défis de code to every student.
 
 ### Phase 2 pilot checks still open
 (See `docs/LEARNING_ENGINE_PHASE2_PILOT.md` §3 and `docs/learning-pilot/PILOT_CONTENT_GUIDE.md` §4–5.)
