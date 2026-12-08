@@ -1,3 +1,14 @@
+### 2026-12-09 — Launch XP economy (local, not pushed; migration held)
+
+- New level curve XP(L) = (L − 1)(L + 23), and ranks rebalanced (Apprenti at 8, Légende at 92). Same badges and labels.
+- One-time discovery bonuses, 80 XP at most in total:
+  - +20 for the first solved practice activity;
+  - +15 for the first verified video;
+  - +15 for the first mini-défi;
+  - +30 for the first completed Quiz du jour.
+- Bonuses are outside the daily caps, idempotent and safe under concurrency.
+- Existing students are credited once from reliable evidence, with no catch-up celebrations. Held migration `202612100001_xp_economy_launch.sql`.
+
 ### 2026-12-09 — Entraînement: level-up celebrated once, in the session summary
 
 - During an Entraînement session, XP, header progression, streak and successes update as before. The « Niveau N atteint » note no longer appears mid-session: the summary celebrates it once. A session left early still shows it once on the next page.

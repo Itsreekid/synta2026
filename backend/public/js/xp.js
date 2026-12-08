@@ -461,7 +461,7 @@
     const icon = document.createElement('img');
     icon.src = '/source/gamification/xp-bolt.svg'; icon.alt = '';
     const text = document.createElement('span');
-    if (xp?.awarded > 0) text.textContent = `+${xp.awarded} XP`;
+    if (xp?.awarded > 0) text.textContent = `+${xp.awarded} XP` + (xp.bonus > 0 ? ` (dont ${xp.bonus} de bonus découverte)` : '');
     else if (xp?.status === 'capped') { text.textContent = 'Objectif XP du jour atteint'; line.classList.add('xp-inline--muted'); }
     else if (already) { text.textContent = 'XP déjà obtenus pour cet exercice'; line.classList.add('xp-inline--muted'); }
     else return null;

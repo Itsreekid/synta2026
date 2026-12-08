@@ -185,7 +185,9 @@ test("learning engine phase 3D: achievements and streak", { skip: !process.env.B
       assert.deepEqual((await earned(lina)).map(row => [row.achievement_key, row.verification, row.seen_at !== null]), [["goal_achiever", "server", true]]);
       assert.deepEqual(await days(lina), [today], "today's history became a learning day");
       assert.deepEqual([summary.streak.current, summary.streak.longest, summary.streak.learnedToday], [1, 1, true]);
-      assert.equal((await db.query("SELECT reconciled_version FROM learning_progress_state WHERE user_id = $1", [lina])).rows[0].reconciled_version, achievements.RECONCILE_VERSION);
+      // Version 1 until the launch economy migration (202612100001, held) is in; then RECONCILE_VERSION (2).
+      assert.equal((await db.query("SELECT reconciled_version FROM learning_progress_state WHERE user_id = $1", [lina])).rows[0].reconciled_version, 1);
+      assert.equal(achievements.RECONCILE_VERSION, 2);
       ok(await api(lina, "GET", "/api/learning/xp/summary"));
       assert.equal((await earned(lina)).length, 1, "a second read changes nothing");
     });

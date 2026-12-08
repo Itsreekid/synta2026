@@ -1,3 +1,27 @@
+### 2026-12-09 — Launch XP economy (BR-39) — committed locally, NOT pushed; migration HELD
+
+- **Migration (owner approval needed to promote):** `database/pending-migrations/202612100001_xp_economy_launch.sql`, sha256 `986d8cb6…1762`. It changes:
+  - the new curve and rank boundaries;
+  - the ledger kind 'bonus';
+  - `xp_settings.discovery_bonuses`;
+  - a fair one-time credit for existing students;
+  - silenced catch-up celebrations.
+  - Promote it only after `202612090001` is applied in production. Promoting = moving it unchanged to `database/migrations/`.
+- **Code (inactive until the migration runs; safe to deploy before it):**
+  - `services/learning/xp.js`: discovery bonuses granted inside `awardForEvent` under the totals row lock, outside the daily caps. Also `awardDiscoveryIfEnabled` (Quiz du jour), `mergeAwards`, `publicAward.bonus` and the history label.
+  - `services/learning/practice.js`: `recordDailyQuizProgress` grants the Quiz du jour bonus and the completing answer carries it.
+  - `services/learning/achievements.js`: `RECONCILE_VERSION` 2, applied only once `discovery_bonuses` exists.
+  - Client: `xp.js?v=5` « +N XP (dont B de bonus découverte) »; `practice-player.js?v=7` shows it after a wrong quiz-completing answer.
+- **Tests, run one after another on disposable PostgreSQL:**
+  - New `tests/learning-xp-economy.test.js` passes 10/10. It covers thresholds and rank boundaries, the migration (idempotent, constraints, ranks unchanged), existing-student credit and silence, live bonuses, caps, concurrency, the lifetime maximum, the Quiz du jour, class change, and no extra events or days.
+  - Regressions pass: `learning-xp` 18/18, `learning-achievements` 17/17 (the reconcile-version assertion now expects 1 before this migration), `learning-daily-quiz` 7/7, `learning-engine` 24/24, `learning-practice-hub` 7/7 (Chrome), `learning-code-challenges` 10/10, `lesson-completion`, `learning-player`.
+- **Not verified:** the bonus wording was not checked by eye in a browser with the migration applied (no browser test applies it).
+- **Known limits:**
+  - A past Quiz du jour without « Sans faute » left no evidence, so it is not credited until the next completion.
+  - If a student's first action after the deploy itself reaches an achievement, the one-time v2 reconciliation that runs in the same transaction stores it as seen (no popup). This is the same behaviour as v1.
+  - Bonus amounts have no Studio editor (SQL in `xp_settings`).
+- **Next:** owner review, then push; promote `202612100001` with separate approval.
+
 ### 2026-12-09 — Mid-session level-up toast fixed; comparison modes pushed
 
 - **Fix (owner-approved):** in an Entraînement session, `xp.js` `reward()` now refreshes with `deferLevel`. Streak and successes still update and show at once, but the pending level/rank note is left to the session summary, which marks it celebrated.

@@ -14,7 +14,8 @@ import { consumeDurable } from "../social/rate-limits.js";
 import { levelLabel } from "../course-catalog.js";
 import { CODE_PRATIQUE_TYPES, ResponseShapeError, activityType, evaluationModeOf, gradeResponse, publicActivity, revealCorrection } from "./types/index.js";
 import { LearningError, UUID, activityAudienceMatch, conflict, inTransaction, notFound, premiumUnlocked, programmeFollowed, viewerLevel } from "./common.js";
-import { awardIfEnabled } from "./xp.js";
+import { awardDiscoveryIfEnabled, awardIfEnabled, mergeAwards } from "./xp.js";
+import { learningFeatureFor } from "./flags.js";
 import { dailyQuiz, practicePlan, tunisDay } from "./practice-modes.js";
 import { progressionEnabledFor, recordProgress, recordProgressNow } from "./achievements.js";
 
@@ -182,7 +183,9 @@ const hubCard = (row, programmeOrder) => ({
  */
 export async function recordDailyQuizProgress(db, viewer, { now = new Date() } = {}) {
   try {
-    if (!(await progressionEnabledFor(db, viewer))) return null;
+    // Launch economy: the first completed Quiz du jour also earns its one-time discovery bonus (XP students only).
+    if (!learningFeatureFor(viewer, "xp")) return null;
+    const progression = await progressionEnabledFor(db, viewer);
     const day = tunisDay(now);
     const cards = new Map();
     for (const row of await hubRows(db, viewer, day)) {
@@ -190,7 +193,9 @@ export async function recordDailyQuizProgress(db, viewer, { now = new Date() } =
     }
     const quiz = dailyQuiz([...cards.values()], { userId: viewer.id, day: day.key });
     if (quiz?.status !== "completed") return null;
-    return await recordProgressNow(db, viewer, { dailyPerfect: quiz.perfect, now });
+    const xp = await awardDiscoveryIfEnabled(db, viewer, "daily_quiz");
+    const unlocked = progression ? await recordProgressNow(db, viewer, { dailyPerfect: quiz.perfect, now }) : null;
+    return { unlocked, xp };
   } catch (error) {
     console.error("[learning] daily quiz progress skipped:", error.code ?? error.name);
     return null;
@@ -428,6 +433,10 @@ export async function submitAttempt(db, viewer, attemptId, response) {
       ...(xp ? { xp } : {}) };
   });
   // After the commit, so the quiz sees this answer: the last answer (right or wrong) of the Quiz du jour records the day.
-  if (!result.alreadySubmitted && result.verification === "server") await recordDailyQuizProgress(db, viewer);
+  if (!result.alreadySubmitted && result.verification === "server") {
+    const daily = await recordDailyQuizProgress(db, viewer);
+    // The answer that completes the quiz shows its bonus with its own XP (one « +N XP », even after a wrong answer).
+    if (daily?.xp) return { ...result, xp: mergeAwards(result.xp ?? null, daily.xp) };
+  }
   return result;
 }

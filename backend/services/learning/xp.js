@@ -33,9 +33,52 @@ export async function loadXpConfig(db) {
     timezone: typeof settings.timezone === "string" ? settings.timezone : "Africa/Tunis",
     quizPass: { numerator: Number.isInteger(pass.numerator) ? pass.numerator : 2, denominator: Number.isInteger(pass.denominator) ? pass.denominator : 3 },
     rules, levels: levels.length ? levels : [{ level: 1, threshold: 0 }], ranks,
+    discovery: discoveryConfig(settings.discovery_bonuses),
   };
   cache = { at: Date.now(), value };
   return value;
+}
+
+// ── Discovery bonuses (launch economy, migration 202612100001) ───────────────────────────────────────────────
+// One-time, lifetime, per student: the first time each kind of verified learning happens while XP is on. Stored as
+// ledger rows of kind 'bonus' (no learning event, no mastery, no streak day) with dedupe_key 'discovery:<key>', so the
+// UNIQUE (user_id, dedupe_key) makes them idempotent under retries and concurrency. They are outside the daily caps:
+// never reduced by a cap and never counted in it, so an eligible bonus is never lost. Off while the setting is absent.
+export const DISCOVERY_KEYS = Object.freeze(["first_practice", "first_video", "first_quiz", "daily_quiz"]);
+const DISCOVERY_BY_EVENT = Object.freeze({ "activity.solved": "first_practice", "lesson.completed": "first_video", "quiz.passed": "first_quiz" });
+const DISCOVERY_LABELS = Object.freeze({
+  first_practice: "Bonus découverte : premier exercice réussi",
+  first_video: "Bonus découverte : première leçon vidéo suivie",
+  first_quiz: "Bonus découverte : premier mini-défi réussi",
+  daily_quiz: "Bonus découverte : premier Quiz du jour terminé",
+});
+
+function discoveryConfig(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const amounts = {};
+  for (const key of DISCOVERY_KEYS) amounts[key] = Number.isInteger(value[key]) && value[key] > 0 && value[key] <= 1000 ? value[key] : 0;
+  const lifetimeMax = Number.isInteger(value.lifetime_max) && value.lifetime_max >= 0 ? value.lifetime_max : 0;
+  return { amounts, lifetimeMax };
+}
+
+/**
+ * Grants one discovery bonus (0 when off, already granted, or the lifetime maximum is reached). The caller holds the
+ * student's user_xp_totals row lock (FOR UPDATE), so the lifetime sum below cannot race. Returns the amount added.
+ */
+async function grantDiscovery(client, config, userId, key) {
+  const amount = config.discovery?.amounts[key] ?? 0;
+  if (!amount) return 0;
+  const { rows: [{ granted }] } = await client.query(
+    "SELECT COALESCE(SUM(amount), 0)::int AS granted FROM xp_ledger WHERE user_id = $1 AND kind = 'bonus'", [userId]);
+  const allowed = Math.min(amount, Math.max(0, config.discovery.lifetimeMax - granted));
+  if (!allowed) return 0;
+  const { rowCount } = await client.query(
+    `INSERT INTO xp_ledger (user_id, kind, amount, rule_event_type, computation, dedupe_key)
+     VALUES ($1, 'bonus', $2, $3, $4, $5) ON CONFLICT (user_id, dedupe_key) DO NOTHING`,
+    [userId, allowed, `discovery.${key}`, JSON.stringify({ bonus: key, ...(allowed < amount ? { cappedFrom: amount } : {}) }), `discovery:${key}`]);
+  if (!rowCount) return 0;
+  await client.query("UPDATE user_xp_totals SET total = total + $2, updated_at = NOW() WHERE user_id = $1", [userId, allowed]);
+  return allowed;
 }
 
 /** Integer pass rule: correct / total ≥ numerator / denominator, without floating point (2/3 passes at 2 of 3). */
@@ -99,11 +142,12 @@ export async function awardForEvent(client, { userId, eventId, eventType, metada
   const globalRemaining = Math.max(0, config.dailyCap - globalUsed);
   const amount = Math.max(0, Math.min(base, ruleRemaining, globalRemaining));
   const before = Number(totals.total);
-  const result = (status, awarded) => {
-    const earned = globalUsed + awarded;
+  // `bonus` (discovery) is part of `awarded` (one « +N XP » for the student) but never of today's capped amount.
+  const result = (status, awarded, bonus = 0) => {
+    const earned = globalUsed + awarded - bonus;
     const after = progressFor(before + awarded, config), previous = progressFor(before, config);
     return {
-      status, awarded, base, label: rule.label_fr,
+      status, awarded, base, label: rule.label_fr, ...(bonus ? { bonus } : {}),
       progress: after,
       levelUp: after.level > previous.level ? { from: previous.level, to: after.level } : null,
       rankUp: (after.rank?.position ?? 0) > (previous.rank?.position ?? 0) ? after.rank : null,
@@ -111,20 +155,67 @@ export async function awardForEvent(client, { userId, eventId, eventType, metada
       message: status === "capped" || status === "partial" ? CAP_MESSAGE : null,
     };
   };
-  if (amount === 0) return result(base === 0 ? "zero" : "capped", 0);
 
-  const computation = { base, difficulty, ruleCap: rule.daily_cap, globalCap: config.dailyCap, ...(amount < base ? { cappedFrom: base } : {}) };
-  const { rowCount } = await client.query(
-    `INSERT INTO xp_ledger (user_id, kind, amount, event_id, rule_event_type, rule_revision, computation, dedupe_key)
-     VALUES ($1, 'award', $2, $3, $4, $5, $6, $7) ON CONFLICT DO NOTHING`,
-    [userId, amount, eventId, eventType, rule.revision, JSON.stringify(computation), `xp:${eventId}`]);
-  if (rowCount === 0) return { status: "duplicate", awarded: 0 };
-  await client.query(
-    `INSERT INTO xp_period_counters (user_id, scope, period_key, amount) VALUES ($1, 'global', $3::date, $4), ($1, $2, $3::date, $4)
-     ON CONFLICT (user_id, scope, period_key) DO UPDATE SET amount = xp_period_counters.amount + EXCLUDED.amount`,
-    [userId, ruleScope, today, amount]);
-  await client.query("UPDATE user_xp_totals SET total = total + $2, updated_at = NOW() WHERE user_id = $1", [userId, amount]);
-  return result(amount < base ? "partial" : "awarded", amount);
+  if (amount > 0) {
+    const computation = { base, difficulty, ruleCap: rule.daily_cap, globalCap: config.dailyCap, ...(amount < base ? { cappedFrom: base } : {}) };
+    const { rowCount } = await client.query(
+      `INSERT INTO xp_ledger (user_id, kind, amount, event_id, rule_event_type, rule_revision, computation, dedupe_key)
+       VALUES ($1, 'award', $2, $3, $4, $5, $6, $7) ON CONFLICT DO NOTHING`,
+      [userId, amount, eventId, eventType, rule.revision, JSON.stringify(computation), `xp:${eventId}`]);
+    if (rowCount === 0) return { status: "duplicate", awarded: 0 };
+    await client.query(
+      `INSERT INTO xp_period_counters (user_id, scope, period_key, amount) VALUES ($1, 'global', $3::date, $4), ($1, $2, $3::date, $4)
+       ON CONFLICT (user_id, scope, period_key) DO UPDATE SET amount = xp_period_counters.amount + EXCLUDED.amount`,
+      [userId, ruleScope, today, amount]);
+    await client.query("UPDATE user_xp_totals SET total = total + $2, updated_at = NOW() WHERE user_id = $1", [userId, amount]);
+  }
+  // First time this kind of verified learning earns XP: the discovery bonus, even when today's caps took the award.
+  const bonus = DISCOVERY_BY_EVENT[eventType] ? await grantDiscovery(client, config, userId, DISCOVERY_BY_EVENT[eventType]) : 0;
+  if (amount === 0 && bonus === 0) return result(base === 0 ? "zero" : "capped", 0);
+  return result(amount < base ? "partial" : "awarded", amount + bonus, bonus);
+}
+
+/**
+ * Discovery bonus outside an event (the first completed Quiz du jour), in its own transaction. Same gates as
+ * awardIfEnabled. Returns the public award, or null when nothing was added.
+ */
+export async function awardDiscoveryIfEnabled(db, user, key) {
+  if (!DISCOVERY_KEYS.includes(key) || !learningFeatureFor(user, "xp") || !(await xpReadySafe(db))) return null;
+  // Already granted: one indexed lookup, no transaction (the quiz stays « completed » for the rest of the day).
+  const { rowCount: known } = await db.query("SELECT 1 FROM xp_ledger WHERE user_id = $1 AND dedupe_key = $2", [user.id, `discovery:${key}`]);
+  if (known) return null;
+  return inTransaction(db, async client => {
+    const config = await loadXpConfig(client);
+    if (!config.discovery?.amounts[key]) return null;
+    await client.query("INSERT INTO user_xp_totals (user_id) VALUES ($1) ON CONFLICT (user_id) DO NOTHING", [user.id]);
+    const { rows: [totals] } = await client.query("SELECT total FROM user_xp_totals WHERE user_id = $1 FOR UPDATE", [user.id]);
+    const bonus = await grantDiscovery(client, config, user.id, key);
+    if (!bonus) return null;
+    const before = Number(totals.total), after = progressFor(before + bonus, config), previous = progressFor(before, config);
+    const { rows: [counter] } = await client.query(
+      "SELECT amount FROM xp_period_counters WHERE user_id = $1 AND scope = 'global' AND period_key = $2::date", [user.id, await todayKey(client, config.timezone)]);
+    const earned = counter?.amount ?? 0;
+    return publicAward({
+      status: "awarded", awarded: bonus, bonus, label: DISCOVERY_LABELS[key], progress: after,
+      levelUp: after.level > previous.level ? { from: previous.level, to: after.level } : null,
+      rankUp: (after.rank?.position ?? 0) > (previous.rank?.position ?? 0) ? after.rank : null,
+      today: { earned, cap: config.dailyCap, reached: earned >= config.dailyCap }, message: null,
+    });
+  });
+}
+
+/** One answer's award plus a bonus earned by the same answer (later), as the single award the student sees. */
+export function mergeAwards(first, second) {
+  if (!second?.awarded) return first ?? null;
+  if (!first) return second;
+  const levelUp = first.levelUp || second.levelUp
+    ? { from: first.levelUp?.from ?? second.levelUp.from, to: second.levelUp?.to ?? first.levelUp.to } : null;
+  return {
+    ...first,
+    status: first.awarded > 0 ? first.status : (first.status === "capped" ? "partial" : "awarded"),
+    awarded: first.awarded + second.awarded, bonus: (first.bonus ?? 0) + (second.bonus ?? 0),
+    progress: second.progress, levelUp, rankUp: second.rankUp ?? first.rankUp ?? null,
+  };
 }
 
 /** Awards only when XP is on for this student (flag, role, pilot list) and the Phase 2 tables exist; else null. */
@@ -136,8 +227,8 @@ export async function awardIfEnabled(client, user, event) {
 /** What the student sees after an answer (no rule internals). */
 export function publicAward(award) {
   if (!award) return null;
-  const { status, awarded, label, progress, levelUp, rankUp, today, message } = award;
-  return { status, awarded, label, progress, levelUp, rankUp, today, message };
+  const { status, awarded, bonus, label, progress, levelUp, rankUp, today, message } = award;
+  return { status, awarded, ...(bonus ? { bonus } : {}), label, progress, levelUp, rankUp, today, message };
 }
 
 // ── Student reads ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -181,6 +272,7 @@ const SOURCE_TITLE = `CASE
 function ledgerLabel(row, config) {
   if (row.kind === "adjustment") return row.amount > 0 ? "Bonus de l'équipe Synta" : "Ajustement de l'équipe Synta";
   if (row.kind === "reversal") return "Correction de l'équipe Synta";
+  if (row.kind === "bonus") return DISCOVERY_LABELS[String(row.rule_event_type ?? "").slice("discovery.".length)] ?? "Bonus découverte";
   return config.rules.get(row.rule_event_type)?.label_fr ?? "XP";
 }
 

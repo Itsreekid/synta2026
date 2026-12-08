@@ -693,7 +693,8 @@
       verdict.appendChild(el('p', '', 'Lis la correction : c’est comme ça qu’on progresse. Tu pourras le refaire, rien n’est perdu.'));
     }
     // XP (Phase 2): present only when the server awarded something, the objective is reached, or it was already earned.
-    if (result.isCorrect && window.SyntaXP) {
+    // A wrong answer can still complete the Quiz du jour and bring its one-time discovery bonus.
+    if ((result.isCorrect || (result.xp && result.xp.bonus > 0)) && window.SyntaXP) {
       var xpLine = window.SyntaXP.inline(result.xp, { already: !result.firstSolve });
       if (xpLine) verdict.appendChild(xpLine);
       // In a session the inline line is the XP feedback and the summary celebrates any level or rank change once:

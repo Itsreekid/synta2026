@@ -19,7 +19,14 @@ import { QUIZ_TIMEZONE, tunisDay } from "./practice-modes.js";
 import { loadXpConfig, progressFor } from "./xp.js";
 
 /** Raise when an achievement or a qualifying source is added: history is then reconciled again, quietly. */
-export const RECONCILE_VERSION = 1;
+// 2 (launch XP economy, migration 202612100001): the new level curve and the credited discovery bonuses may reach
+// « Apprentissage rapide » or « Élite Synta » without any new action — stored as already seen, never celebrated.
+// Version 2 applies only once that migration is in (its discovery setting exists), so code deployed first cannot use
+// up the reconciliation before the curve changes.
+export const RECONCILE_VERSION = 2;
+async function reconcileTarget(db) {
+  return (await loadXpConfig(db)).discovery ? RECONCILE_VERSION : 1;
+}
 const LEGEND_RANK = "legend";
 
 // Order = display order. `metric` names the evidence; `goal` the value to reach (rank: the level where Légende starts).
@@ -161,8 +168,9 @@ async function evaluateAchievements(client, userId, { now, dailyPerfect = false,
  * achievement already deserved, stored as seen so no old celebration pops up. Concurrent runs are harmless (upserts).
  */
 async function ensureReconciled(client, userId, now) {
+  const target = await reconcileTarget(client);
   const { rows: [state] } = await client.query("SELECT reconciled_version FROM learning_progress_state WHERE user_id = $1", [userId]);
-  if (state && state.reconciled_version >= RECONCILE_VERSION) return false;
+  if (state && state.reconciled_version >= target) return false;
   await client.query(
     `INSERT INTO learning_days (user_id, day)
      SELECT $1, day FROM (
@@ -177,7 +185,7 @@ async function ensureReconciled(client, userId, now) {
   await client.query(
     `INSERT INTO learning_progress_state (user_id, reconciled_version) VALUES ($1, $2)
      ON CONFLICT (user_id) DO UPDATE SET reconciled_version = GREATEST(learning_progress_state.reconciled_version, EXCLUDED.reconciled_version), updated_at = NOW()`,
-    [userId, RECONCILE_VERSION]);
+    [userId, target]);
   return true;
 }
 
@@ -212,7 +220,7 @@ export async function recordProgressNow(db, user, options) {
 /** Reads open a transaction only for the one-time reconciliation; afterwards it is a single primary-key lookup. */
 async function reconcileIfNeeded(db, userId, now) {
   const { rows: [state] } = await db.query("SELECT reconciled_version FROM learning_progress_state WHERE user_id = $1", [userId]);
-  if (!state || state.reconciled_version < RECONCILE_VERSION) await inTransaction(db, client => ensureReconciled(client, userId, now));
+  if (!state || state.reconciled_version < await reconcileTarget(db)) await inTransaction(db, client => ensureReconciled(client, userId, now));
 }
 
 function publicAchievement(item, row = null) {

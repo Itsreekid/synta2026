@@ -1,3 +1,23 @@
+### BR-39: Launch XP economy — owner decision 2026-12-09, implemented locally, migration HELD (`202612100001_xp_economy_launch.sql`)
+
+Updates BR-36 for the public launch. Everything else in BR-36 and BR-38 is unchanged: normal rewards, rule caps, the 150 XP global cap, no browser-checked code XP, the append-only ledger, and privacy.
+- **Levels:** still 100, with XP(L) = (L − 1) × (L + 23). L2 = 25, L5 = 112, L8 = 217, L11 = 340, L25 = 1 152, L92 = 10 465, L100 = 12 177. Each level costs 2 XP more than the one before.
+- **Ranks (same badges, keys and labels):** Novice 1–7, Apprenti 8–15, Explorateur 16–24, Conquérant 25–34, Bâtisseur 35–45, Spécialiste 46–55, Expert 56–66, Maître 67–78, Grand Maître 79–91, Légende 92–100.
+- **One-time discovery bonuses** (lifetime, per student, server-granted, 80 XP at most in total):
+  - first server-graded practice activity solved: +20, whatever the difficulty;
+  - first verified video lesson completed: +15;
+  - first mini-défi passed: +15;
+  - first Quiz du jour completed: +30. It is granted with the quiz's last graded answer, even when that answer is wrong.
+- **No other bonus:** nothing for creating an account, no first-day bonus, nothing for browser-checked code challenges.
+- **Daily caps:** a bonus is outside them. It is never reduced by a cap and never counted in « Aujourd'hui ». So on a capped day the first solve still gives its bonus: the student sees « +20 XP (dont 20 de bonus découverte) » with the cap message.
+- **Bonuses never reset:** the same rules apply to free and premium students. Changing class, programme or subscription never resets a bonus. A bonus is an XP row only: no learning event, mastery, streak day or achievement evidence of its own.
+- **Existing students** are credited once by the migration, from reliable evidence only:
+  - a non-reversed XP award of that kind;
+  - « Sans faute » for the Quiz du jour.
+  - A student with no evidence gets the bonus at their next qualifying action. A past Quiz du jour completed without « Sans faute » left no trace, so it is not credited.
+- **No catch-up celebrations:** levels and ranks are recalculated from lifetime XP. Nobody goes down, since every new threshold is ≤ the old one. Neither the curve change nor the credit triggers a level, rank or achievement celebration: the history reconciliation stores what became deserved (for example « Apprentissage rapide ») as already seen.
+- **Admin:** amounts and the lifetime maximum live in `xp_settings.discovery_bonuses`; there is no Studio editor yet. An admin can cancel a bonus row with the audited reversal. Students see « Bonus découverte : … » in their history.
+
 ### BR-38: Achievements and learning streak (Learning engine Phase 3D) — implemented locally 2026-12-09, migration HELD, pilot only
 
 - **Who:** same audience as XP (`LEARNING_XP_ENABLED` + pilot list, students only). Same rules for free and premium students; class, subscription and subject changes keep every achievement and day.
