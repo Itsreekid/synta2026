@@ -19,8 +19,8 @@ function pathLink(label,href,primary){if(typeof href!=='string'||!/^\/(?:app\/of
 function accessChip(event){const label={locked:'Premium',free:event.reserve_url?'Gratuite':'Gratuite · place réservée',included:'Inclus dans ton offre'}[event.access];if(!label)return null;const chip=document.createElement('p');chip.className='modal-access modal-access--'+event.access;chip.textContent=label;if(event.access==='locked')chip.prepend(popupIcon('lock'));return chip;}
 // One-click booking of a free session with the student's own account (POST /api/session/member/book, no quiz).
 // Falls back to the campaign page when the slug is missing or the server needs the student to act there.
-function reserveButton(event,description,actions){
- const reserve=button('Réserver ma place',true,async()=>{
+function reserveButton(event,description,actions,label='Réserver ma place',onReserved=null){
+ const reserve=button(label,true,async()=>{
   if(typeof event.reserve_slug!=='string'){const link=pathLink('',event.reserve_url,true);if(link)location.assign(link.href);return;}
   reserve.disabled=true;reserve.textContent='Réservation…';description.querySelector('.modal-reserve-note')?.remove();
   const note=document.createElement('p');note.className='modal-reserve-note';note.setAttribute('role','status');
@@ -30,19 +30,34 @@ function reserveButton(event,description,actions){
    if(!response.ok)throw Object.assign(new Error(data?.error||'Impossible de réserver pour le moment. Réessaie.'),{reason:data?.reason});
    if(!data.reserved)throw new Error(data.message||'La date de cette séance a changé.');
    note.textContent='C’est confirmé : ta place est réservée. Le bouton Rejoindre s’ouvrira 5 minutes avant le début.';description.append(note);
-   const target=typeof data.session?.calendar_link==='string'&&data.session.calendar_link.startsWith('/app/calendar?')?data.session.calendar_link:'/app/calendar';const done=button('Voir mon calendrier',true,()=>location.assign(target));reserve.replaceWith(done);done.focus();
+   const target=typeof data.session?.calendar_link==='string'&&data.session.calendar_link.startsWith('/app/calendar?')?data.session.calendar_link:'/app/calendar';const done=button('Voir mon calendrier',true,()=>location.assign(target));reserve.replaceWith(done);onReserved?.();done.focus();
    document.dispatchEvent(new CustomEvent('synta:free-session-reserved',{detail:data.session}));
   }catch(error){
    note.textContent=error.message;note.classList.add('is-error');description.append(note);
-   reserve.disabled=false;reserve.textContent='Réserver ma place';
+   reserve.disabled=false;reserve.textContent=label;
    if(error.reason==='profile_incomplete'){const fix=pathLink('Compléter mon profil',event.reserve_url,false);if(fix)actions.prepend(fix);}
   }
  });
  return reserve;
 }
+// Countdown shared by every popup: « 02 j  01 h  25 min  04 s », value and unit on one line.
+function countdownDisplay(seconds){return '<div class="countdown-display">'+[[Math.floor(seconds/86400),'j','jours'],[Math.floor(seconds/3600)%24,'h','heures'],[Math.floor(seconds/60)%60,'min','minutes'],[seconds%60,'s','secondes']].map(([n,u,full])=>'<div class="countdown-unit" title="'+full+'"><span class="countdown-value">'+String(n).padStart(2,'0')+'</span><span class="countdown-label">'+u+'</span></div>').join('')+'</div>';}
 function button(label,primary,action){const b=document.createElement('button');b.type='button';b.className='modal-btn '+(primary?'modal-btn-primary':'modal-btn-secondary');b.textContent=label;const kind={'Rejoindre la séance':'video','Ajouter à calendrier':'calendar','Regarder le replay':'play','Plus tard':'clock'}[label];if(kind)b.prepend(popupIcon(kind));b.onclick=action;return b;}
+// Free campaign sessions get a special-event look (2026-12-08). Same data, timing, reservation and join rules.
+function freeEventHero(){
+ const hero=document.createElement('div');hero.className='free-event-hero';
+ const copy=document.createElement('div');copy.className='free-event-copy';
+ const kicker=document.createElement('p');kicker.className='free-event-kicker';kicker.textContent='Événement spécial';
+ const welcome=document.createElement('p');welcome.className='free-event-welcome';welcome.textContent='Prêt à relever le défi ?';
+ copy.append(kicker,welcome);
+ const bugi=document.createElement('img');bugi.className='free-event-bugi';bugi.src='/source/mini-bugi-dashboard.webp';bugi.alt='';bugi.width=512;bugi.height=480;bugi.decoding='async';
+ hero.append(copy,bugi);return hero;
+}
+function freeReservedStatus(){const p=document.createElement('p');p.className='free-event-reserved';p.setAttribute('role','status');p.textContent='Ta place est réservée !';return p;}
+function textAction(label,action){const b=document.createElement('button');b.type='button';b.className='free-event-later';b.textContent=label;b.onclick=action;return b;}
 function showEventDetails(event,date,options={}){
- const modal=ensureModal();opener=document.activeElement;modalEvent=event;automatic=options.automatic===true;
+ if(event.access==='free')return showFreeEventDetails(event,date,options);
+ const modal=ensureModal();opener=document.activeElement;modalEvent=event;automatic=options.automatic===true;modal.classList.remove('is-free-event');
  const body=modal.querySelector('#modal-body');body.replaceChildren();
  const start=event.scheduled_at?new Date(event.scheduled_at):event.date&&event.time?new Date(event.date+'T'+event.time+':00'):new Date(date),end=getSessionEndTime(event,start);
  const icon=document.createElement('div');icon.className='modal-event-icon';icon.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M8 2v4m8-4v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14H3V6a2 2 0 0 1 2-2m3 10h3m-3 3h6"/></svg>';
@@ -58,7 +73,7 @@ function showEventDetails(event,date,options={}){
   const main=pathLink('Découvrir l’offre',event.offers?.[0]?.href,true);if(main)actions.append(main);
   const hint=document.createElement('p');hint.className='modal-locked-hint';hint.textContent='Cette séance fait partie d’une offre Premium. Le lien de connexion apparaît ici dès que l’offre est active.';description.append(hint);
   if(offers.length>1){const also=document.createElement('p');also.className='modal-offer-label';also.textContent='Offres qui ouvrent cette séance :';actions.append(also,...offers);}
- }else if(event.access==='free'&&event.reserve_url){actions.append(reserveButton(event,description,actions));}
+ }
  if(event.replay_url){const play=button('Regarder le replay',true,()=>{
   let player;try{player=window.createSessionReplayPlayer(event.replay_url,event.title,event.id);}catch(error){play.textContent=error.message;return;}
   const frame=document.createElement('div');frame.className='calendar-replay-frame';frame.append(player);body.querySelector('.calendar-replay-frame')?.remove();body.prepend(frame);modal.classList.add('has-replay');
@@ -75,7 +90,51 @@ function showEventDetails(event,date,options={}){
   const now=clock(),ended=['completed','cancelled'].includes(event.status)||now>=end.getTime(),live=now>=start.getTime();
   if(join)join.disabled=ended||now<Date.parse(event.join_opens_at||event.scheduled_at);
   if(ended||live){timer.innerHTML='<div class="event-live-badge"></div>';timer.firstChild.textContent=ended?'Séance terminée':'Séance en direct';timer.firstChild.prepend(popupIcon(ended?'clock':'video'));if(automatic)description.textContent=ended?'Cette séance est terminée.':'Votre séance a commencé. Rejoignez votre cours !';}
-  else{const seconds=Math.max(0,Math.ceil((start-now)/1000));timer.innerHTML='<div class="countdown-title">Début de la séance dans</div><div class="countdown-display">'+[[Math.floor(seconds/3600),'h'],[Math.floor(seconds/60)%60,'min'],[seconds%60,'s']].map(([n,u])=>'<div class="countdown-unit"><span class="countdown-value">'+String(n).padStart(2,'0')+'</span><span class="countdown-label">'+u+'</span></div>').join('')+'</div>';timer.querySelector('.countdown-title').prepend(popupIcon('clock'));if(automatic)description.textContent='Votre séance commence bientôt. Vous pouvez déjà la rejoindre.';}
+  else{const seconds=Math.max(0,Math.ceil((start-now)/1000));timer.innerHTML='<div class="countdown-title">Début de la séance dans</div>'+countdownDisplay(seconds);timer.querySelector('.countdown-title').prepend(popupIcon('clock'));if(automatic)description.textContent='Votre séance commence bientôt. Vous pouvez déjà la rejoindre.';}
+ };update();countdownInterval=setInterval(update,1000);
+ modal.classList.add('is-open');if(!modal.open)modal.showModal();modal.querySelector('button:not(:disabled)')?.focus();
+}
+// Order: hero (special event + Bugi), title, « 100 % gratuite », date, countdown (j/h/min/s), one main action, « Plus tard ».
+function showFreeEventDetails(event,date,options={}){
+ const modal=ensureModal();opener=document.activeElement;modalEvent=event;automatic=options.automatic===true;modal.classList.add('is-free-event');
+ const body=modal.querySelector('#modal-body');body.replaceChildren();
+ const start=event.scheduled_at?new Date(event.scheduled_at):event.date&&event.time?new Date(event.date+'T'+event.time+':00'):new Date(date),end=getSessionEndTime(event,start);
+ const title=document.createElement('h2');title.className='modal-event-title';title.id='live-popup-title';title.dir='auto';title.textContent=String(event.title||'Séance gratuite').replace(/^\s*(?:🔴\s*)?LIVE\s*[|:–-]\s*/i,'');modal.setAttribute('aria-labelledby',title.id);
+ const chip=document.createElement('p');chip.className='free-event-chip';chip.textContent='100 % gratuite';
+ const when=new Intl.DateTimeFormat('fr-FR',{timeZone:'Africa/Tunis',weekday:'long',day:'numeric',month:'long'}).format(start);
+ const line=document.createElement('p');line.className='free-event-date';line.textContent=when.charAt(0).toUpperCase()+when.slice(1)+' à '+new Intl.DateTimeFormat('fr-FR',{timeZone:'Africa/Tunis',hour:'2-digit',minute:'2-digit'}).format(start).replace(':','h');line.prepend(popupIcon('calendar'));
+ const timer=document.createElement('div');timer.className='countdown-timer';timer.id='countdown-timer';
+ const description=document.createElement('div');description.className='modal-event-description';
+ const actions=document.createElement('div');actions.className='modal-actions';
+ let join=null,reserved=null,hint=null;
+ const showReserved=()=>{reserved=freeReservedStatus();actions.prepend(reserved);};
+ if(event.reserve_url)actions.append(reserveButton(event,description,actions,'Réserver ma place gratuite',showReserved));
+ else if(event.has_join_link||event.join_url||event.zoomLink){
+  showReserved();
+  join=button('Rejoindre la séance',true,()=>joinZoomSession(event.join_url||event.zoomLink||'/api/live/'+encodeURIComponent(event.id)+'/join'));join.id='join-btn';
+  hint=document.createElement('p');hint.className='free-event-hint';hint.textContent='Le bouton Rejoindre apparaît 5 minutes avant le début.';
+  actions.append(join,hint);
+ }
+ if(event.replay_url){const play=button('Regarder le replay',true,()=>{
+  let player;try{player=window.createSessionReplayPlayer(event.replay_url,event.title,event.id);}catch(error){play.textContent=error.message;return;}
+  const frame=document.createElement('div');frame.className='calendar-replay-frame';frame.append(player);body.querySelector('.calendar-replay-frame')?.remove();body.prepend(frame);modal.classList.add('has-replay');
+  if(player instanceof HTMLVideoElement)window.enhanceLearningPlayer?.(player,{autoplay:true,storageKey:event.id?event.id+':0':''});
+ });actions.append(play);}
+ const secondary=document.createElement('div');secondary.className='free-event-secondary';
+ if(!automatic&&!event.reserve_url)secondary.append(textAction('Ajouter à mon agenda',()=>addToCalendar(event.title,start,end)));
+ secondary.append(textAction('Plus tard',()=>window.closeModal()));
+ const content=document.createElement('div');content.className='free-event-body';
+ content.append(title,chip,line,timer,description,actions,secondary);
+ body.append(freeEventHero(),content);
+ clearInterval(countdownInterval);
+ const update=()=>{
+  const now=clock(),ended=['completed','cancelled'].includes(event.status)||now>=end.getTime(),live=now>=start.getTime();
+  const open=!ended&&now>=Date.parse(event.join_opens_at||event.scheduled_at);
+  if(join){join.hidden=!open;join.disabled=!open;}
+  if(hint)hint.hidden=open||ended;
+  if(reserved)reserved.hidden=ended;
+  if(ended||live){timer.innerHTML='<div class="event-live-badge"></div>';timer.firstChild.textContent=ended?'Séance terminée':'Séance en direct';timer.firstChild.prepend(popupIcon(ended?'clock':'video'));}
+  else{const seconds=Math.max(0,Math.ceil((start-now)/1000));timer.innerHTML='<div class="countdown-title">Début dans</div>'+countdownDisplay(seconds);}
  };update();countdownInterval=setInterval(update,1000);
  modal.classList.add('is-open');if(!modal.open)modal.showModal();modal.querySelector('button:not(:disabled)')?.focus();
 }
@@ -163,7 +222,8 @@ async function refresh(){
  const latest=sessions.find(e=>e.id===modalEvent.id);
  if(automatic&&(!latest||!eligible(latest)||latest.scheduled_at!==modalEvent.scheduled_at)){closeAutomatic();}
  else if(!automatic&&latest&&latest.scheduled_at!==modalEvent.scheduled_at){showEventDetails({...modalEvent,...latest},new Date(latest.scheduled_at));}
- else if(!automatic&&!latest&&!modalEvent.replay_url){modalEvent.status='completed';document.getElementById('join-btn')?.setAttribute('disabled','');const badge=document.querySelector('#event-modal .event-live-badge');if(badge)badge.textContent='Séance terminée';}
+ // Only booked sessions are in /api/live/upcoming: a bookable or locked discovery event missing from it has not ended.
+ else if(!automatic&&!latest&&!modalEvent.replay_url&&modalEvent.has_join_link){modalEvent.status='completed';document.getElementById('join-btn')?.setAttribute('disabled','');const badge=document.querySelector('#event-modal .event-live-badge');if(badge)badge.textContent='Séance terminée';}
  }
  if(!navigator.locks){try{const name='synta-live-lock:'+profileId,lease=JSON.parse(localStorage.getItem(name)||'null');if(lease?.owner===tabId)localStorage.setItem(name,JSON.stringify({owner:tabId,expires:Date.now()+45000}));}catch{}}
  await present();

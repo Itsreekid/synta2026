@@ -1,3 +1,10 @@
+### 2026-12-08 — Free session popup: special-event design (local, not pushed)
+
+- Free-session popups (calendar/dashboard/reminder) get their own look: orange hero with Mini Bugi, « 100 % gratuite », date, j/h/min/s countdown, one main action and a discreet « Plus tard ». Premium and included popups unchanged.
+- All popup countdowns show days and keep value and unit on one line (« 02 j 01 h 25 min 04 s »).
+- Fix: a bookable free or locked premium popup no longer turns into « Séance terminée » after the background reminder refresh.
+- Tests: free-session-funnel (popup at 320/375/390/1440 px, states before/after booking, join window, ended), live-discovery, calendar-design, important-popup, live-reminder — 34/34.
+
 ### 2026-12-08 — Free session: simple reservation with the student account (local, not pushed)
 
 - Reservation no longer needs the quiz: `GET /api/session/member/booking`, `POST /api/session/member/book` (JWT identity, audience check, idempotent, no class change). No migration.

@@ -71,3 +71,57 @@ body:has(#event-modal[open]) { overflow:hidden; }
 #event-modal a.modal-btn-primary { background:linear-gradient(135deg,#f2700f,#d9560a); border-color:#d9560a; }
 #event-modal a.modal-btn:focus-visible { outline:3px solid #ed9d61; outline-offset:3px; }
 #event-modal .modal-offer-label { margin:6px 0 0; font-size:13px; color:#738596; }
+
+/* Free campaign session = special event (2026-12-08). Only #event-modal.is-free-event; premium/included popups are untouched. */
+#event-modal.is-free-event { width:min(420px,calc(100vw - 24px)); max-width:calc(100vw - 24px); max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); border:0; border-radius:24px; box-shadow:0 24px 60px #c2410c33,0 4px 14px #12304714; text-align:start; font-family:'Tajawal',system-ui,sans-serif; overflow-x:hidden; }
+#event-modal.is-free-event::backdrop { background:#3b1a0566; }
+#event-modal.is-free-event .modal-content { padding:0; }
+#event-modal.is-free-event [hidden] { display:none !important; }
+#event-modal.is-free-event .close { top:8px; right:8px; z-index:2; color:#fff; background:#ffffff26; font-size:24px; line-height:1; }
+#event-modal.is-free-event .close:hover { background:#ffffff40; }
+#event-modal.is-free-event .close:focus-visible { outline:3px solid #fff; outline-offset:2px; }
+#event-modal .free-event-hero { position:relative; display:flex; align-items:center; min-height:112px; padding:20px 172px 20px 22px; background:radial-gradient(circle at 74% 62%,#ffd9b0 0,#ffb26b00 36%),linear-gradient(135deg,#ff9a3c 0%,#f97316 48%,#e2560b 100%); color:#fff; overflow:hidden; }
+#event-modal .free-event-copy { position:relative; z-index:1; min-width:0; }
+#event-modal .free-event-kicker { display:inline-block; margin:0 0 6px; padding:3px 10px; border-radius:999px; background:#ffffff2e; font-size:13px; font-weight:700; letter-spacing:.01em; }
+#event-modal .free-event-welcome { margin:0; font-size:21px; line-height:1.2; font-weight:800; text-wrap:balance; }
+#event-modal .free-event-bugi { position:absolute; right:48px; bottom:-8px; width:118px; height:auto; filter:drop-shadow(0 0 16px #fff3e0b3) drop-shadow(0 8px 10px #7c2d1240); pointer-events:none; }
+#event-modal .free-event-body { padding:18px 22px 16px; text-align:center; }
+#event-modal.is-free-event .modal-event-title { margin:0 0 10px; font-size:22px; line-height:1.25; font-weight:800; color:#123047; }
+#event-modal .free-event-chip { display:inline-block; margin:0 0 8px; padding:3px 11px; border-radius:999px; background:#fff1e4; color:#a8430a; font-size:13px; font-weight:800; }
+#event-modal .free-event-date { display:flex; align-items:center; justify-content:center; margin:0 0 14px; font-size:15px; font-weight:600; color:#264b61; }
+#event-modal.is-free-event .countdown-timer { margin:0 0 14px; }
+#event-modal.is-free-event .countdown-title { margin:0 0 6px; font-size:13px; color:#a8430a; }
+#event-modal.is-free-event .countdown-display { gap:6px; }
+#event-modal.is-free-event .countdown-unit { flex-direction:row; align-items:baseline; gap:2px; padding:10px 2px; background:#fff3e8; border:1px solid #ffe0c4; border-radius:12px; }
+#event-modal.is-free-event .countdown-value { font-size:22px; line-height:1.1; font-weight:800; color:#123047; text-align:end; }
+#event-modal.is-free-event .countdown-label { font-size:14px; font-weight:700; color:#b4531a; }
+#event-modal.is-free-event .event-live-badge { margin:0; }
+#event-modal.is-free-event .modal-event-description:empty { display:none; }
+#event-modal.is-free-event .modal-event-description { margin:0 0 12px; font-size:14px; line-height:1.5; }
+#event-modal.is-free-event .modal-reserve-note { margin:0; }
+#event-modal.is-free-event .modal-actions { gap:8px; }
+#event-modal.is-free-event .modal-btn { display:flex; align-items:center; justify-content:center; min-height:50px; border-radius:14px; font-size:16px; font-weight:700; }
+#event-modal.is-free-event .modal-btn-primary { background:#173d54; border-color:#173d54; box-shadow:0 8px 18px #173d5433; }
+#event-modal.is-free-event .modal-btn-primary:hover:not(:disabled) { background:#123047; }
+#event-modal .free-event-reserved { display:flex; align-items:center; justify-content:center; gap:6px; margin:0; padding:10px 12px; border-radius:12px; background:#e8f7ee; color:#17663a; font-size:15px; font-weight:800; }
+#event-modal .free-event-reserved::before { content:'✓'; display:grid; place-items:center; width:20px; height:20px; border-radius:50%; background:#1f8a4c; color:#fff; font-size:12px; }
+#event-modal .free-event-hint { margin:0; font-size:13px; line-height:1.45; color:#5e7486; text-align:center; }
+#event-modal .free-event-secondary { display:flex; flex-wrap:wrap; justify-content:center; gap:4px 12px; margin-top:4px; }
+#event-modal .free-event-later { min-height:44px; padding:8px 12px; border:0; border-radius:10px; background:none; color:#5e7486; font:inherit; font-size:14px; font-weight:600; cursor:pointer; }
+#event-modal .free-event-later:hover { color:#123047; background:#f3f6f8; }
+@media (max-width:374px) {
+ #event-modal .free-event-hero { min-height:96px; padding:16px 136px 16px 18px; }
+ #event-modal .free-event-welcome { font-size:18px; }
+ #event-modal .free-event-bugi { right:42px; width:94px; }
+ #event-modal .free-event-body { padding:14px 16px 12px; }
+ #event-modal.is-free-event .modal-event-title { font-size:19px; margin-bottom:8px; }
+ #event-modal .free-event-date { font-size:14px; margin-bottom:10px; }
+ #event-modal.is-free-event .countdown-timer { margin-bottom:10px; }
+ #event-modal.is-free-event .countdown-display { gap:5px; }
+ #event-modal.is-free-event .countdown-value { font-size:19px; }
+}
+@media (max-height:640px) {
+ #event-modal .free-event-hero { min-height:88px; padding-block:14px; }
+ #event-modal .free-event-bugi { width:94px; }
+}
+@media (prefers-reduced-motion:reduce) { #event-modal.is-free-event { animation:none; } }

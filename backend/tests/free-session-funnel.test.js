@@ -813,12 +813,61 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
         await open('/app/calendar',token(calendarStudent),390);
         await until(()=>evaluate("document.querySelector('.calendar-event.is-free-offer, .calendar-agenda-row.is-free-offer')!==null"),'free offer in calendar');
         assert.match(await evaluate("document.querySelector('.is-free-offer').textContent"),/Gratuite/);
-        await evaluate("window.showEventDetails("+JSON.stringify({id:session.id,title:c.title,scheduled_at:new Date(Date.now()+2*86400000).toISOString(),duration_minutes:60,status:'scheduled',access:'free',reserve_url:'/session/'+c.slug,reserve_slug:c.slug})+",new Date())");
-        await until(()=>evaluate("[...document.querySelectorAll('#event-modal button')].some(b=>b.textContent.includes('Réserver ma place'))"),'popup reserve');
-        assert.match(await evaluate("document.querySelector('#event-modal .modal-access').textContent"),/Gratuite/);
-        await evaluate("[...document.querySelectorAll('#event-modal button')].find(b=>b.textContent.includes('Réserver ma place')).click()");
-        await until(()=>evaluate("document.querySelector('#event-modal .modal-reserve-note')?.textContent.includes('réservée')"),'popup reserved');
+        // Free popup = special event: hero + Bugi, title, « 100 % gratuite », date, j/h/min/s countdown, CTA on the first screen, « Plus tard ».
+        // Real time from the database: the reminder refresh re-syncs an open popup whose date differs from /api/live/upcoming.
+        const realStart=(await db.query('SELECT scheduled_at FROM live_sessions WHERE id=$1',[session.id])).rows[0].scheduled_at.toISOString();
+        const bookable={id:session.id,title:c.title,scheduled_at:realStart,duration_minutes:60,status:'scheduled',access:'free',reserve_url:'/session/'+c.slug,reserve_slug:c.slug};
+        const showPopup=event=>evaluate("window.closeModal?.();window.showEventDetails("+JSON.stringify(event)+",new Date())");
+        const primary="[...document.querySelectorAll('#event-modal .modal-btn-primary')].find(b=>!b.hidden)";
+        for(const [width,height] of [[320,568],[375,667],[390,844],[1440,900]]){
+          await open('/app/calendar',token(calendarStudent),width);
+          await command('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<500});
+          await until(()=>evaluate("typeof window.showEventDetails==='function'"),'popup script');
+          await showPopup(bookable);
+          await until(()=>evaluate("document.querySelector('#event-modal.is-free-event[open]')!==null"),'free popup open');
+          assert.deepEqual(JSON.parse(await evaluate("JSON.stringify(['.free-event-kicker','.free-event-welcome','#live-popup-title','.free-event-chip'].map(s=>document.querySelector('#event-modal '+s)?.textContent))")),['Événement spécial','Prêt à relever le défi ?',c.title,'100 % gratuite']);
+          assert.equal(await evaluate("new URL(document.querySelector('#event-modal .free-event-bugi').src).pathname"),'/source/mini-bugi-dashboard.webp');
+          await until(()=>evaluate("document.querySelector('#event-modal .free-event-bugi').naturalWidth>0"),'Bugi loaded');
+          assert.match(await evaluate("document.querySelector('#event-modal .free-event-date').textContent"),/^[A-Z][a-zé]+ \d{1,2} [a-zéû]+ à \d{2}h\d{2}$/);
+          assert.equal(await evaluate("[...document.querySelectorAll('#event-modal .countdown-label')].map(l=>l.textContent).join(',')"),'j,h,min,s');
+          assert.match(await evaluate("document.querySelector('#event-modal .countdown-value').textContent"),/^0[12]$/);
+          assert.equal(await evaluate("getComputedStyle(document.querySelector('#event-modal .countdown-unit')).flexDirection"),'row','value and unit on one line');
+          assert.equal(await evaluate(primary+".textContent"),'Réserver ma place gratuite');
+          assert.equal(await evaluate("[...document.querySelectorAll('#event-modal button')].some(b=>b.textContent.trim()==='Fermer')"),false,'no big Fermer');
+          assert.equal(await evaluate("document.querySelector('#event-modal .free-event-later').textContent"),'Plus tard');
+          const fit=JSON.parse(await evaluate("JSON.stringify((()=>{const m=document.querySelector('#event-modal'),r=m.getBoundingClientRect(),cta=("+primary+").getBoundingClientRect();return{cta:cta.bottom<=Math.min(innerHeight,r.bottom)&&cta.top>=r.top,modalX:m.scrollWidth<=m.clientWidth,page:document.documentElement.scrollWidth<=innerWidth+1,inside:r.left>=0&&r.right<=innerWidth,targets:[...m.querySelectorAll('button:not([hidden]),a')].every(b=>b.getBoundingClientRect().height>=44),scroll:m.scrollTop}})())"));
+          assert.deepEqual(fit,{cta:true,modalX:true,page:true,inside:true,targets:true,scroll:0},'popup fits at '+width+'x'+height);
+          assert.equal(await evaluate("document.activeElement?.classList.contains('close')"),true,'focus starts on the close button');
+          if(process.env.FREE_QA_SCREENSHOTS){await until(()=>evaluate("!document.querySelector('#event-modal').getAnimations({subtree:true}).some(a=>a.playState==='running')"),'popup settled'); await screenshot(process.env.FREE_QA_SCREENSHOTS+'-popup-'+width+'.png');}
+        }
+        // Premium popups keep the standard design.
+        await showPopup({id:'locked-demo',title:'Séance Premium',scheduled_at:bookable.scheduled_at,duration_minutes:60,status:'scheduled',access:'locked',offers:[]});
+        assert.equal(await evaluate("document.querySelector('#event-modal').classList.contains('is-free-event')"),false);
+        assert.equal(await evaluate("[...document.querySelectorAll('#event-modal button')].some(b=>b.textContent.trim()==='Fermer') && !document.querySelector('#event-modal .free-event-hero')"),true);
+        // « Plus tard » closes.
+        await showPopup(bookable);await evaluate("document.querySelector('#event-modal .free-event-later').click()");
+        assert.equal(await evaluate("document.querySelector('#event-modal').open"),false);
+        await showPopup(bookable);
+        await evaluate(primary+".click()");
+        await until(()=>evaluate("document.querySelector('#event-modal .free-event-reserved')?.textContent==='Ta place est réservée !'"),'popup reserved');
+        assert.equal(await evaluate(primary+".textContent"),'Voir mon calendrier');
         assert.equal((await db.query('SELECT count(*)::int n FROM free_session_reservations WHERE user_id=$1 AND live_session_id=$2',[calendarStudent.id,session.id])).rows[0].n,1);
+        if(process.env.FREE_QA_SCREENSHOTS){await until(()=>evaluate("!document.querySelector('#event-modal').getAnimations({subtree:true}).some(a=>a.playState==='running')"),'popup settled'); await screenshot(process.env.FREE_QA_SCREENSHOTS+'-popup-reserved-1440.png');}
+        // Booked, before the window: reserved + hint, no join button. Window open: « Rejoindre la séance ». Ended: existing ended badge.
+        await open('/app/calendar',token(calendarStudent),390);await until(()=>evaluate("typeof window.showEventDetails==='function'"),'popup script');
+        const booked={id:session.id,title:c.title,duration_minutes:60,status:'scheduled',access:'free',has_join_link:true};
+        await showPopup({...booked,scheduled_at:bookable.scheduled_at,join_opens_at:new Date(Date.parse(bookable.scheduled_at)-300000).toISOString()});
+        assert.deepEqual(JSON.parse(await evaluate("JSON.stringify([document.querySelector('#event-modal .free-event-reserved').hidden,document.querySelector('#join-btn').hidden,document.querySelector('#event-modal .free-event-hint').hidden])")),[false,true,false]);
+        if(process.env.FREE_QA_SCREENSHOTS){await until(()=>evaluate("!document.querySelector('#event-modal').getAnimations({subtree:true}).some(a=>a.playState==='running')"),'popup settled'); await screenshot(process.env.FREE_QA_SCREENSHOTS+'-popup-booked-390.png');}
+        const soon=(await db.query("UPDATE live_sessions SET scheduled_at=now()+interval '3 minutes' WHERE id=$1 RETURNING scheduled_at",[session.id])).rows[0].scheduled_at;
+        await showPopup({...booked,scheduled_at:soon.toISOString(),join_opens_at:new Date(soon.getTime()-300000).toISOString()});
+        assert.deepEqual(JSON.parse(await evaluate("JSON.stringify([document.querySelector('#join-btn').hidden,document.querySelector('#join-btn').disabled,document.querySelector('#join-btn').textContent,document.querySelector('#event-modal .free-event-hint').hidden])")),[false,false,'Rejoindre la séance',true]);
+        if(process.env.FREE_QA_SCREENSHOTS){await until(()=>evaluate("!document.querySelector('#event-modal').getAnimations({subtree:true}).some(a=>a.playState==='running')"),'popup settled'); await screenshot(process.env.FREE_QA_SCREENSHOTS+'-popup-join-390.png');}
+        await db.query("UPDATE live_sessions SET scheduled_at=$2 WHERE id=$1",[session.id,realStart]);
+        await showPopup({...booked,id:'ended-demo',scheduled_at:new Date(Date.now()-7200000).toISOString(),ends_at:new Date(Date.now()-3600000).toISOString()});
+        assert.match(await evaluate("document.querySelector('#event-modal .event-live-badge').textContent"),/Séance terminée/);
+        assert.equal(await evaluate("document.querySelector('#join-btn').hidden && document.querySelector('#event-modal .free-event-reserved').hidden"),true);
+        await evaluate("window.closeModal()");
         await open('/dashboard',token(free),390);
         await until(()=>evaluate("[...document.querySelectorAll('.up-badge--free')].some(b=>b.textContent.includes('réservée'))"),'dashboard reserved badge');
         assert.deepEqual(errors,[]);
