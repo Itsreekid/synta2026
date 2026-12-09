@@ -1,3 +1,19 @@
+### 2026-12-09 — Entraînement session lifecycle fix + « Défis de code » gap (local commit, approved under the freeze)
+
+- **Reproduced (headless Chrome, before any change):**
+  1. After « Terminer » the finished session is cleared, but the `?session=rapide` history entry stays. Going forward onto it made `enterSession` silently build a new session with 0 answers and open exercise 1. After a back, the hero showed « Continuer mon entraînement · 0 sur 6 fait ».
+  2. Closing the sheet (X or Android back) after the last answer, before « Voir mon bilan », left an unfinished stored session with every answer recorded. The hero offered « Continuer … 6 sur 6 faits ».
+- **Fix (`public/js/practice-player.js`, v8):**
+  - `popstate` calls `route(true)`. On history navigation, a session URL with nothing stored for it returns to the hub instead of creating a session. A fresh page load of the URL still builds it, as before.
+  - New `allAnswered(session)`: `renderHero` and `leaveSession` clear a session whose every step has a result.
+  - No server, XP, attempt or schema change.
+- **« Défis de code »:** `.px-code-entry` margin `0 0 24px` → `16px 0 24px` (practice.css `?v=20261209-code-gap`). Measured 16 px at 1280 and 375 px.
+- **Tests:**
+  - New `learning-practice-hub` browser subtest « session lifecycle »: summary and Terminer, forward, reload, explicit revision without XP, genuine resume after reload, close after the last answer, Android back.
+  - Against the unfixed player it fails on the forward step.
+  - `learning-code-challenges` asserts the 16 px gap on desktop and mobile.
+  - Results: practice-hub 8/8 (in one of three runs the existing walkthrough failed on « 2 nouveaux succès », the known user- and date-dependent intermittent failure; the new subtest passed every time). code-challenges 10/10, daily-quiz 7/7, achievements 17/17, player 1/1, practice-subjects 6/6, xp-economy 11/11, profile-menu 12/12.
+
 ### 2026-12-09 — Production dependency security remediation (lockfile only, local commit)
 
 - **Change:** `backend/package-lock.json` only, through `npm audit fix --omit=dev --package-lock-only` (no `--force`). `package.json` is unchanged and dev dependencies are untouched. 14 production packages, all patch or minor updates (see CHANGELOG); Express stays 4.x.

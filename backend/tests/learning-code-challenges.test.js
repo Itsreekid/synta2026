@@ -432,6 +432,15 @@ test("Défis de code (Phase 3C v1) through the real routes", { skip: !process.en
           await waitFor("!!document.querySelector('.px-code-entry')", "sami hub");
           assert.equal(await evaluate("document.querySelector('.px-subjects')"), null);
           assert.match(await evaluate("document.querySelector('.px-code-entry').textContent"), /4 programmes à écrire/);
+          // 16px between the « Défis de code » card and the block above it, on desktop and on a phone.
+          const gapAbove = "(() => { const e = document.querySelector('.px-code-entry'); return Math.round(e.getBoundingClientRect().top - e.previousElementSibling.getBoundingClientRect().bottom); })()";
+          assert.equal(await evaluate(gapAbove), 16, "desktop gap above « Défis de code »");
+          await visit("/app/entrainement", sami, 375);
+          await waitFor("!!document.querySelector('.px-code-entry')", "sami hub mobile");
+          assert.equal(await evaluate(gapAbove), 16, "mobile gap above « Défis de code »");
+          await evaluate("document.querySelector('.px-code-entry').scrollIntoView({ block: 'center' })");
+          await shot("05b-entrainement-entry_375.png");
+          assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth"), "no horizontal overflow on mobile");
 
           // Mobile, through a direct link (the page boots twice: DOMContentLoaded, then Turbo's first turbo:load).
           const attemptsOf = async activity => (await db.query("SELECT COUNT(*)::int AS n FROM learning_attempts WHERE user_id = $1 AND activity_id = $2", [yasmine, activity])).rows[0].n;

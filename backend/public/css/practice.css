@@ -456,7 +456,7 @@ html.px-sheet-open { overflow: hidden; }
 }
 
 /* « Défis de code » entry (Phase 3C): a link to Code Pratique, never a session in this player. */
-.px-code-entry { display: flex; align-items: center; gap: 14px; margin: 0 0 24px; padding: 14px 16px; min-height: 64px;
+.px-code-entry { display: flex; align-items: center; gap: 14px; margin: 16px 0 24px; padding: 14px 16px; min-height: 64px;
   border: 1px solid var(--px-line); border-left: 4px solid var(--px-teal); border-radius: 12px; background: #fff;
   color: var(--px-ink); text-decoration: none; }
 .px-code-entry:hover { border-color: #bcd9e1; border-left-color: var(--px-teal); background: var(--px-teal-soft); }

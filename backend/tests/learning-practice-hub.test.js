@@ -340,6 +340,80 @@ test("practice hub (Phase 3A) through the real routes", { skip: !process.env.BUG
           assert.deepEqual(errors, [], "no page errors");
         });
       });
+      await t.test("browser: session lifecycle: completion clears resume, history never starts a session, revision only on request, no duplicate XP", async () => {
+        await withTimedOfferBrowser(process.env.TIMED_QA_CHROME, origin, async ({ open, evaluate, until, errors }) => {
+          const hero = async () => JSON.parse(await evaluate(`JSON.stringify({ search: location.search, btn: document.getElementById('practice-start').textContent,
+            hint: document.getElementById('practice-cta-hint').textContent, sheet: !document.getElementById('practice-sheet').hidden,
+            stored: (() => { const v = sessionStorage.getItem('synta.practice.session:' + document.getElementById('practice-root').dataset.user); const s = v && JSON.parse(v); return s ? { finished: s.finished, answered: Object.keys(s.results || {}).length } : null; })() })`));
+          const settle = () => new Promise(resolve => setTimeout(resolve, 1200));
+          const answers = [
+            "document.querySelector('.px-option input[value=\"b\"]').click()",
+            "[...document.querySelectorAll('.px-option')].find(o => o.textContent.trim() === 'Faux').querySelector('input').click()",
+            `(() => { const want = { 'len("bac")': '3', 'int("12") + 1': '13', '"ab" * 2': '"abab"', '10 % 3': '1' }; document.querySelectorAll('.px-match-row').forEach(row => { const select = row.querySelector('select'); select.value = [...select.options].find(o => o.textContent === want[row.querySelector('.px-match-left').textContent]).value; select.dispatchEvent(new Event('change', { bubbles: true })); }); })()`,
+            "(() => { const b = document.querySelectorAll('.px-blank'); b[0].value = 'if'; b[1].value = 'else'; b.forEach(i => i.dispatchEvent(new Event('input', { bubbles: true }))); })()",
+            "document.querySelectorAll('.px-line')[2].click()",
+            "(() => { const o = document.querySelector('.px-output'); o.value = '13'; o.dispatchEvent(new Event('input', { bubbles: true })); })()"];
+          const solve = async (from, to) => {
+            for (let i = from; i < to; i += 1) {
+              await until(() => evaluate(`document.getElementById('practice-step').textContent === '${i + 1} / 6' && !document.getElementById('practice-submit').disabled && !document.querySelector('.px-verdict')`), "step " + (i + 1));
+              await evaluate(answers[i]); await evaluate("document.getElementById('practice-submit').click()");
+              await until(() => evaluate("document.querySelector('.px-verdict.is-right') !== null"), "right " + (i + 1));
+              if (i < 5) await evaluate("document.getElementById('practice-submit').click()");
+            }
+          };
+          const startAll = async who => {
+            await open("/app/entrainement", token(who), 1280);
+            await until(() => evaluate("document.getElementById('practice-start').textContent === 'Commencer mon entraînement'"), "start CTA");
+            await evaluate("document.getElementById('practice-start').click()");
+            await solve(0, 6);
+          };
+
+          // 1. Completed through the summary and « Terminer »: no resume state, « Réviser mes exercices ».
+          const nour = await user("Nour Session", "3eme", "sciences");
+          await startAll(nour);
+          await evaluate("document.getElementById('practice-submit').click()");
+          await until(() => evaluate("document.querySelector('.px-summary') !== null"), "summary");
+          await evaluate("document.getElementById('practice-submit').click()");
+          await until(() => evaluate("location.search === '' && document.getElementById('practice-start').textContent === 'Réviser mes exercices'"), "review CTA");
+          assert.equal((await hero()).stored, null, "the finished session leaves no resume state");
+          const total = await xpTotal(nour);
+          // 2. Forward onto the cleared session URL: back on the hub, no new session (was: a silent 0/6 revision at exercise 1).
+          await evaluate("history.forward()"); await settle();
+          assert.deepEqual(await hero(), { search: "", btn: "Réviser mes exercices", hint: "6 exercices, environ 9 min. Tout est réussi : c’est une révision, sans nouveaux XP.", sheet: false, stored: null });
+          await open("/app/entrainement", token(nour), 1280); await settle();
+          assert.equal((await hero()).btn, "Réviser mes exercices", "still after a reload");
+          // 3. Revision starts on the explicit click only; leaving it unfinished is a genuine resume, kept across a reload.
+          await evaluate("document.getElementById('practice-start').click()");
+          await solve(0, 1);
+          assert.equal(await xpTotal(nour), total, "a revision never awards XP again");
+          await evaluate("document.getElementById('practice-submit').click()");
+          await until(() => evaluate("document.getElementById('practice-step').textContent === '2 / 6'"), "revision step 2");
+          await evaluate("document.getElementById('practice-close').click()");
+          await until(() => evaluate("location.search === '' && document.getElementById('practice-sheet').hidden"), "left revision");
+          await open("/app/entrainement", token(nour), 1280);
+          await until(() => evaluate("document.getElementById('practice-start').textContent === 'Continuer mon entraînement'"), "resume after reload");
+          assert.equal((await hero()).hint, "Entraînement rapide : 1 sur 6 fait.");
+          await evaluate("document.getElementById('practice-start').click()");
+          await until(() => evaluate("document.getElementById('practice-step').textContent === '2 / 6' && document.querySelectorAll('.px-option').length === 2"), "resumed at step 2");
+          await evaluate("document.getElementById('practice-close').click()"); await settle();
+
+          // 4. Sheet closed after the last answer, before « Voir mon bilan »: nothing left, so no « Continuer » (was: 6 sur 6 faits).
+          const ines = await user("Ines Session", "3eme", "sciences");
+          await startAll(ines);
+          await evaluate("document.getElementById('practice-close').click()");
+          await until(() => evaluate("location.search === '' && document.getElementById('practice-sheet').hidden"), "closed after last answer");
+          await until(() => evaluate("document.getElementById('practice-start').textContent === 'Réviser mes exercices'"), "review after close");
+          assert.equal((await hero()).stored, null);
+          // Android back after the last answer: the hub also offers the revision and drops the completed state.
+          const amine = await user("Amine Session", "3eme", "sciences");
+          await startAll(amine);
+          await evaluate("history.back()");
+          await until(() => evaluate("document.getElementById('practice-sheet').hidden && document.getElementById('practice-start').textContent === 'Réviser mes exercices'"), "review after Android back");
+          assert.equal((await hero()).stored, null);
+          assert.equal(await xpTotal(amine), await xpTotal(ines), "the same lifetime XP whichever way the session was left");
+          assert.deepEqual(errors, [], "no page errors");
+        });
+      });
     }
   } finally {
     await new Promise(resolve => server ? server.close(resolve) : resolve());

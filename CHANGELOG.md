@@ -1,3 +1,10 @@
+### 2026-12-09 — Entraînement: finished sessions no longer come back as « Continuer »
+
+- Back or forward onto a finished session's address returns to the hub. It no longer starts a new revision with « 0 sur 6 faits ».
+- A session whose exercises are all answered (sheet closed before « Voir mon bilan ») counts as finished, so the hub offers « Réviser mes exercices ».
+- A revision starts only when the student clicks. An unfinished session still resumes after a reload or navigation.
+- « Défis de code » card: 16 px gap above it.
+
 ### 2026-12-09 — Security: production dependency updates (lockfile only)
 
 - `npm audit fix --omit=dev --package-lock-only` in `backend/`, no `--force`, `package.json` unchanged, Express stays on 4.x.

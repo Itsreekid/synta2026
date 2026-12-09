@@ -144,6 +144,10 @@
   function writeStored(session) {
     try { if (session) sessionStorage.setItem(STORE, JSON.stringify(session)); else sessionStorage.removeItem(STORE); } catch (e) { /* private mode: progress is still on the server */ }
   }
+  /** Every step has a result: nothing is left to resume, even if the summary was never opened (sheet closed after the last answer). */
+  function allAnswered(session) {
+    return session.items.every(function (step) { return !!(session.results || {})[step.activityId]; });
+  }
 
   // ── Hub ──
   function flash(message) {
@@ -167,6 +171,7 @@
     }
     var stored = readStored();
     if (stored && isQuizKey(stored.key)) stored = null; // the Quiz du jour card offers its own « Continuer »
+    if (stored && !stored.finished && allAnswered(stored)) { writeStored(null); stored = null; } // completed: no resume state
     var resume = stored && !stored.finished && hub.following.length > 0;
     var quick = hub.modes.filter(function (mode) { return mode.key === 'rapide'; })[0];
     if (!resume && !hub.recommendation) { cta.hidden = true; return; }
@@ -873,8 +878,14 @@
     route();
   }
 
-  function enterSession(key) {
+  function enterSession(key, fromHistory) {
     var stored = readStored();
+    if ((!stored || stored.key !== key) && fromHistory) {
+      // Back/forward onto a session that was finished and cleared: return to the hub. A new session (a revision once
+      // everything is solved) starts only from an explicit click, never from history navigation.
+      history.replaceState({}, '', urlFor());
+      return route();
+    }
     if (!stored || stored.key !== key) {
       // Deep link without a stored plan: build it from the hub (needs the hub for every mode but programme sessions).
       var ready = state.hub ? Promise.resolve(state.hub) : loadHub();
@@ -991,21 +1002,21 @@
 
   function leaveSession() {
     var stored = readStored();
-    if (stored && stored.finished) writeStored(null);
+    if (stored && (stored.finished || allAnswered(stored))) writeStored(null);
     if (history.state && history.state.practice === 'session') history.back();
     else { history.replaceState({}, '', urlFor()); route(); }
   }
 
   // ── Router (URL = state; popstate closes the sheet on Android back) ──
-  function route() {
+  function route(fromHistory) {
     var query = params();
     var sessionKey = query.get('session');
     if (sessionKey) {
       if (!state.hub && sessionKey.indexOf('programme:') !== 0) {
         programmeBox.hidden = true; hubBox.hidden = false;
-        return loadHub().then(function () { return enterSession(sessionKey); });
+        return loadHub().then(function () { return enterSession(sessionKey, fromHistory); });
       }
-      return enterSession(sessionKey);
+      return enterSession(sessionKey, fromHistory);
     }
     if (state.session || sheet.classList.contains('is-session')) {
       closeSheet();
@@ -1040,7 +1051,7 @@
   sheet.addEventListener('keydown', function (event) {
     if (event.key === 'Escape') document.getElementById('practice-close').click();
   });
-  window.addEventListener('popstate', route);
+  window.addEventListener('popstate', function () { route(true); });
 
   route();
 })();

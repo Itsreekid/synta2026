@@ -46,7 +46,7 @@
 <% } %>
 <!-- Per-page CSS (loaded when a css variable is passed from the view) -->
 <% if (typeof css !== 'undefined' && css) { %>
-<link rel="stylesheet" href="/css/<%= css %>.css<%= css === 'calendar' ? '?v=20261206-discover' : css === 'course-details' ? '?v=20261204-coming-soon1' : css === 'dashboard' ? '?v=20261208-free-event2' : css === 'courses' ? '?v=20261204-bugi-size' : css === 'paiement' ? '?v=20261204-recharge1' : css === 'profile' ? '?v=20261204-account2' : css === 'practice' ? '?v=20261209-no-bugi' : '' %>" data-turbo-track="reload">
+<link rel="stylesheet" href="/css/<%= css %>.css<%= css === 'calendar' ? '?v=20261206-discover' : css === 'course-details' ? '?v=20261204-coming-soon1' : css === 'dashboard' ? '?v=20261208-free-event2' : css === 'courses' ? '?v=20261204-bugi-size' : css === 'paiement' ? '?v=20261204-recharge1' : css === 'profile' ? '?v=20261204-account2' : css === 'practice' ? '?v=20261209-code-gap' : '' %>" data-turbo-track="reload">
 <% } %>
 <!-- Extra head content -->
 <%- (typeof extraHead !== 'undefined' && extraHead) ? extraHead : '' %>
