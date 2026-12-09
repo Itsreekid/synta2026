@@ -40,7 +40,12 @@
 - **Failing, NOT caused by this change (not fixed, no scope expansion):**
   - `course-catalog` (setup, test-only): its « before the catalogue » inventory removes the learning core and XP migrations but not the later ones that depend on them (`202612080001`, `202612090001`, now `202612100001`). It fails identically with the economy file removed, so it has been broken since the `202612080001` promotion.
   - `sidebar-rail-browser`: 3 failures (hover tooltip opacity; CodeMirror height after resize). The test sets no learning flags, so no XP code runs; these are unrelated to the economy. Not investigated further.
-- **One unexplained run:** the first post-promotion run of `learning-daily-quiz` reported 3 failures, then passed in 4 consecutive runs (3 of them with Chrome). The details were not captured and the failure did not reproduce.
+- **POTENTIAL FLAKY TEST, `learning-daily-quiz`:** the first post-promotion run reported 3 failures of 7 (with Chrome). The details were not captured, and it then passed in 4 consecutive runs (3 of them with Chrome). Not hidden and not retried away: watch for it in the final release audit.
+- **`course-catalog` (update):** the setup now leaves out `202612080001`, `202612090001` and `202612100001` (test-only, local commit, not pushed), and 9 of 10 subtests pass. One browser assertion still fails, and it is not caused by the setup or the economy:
+  - expected actions `Commencer`, `Continuer`, `Découvrir le cours`; got only `Continuer`.
+  - Only one fixture course has lessons. Since `18bd7f9` (2026-12-04), a course with no lessons, quizzes or live sessions shows « Les leçons arrivent bientôt » without an action button (`public/js/courses.js` `isComingSoon`).
+  - The fixture (2026-12-03) predates that rule. The failure was hidden behind the broken setup. Owner decision pending: give the fixture courses content (test data only), or treat it in the release audit.
+- **`sidebar-rail-browser`:** left for the final release audit (genuine user-facing bug or unstable browser test).
 
 ### 2026-12-09 — P0 fixed locally: XP economy migration refused by the deploy runner; promotion reverted
 
