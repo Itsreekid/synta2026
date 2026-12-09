@@ -20,6 +20,43 @@ test('recording presentation formats real metadata, unknown totals and safe mark
     assert.match(ui.summary([{durationSeconds:30,size:100},{durationSeconds:null,size:null}]),/connues/);
 });
 
+test('published replay archive groups original and shared links by course and month', {
+    skip:!process.env.TIMED_QA_CHROME, timeout:60000,
+},async()=>{
+    const info = { id:randomUUID(), title:'Info Progress', audience_type:'academic', audiences:[{ class:'2eme', branch:'informatique' }] };
+    const sciences = { id:randomUUID(), title:'Info Progress', audience_type:'academic', audiences:[{ class:'2eme', branch:'sciences' }] };
+    const fixture = await createSessionManagerFixture({ extraCourses:[info, sciences] });
+    Object.assign(fixture.sessions[1], { course_id:info.id, title:'Révision Tableaux', replay_share_course_ids:[sciences.id, sciences.id] });
+    Object.assign(fixture.sessions[2], { course_id:sciences.id, title:'Matrices', scheduled_at:'2025-12-01T18:00:00Z', replay_url:'live-replays/matrices.mp4' });
+    try {
+        await withTimedOfferBrowser(process.env.TIMED_QA_CHROME, 'http://127.0.0.1:'+fixture.server.address().port, async ({open,evaluate,until,errors})=>{
+            for (const width of [390,1440]) {
+                await open('/admin/pages/sessions.html', 'synthetic-admin', width);
+                await until(()=>evaluate("document.querySelector('#replay-course-filter').textContent.includes('2ème Sciences')"), 'course labels loaded');
+                assert.equal(await evaluate("document.querySelectorAll('[data-replay-course]').length"), 2);
+                assert.equal(await evaluate(`document.querySelectorAll('[data-replay-id="${fixture.singleId}"]').length`), 2);
+                assert.match(await evaluate("document.querySelector('#sessions-list').textContent"), /2ème Info.*2ème Sciences/s);
+                assert.equal(await evaluate("document.querySelectorAll('[data-replay-month]').length"), 3);
+                assert.equal(await evaluate("document.querySelectorAll('[data-replay-month]:not([open])').length"), 1);
+                await evaluate(`document.getElementById('replay-course-filter').value='${sciences.id}';document.getElementById('replay-course-filter').dispatchEvent(new Event('change'))`);
+                assert.equal(await evaluate("document.querySelectorAll('[data-replay-course]').length"), 1);
+                await evaluate("document.getElementById('replay-search').value='revision tableaux';document.getElementById('replay-search').dispatchEvent(new Event('input'))");
+                assert.equal(await evaluate("document.querySelectorAll('[data-replay-id]').length"), 1);
+                assert.equal(await evaluate("document.documentElement.scrollWidth <= window.innerWidth"), true);
+                await evaluate("document.querySelector('[data-replay-id] button').click()");
+                await until(()=>evaluate("document.querySelector('.session-manager').open"), 'replay manager');
+                assert.match(await evaluate("document.querySelector('.session-manager h2').textContent"), /Révision Tableaux/);
+                await evaluate("document.querySelector('.session-manager').close();document.querySelector('[data-session-view=review]').click()");
+                assert.equal(await evaluate("document.getElementById('replay-filters').getClientRects().length"), 0);
+                assert.match(await evaluate("document.querySelector('#sessions-list').textContent"), /Séance sans replay/);
+            }
+            assert.deepEqual(errors, []);
+        });
+    } finally {
+        await new Promise(resolve=>fixture.server.close(resolve));
+    }
+});
+
 test('occurrence cards, segment summaries and compact trash work at phone and desktop widths',{
     skip:!process.env.TIMED_QA_CHROME,timeout:60000,
 },async()=>{
@@ -121,7 +158,8 @@ test('session management dialog uses existing replay and resource actions on des
                 await open('/admin/pages/sessions.html','synthetic-admin',width);
                 await until(()=>evaluate('allSessions.length===3 && allCourses.length===1'),'sessions loaded');
                 assert.equal(await evaluate("document.querySelectorAll('.session-card .recording-pick').length"),0);
-                assert.equal(await evaluate("document.querySelectorAll('.session-card [data-delete-session]').length"),3);
+                await evaluate("document.querySelector('[data-session-view=review]').click()");
+                assert.equal(await evaluate("document.querySelectorAll('.session-card [data-delete-session]').length"),2);
                 assert.equal(await evaluate("document.querySelector('[data-manage-session]').textContent.trim()"),'');
                 assert.equal(await evaluate("document.querySelector('.session-card .btn-host').getAttribute('aria-label')"),'Lancer (Hôte)');
                 await evaluate(`document.querySelector('#card-${emptyId} [data-manage-session]').click()`);

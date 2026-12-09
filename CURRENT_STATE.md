@@ -1,3 +1,8 @@
+### 2026-12-09 — Admin replay archive by course
+
+- Séances Live separates upcoming sessions, sessions to process, and published replays. The published archive groups by linked course and month, with title search and class-aware course filters.
+- This is an admin display change. A replay can appear in its original and shared course groups without creating another recording.
+
 ### 2026-12-09 — Replay-only sharing for finished sessions
 
 - The admin can choose or remove target courses independently of the Zoom session audience. One private R2 recording is reused. The new association migration is additive.

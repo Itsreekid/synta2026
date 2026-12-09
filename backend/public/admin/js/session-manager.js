@@ -49,7 +49,8 @@
     dialog.addEventListener('close', () => {
         document.documentElement.classList.remove('session-manager-open');
         if (opener?.isConnected) opener.focus();
-        else document.querySelector(`#card-${sessionId} [data-manage-session]`)?.focus();
+        else (document.querySelector(`#card-${sessionId} [data-manage-session], details[open] > details[open] [data-replay-id="${sessionId}"] [data-manage-session]`)
+            || document.querySelector('[data-session-view][aria-pressed="true"]'))?.focus();
     });
     window.sessionManagerNotice = (message, type) => {
         if (!dialog.open) return;
@@ -250,7 +251,14 @@
             ${session.status!=='cancelled' && (session.status==='completed'||Date.now()>=end||Date.now()<date.getTime()) ? '<div class="session-manager-actions"><button type="button" class="btn-primary" data-edit-details>Modifier</button></div>' : ''}
             ${['scheduled','live'].includes(session.status)&&Date.now()>=date.getTime()?'<div class="session-manager-actions"><button type="button" class="btn-primary" data-finish>Terminer la séance</button></div>':''}
             ${session.status==='scheduled' && Date.now()<date.getTime()?'<div class="session-manager-actions"><button type="button" class="btn-primary" data-reschedule>Reporter la séance</button></div>':''}
+            ${session.replay_url ? '<div class="session-manager-actions"><button type="button" class="btn-danger" data-remove-replay-session>Supprimer la séance</button></div>' : ''}
             ${session.has_host_link ? `<div class="session-manager-actions"><a class="btn-host" href="/admin/sessions/${encodeURIComponent(session.id)}/host" target="_blank" rel="noopener noreferrer">Lancer (Hôte)</a></div>` : ''}`;
+        document.querySelector('#manager-details [data-remove-replay-session]')?.addEventListener('click', async event => {
+            const button = event.currentTarget;
+            button.disabled = true;
+            if (await deleteSession(session.id)) dialog.close();
+            else button.disabled = false;
+        });
         document.querySelector('#manager-details [data-share-replay]')?.addEventListener('click', () => editReplaySharing(session));
         document.querySelector('#manager-details [data-finish]')?.addEventListener('click',async event=>{
             if(!confirm('Marquer cette séance terminée sur Synta ? Terminez aussi la réunion pour tous dans Zoom. Les enregistrements arriveront après leur traitement par Zoom.'))return;

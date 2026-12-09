@@ -1,3 +1,7 @@
+### 2026-12-09 — Published replays grouped by course
+
+- The admin sessions page separates upcoming work from the replay archive. Published replays are searchable and listed under their linked courses and months.
+
 ### 2026-12-09 — Share a finished replay with additional courses
 
 - Session details can share a private recording with additional courses and remove those shares later. The original meeting and resource permissions are preserved.

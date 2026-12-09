@@ -89,6 +89,33 @@
             display: flex; align-items: center; gap: 0.5rem;
         }
 
+        .session-views { display:flex; flex-wrap:wrap; gap:.5rem; margin-bottom:1rem; }
+        .session-views button { min-height:44px; }
+        .session-views [aria-pressed="true"] { background:#1e3448; color:white; }
+        .replay-filters { display:flex; flex-wrap:wrap; gap:.8rem; margin-bottom:1rem; }
+        .replay-filters[hidden] { display:none; }
+        .replay-filters label { display:grid; gap:.3rem; flex:1 1 14rem; min-width:0; font-size:.88rem; }
+        .replay-filters input, .replay-filters select {
+            min-height:44px; width:100%; min-width:0; padding:.55rem .7rem; border:1px solid #cbd5e0;
+            border-radius:8px; background:white; color:#1e3448; font:inherit;
+        }
+        .replay-course { background:white; border:1px solid #dbe5ed; border-radius:12px; margin-bottom:.65rem; }
+        .replay-course > summary, .replay-month > summary {
+            min-height:44px; padding:.65rem .9rem; cursor:pointer; overflow-wrap:anywhere;
+        }
+        .replay-course > summary { font-weight:700; color:#1e3448; }
+        .replay-month { border-top:1px solid #edf2f7; }
+        .replay-month > summary { color:#475569; text-transform:capitalize; }
+        .replay-count { color:#64748b; font-size:.85rem; font-weight:400; white-space:nowrap; }
+        .published-replay {
+            display:flex; justify-content:space-between; align-items:center; gap:.65rem; padding:.6rem .9rem;
+            border-top:1px solid #edf2f7;
+        }
+        .published-replay strong { color:#1e3448; }
+        .published-replay div { overflow-wrap:anywhere; min-width:0; }
+        .published-replay time { display:block; color:#64748b; font-size:.85rem; margin-top:.2rem; }
+        .published-replay button { min-height:44px; flex-shrink:0; }
+
         .session-card {
             background: white;
             border-radius: 16px;
@@ -232,16 +259,19 @@
 
 <!-- Sessions List -->
 <div class="content">
+    <nav class="session-views" aria-label="Vues des séances">
+        <button type="button" class="btn-secondary" data-session-view="upcoming" aria-pressed="false">À venir</button>
+        <button type="button" class="btn-secondary" data-session-view="review" aria-pressed="false">À traiter</button>
+        <button type="button" class="btn-secondary" data-session-view="published" aria-pressed="false">Replays publiés</button>
+    </nav>
+    <div class="replay-filters" id="replay-filters" hidden>
+        <label>Rechercher un replay<input id="replay-search" type="search" placeholder="Titre ou cours"></label>
+        <label>Cours<select id="replay-course-filter"><option value="">Tous les cours</option></select></label>
+    </div>
     <div id="recordings-review-section" hidden>
         <div class="section-title"><i class="fas fa-film"></i> Enregistrements Zoom à attribuer</div>
         <div id="recordings-review"></div>
     </div>
-    <div id="sessions-live-section" style="display:none">
-        <div class="section-title"><i class="fas fa-circle" style="color:#38a169;font-size:0.7rem"></i> En direct maintenant</div>
-        <div id="sessions-live"></div>
-    </div>
-
-    <div class="section-title"><i class="fas fa-calendar-alt"></i> Toutes les séances</div>
     <div id="sessions-list"><div class="loader"><i class="fas fa-spinner fa-spin"></i></div></div>
 </div>
 
@@ -606,7 +636,7 @@ document.addEventListener('click',event=>{
 function renderUnassignedRecordings() {
     const section = document.getElementById('recordings-review-section');
     const unassigned = allRecordings.filter(rec => !rec.live_session_id);
-    section.hidden = !unassigned.length;
+    section.hidden = sessionView !== 'review' || !unassigned.length;
     document.getElementById('recordings-review').innerHTML = unassigned.map(rec => {
         const options = allSessions.filter(s => s.zoom_meeting_id === rec.zoom_meeting_id)
             .map(s => `<option value="${s.id}">${escT(s.title)} — ${new Date(s.scheduled_at).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })}</option>`).join('');
@@ -676,52 +706,132 @@ async function loadSessions() {
 }
 
 // ── Render ────────────────────────────────────────────────────────────
-function renderSessions() {
-    const now = new Date();
-    const live = allSessions.filter(s => {
-        const start = new Date(s.scheduled_at);
-        const end = new Date(start.getTime() + s.duration_minutes * 60000);
-        return now >= start && now <= end;
-    });
-    const upcoming = allSessions.filter(s => new Date(s.scheduled_at) > now);
-    const done = allSessions.filter(s => {
-        const start = new Date(s.scheduled_at);
-        const end = new Date(start.getTime() + s.duration_minutes * 60000);
-        return now > end;
-    });
+let sessionView;
+const replayMonth = new Intl.DateTimeFormat('fr-FR', { month:'long', year:'numeric', timeZone:'Africa/Tunis' });
+const replayDay = new Intl.DateTimeFormat('fr-FR', { day:'numeric', month:'long', year:'numeric', timeZone:'Africa/Tunis' });
+const replaySearch = document.getElementById('replay-search');
+const replayCourseFilter = document.getElementById('replay-course-filter');
+const noCourse = 'unlinked';
 
-    // Stats
-    document.getElementById('stat-total').textContent = allSessions.length;
-    document.getElementById('stat-upcoming').textContent = upcoming.length;
-    document.getElementById('stat-live').textContent = live.length;
-    document.getElementById('stat-done').textContent = done.length;
-
-    // Live section
-    const liveSection = document.getElementById('sessions-live-section');
-    const liveContainer = document.getElementById('sessions-live');
-    if (live.length > 0) {
-        liveSection.style.display = 'block';
-        liveContainer.innerHTML = live.map(s => renderCard(s, 'live')).join('');
-    } else {
-        liveSection.style.display = 'none';
-    }
-
-    // All sessions sorted by date desc
-    const list = document.getElementById('sessions-list');
-    if (allSessions.length === 0) {
-        list.innerHTML = '<div class="empty-state"><i class="fas fa-calendar-times"></i><p>Aucune séance planifiée. Créez votre première séance !</p></div>';
-        return;
-    }
-
-    const sorted = [...allSessions].sort((a, b) => new Date(b.scheduled_at) - new Date(a.scheduled_at));
-    list.innerHTML = sorted.map(s => {
-        const start = new Date(s.scheduled_at);
-        const end = new Date(start.getTime() + s.duration_minutes * 60000);
-        const isLive = s.status!=='completed' && now >= start && now <= end;
-        const isDone = s.status==='completed' || now > end;
-        return renderCard(s, isLive ? 'live' : isDone ? 'completed' : 'scheduled');
-    }).join('');
+function sessionStatus(session, now) {
+    const start = Date.parse(session.scheduled_at);
+    const end = start + Number(session.duration_minutes) * 60000;
+    if (session.status === 'completed' || end <= now) return 'completed';
+    return start <= now ? 'live' : 'scheduled';
 }
+
+function replayCourseGroups(sessions) {
+    const courses = new Map(allCourses.map(course => [course.id, course]));
+    const groups = new Map();
+    for (const session of sessions) {
+        const courseIds = new Set([
+            session.course_id, ...(session.course_ids || []), ...(session.replay_share_course_ids || [])
+        ].filter(Boolean));
+        if (!courseIds.size) courseIds.add(noCourse);
+        for (const courseId of courseIds) {
+            if (!groups.has(courseId)) {
+                const course = courses.get(courseId);
+                const label = course?.label?.replace(/ · (?:aucune offre|\d+ offres?)$/, '') || course?.title ||
+                    (session.course_id === courseId ? session.course?.title : '') ||
+                    (courseId === noCourse ? 'Sans cours associé' : 'Cours indisponible');
+                groups.set(courseId, { id:courseId, label, sessions:[] });
+            }
+            groups.get(courseId).sessions.push(session);
+        }
+    }
+    return [...groups.values()].sort((a, b) => (a.id === noCourse) - (b.id === noCourse) || a.label.localeCompare(b.label, 'fr'));
+}
+
+function replaySearchText(text) {
+    return String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('fr');
+}
+
+function renderPublishedReplays(sessions, list) {
+    const groups = replayCourseGroups(sessions);
+    const selected = replayCourseFilter.value;
+    replayCourseFilter.replaceChildren(new Option('Tous les cours', ''), ...groups.map(group => new Option(group.label, group.id)));
+    replayCourseFilter.value = groups.some(group => group.id === selected) ? selected : '';
+    const query = replaySearchText(replaySearch.value.trim());
+    const previousGroups = new Map([...list.querySelectorAll('[data-replay-course]')].map(group => [group.dataset.replayCourse, group.open]));
+    const previousMonths = new Map([...list.querySelectorAll('[data-replay-month]')].map(month => [month.dataset.replayMonth, month.open]));
+    const visible = groups.filter(group => !replayCourseFilter.value || group.id === replayCourseFilter.value).map(group => ({
+        ...group, sessions:group.sessions.filter(session => replaySearchText(session.title + ' ' + group.label).includes(query))
+    })).filter(group => group.sessions.length);
+    list.innerHTML = visible.map((group, groupIndex) => {
+        const months = new Map();
+        for (const session of group.sessions) {
+            const month = replayMonth.format(new Date(session.scheduled_at));
+            if (!months.has(month)) months.set(month, []);
+            months.get(month).push(session);
+        }
+        const expand = Boolean(query || replayCourseFilter.value);
+        const open = expand || (previousGroups.get(group.id) ?? groupIndex === 0);
+        return `<details class="replay-course" data-replay-course="${escT(group.id)}" ${open ? 'open' : ''}>
+            <summary>${escT(group.label)} <span class="replay-count">· ${group.sessions.length}</span></summary>
+            ${[...months].map(([month, items], index) => {
+                const key = group.id + ':' + month;
+                const monthOpen = expand || (previousMonths.get(key) ?? index === 0);
+                return `<details class="replay-month" data-replay-month="${escT(key)}" ${monthOpen ? 'open' : ''}>
+                    <summary>${escT(month)} <span class="replay-count">· ${items.length}</span></summary>
+                    ${items.map(session => `<div class="published-replay" data-replay-id="${escT(session.id)}">
+                        <div><strong>${escT(session.title)}</strong><time datetime="${escT(session.scheduled_at)}">${replayDay.format(new Date(session.scheduled_at))}</time></div>
+                        <button type="button" class="btn-secondary" data-manage-session aria-label="Gérer la séance" onclick="openSessionManager('${session.id}',this)">Gérer</button>
+                    </div>`).join('')}
+                </details>`;
+            }).join('')}
+        </details>`;
+    }).join('') || '<div class="empty-state"><p>Aucun replay publié trouvé.</p></div>';
+}
+
+function renderSessions() {
+    const now = Date.now();
+    const sorted = [...allSessions].sort((a, b) => Date.parse(b.scheduled_at) - Date.parse(a.scheduled_at));
+    const active = [];
+    const review = [];
+    const published = [];
+    let upcoming = 0;
+    let live = 0;
+    for (const session of sorted) {
+        const state = sessionStatus(session, now);
+        if (state === 'completed') {
+            (session.replay_url ? published : review).push(session);
+        } else {
+            active.push({ session, state });
+            if (state === 'live') live++;
+            else upcoming++;
+        }
+    }
+    document.getElementById('stat-total').textContent = allSessions.length;
+    document.getElementById('stat-upcoming').textContent = upcoming;
+    document.getElementById('stat-live').textContent = live;
+    document.getElementById('stat-done').textContent = review.length + published.length;
+    sessionView ??= active.length ? 'upcoming' : published.length ? 'published' : 'review';
+    document.querySelectorAll('[data-session-view]').forEach(button => {
+        button.setAttribute('aria-pressed', String(button.dataset.sessionView === sessionView));
+    });
+    document.getElementById('replay-filters').hidden = sessionView !== 'published';
+    document.getElementById('recordings-review-section').hidden =
+        sessionView !== 'review' || !allRecordings.some(recording => !recording.live_session_id);
+    const list = document.getElementById('sessions-list');
+    if (sessionView === 'published') {
+        renderPublishedReplays(published, list);
+    } else if (sessionView === 'upcoming') {
+        list.innerHTML = active.reverse().map(({ session, state }) => renderCard(session, state)).join('') ||
+            '<div class="empty-state"><p>Aucune séance à venir.</p></div>';
+    } else {
+        list.innerHTML = review.map(session => renderCard(session, 'completed')).join('') ||
+            '<div class="empty-state"><p>Aucune séance à traiter.</p></div>';
+    }
+}
+
+document.querySelectorAll('[data-session-view]').forEach(button => {
+    button.addEventListener('click', () => {
+        sessionView = button.dataset.sessionView;
+        if (!sessionsLoadError) renderSessions();
+    });
+});
+replaySearch.addEventListener('input', renderSessions);
+replayCourseFilter.addEventListener('change', renderSessions);
 
 function renderCard(s, status) {
     const start = new Date(s.scheduled_at);
@@ -951,6 +1061,7 @@ function refreshCourseLabels() {
     });
     sel.value = current;
     renderAudiencePicker('multi-courses', 'Cours associés', allCourses, selectedSessionCourses);
+    if (sessionView === 'published' && !sessionsLoadError) renderSessions();
 }
 
 async function loadOffers() {
@@ -1100,8 +1211,10 @@ async function deleteSession(sessionId, series = false) {
         if (!res.ok) { const d = await res.json(); throw new Error(d.error); }
         showToast(series ? 'Série annulée.' : 'Séance et replay retirés du calendrier et des cours.', 'success');
         await loadSessions();
+        return true;
     } catch (e) {
         showToast(`Erreur: ${e.message}`, 'error');
+        return false;
     }
 }
 
@@ -1132,7 +1245,7 @@ function escT(str) {
 }
 </script>
 <script src="/admin/js/recording-ui.js?v=1"></script>
-<script src="/admin/js/session-manager.js?v=10"></script>
+<script src="/admin/js/session-manager.js?v=11"></script>
 <script src="/admin/js/historical-replay.js?v=2"></script>
 </body>
 </html>
