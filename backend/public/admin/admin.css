@@ -49,6 +49,53 @@
     box-shadow: inset 3px 0 #f6851f;
 }
 .admin-shell .nav-links a:focus-visible { outline-color: #8bd7ed; outline-offset: -2px; }
+/* Grouped sidebar: a group button opens its pages, listed under a thin guide line. */
+.admin-shell .nav-group[hidden] { display: none; }
+.admin-shell .nav-group-toggle {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 46px;
+    padding: 9px 12px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: #e0edf3;
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+}
+.admin-shell .nav-group-toggle:hover { background: #ffffff14; color: #fff; }
+.admin-shell .nav-group-toggle:focus-visible { outline: 2px solid #8bd7ed; outline-offset: -2px; }
+.admin-shell .nav-group-label { flex: 1; }
+.admin-shell .nav-group-toggle::after {
+    content: "";
+    width: 7px;
+    height: 7px;
+    margin-inline-end: 4px;
+    border-inline-end: 2px solid currentColor;
+    border-block-end: 2px solid currentColor;
+    transform: rotate(-45deg);
+    opacity: .7;
+    transition: transform .15s ease;
+}
+.admin-shell .nav-group-toggle[aria-expanded="true"]::after { transform: rotate(45deg); }
+/* Collapsed group that holds the open page: orange icon so the location stays visible. */
+.admin-shell .nav-group.has-active .nav-group-toggle[aria-expanded="false"] .nav-icon { color: #f6851f; }
+.admin-shell .nav-sub {
+    list-style: none;
+    margin: 2px 0 8px 23px;
+    padding: 0 0 0 10px;
+    border-left: 1px solid #ffffff26;
+}
+.admin-shell .nav-sub[hidden] { display: none; }
+.admin-shell .nav-links .nav-sub li { margin: 2px 0; }
+.admin-shell .nav-links .nav-sub a { min-height: 44px; padding: 8px 12px; font-size: .93rem; font-weight: 500; }
+.admin-shell .nav-links .nav-sub a:hover { transform: none; background: #ffffff14; color: #fff; }
+.admin-shell .nav-links .nav-sub a.active { box-shadow: inset 3px 0 #f6851f; }
+@media (prefers-reduced-motion: reduce) { .admin-shell .nav-group-toggle::after { transition: none; } }
 .admin-shell .admin-badge { margin: 0; background: #e1eff4; color: var(--admin-navy); }
 .admin-shell .header-actions, .admin-shell .notifications { margin: 0 !important; }
 .admin-shell :is(.notifications, .profile-picture) {

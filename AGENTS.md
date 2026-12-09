@@ -178,6 +178,7 @@ synta academy new/
 │   │   ├── academic-requests.js ← /api/user/academic-request (student) + /api/admin/academic-requests (review)
 │   │   ├── admin-student-activity.js ← /api/admin/students/:id/activity (read-only activity timeline)
 │   │   ├── admin-course-categories.js ← /api/admin/course-categories (matières ↔ classes + catégories de formation; admin page pages/matieres.html)
+│   │   ├── admin-studio.js     ← /api/admin/studio/chapters[/:id] read-only « Synta Studio » chapter workspace (services/admin-studio.js; admin page pages/studio.html; no schema change)
 │   │   └── pages.js            ← HTML page rendering (EJS); /app/camarades only while Camarades is enabled
 │   ├── middleware/
 │   │   ├── requireAuth.js      ← Cookie JWT middleware (page redirect / API 401)

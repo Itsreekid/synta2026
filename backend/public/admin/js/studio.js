@@ -1,0 +1,386 @@
+// Synta Studio: one chapter (`modules` row) with everything attached to it.
+// Reads /api/admin/studio/*; edits reuse the existing chapter endpoints. Text is always set with textContent.
+(() => {
+    const $ = id => document.getElementById(id);
+    const root = document.querySelector('.studio');
+    const dateFormat = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeZone: 'Africa/Tunis' });
+    let chapters = [];
+    let courses = [];
+    let current = null;
+
+    function node(tag, text, className) {
+        const item = document.createElement(tag);
+        if (text !== undefined && text !== null) item.textContent = text;
+        if (className) item.className = className;
+        return item;
+    }
+    function icon(name) {
+        const item = node('i', undefined, 'fas ' + name);
+        item.setAttribute('aria-hidden', 'true');
+        return item;
+    }
+    const plural = (count, one, many) => count + ' ' + (count === 1 ? one : many);
+
+    let toastTimer;
+    function toast(message, kind = 'success') {
+        const box = $('studio-toast');
+        box.textContent = message;
+        box.className = 'studio-toast show ' + kind;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { box.className = 'studio-toast'; }, 3500);
+    }
+
+    async function request(url, options = {}) {
+        const response = await fetch(url, {
+            credentials: 'include', cache: 'no-store', ...options,
+            headers: options.body ? { 'Content-Type': 'application/json' } : undefined
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || data.success === false) throw new Error(data.error || 'Action impossible. Réessayez.');
+        return data;
+    }
+
+    // Opens another admin page in the shell (keeps the sidebar in sync) or directly when standalone.
+    function openAdminPage(page, query = '') {
+        if (window.parent !== window && typeof window.parent.loadAdminPage === 'function') {
+            window.parent.loadAdminPage(page, '', query);
+        } else {
+            location.href = '/admin/pages/' + page + '.html' + (query ? '?' + query : '');
+        }
+    }
+
+    // ── Chapter list ──
+    function renderList() {
+        const query = $('chapter-search').value.trim().toLocaleLowerCase('fr');
+        const list = $('chapter-list');
+        const visible = chapters.filter(chapter => !query || (chapter.title + ' ' + chapter.courses.map(c => c.title).join(' '))
+            .toLocaleLowerCase('fr').includes(query));
+        list.replaceChildren(...visible.map(chapter => {
+            const item = node('li');
+            const button = node('button', undefined, 'chapter-item');
+            button.type = 'button';
+            button.dataset.chapterId = chapter.id;
+            if (current?.id === chapter.id) button.setAttribute('aria-current', 'true');
+            const title = node('strong', chapter.title);
+            title.dir = 'auto';
+            const counts = [
+                chapter.videos && plural(chapter.videos, 'leçon', 'leçons'),
+                chapter.quizzes && plural(chapter.quizzes, 'mini-défi', 'mini-défis'),
+                chapter.documents && plural(chapter.documents, 'document', 'documents'),
+                chapter.files && plural(chapter.files, 'fichier', 'fichiers')
+            ].filter(Boolean).join(' · ') || 'Aucun contenu';
+            const linked = chapter.courses.length
+                ? chapter.courses.map(course => course.title).join(', ')
+                : 'Associé à aucun cours';
+            const courseLine = node('span', linked, 'chapter-courses' + (chapter.courses.length ? '' : ' is-orphan'));
+            courseLine.dir = 'auto';
+            button.append(title, node('span', counts, 'chapter-counts'), courseLine);
+            button.addEventListener('click', () => openChapter(chapter.id, true));
+            item.append(button);
+            return item;
+        }));
+        $('list-status').textContent = !chapters.length
+            ? 'Aucun chapitre. Créez le premier avec « Nouveau chapitre ».'
+            : visible.length ? '' : 'Aucun chapitre ne correspond à cette recherche.';
+    }
+
+    async function loadChapters() {
+        try {
+            chapters = (await request('/api/admin/studio/chapters')).chapters;
+            renderList();
+        } catch (error) {
+            $('list-status').textContent = 'Impossible de charger les chapitres. Rechargez la page.';
+        }
+    }
+
+    async function loadCourses() {
+        try {
+            const data = await request('/api/admin/courses');
+            courses = (data.data || []).map(course => ({ id: String(course.id), title: course.title }))
+                .sort((a, b) => a.title.localeCompare(b.title, 'fr'));
+        } catch { courses = []; }
+        const select = document.querySelector('#new-chapter-form select');
+        select.replaceChildren(...courses.map(course => new Option(course.title, course.id)));
+    }
+
+    // ── One chapter ──
+    function section({ key, iconName, title, summary, ready, items, empty, action, disabledNote }) {
+        const box = node('details', undefined, 'studio-section' + (ready ? ' is-ready' : ''));
+        box.dataset.section = key;
+        const head = node('summary');
+        const badge = node('span', undefined, 'section-icon');
+        badge.append(icon(iconName));
+        const text = node('span', undefined, 'section-text');
+        text.append(node('strong', title), node('span', summary, 'section-summary'));
+        const state = node('span', undefined, 'section-state');
+        state.append(icon(ready ? 'fa-circle-check' : 'fa-circle-plus'));
+        state.setAttribute('aria-label', ready ? 'Préparé' : 'À compléter');
+        head.append(badge, text, state);
+        const body = node('div', undefined, 'section-body');
+        if (items.length) {
+            const list = node('ul', undefined, 'section-items');
+            list.append(...items.map(([label, meta, warn]) => {
+                const row = node('li', undefined, warn ? 'needs-work' : '');
+                const name = node('span', label, 'item-label');
+                name.dir = 'auto';
+                row.append(name);
+                if (meta) row.append(node('span', meta, 'item-meta'));
+                return row;
+            }));
+            body.append(list);
+        } else {
+            body.append(node('p', empty, 'studio-note'));
+        }
+        if (action) {
+            const button = node('button', undefined, 'studio-ghost');
+            button.type = 'button';
+            button.append(icon(action.iconName || 'fa-pen'), document.createTextNode(' ' + action.label));
+            button.disabled = Boolean(disabledNote);
+            button.addEventListener('click', action.run);
+            body.append(button);
+            if (disabledNote) body.append(node('p', disabledNote, 'studio-note'));
+        }
+        box.append(head, body);
+        return box;
+    }
+
+    function minutes(seconds) {
+        const total = Math.round(seconds / 60);
+        return total ? total + ' min' : '';
+    }
+
+    function renderChapter(chapter) {
+        current = chapter;
+        $('workspace-empty').hidden = true;
+        $('chapter-view').hidden = false;
+        $('chapter-title').textContent = chapter.title;
+        $('chapter-title').dir = 'auto';
+        $('chapter-description').textContent = chapter.description || '';
+
+        // Linked courses and the shared-chapter tree
+        const linked = chapter.courses;
+        $('courses-count').textContent = plural(linked.length, 'cours', 'cours');
+        const tree = $('share-tree');
+        tree.replaceChildren();
+        if (linked.length) {
+            const top = node('div', undefined, 'tree-chapter');
+            top.append(icon('fa-book-open'), node('span', chapter.title));
+            const branches = node('div', undefined, 'tree-courses');
+            branches.style.setProperty('--branches', String(Math.min(linked.length, 4)));
+            branches.append(...linked.slice(0, 4).map(course => {
+                const leaf = node('div', undefined, 'tree-course');
+                leaf.append(icon('fa-graduation-cap'), node('span', course.title));
+                return leaf;
+            }));
+            if (linked.length > 4) branches.append(node('div', '+' + (linked.length - 4), 'tree-course tree-more'));
+            tree.append(top, branches);
+        }
+        $('course-links').replaceChildren(...linked.map(course => {
+            const row = node('li');
+            const title = node('span', course.title, 'course-name');
+            title.dir = 'auto';
+            const state = node('span', course.is_published ? 'Publié' : 'Brouillon', 'course-state' + (course.is_published ? ' is-live' : ''));
+            const open = node('button', undefined, 'studio-icon');
+            open.type = 'button';
+            open.setAttribute('aria-label', 'Ouvrir les chapitres de ' + course.title);
+            open.title = 'Ouvrir dans Gestion des cours';
+            open.append(icon('fa-arrow-up-right-from-square'));
+            open.addEventListener('click', () => openAdminPage('courses', 'chapters=' + encodeURIComponent(course.id)));
+            const unlink = node('button', undefined, 'studio-icon danger');
+            unlink.type = 'button';
+            unlink.setAttribute('aria-label', 'Retirer le chapitre de ' + course.title);
+            unlink.title = 'Retirer de ce cours';
+            unlink.append(icon('fa-link-slash'));
+            unlink.addEventListener('click', () => unlinkCourse(course));
+            row.append(title, state, open, unlink);
+            return row;
+        }));
+        if (!linked.length) $('course-links').append(node('li', 'Ce chapitre n’est visible dans aucun cours. Associez-le à un cours.', 'is-empty'));
+        const linkedIds = new Set(linked.map(course => String(course.id)));
+        const available = courses.filter(course => !linkedIds.has(course.id));
+        $('link-course-select').replaceChildren(new Option(available.length ? 'Ajouter à un cours…' : 'Tous les cours l’utilisent déjà', ''),
+            ...available.map(course => new Option(course.title, course.id)));
+        $('link-course-form').hidden = !courses.length;
+
+        // Chapter content: shared by every linked course
+        const lessons = chapter.lessons;
+        const videos = lessons.filter(lesson => lesson.type === 'video');
+        const documents = lessons.filter(lesson => lesson.type === 'pdf' || (lesson.type !== 'quiz' && lesson.has_document));
+        const quizzes = lessons.filter(lesson => lesson.type === 'quiz');
+        const files = lessons.flatMap(lesson => lesson.resources.map(file => ({ file, lesson })));
+        const editCourse = linked[0];
+        const edit = {
+            label: 'Modifier dans Gestion des cours',
+            run: () => openAdminPage('courses', 'chapters=' + encodeURIComponent(editCourse.id))
+        };
+        const noCourse = editCourse ? '' : 'Associez d’abord le chapitre à un cours pour ajouter du contenu.';
+        const videoSeconds = videos.reduce((sum, lesson) => sum + (Number(lesson.duration) || 0), 0);
+        const questionCount = quizzes.reduce((sum, lesson) => sum + lesson.questions, 0);
+        const parts = [
+            section({ key: 'videos', iconName: 'fa-circle-play', title: 'Cours et notions',
+                summary: videos.length ? [plural(videos.length, 'leçon', 'leçons'), minutes(videoSeconds)].filter(Boolean).join(' · ') : 'Aucune leçon vidéo',
+                ready: videos.length > 0, empty: 'Ajoutez une leçon vidéo depuis le chapitre.',
+                items: videos.map(lesson => [lesson.title,
+                    [lesson.has_video ? minutes(Number(lesson.duration) || 0) : 'Vidéo manquante', lesson.is_preview ? 'Aperçu gratuit' : ''].filter(Boolean).join(' · '),
+                    !lesson.has_video]),
+                action: edit, disabledNote: noCourse }),
+            section({ key: 'documents', iconName: 'fa-file-lines', title: 'Fiches de révision',
+                summary: documents.length ? plural(documents.length, 'document', 'documents') : 'Aucun document',
+                ready: documents.length > 0, empty: 'Ajoutez une leçon « Document » ou joignez une fiche à une leçon.',
+                items: documents.map(lesson => [lesson.title, lesson.has_document ? 'Document joint' : 'Document manquant', !lesson.has_document]),
+                action: edit, disabledNote: noCourse }),
+            section({ key: 'quizzes', iconName: 'fa-bolt', title: 'Mini-défis',
+                summary: quizzes.length ? plural(quizzes.length, 'mini-défi', 'mini-défis') + ' · ' + plural(questionCount, 'question', 'questions') : 'Aucun mini-défi',
+                ready: quizzes.length > 0, empty: 'Ajoutez un quiz interactif de 3 questions au chapitre.',
+                items: quizzes.map(lesson => [lesson.title, plural(lesson.questions, 'question', 'questions')]),
+                action: edit, disabledNote: noCourse }),
+            section({ key: 'files', iconName: 'fa-paperclip', title: 'Séries d’exercices et fichiers',
+                summary: files.length ? plural(files.length, 'fichier', 'fichiers') : 'Aucun fichier',
+                ready: files.length > 0, empty: 'Joignez des séries ou des fichiers de code aux leçons du chapitre.',
+                items: files.map(({ file, lesson }) => [file.file_name || file.title, 'dans « ' + lesson.title + ' »']),
+                action: edit, disabledNote: noCourse })
+        ];
+        const ready = parts.filter(part => part.classList.contains('is-ready')).length;
+        $('ready-count').textContent = ready + '/' + parts.length + ' sections préparées';
+        $('ready-fill').style.width = (ready / parts.length * 100) + '%';
+        $('chapter-sections').replaceChildren(...parts);
+
+        // Course-level content
+        const activities = chapter.activities;
+        const bankNote = activities === null ? 'La Banque d’activités n’est pas encore activée sur ce serveur.' : '';
+        const practice = (activities || []).filter(item => item.type !== 'code_challenge');
+        const challenges = (activities || []).filter(item => item.type === 'code_challenge');
+        const statusLabel = { published: 'Publiée', draft: 'Brouillon' };
+        const activityItems = list => list.map(item => [item.title || 'Sans titre',
+            [statusLabel[item.status] || item.status, item.difficulty ? 'Niveau ' + item.difficulty : ''].filter(Boolean).join(' · '),
+            item.status !== 'published']);
+        const replays = chapter.sessions.filter(session => session.has_replay);
+        const upcoming = chapter.sessions.filter(session => Date.parse(session.scheduled_at) > Date.now());
+        const noLinks = linked.length ? '' : 'Associez le chapitre à un cours pour voir ces éléments.';
+        $('course-sections').replaceChildren(
+            section({ key: 'practice', iconName: 'fa-brain', title: 'Entraînement',
+                summary: activities === null ? 'Non activé' : plural(practice.length, 'activité', 'activités'),
+                ready: practice.length > 0, empty: noLinks || bankNote || 'Aucune activité liée à ces cours.',
+                items: activityItems(practice),
+                action: activities === null ? null : { label: 'Ouvrir la Banque d’activités', iconName: 'fa-layer-group', run: () => openAdminPage('learning-bank') } }),
+            section({ key: 'challenges', iconName: 'fa-code', title: 'Défis de code',
+                summary: activities === null ? 'Non activé' : plural(challenges.length, 'défi', 'défis'),
+                ready: challenges.length > 0, empty: noLinks || bankNote || 'Aucun défi de code lié à ces cours.',
+                items: activityItems(challenges),
+                action: activities === null ? null : { label: 'Ouvrir la Banque d’activités', iconName: 'fa-layer-group', run: () => openAdminPage('learning-bank') } }),
+            section({ key: 'replays', iconName: 'fa-video', title: 'Replays et séances',
+                summary: [plural(replays.length, 'replay', 'replays'), upcoming.length ? plural(upcoming.length, 'séance à venir', 'séances à venir') : ''].filter(Boolean).join(' · '),
+                ready: replays.length > 0, empty: noLinks || 'Aucune séance pour ces cours.',
+                items: chapter.sessions.slice(0, 30).map(session => [session.title,
+                    dateFormat.format(new Date(session.scheduled_at)) + ' · ' + (session.has_replay ? 'Replay publié'
+                        : Date.parse(session.scheduled_at) > Date.now() ? 'À venir' : 'Sans replay'),
+                    !session.has_replay && Date.parse(session.scheduled_at) <= Date.now()]),
+                action: { label: 'Gérer les séances', iconName: 'fa-video', run: () => openAdminPage('sessions') } })
+        );
+        renderList();
+    }
+
+    async function openChapter(id, push) {
+        root.dataset.view = 'detail';
+        if (push) history.pushState({ chapter: id }, '', '?chapter=' + encodeURIComponent(id));
+        $('chapter-title').textContent = 'Chargement…';
+        try {
+            renderChapter((await request('/api/admin/studio/chapters/' + encodeURIComponent(id))).chapter);
+            $('chapter-view').hidden = false;
+            $('studio-back').focus({ preventScroll: true });
+        } catch (error) {
+            toast(error.message, 'error');
+            showList();
+        }
+    }
+
+    function showList() {
+        root.dataset.view = 'list';
+        if (!current) return;
+        document.querySelector(`[data-chapter-id="${CSS.escape(current.id)}"]`)?.focus({ preventScroll: true });
+    }
+
+    async function refresh(message) {
+        await loadChapters();
+        if (current) await openChapter(current.id, false);
+        if (message) toast(message);
+    }
+
+    async function unlinkCourse(course) {
+        if (current.courses.length === 1 && !confirm('Ce chapitre ne sera plus visible dans aucun cours. Continuer ?')) return;
+        if (current.courses.length > 1 && !confirm('Retirer ce chapitre de « ' + course.title + ' » ? Il reste dans les autres cours.')) return;
+        try {
+            await request(`/api/admin/courses/${encodeURIComponent(course.id)}/modules/${encodeURIComponent(current.id)}`, { method: 'DELETE' });
+            await refresh('Chapitre retiré de « ' + course.title + ' ».');
+        } catch (error) { toast(error.message, 'error'); }
+    }
+
+    $('link-course-form').addEventListener('submit', async event => {
+        event.preventDefault();
+        const courseId = $('link-course-select').value;
+        if (!courseId) return toast('Choisissez un cours.', 'error');
+        const course = courses.find(item => item.id === courseId);
+        try {
+            // Placed at the end of that course's chapter list; reorder it from Gestion des cours.
+            const order = (await request(`/api/admin/courses/${encodeURIComponent(courseId)}/modules`)).data.length;
+            await request(`/api/admin/courses/${encodeURIComponent(courseId)}/modules`, {
+                method: 'POST', body: JSON.stringify({ moduleId: current.id, orderIndex: order })
+            });
+            await refresh('Chapitre ajouté à « ' + course.title + ' ».');
+        } catch (error) { toast(error.message, 'error'); }
+    });
+
+    $('rename-chapter').addEventListener('click', async () => {
+        const title = prompt('Titre du chapitre (modifié dans tous ses cours)', current.title);
+        if (title === null || !title.trim() || title.trim() === current.title) return;
+        try {
+            await request(`/api/admin/modules/${encodeURIComponent(current.id)}`, {
+                method: 'PATCH', body: JSON.stringify({ title: title.trim(), description: current.description || '' })
+            });
+            await refresh('Chapitre renommé.');
+        } catch (error) { toast(error.message, 'error'); }
+    });
+
+    const form = $('new-chapter-form');
+    $('new-chapter').addEventListener('click', () => {
+        form.hidden = !form.hidden;
+        if (!form.hidden) {
+            if (!courses.length) toast('Créez d’abord un cours dans Gestion des cours.', 'error');
+            form.elements.title.focus();
+        }
+    });
+    form.querySelector('[data-cancel]').addEventListener('click', () => { form.reset(); form.hidden = true; });
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        const courseId = form.elements.courseId.value;
+        const title = form.elements.title.value.trim();
+        if (!courseId || !title) return;
+        try {
+            const order = (await request(`/api/admin/courses/${encodeURIComponent(courseId)}/modules`)).data.length;
+            const created = await request(`/api/admin/courses/${encodeURIComponent(courseId)}/modules`, {
+                method: 'POST', body: JSON.stringify({ title, orderIndex: order })
+            });
+            form.reset();
+            form.hidden = true;
+            await loadChapters();
+            await openChapter(created.moduleId, true);
+            toast('Chapitre créé.');
+        } catch (error) { toast(error.message, 'error'); }
+    });
+
+    $('chapter-search').addEventListener('input', renderList);
+    $('studio-back').addEventListener('click', () => {
+        if (history.state?.chapter) history.back(); else showList();
+    });
+    // Android/browser back closes the chapter on phones (real history entries).
+    window.addEventListener('popstate', () => {
+        const id = new URLSearchParams(location.search).get('chapter');
+        if (id) openChapter(id, false); else showList();
+    });
+
+    (async () => {
+        await Promise.all([loadChapters(), loadCourses()]);
+        const id = new URLSearchParams(location.search).get('chapter');
+        if (id) openChapter(id, false);
+    })();
+})();

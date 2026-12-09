@@ -1,3 +1,12 @@
+### 2026-12-10 — Synta Studio and grouped admin menu
+
+- New « Synta Studio » admin page: pick a chapter and see its linked courses, lessons, revision sheets, mini-défis and files, plus the training activities, code challenges and replays of those courses. Link, unlink, rename and create chapters there.
+- The admin sidebar is grouped into Pédagogie, Séances, Étudiants, Commercial and Gamification.
+
+### 2026-12-09 — Admin dashboard and live page layout polish
+
+- The admin dashboard uses the full width, highlights next month's forecast with a breakdown bar, and shows session titles inside the calendar. The live sessions replay archive now fills the screen, with a tighter phone layout.
+
 ### 2026-12-09 — Admin planning dashboard
 
 - Added month-by-month revenue forecasts, a calendar for upcoming classes, and an activity feed with alerts for registrations and offer purchases.

@@ -43,6 +43,7 @@ import adminSocialApiRoutes from "./routes/admin-social-api.js";
 import academicRequestRoutes from "./routes/academic-requests.js";
 import adminStudentActivityRoutes from "./routes/admin-student-activity.js";
 import adminCourseCategoryRoutes from "./routes/admin-course-categories.js";
+import adminStudioRoutes from "./routes/admin-studio.js";
 import learningRoutes from "./routes/learning-api.js";
 import adminLearningRoutes from "./routes/admin-learning-api.js";
 import learningXpRoutes from "./routes/learning-xp-api.js";
@@ -235,6 +236,8 @@ app.use(academicRequestRoutes);
 app.use(adminStudentActivityRoutes);
 // Admin academic subjects / training categories (« Public cible » of a course)
 app.use(adminCourseCategoryRoutes);
+// Synta Studio: read-only chapter workspace (existing tables only)
+app.use(adminStudioRoutes);
 // Learning engine Phase 1: student « Entraînement » and admin Learning Studio. 404 unless LEARNING_* flags are on.
 app.use(learningRoutes);
 app.use(adminLearningRoutes);

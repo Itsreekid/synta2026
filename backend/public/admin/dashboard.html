@@ -123,63 +123,96 @@
                 </div>
                 <span class="logo-text"> Synta Admin</span>
             </div>
+            <!-- Pages are grouped by job. A group whose pages are all hidden (feature flags) hides itself;
+                 the group holding the open page expands. Open groups are remembered per browser. -->
             <ul class="nav-links">
                 <li><a href="#" onclick="loadAdminPage('overview')" class="active" aria-current="page" id="nav-overview">
                         <div class="nav-icon"><i class="fas fa-chart-line"></i></div>
                         <span class="nav-text">Vue d'ensemble</span>
                     </a></li>
-                <li><a href="#" onclick="loadAdminPage('students')" id="nav-students">
-                        <div class="nav-icon"><i class="fas fa-users"></i></div>
-                        <span class="nav-text">Liste des Étudiants</span>
-                    </a></li>
-                <li><a href="#" onclick="loadAdminPage('offers')" id="nav-offers">
-                        <div class="nav-icon"><i class="fas fa-tags"></i></div>
-                        <span class="nav-text">Gestion des Offres</span>
-                    </a></li>
-                <li><a href="#" onclick="loadAdminPage('courses')" id="nav-courses">
-                        <div class="nav-icon"><i class="fas fa-book-open"></i></div>
-                        <span class="nav-text">Gestion des Cours</span>
-                    </a></li>
-                <!-- Shown once the course catalogue migration (202612030001) is applied. -->
-                <li id="nav-matieres-item" hidden><a href="#" onclick="loadAdminPage('matieres')" id="nav-matieres">
-                        <div class="nav-icon"><i class="fas fa-shapes"></i></div>
-                        <span class="nav-text">Matières &amp; formations</span>
-                    </a></li>
-                <!-- Learning Studio: shown only when LEARNING_STUDIO_ENABLED is on (its API answers 404 otherwise). -->
-                <li id="nav-learning-bank-item" hidden><a href="#" onclick="loadAdminPage('learning-bank')" id="nav-learning-bank">
-                        <div class="nav-icon"><i class="fas fa-layer-group"></i></div>
-                        <span class="nav-text">Banque d'activités</span>
-                    </a></li>
-                <li id="nav-learning-programmes-item" hidden><a href="#" onclick="loadAdminPage('learning-programmes')" id="nav-learning-programmes">
-                        <div class="nav-icon"><i class="fas fa-route"></i></div>
-                        <span class="nav-text">Programmes &amp; compétences</span>
-                    </a></li>
-                <li id="nav-learning-xp-item" hidden><a href="#" onclick="loadAdminPage('learning-xp')" id="nav-learning-xp">
-                        <div class="nav-icon"><i class="fas fa-bolt"></i></div>
-                        <span class="nav-text">XP et niveaux</span>
-                    </a></li>
-                <li><a href="#" onclick="loadAdminPage('sessions')" id="nav-sessions">
+                <li class="nav-group" data-nav-group="pedagogie">
+                    <button type="button" class="nav-group-toggle" aria-expanded="false" aria-controls="nav-group-pedagogie">
+                        <div class="nav-icon"><i class="fas fa-graduation-cap"></i></div>
+                        <span class="nav-group-label">Pédagogie</span>
+                    </button>
+                    <ul class="nav-sub" id="nav-group-pedagogie" hidden>
+                        <li><a href="#" onclick="loadAdminPage('studio')" id="nav-studio">
+                                <span class="nav-text">Synta Studio</span>
+                            </a></li>
+                        <li><a href="#" onclick="loadAdminPage('courses')" id="nav-courses">
+                                <span class="nav-text">Gestion des cours</span>
+                            </a></li>
+                        <!-- Shown once the course catalogue migration (202612030001) is applied. -->
+                        <li id="nav-matieres-item" hidden><a href="#" onclick="loadAdminPage('matieres')" id="nav-matieres">
+                                <span class="nav-text">Matières &amp; formations</span>
+                            </a></li>
+                        <!-- Learning Studio: shown only when LEARNING_STUDIO_ENABLED is on (its API answers 404 otherwise). -->
+                        <li id="nav-learning-programmes-item" hidden><a href="#" onclick="loadAdminPage('learning-programmes')" id="nav-learning-programmes">
+                                <span class="nav-text">Programmes &amp; compétences</span>
+                            </a></li>
+                        <li id="nav-learning-bank-item" hidden><a href="#" onclick="loadAdminPage('learning-bank')" id="nav-learning-bank">
+                                <span class="nav-text">Banque d'activités</span>
+                            </a></li>
+                    </ul>
+                </li>
+                <li class="nav-group" data-nav-group="seances">
+                    <button type="button" class="nav-group-toggle" aria-expanded="false" aria-controls="nav-group-seances">
                         <div class="nav-icon"><i class="fas fa-video"></i></div>
-                        <span class="nav-text">Séances Live</span>
-                    </a></li>
-                <li><a href="#" onclick="loadAdminPage('payments')" id="nav-payments">
-                        <div class="nav-icon"><i class="fas fa-money-bill-wave"></i></div>
-                        <span class="nav-text">Paiements</span>
-                    </a></li>
-                <li><a href="#" onclick="loadAdminPage('free-session')" id="nav-free-session">
-                        <div class="nav-icon"><i class="fas fa-rocket"></i></div>
-                        <span class="nav-text">Session Gratuite</span>
-                    </a></li>
-                <!-- Shown only when the server enables avatar administration (SOCIAL_AVATAR_ADMIN_ENABLED). -->
-                <li id="nav-avatars-item" hidden><a href="#" onclick="loadAdminPage('avatars')" id="nav-avatars">
-                        <div class="nav-icon"><i class="fas fa-user-astronaut"></i></div>
-                        <span class="nav-text">Gestion des avatars</span>
-                    </a></li>
-                <!-- Shown only when the server enables Camarades moderation (SOCIAL_MODERATION_ENABLED / SOCIAL_ENABLED). -->
-                <li id="nav-moderation-item" hidden><a href="#" onclick="loadAdminPage('moderation')" id="nav-moderation">
-                        <div class="nav-icon"><i class="fas fa-user-shield"></i></div>
-                        <span class="nav-text">Modération Camarades</span>
-                    </a></li>
+                        <span class="nav-group-label">Séances</span>
+                    </button>
+                    <ul class="nav-sub" id="nav-group-seances" hidden>
+                        <li><a href="#" onclick="loadAdminPage('sessions')" id="nav-sessions">
+                                <span class="nav-text">Séances Live</span>
+                            </a></li>
+                        <li><a href="#" onclick="loadAdminPage('free-session')" id="nav-free-session">
+                                <span class="nav-text">Séance gratuite</span>
+                            </a></li>
+                    </ul>
+                </li>
+                <li class="nav-group" data-nav-group="etudiants">
+                    <button type="button" class="nav-group-toggle" aria-expanded="false" aria-controls="nav-group-etudiants">
+                        <div class="nav-icon"><i class="fas fa-users"></i></div>
+                        <span class="nav-group-label">Étudiants</span>
+                    </button>
+                    <ul class="nav-sub" id="nav-group-etudiants" hidden>
+                        <li><a href="#" onclick="loadAdminPage('students')" id="nav-students">
+                                <span class="nav-text">Liste des étudiants</span>
+                            </a></li>
+                        <!-- Shown only when the server enables Camarades moderation (SOCIAL_MODERATION_ENABLED / SOCIAL_ENABLED). -->
+                        <li id="nav-moderation-item" hidden><a href="#" onclick="loadAdminPage('moderation')" id="nav-moderation">
+                                <span class="nav-text">Modération Camarades</span>
+                            </a></li>
+                    </ul>
+                </li>
+                <li class="nav-group" data-nav-group="commercial">
+                    <button type="button" class="nav-group-toggle" aria-expanded="false" aria-controls="nav-group-commercial">
+                        <div class="nav-icon"><i class="fas fa-wallet"></i></div>
+                        <span class="nav-group-label">Commercial</span>
+                    </button>
+                    <ul class="nav-sub" id="nav-group-commercial" hidden>
+                        <li><a href="#" onclick="loadAdminPage('offers')" id="nav-offers">
+                                <span class="nav-text">Gestion des offres</span>
+                            </a></li>
+                        <li><a href="#" onclick="loadAdminPage('payments')" id="nav-payments">
+                                <span class="nav-text">Paiements</span>
+                            </a></li>
+                    </ul>
+                </li>
+                <li class="nav-group" data-nav-group="gamification" hidden>
+                    <button type="button" class="nav-group-toggle" aria-expanded="false" aria-controls="nav-group-gamification">
+                        <div class="nav-icon"><i class="fas fa-trophy"></i></div>
+                        <span class="nav-group-label">Gamification</span>
+                    </button>
+                    <ul class="nav-sub" id="nav-group-gamification" hidden>
+                        <li id="nav-learning-xp-item" hidden><a href="#" onclick="loadAdminPage('learning-xp')" id="nav-learning-xp">
+                                <span class="nav-text">XP et niveaux</span>
+                            </a></li>
+                        <!-- Shown only when the server enables avatar administration (SOCIAL_AVATAR_ADMIN_ENABLED). -->
+                        <li id="nav-avatars-item" hidden><a href="#" onclick="loadAdminPage('avatars')" id="nav-avatars">
+                                <span class="nav-text">Gestion des avatars</span>
+                            </a></li>
+                    </ul>
+                </li>
             </ul>
         </nav>
         <div class="sidebar-overlay" aria-hidden="true" onclick="setMobileMenu(false, true)"></div>
@@ -202,23 +235,21 @@
                 startNotificationPolling();
                 // Feature-flagged section: visible only when its API answers (404 while disabled).
                 fetch('/api/admin/social/avatars?limit=1', { credentials: 'same-origin' })
-                    .then(response => { if (response.ok || response.status === 503) document.getElementById('nav-avatars-item').hidden = false; })
+                    .then(response => { if (response.ok || response.status === 503) showNavItems('nav-avatars-item'); })
                     .catch(() => {});
                 fetch('/api/admin/course-categories', { credentials: 'same-origin' })
-                    .then(response => { if (response.ok) document.getElementById('nav-matieres-item').hidden = false; })
+                    .then(response => { if (response.ok) showNavItems('nav-matieres-item'); })
                     .catch(() => {});
                 fetch('/api/admin/learning/programmes', { credentials: 'same-origin' })
                     .then(response => {
-                        if (!response.ok && response.status !== 503) return;
-                        document.getElementById('nav-learning-bank-item').hidden = false;
-                        document.getElementById('nav-learning-programmes-item').hidden = false;
+                        if (response.ok || response.status === 503) showNavItems('nav-learning-bank-item', 'nav-learning-programmes-item');
                     })
                     .catch(() => {});
                 fetch('/api/admin/learning/xp', { credentials: 'same-origin' })
-                    .then(response => { if (response.ok || response.status === 503) document.getElementById('nav-learning-xp-item').hidden = false; })
+                    .then(response => { if (response.ok || response.status === 503) showNavItems('nav-learning-xp-item'); })
                     .catch(() => {});
                 fetch('/api/admin/social/reports?limit=1', { credentials: 'same-origin' })
-                    .then(response => { if (response.ok || response.status === 503) document.getElementById('nav-moderation-item').hidden = false; })
+                    .then(response => { if (response.ok || response.status === 503) showNavItems('nav-moderation-item'); })
                     .catch(() => {});
             }
         });
@@ -283,9 +314,43 @@
         refreshAdminActivity();
         setInterval(() => { if (!document.hidden) refreshAdminActivity(); }, 60000);
 
-        function loadAdminPage(page, section = '') {
+        // ── Grouped sidebar ──
+        const NAV_OPEN_KEY = 'synta-admin-nav-open';
+        function readOpenGroups() {
+            try { return new Set(JSON.parse(localStorage.getItem(NAV_OPEN_KEY)) || []); } catch { return new Set(); }
+        }
+        function setNavGroup(group, open, remember = true) {
+            const toggle = group.querySelector('.nav-group-toggle');
+            toggle.setAttribute('aria-expanded', String(open));
+            group.querySelector('.nav-sub').hidden = !open;
+            if (!remember) return;
+            const stored = readOpenGroups();
+            if (open) stored.add(group.dataset.navGroup); else stored.delete(group.dataset.navGroup);
+            try { localStorage.setItem(NAV_OPEN_KEY, JSON.stringify([...stored])); } catch {}
+        }
+        // A group is shown only while at least one of its pages is available.
+        function syncNavGroups() {
+            document.querySelectorAll('.nav-group').forEach(group => {
+                group.hidden = ![...group.querySelectorAll('.nav-sub > li')].some(item => !item.hidden);
+                group.classList.toggle('has-active', Boolean(group.querySelector('a.active')));
+            });
+        }
+        function showNavItems(...ids) {
+            ids.forEach(id => { document.getElementById(id).hidden = false; });
+            syncNavGroups();
+        }
+        document.querySelectorAll('.nav-group').forEach(group => {
+            group.querySelector('.nav-group-toggle').addEventListener('click', event => {
+                setNavGroup(group, event.currentTarget.getAttribute('aria-expanded') !== 'true');
+            });
+            setNavGroup(group, readOpenGroups().has(group.dataset.navGroup), false);
+        });
+        syncNavGroups();
+
+        // query: optional URLSearchParams-style string, e.g. 'chapters=<courseId>' (Synta Studio → chapter editor).
+        function loadAdminPage(page, section = '', query = '') {
             const iframe = document.getElementById('adminIframe');
-            iframe.src = `pages/${page}.html${section ? '#' + encodeURIComponent(section) : ''}`;
+            iframe.src = `pages/${page}.html${query ? '?' + query : ''}${section ? '#' + encodeURIComponent(section) : ''}`;
 
             document.querySelectorAll('.nav-links a').forEach(link => {
                 const active = link.id === 'nav-' + page;
@@ -293,10 +358,13 @@
                 if (active) {
                     link.setAttribute('aria-current', 'page');
                     document.getElementById('admin-header-context').textContent = link.querySelector('.nav-text').textContent;
+                    const group = link.closest('.nav-group');
+                    if (group) setNavGroup(group, true, false);
                 } else {
                     link.removeAttribute('aria-current');
                 }
             });
+            syncNavGroups();
             setMobileMenu(false, true);
         }
 

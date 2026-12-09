@@ -1,0 +1,72 @@
+// Synta Studio read model: chapter (`modules`) summaries from existing tables. SELECT only, no schema change.
+// Used by routes/admin-studio.js. zoom_start_url is never selected.
+// Optional tables (feature migrations): detected per request, so Studio works before they exist.
+async function presentTables(db, names) {
+  const { rows } = await db.query(
+    "SELECT name FROM unnest($1::text[]) AS t(name) WHERE to_regclass(name) IS NOT NULL", [names]);
+  return new Set(rows.map(row => row.name));
+}
+
+export async function studioChapters(db) {
+  const { rows } = await db.query(
+    `SELECT m.id, m.title, m.description,
+            COALESCE((SELECT json_agg(json_build_object('id', c.id, 'title', c.title, 'is_published', c.is_published)
+                                      ORDER BY c.title)
+                      FROM course_modules cm JOIN courses c ON c.id = cm.course_id WHERE cm.module_id = m.id), '[]') AS courses,
+            COUNT(l.id) FILTER (WHERE l.type = 'video')::int AS videos,
+            COUNT(l.id) FILTER (WHERE l.type = 'pdf' OR (l.type <> 'quiz' AND l.pdf_key IS NOT NULL))::int AS documents,
+            COUNT(l.id) FILTER (WHERE l.type = 'quiz')::int AS quizzes,
+            (SELECT COUNT(*) FROM learning_resources r JOIN lessons rl ON rl.id = r.lesson_id
+             WHERE rl.module_id = m.id)::int AS files
+     FROM modules m LEFT JOIN lessons l ON l.module_id = m.id
+     GROUP BY m.id ORDER BY m.title`);
+  return rows;
+}
+
+export async function studioChapter(db, moduleId) {
+  const { rows: [chapter] } = await db.query(
+    `SELECT m.id, m.title, m.description,
+            COALESCE((SELECT json_agg(json_build_object('id', c.id, 'title', c.title, 'is_published', c.is_published,
+                                                        'order_index', cm.order_index) ORDER BY c.title)
+                      FROM course_modules cm JOIN courses c ON c.id = cm.course_id WHERE cm.module_id = m.id), '[]') AS courses,
+            COALESCE((SELECT json_agg(json_build_object(
+                'id', l.id, 'title', l.title, 'type', l.type, 'duration', l.duration, 'order_index', l.order_index,
+                'is_preview', l.is_preview, 'has_video', (NULLIF(TRIM(l.video_key), '') IS NOT NULL),
+                'has_document', (l.pdf_key IS NOT NULL),
+                'questions', CASE WHEN jsonb_typeof(l.content->'questions') = 'array'
+                                  THEN jsonb_array_length(l.content->'questions') ELSE 0 END,
+                'resources', COALESCE((SELECT json_agg(json_build_object('id', r.id, 'title', r.title, 'file_name', r.file_name,
+                                                                         'file_size', r.file_size) ORDER BY r.created_at)
+                                       FROM learning_resources r WHERE r.lesson_id = l.id), '[]'::json)
+              ) ORDER BY l.order_index, l.title) FROM lessons l WHERE l.module_id = m.id), '[]') AS lessons
+     FROM modules m WHERE m.id = $1`, [moduleId]);
+  if (!chapter) return null;
+
+  const courseIds = chapter.courses.map(course => course.id);
+  const tables = await presentTables(db, ["learning_activities", "learning_activity_courses", "live_session_courses"]);
+  chapter.activities = null; // null = Banque d'activités not installed
+  if (courseIds.length && tables.has("learning_activities") && tables.has("learning_activity_courses")) {
+    const { rows } = await db.query(
+      `SELECT a.id, a.title, a.type, a.status, a.difficulty,
+              array_agg(DISTINCT lac.course_id) AS course_ids
+       FROM learning_activities a JOIN learning_activity_courses lac ON lac.activity_id = a.id
+       WHERE lac.course_id = ANY($1::uuid[]) AND a.status <> 'archived'
+       GROUP BY a.id ORDER BY a.title NULLS LAST LIMIT 300`, [courseIds]);
+    chapter.activities = rows;
+  } else if (tables.has("learning_activities")) {
+    chapter.activities = [];
+  }
+
+  chapter.sessions = [];
+  if (courseIds.length) {
+    const multi = tables.has("live_session_courses")
+      ? "OR EXISTS (SELECT 1 FROM live_session_courses x WHERE x.session_id = s.id AND x.course_id = ANY($1::uuid[]))" : "";
+    const { rows } = await db.query(
+      `SELECT s.id, s.title, s.scheduled_at, s.duration_minutes, s.status, (s.replay_url IS NOT NULL) AS has_replay
+       FROM live_sessions s
+       WHERE (s.course_id = ANY($1::uuid[]) ${multi}) AND s.status <> 'cancelled'
+       ORDER BY s.scheduled_at DESC LIMIT 200`, [courseIds]);
+    chapter.sessions = rows;
+  }
+  return chapter;
+}

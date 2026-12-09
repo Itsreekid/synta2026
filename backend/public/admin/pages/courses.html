@@ -855,6 +855,9 @@
             }
             await loadOffers();
             await loadCourses();
+            // Synta Studio opens a course's chapter editor directly: courses.html?chapters=<courseId>
+            const chaptersOf = new URLSearchParams(location.search).get('chapters');
+            if (chaptersOf && allCourses.some(course => String(course.id) === chaptersOf)) openChapterManager(chaptersOf);
         });
 
         // ── Load offers ──────────────────────────────

@@ -91,10 +91,10 @@
 
         .session-views { display:flex; flex-wrap:wrap; gap:.5rem; margin-bottom:1rem; }
         .session-views button { min-height:44px; }
-        .session-views [aria-pressed="true"] { background:#1e3448; color:white; }
-        .replay-archive-width { max-width: 66rem; width:100%; margin-inline:auto; }
+        .session-views [aria-pressed="true"], .session-views [aria-pressed="true"]:hover { background:#1e3448; color:white; }
+        .replay-archive-width { width:100%; }
         .replay-filters {
-            display:grid; grid-template-columns:minmax(0, 1.2fr) minmax(0, 1fr); gap:.9rem;
+            display:grid; grid-template-columns:minmax(0, 2fr) minmax(0, 1fr); gap:.9rem;
             padding:1rem; margin-bottom:1.2rem; background:white; border:1px solid #dbe5ed; border-radius:14px;
         }
         .replay-filters[hidden] { display:none; }
@@ -111,8 +111,13 @@
         .replay-level-links a:hover { background:#d5e6f3; }
         .replay-level { margin-bottom:1.6rem; scroll-margin-top:1rem; }
         .replay-level h2 { margin:0 0 .6rem; font-size:1.03rem; color:#1e3448; }
+        /* Courses of one level sit side by side on wide screens; each opens downward on its own. */
+        .replay-course-grid {
+            display:grid; gap:.75rem; align-items:start;
+            grid-template-columns:repeat(auto-fill, minmax(min(100%, 30rem), 1fr));
+        }
         .replay-course {
-            background:white; border:1px solid #dbe5ed; border-radius:12px; margin-bottom:.6rem;
+            background:white; border:1px solid #dbe5ed; border-radius:12px;
             box-shadow:0 2px 6px rgba(30,52,72,.04);
         }
         .replay-course[open] { border-color:#b7cadd; }
@@ -144,7 +149,19 @@
         .published-replay div { overflow-wrap:anywhere; min-width:0; }
         .published-replay time { display:block; color:#526679; font-size:.84rem; margin-top:.2rem; }
         .published-replay button { min-height:44px; flex-shrink:0; }
+        .page-header { justify-content:flex-start; }
+        .page-header h1 { margin-inline-end:auto; }
+        .page-header .btn-secondary { min-height:44px; display:inline-flex; align-items:center; gap:.45rem; }
+        .page-header .btn-primary { min-height:44px; }
         @media(max-width:600px) {
+            body.admin-sessions .page-header { padding:1rem; margin-bottom:0; }
+            body.admin-sessions .page-header h1 { flex:1 1 100%; font-size:1.2rem; }
+            body.admin-sessions .page-header > button { flex:1 1 0; justify-content:center; padding-inline:.6rem; }
+            body.admin-sessions .stats-row { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:.6rem; padding-top:1rem; }
+            body.admin-sessions .stat-card { padding:.8rem; }
+            body.admin-sessions .stat-card .value { font-size:1.5rem; }
+            .content { padding-top:1rem; }
+            .session-views button { flex:1 1 0; padding-inline:.4rem; font-size:.84rem; }
             .replay-filters { grid-template-columns:minmax(0, 1fr); gap:.7rem; padding:.8rem; }
             .replay-course > summary, .replay-month > summary, .published-replay { gap:.5rem; padding-inline:.65rem; }
         }
@@ -853,7 +870,7 @@ function renderPublishedReplays(sessions, list) {
     list.innerHTML = navigation + (sections.map(level => `<section class="replay-level" id="replay-level-${level.id}"
             aria-labelledby="replay-heading-${level.id}">
         <h2 id="replay-heading-${level.id}">${level.label}</h2>
-        ${level.courses.map(renderCourse).join('')}
+        <div class="replay-course-grid">${level.courses.map(renderCourse).join('')}</div>
     </section>`).join('') || '<div class="empty-state"><p>Aucun replay publié trouvé.</p></div>');
 }
 

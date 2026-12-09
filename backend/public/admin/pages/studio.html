@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Synta Studio — Admin</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/admin/admin.css">
+    <link rel="stylesheet" href="/admin/css/studio.css?v=1">
+    <script defer src="/admin/js/studio.js?v=1"></script>
+</head>
+<body class="admin-page admin-studio">
+    <div class="studio" data-view="list">
+        <aside class="studio-list" aria-labelledby="studio-list-heading">
+            <div class="studio-list-head">
+                <h1 id="studio-list-heading">Synta Studio</h1>
+                <p>Un chapitre, tout son contenu, tous ses cours.</p>
+            </div>
+            <div class="studio-list-tools">
+                <label class="visually-hidden" for="chapter-search">Rechercher un chapitre</label>
+                <input id="chapter-search" type="search" placeholder="Rechercher un chapitre ou un cours">
+                <button type="button" id="new-chapter" class="studio-primary"><i class="fas fa-plus" aria-hidden="true"></i> Nouveau chapitre</button>
+            </div>
+            <form id="new-chapter-form" class="new-chapter-form" hidden>
+                <label>Titre du chapitre<input name="title" required maxlength="200" placeholder="Ex. La boucle Pour"></label>
+                <label>Premier cours associé<select name="courseId" required></select></label>
+                <div class="form-actions">
+                    <button type="button" data-cancel>Annuler</button>
+                    <button type="submit" class="studio-primary">Créer le chapitre</button>
+                </div>
+            </form>
+            <p id="list-status" class="studio-note" role="status"></p>
+            <ul id="chapter-list" class="chapter-list"></ul>
+        </aside>
+
+        <main class="studio-workspace" id="workspace" aria-live="polite">
+            <div class="workspace-empty" id="workspace-empty">
+                <i class="fas fa-layer-group" aria-hidden="true"></i>
+                <p>Choisissez un chapitre pour voir ses leçons, quiz, fichiers et cours associés au même endroit.</p>
+            </div>
+            <article id="chapter-view" hidden>
+                <button type="button" class="studio-back" id="studio-back"><i class="fas fa-arrow-left" aria-hidden="true"></i> Chapitres</button>
+                <header class="chapter-head">
+                    <p class="chapter-crumb">Pédagogie / Synta Studio</p>
+                    <div class="chapter-title-row">
+                        <h2 id="chapter-title"></h2>
+                        <button type="button" id="rename-chapter" class="studio-ghost"><i class="fas fa-pen" aria-hidden="true"></i> Renommer</button>
+                    </div>
+                    <p id="chapter-description" class="chapter-description"></p>
+                </header>
+
+                <section class="studio-card courses-card" aria-labelledby="courses-heading">
+                    <div class="card-head">
+                        <h3 id="courses-heading">Cours associés</h3>
+                        <span id="courses-count" class="studio-note"></span>
+                    </div>
+                    <div class="share-tree" id="share-tree" aria-hidden="true"></div>
+                    <ul id="course-links" class="course-links"></ul>
+                    <form id="link-course-form" class="link-course-form">
+                        <label class="visually-hidden" for="link-course-select">Ajouter ce chapitre à un cours</label>
+                        <select id="link-course-select"></select>
+                        <button type="submit" class="studio-ghost"><i class="fas fa-link" aria-hidden="true"></i> Associer</button>
+                    </form>
+                    <p class="studio-note">Les leçons, quiz et fichiers du chapitre sont partagés : une modification apparaît dans tous ces cours.</p>
+                </section>
+
+                <section aria-labelledby="content-heading" class="content-block">
+                    <div class="card-head">
+                        <h3 id="content-heading">Contenu du chapitre</h3>
+                        <span id="ready-count" class="studio-note"></span>
+                    </div>
+                    <div class="ready-bar" aria-hidden="true"><span id="ready-fill"></span></div>
+                    <div id="chapter-sections" class="studio-sections"></div>
+                </section>
+
+                <section aria-labelledby="course-content-heading" class="content-block">
+                    <div class="card-head">
+                        <h3 id="course-content-heading">Dans les cours associés</h3>
+                    </div>
+                    <p class="studio-note">Ces éléments sont liés aux cours, pas au chapitre : ils apparaissent pour tous les chapitres de ces cours.</p>
+                    <div id="course-sections" class="studio-sections"></div>
+                </section>
+            </article>
+        </main>
+    </div>
+    <div class="studio-toast" id="studio-toast" role="status"></div>
+</body>
+</html>

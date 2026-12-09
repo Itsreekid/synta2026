@@ -1,3 +1,17 @@
+### 2026-12-10 — Synta Studio (chapter workspace) and grouped admin sidebar — no database change
+
+- Sidebar (`admin/dashboard.html`, `admin/admin.css`): Vue d'ensemble, then collapsible groups Pédagogie (Synta Studio, Gestion des cours, Matières & formations, Programmes & compétences, Banque d'activités), Séances (Séances Live, Séance gratuite), Étudiants (Liste, Modération Camarades), Commercial (Offres, Paiements), Gamification (XP et niveaux, Avatars). Same page ids and feature-flag probes; a group hides while all its pages are hidden; open groups are remembered in localStorage; the group of the open page expands.
+- Synta Studio: see ARCHITECTURE.md. Chapter sections: Cours et notions, Fiches de révision, Mini-défis, Séries d'exercices et fichiers (readiness x/4). Course sections: Entraînement, Défis de code, Replays et séances, shown for the chapter's linked courses.
+- Limits that would need a schema change (not done, owner asked for none): Banque d'activités items and replays cannot be attached to one chapter, only to a course; no chapter draft/published state (each course keeps its own publish state); lessons are still edited in « Gestion des cours ».
+- Tests: `tests/admin-studio.test.js` (4, fake DB). `security.test.js` 42/42 (`--experimental-vm-modules`). Checked in the browser with mocked APIs at 1600px and 375px (list → chapter → back). NOT run against PostgreSQL: no local DB was up — open Studio once on a real database before relying on it.
+
+### 2026-12-09 — Admin dashboard and live page layout polish
+
+- `admin/pages/overview.html`, `js/overview.js`, `css/overview.css` (asset `?v=2`): Inter font (the page fell back to a serif), full-width layout up to 120rem, month arrows and « Ce mois-ci » reset. Each forecast card has a stacked bar of its three parts; the following month is the highlighted card. « Paiements à suivre » (en retard / sans échéance) is its own card. The calendar shows session time and title in each day on desktop and a count badge on phones; the selected day lists start–end times. Activity entries keep Arabic names left-aligned. Same API, no backend change.
+- `admin/pages/sessions.html`: the replay archive is no longer capped at 66rem; courses of a level sit in a responsive grid. Header buttons are grouped on the right; phones get a two-column stat grid and full-width view tabs. The pressed view tab keeps its colour on hover.
+- Checked in the browser against mocked APIs at 1456px and 375px; no local database was running. `session-manager.test.js` browser cases skipped (no browser/DB).
+- Known stale test: `tests/timed-offers.test.js:654` still waits for `#finance-breakdown`, which the planning dashboard removed earlier on 2026-12-09.
+
 ### 2026-12-09 — Admin planning dashboard
 
 - Added monthly gross sales forecasts, an upcoming-session calendar in Tunis time, and registration and purchase activity with a header badge. Reports are read-only and require the admin role.

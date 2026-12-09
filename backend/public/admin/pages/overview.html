@@ -4,35 +4,66 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Tableau de bord administrateur</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/admin/admin.css">
-    <link rel="stylesheet" href="/admin/css/overview.css">
-    <script defer src="/admin/js/overview.js"></script>
+    <link rel="stylesheet" href="/admin/css/overview.css?v=2">
+    <script defer src="/admin/js/overview.js?v=2"></script>
 </head>
 <body class="admin-page admin-overview">
     <main class="overview">
         <header class="overview-header">
-            <div><h1>Tableau de bord administrateur</h1>
-                <p><span id="count-students">—</span> étudiants · <span id="count-offers">—</span> offres actives</p>
+            <div>
+                <h1>Tableau de bord</h1>
+                <p class="overview-counts"><span><strong id="count-students">—</strong> étudiants</span><span><strong id="count-offers">—</strong> offres actives</span></p>
             </div>
-            <label for="overview-month">Mois affiché<input id="overview-month" type="month" min="2000-01" max="2099-12"></label>
+            <div class="month-switch" role="group" aria-label="Mois affiché">
+                <button type="button" id="month-prev" aria-label="Mois précédent">‹</button>
+                <label class="month-field"><span class="visually-hidden">Mois affiché</span><input id="overview-month" type="month" min="2000-01" max="2099-12"></label>
+                <button type="button" id="month-next" aria-label="Mois suivant">›</button>
+                <button type="button" id="month-today" class="month-today">Ce mois-ci</button>
+            </div>
         </header>
         <p class="overview-error" role="status" id="planning-status"></p>
-        <section aria-labelledby="planning-heading">
-            <h2 id="planning-heading">Prévisions de revenus</h2>
+
+        <section class="planning" aria-labelledby="planning-heading">
+            <h2 id="planning-heading" class="visually-hidden">Prévisions de revenus</h2>
             <div class="planning-months" id="planning-months" aria-live="polite"></div>
-            <p class="overview-note" id="payment-followup"></p>
-            <p class="overview-note">Les renouvellements mensuels supposent que les étudiants renouvellent. Les nouveaux achats annuels sont comptés au fur et à mesure des paiements enregistrés.</p>
+            <aside class="planning-followup" aria-labelledby="followup-heading">
+                <h3 id="followup-heading">Paiements à suivre</h3>
+                <dl>
+                    <div><dt>En retard</dt><dd id="followup-overdue">—</dd></div>
+                    <div><dt>Sans échéance</dt><dd id="followup-undated">—</dd></div>
+                </dl>
+                <p>Le reste des tranches qui n’ont pas de date prévue ou dont la date est passée.</p>
+                <a href="/admin/pages/payments.html" data-admin-page="payments">Voir les paiements</a>
+            </aside>
         </section>
+        <p class="overview-note planning-note">Les renouvellements supposent que chaque étudiant mensuel renouvelle à l’expiration de son accès. Les achats annuels sont comptés quand le paiement est enregistré.</p>
+
         <div class="overview-grid">
-            <section class="overview-panel" aria-labelledby="calendar-heading">
-                <h2 id="calendar-heading">Séances à venir</h2>
-                <p id="calendar-month" class="overview-note"></p>
+            <section class="overview-panel calendar-panel" aria-labelledby="calendar-heading">
+                <div class="panel-heading">
+                    <div>
+                        <h2 id="calendar-heading">Séances à venir</h2>
+                        <p id="calendar-month" class="overview-note"></p>
+                    </div>
+                    <a href="/admin/pages/sessions.html" data-admin-page="sessions">Gérer les séances</a>
+                </div>
                 <div id="session-calendar" class="session-calendar"></div>
-                <div id="calendar-sessions" aria-live="polite"></div>
-                <a href="/admin/pages/sessions.html" data-admin-page="sessions">Gérer les séances</a>
+                <div class="calendar-detail">
+                    <h3 id="calendar-day-heading"></h3>
+                    <ul id="calendar-sessions" class="calendar-sessions" aria-live="polite"></ul>
+                </div>
             </section>
             <section class="overview-panel" id="activity" aria-labelledby="activity-heading">
-                <div class="activity-heading"><h2 id="activity-heading">Activité récente</h2><button id="refresh-activity" type="button">Actualiser</button></div>
+                <div class="panel-heading">
+                    <div>
+                        <h2 id="activity-heading">Activité récente</h2>
+                        <p class="overview-note">Inscriptions et achats des 7 derniers jours</p>
+                    </div>
+                    <button id="refresh-activity" type="button">Actualiser</button>
+                </div>
                 <p id="activity-status" class="overview-note" role="status"></p>
                 <ul id="overview-activity" class="overview-activity"></ul>
             </section>
