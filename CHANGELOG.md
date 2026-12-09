@@ -1,3 +1,11 @@
+### 2026-12-09 — Security: production dependency updates (lockfile only)
+
+- `npm audit fix --omit=dev --package-lock-only` in `backend/`, no `--force`, `package.json` unchanged, Express stays on 4.x.
+- Updated: express 4.22.1 → 4.22.3, body-parser 1.20.4 → 1.20.9, proxy-addr 2.0.7 → 2.0.8, path-to-regexp 0.1.12 → 0.1.13, qs 6.14.1 → 6.16.2, ws 8.21.3 → 8.23.1, @aws-sdk/xml-builder 3.972.2 → 3.972.44.
+- Supporting updates: @smithy/types 4.12.0 → 4.21.0, side-channel 1.1.1, side-channel-list 1.0.1, object-inspect 1.14.0, es-object-atoms 1.1.2.
+- Removed: fast-xml-parser and strnum, no longer needed by the XML builder.
+- `npm audit --omit=dev` before: 8 (2 critical, 4 high, 2 moderate); after: 0.
+
 ### 2026-12-09 — Replays: share a recording with several courses
 
 - In Séances Live → Gérer la séance → Détails, an existing replay open to its course can now be linked to more courses, from any class or branch, without copying the recording or its resources.

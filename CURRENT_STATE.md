@@ -1,3 +1,20 @@
+### 2026-12-09 — Production dependency security remediation (lockfile only, local commit)
+
+- **Change:** `backend/package-lock.json` only, through `npm audit fix --omit=dev --package-lock-only` (no `--force`). `package.json` is unchanged and dev dependencies are untouched. 14 production packages, all patch or minor updates (see CHANGELOG); Express stays 4.x.
+- **Audit (`npm audit --omit=dev`):** 8 → 0 after a clean `npm ci`.
+  - The full audit still reports 3 high findings in dev-only build tools (picomatch, minimatch, brace-expansion, under nodemon/tailwindcss). They are not in the production image and were not changed.
+- **Other manifests:**
+  - `collaboration/` (relay): 0 findings.
+  - `collaboration/Dockerfile.runner`: no npm dependencies.
+  - The relay image also installs the backend's production dependencies, which are now clean.
+  - `onboarding/` (Next.js; next, sharp, source-map-js) and the root `package.json` (ws via @google/genai) have findings but are not deployed by any Coolify Dockerfile. Not changed.
+- **Compatibility:**
+  - Every updated package declares Node ≥ 20 or lower, and the lockfile stays version 3.
+  - Smoke test on Node 26 and Node 24 passed: bcrypt, R2 presigned URLs and the XML body of `DeleteObjects`, `trust proxy` 1 hop, JSON/urlencoded/qs parsing, the 413 body limit, and a ws round-trip.
+  - Node 20 (production image) was not run locally: neither Node 20 nor Docker is installed here.
+- **Regression (sequential):** 22 backend suites, 262/262: security, session renewal, CSP, deposits, timed offers, R2/Zoom recordings, replays, multi-audience live, free session, social/avatars, Code Pratique, Bugi, catalogue, homepage, Video.js. `npm run build:css` builds.
+- **Relay `relay.test.mjs`:** fails on « durable ack » (`checkpoint_unavailable`), identically on the **old** lockfile (A/B run), so the failure is not caused by this change. Ensemble is off in production (`PRACTICE_ENSEMBLE_ENABLED=false`). Not investigated (freeze).
+
 ### 2026-12-09 — Final security and production readiness audit (release candidate `11abab2`)
 
 - **Verdict:** CONDITIONAL GO. No confirmed security vulnerability and no P0/P1 blocker.
