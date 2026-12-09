@@ -40,6 +40,10 @@
 - **Failing, NOT caused by this change (not fixed, no scope expansion):**
   - `course-catalog` (setup, test-only): its « before the catalogue » inventory removes the learning core and XP migrations but not the later ones that depend on them (`202612080001`, `202612090001`, now `202612100001`). It fails identically with the economy file removed, so it has been broken since the `202612080001` promotion.
   - `sidebar-rail-browser`: 3 failures (hover tooltip opacity; CodeMirror height after resize). The test sets no learning flags, so no XP code runs; these are unrelated to the economy. Not investigated further.
+- **POTENTIAL FLAKY TEST, `learning-practice-hub` (2026-12-09, for the final release audit):**
+  - The run after the Mini Bugi change failed 2 of 7 subtests (with Chrome, around 02:00 local time). The failing subtests and messages were not captured, because the output was summarised.
+  - The immediate rerun passed 7/7 with no change to code or assertions.
+  - Not hidden and not retried away: capture the full output (`--test-reporter=spec`) on the next failure. It may share a cause with the `learning-daily-quiz` note below (day-dependent Quiz du jour / bonus).
 - **POTENTIAL FLAKY TEST, `learning-daily-quiz`:** the first post-promotion run reported 3 failures of 7 (with Chrome). The details were not captured, and it then passed in 4 consecutive runs (3 of them with Chrome). Not hidden and not retried away: watch for it in the final release audit.
 - **Profile menu progression (owner request 2026-12-09; committed locally, NOT pushed):**
   - `partials/header.ejs`: the XP row (`[data-xp-menu]`, same `xp.js` filling, no new request) is the last child of `.profile-menu__head`. It is still a `.dropdown-item` (first in arrow-key order) with the accessible name « Ma progression … ».
