@@ -1,3 +1,22 @@
+### 2026-12-09 — Final security and production readiness audit (release candidate `11abab2`)
+
+- **Verdict:** CONDITIONAL GO. No confirmed security vulnerability and no P0/P1 blocker.
+- **Full regression:** sequential run on `11abab2`, clean tree, nothing else using the test database. 52 files, 505 tests.
+  - 47 files green.
+  - `session-migration-compatibility` 0/14: stale inventory in the test (the three newest learning migrations were not listed as post-snapshot files). Fixed in this commit, test only; 14/14 after.
+  - `learning-daily-quiz` and `learning-xp-economy` « Quiz du jour »: the tests assume ≥ 3 questions, but the planner's documented minimum is 2 (`QUIZ_MIN_ITEMS`, 5-minute budget). The order is seeded per user and day, so the result depends on the random test user. Not a product defect; green on rerun. Test assumption left unchanged (no assertion weakened); to align later.
+  - `free-session-funnel` booking popup: a race in the test. The popup's background refresh can bring back the session time from before the test's database update, and the popup correctly re-renders from server data (`live-session-popup.js` l. 229). One rerun also failed « published occurrence migration… » without captured details. 21/21 in three later runs.
+  - `sidebar-rail-browser` 2/5: the known tooltip and CodeMirror failures, which also fail on unchanged commits.
+- **Security checks:** `zoom_start_url` is written only server-side and read only by the `requireAdmin` host redirect. `password_hash` is never returned. No secret literals in tracked code. Every API route has auth (router-level `use` or guard spreads); public routes are limited to safe data. No request value is concatenated into SQL. CORS denies by default; helmet is on; the CSP is report-only (known). The Docker image runs as non-root.
+- **Not run:** `npm audit` (no npm on this machine). The owner should run `npm audit --omit=dev` in `backend/`.
+- **Known HIGH items (BUG-004/005/007) are not release blockers:** they are pre-existing and functional, not security issues. BUG-009 is partly addressed by `authRateLimit` on the auth routes.
+- **Recommended public-release flags:**
+  - `LEARNING_PILOT_USER_IDS` empty, with `LEARNING_XP_ALL_STUDENTS=true`.
+  - Studio, practice, XP and quiz server grading on.
+  - `LEARNING_LESSON_EVIDENCE=false` until the video-XP pilot check is recorded.
+  - `LEARNING_PRACTICE_XP_ENABLED=false`.
+  - Social, Ensemble, timed offers and multi-audience unchanged.
+
 ### 2026-12-09 — Corrected XP economy migration promoted (`afa44ac`); test setups adapted (`3f87ea1`)
 
 - **Promotion:** `database/migrations/202612100001_xp_economy_launch.sql`, unchanged, SHA-256 `b29ca4716aa3f567ea3ca60bd87ce44deb03a502ad16ef4f752f2f7c894d471a`.
