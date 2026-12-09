@@ -918,9 +918,17 @@ function offerLabel(o) {
     return `[${audience}] ${isolate(o.title)} — ${details}`;
 }
 
-// A course has no class of its own: it inherits the classes of the offers that include it.
+// Class/branch of a course: its own « Public cible » when classified (« Bac Info + 3ème Sciences », or « Formation »
+// for general training); otherwise inherited from the offers that include it.
+function courseAudience(c) {
+    if (c.audience_type === 'general') return 'Formation';
+    const pairs = (c.audiences || []).map(a => [CLASS_LABELS[a.class] || a.class, a.branch ? (BRANCH_LABELS[a.branch] || a.branch) : ''].filter(Boolean).join(' '));
+    return [...new Set(pairs)].join(' + ');
+}
 function courseLabel(c) {
     const offers = allOffers.filter(o => (c.offers_ids || []).includes(o.id));
+    const own = courseAudience(c);
+    if (own) return `${isolate(c.title)} — ${own} · ${offers.length ? offers.length + ' offre' + (offers.length > 1 ? 's' : '') : 'aucune offre'}`;
     if (!offers.length) return `${isolate(c.title)} — aucune offre`;
     const anyClass = offers.some(o => !normalizeTargets(o.target_classes).length);
     const classes = anyClass ? [] : [...new Set(offers.flatMap(o => normalizeTargets(o.target_classes)))];
@@ -1123,7 +1131,7 @@ function escT(str) {
 }
 </script>
 <script src="/admin/js/recording-ui.js?v=1"></script>
-<script src="/admin/js/session-manager.js?v=8"></script>
+<script src="/admin/js/session-manager.js?v=9"></script>
 <script src="/admin/js/historical-replay.js?v=2"></script>
 </body>
 </html>

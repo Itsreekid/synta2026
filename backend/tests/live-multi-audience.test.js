@@ -517,6 +517,59 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
       assert.ok(!(await(await request('/api/live/course/'+c2,enrolled)).json()).some(row=>row.id===id));
       assert.equal((await request('/api/live/'+mixed+'/details',admin,edit,'PATCH')).status,409,'Zoom metadata cannot be silently desynchronized');
     });
+    await t.test('legacy replay shared with more courses: one recording, original access unchanged, restricted replays refused',async()=>{
+      const c3=await course('Algorithmique 3ème'),third=await makeUser('Third');
+      await db.query('INSERT INTO enrollments(user_id,course_id) VALUES($1,$2)',[third,c3]);
+      const legacyReplay=async(fields={})=>{
+        const id=randomUUID(),f={course:c2,when:"NOW()-interval '3 days'",status:'completed',offer:null,audience:null,granted:null,...fields};
+        await db.query(`INSERT INTO live_sessions(id,course_id,offer_id,audience_student_ids,granted_student_ids,title,scheduled_at,duration_minutes,status,replay_url)
+          VALUES($1,$2,$3,$4,$5,'Les boucles',${f.when},60,$7,$6)`,[id,f.course,f.offer,f.audience,f.granted,f.status==='completed'?`live-replays/${id}.mp4`:null,f.status]);
+        return id;
+      };
+      const edit=courseIds=>({title:'Les boucles',startTime:'2025-11-03T19:00:00+01:00',durationMinutes:60,description:'',courseIds});
+      const shared=await legacyReplay();
+      await db.query("INSERT INTO live_session_activity(user_id,live_session_id,kind) VALUES($1,$2,'replay')",[enrolled,shared]);
+      const before=(await db.query('SELECT replay_url FROM live_sessions WHERE id=$1',[shared])).rows[0].replay_url;
+      const sessionsBefore=(await db.query('SELECT count(*)::int n FROM live_sessions')).rows[0].n,storageBefore=storageDeletes.length;
+      assert.equal((await request('/api/live/'+shared+'/details',guest,edit([c2,c3]),'PATCH')).status,403);
+      const missing=await request('/api/live/'+shared+'/details',admin,edit([c1,c3]),'PATCH');
+      assert.equal(missing.status,400,'the original course stays selected');
+      assert.match((await missing.json()).error,/cours d’origine/);
+      assert.equal((await request('/api/live/'+shared+'/details',admin,edit([c2,c3]),'PATCH')).status,200);
+      const saved=(await db.query('SELECT access_policy,course_id,replay_url FROM live_sessions WHERE id=$1',[shared])).rows[0];
+      assert.deepEqual(saved,{access_policy:'any_selected',course_id:null,replay_url:before},'same row and recording, no copy');
+      assert.equal((await db.query('SELECT count(*)::int n FROM live_sessions')).rows[0].n,sessionsBefore,'no duplicate session');
+      assert.deepEqual((await db.query('SELECT course_id FROM live_session_courses WHERE session_id=$1 ORDER BY course_id',[shared])).rows.map(r=>r.course_id),[c2,c3].sort());
+      // Original course: same students as before (active enrollment); the new course's students are added; nobody else.
+      for(const [user,status] of [[enrolled,200],[third,200],[expired,404],[stranger,404],[buyer,404]])
+        assert.equal((await request('/api/live/session/'+shared,user)).status,status,'access for '+user);
+      for(const [courseId,user] of [[c2,enrolled],[c3,third]])assert.ok((await(await request('/api/live/course/'+courseId,user)).json()).some(r=>r.id===shared));
+      for(const courseId of [c2,c3])assert.ok((await(await request('/api/courses/'+courseId,stranger)).json()).replay_previews.some(r=>r.id===shared),'published replay counted for each course');
+      // Removing a course removes only its link: recording, file and viewing history stay.
+      assert.equal((await request('/api/live/'+shared+'/details',admin,edit([c2]),'PATCH')).status,200);
+      assert.equal((await request('/api/live/session/'+shared,third)).status,404);
+      assert.equal((await request('/api/live/session/'+shared,enrolled)).status,200);
+      assert.equal((await db.query('SELECT replay_url FROM live_sessions WHERE id=$1',[shared])).rows[0].replay_url,before);
+      assert.equal((await db.query('SELECT count(*)::int n FROM live_session_activity WHERE live_session_id=$1',[shared])).rows[0].n,1);
+      assert.equal(storageDeletes.length,storageBefore,'no storage deletion');
+      // Restricted or unfinished recordings are never widened; nothing changes for them.
+      const refused=[
+        [await legacyReplay({audience:[enrolled]}),409],[await legacyReplay({course:c1,offer:o1}),409],
+        [await legacyReplay({granted:[guest]}),409],[await legacyReplay({when:"NOW()+interval '2 days'",status:'scheduled'}),409],
+      ];
+      for(const [id,status] of refused){
+        const response=await request('/api/live/'+id+'/details',admin,{...edit([c1,c2,c3])},'PATCH');
+        assert.equal(response.status,status,id);
+        assert.deepEqual((await db.query('SELECT access_policy FROM live_sessions WHERE id=$1',[id])).rows[0].access_policy,'legacy');
+        assert.equal((await db.query('SELECT count(*)::int n FROM live_session_courses WHERE session_id=$1',[id])).rows[0].n,0);
+      }
+      env.LIVE_MULTI_AUDIENCE_ENABLED='false';
+      try{
+        const off=await legacyReplay();
+        assert.equal((await request('/api/live/'+off+'/details',admin,edit([c2,c3]),'PATCH')).status,400,'feature off: no sharing');
+        assert.equal((await db.query('SELECT access_policy FROM live_sessions WHERE id=$1',[off])).rows[0].access_policy,'legacy');
+      }finally{env.LIVE_MULTI_AUDIENCE_ENABLED='true';}
+    });
     await t.test('finished Zoom replay metadata and local removal preserve recording identity',async()=>{
       const id=await schedule({courseIds:[c1,c2],offerIds:[o1],grantedStudentIds:[guest]});
       await db.query("UPDATE live_sessions SET scheduled_at=NOW()-interval '2 days',status='completed',replay_url='live-replays/preserved.mp4' WHERE id=$1",[id]);

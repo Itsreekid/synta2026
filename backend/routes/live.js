@@ -194,7 +194,7 @@ router.patch('/:sessionId/details', requireAdmin, rejectFreeSession, async (req,
   let client;
   try{
     client=await pool.connect();await client.query('BEGIN');
-    const result=await client.query('SELECT course_id,offer_id,zoom_meeting_id,status,scheduled_at,duration_minutes'+(liveFeatures.multiAudience?',access_policy':'')+' FROM live_sessions WHERE id=$1 FOR UPDATE',[req.params.sessionId]);
+    const result=await client.query('SELECT course_id,offer_id,zoom_meeting_id,status,scheduled_at,duration_minutes,audience_student_ids'+(liveFeatures.multiAudience?',access_policy':'')+(hasExtendedLiveAccess()?',granted_student_ids,additional_offer_ids':'')+' FROM live_sessions WHERE id=$1 FOR UPDATE',[req.params.sessionId]);
     const session=result.rows[0];
     if(!session){await client.query('ROLLBACK');return res.status(404).json({error:'Séance introuvable.'});}
     const started=new Date(session.scheduled_at).getTime()<=Date.now();
@@ -206,14 +206,31 @@ router.patch('/:sessionId/details', requireAdmin, rejectFreeSession, async (req,
     if((!finished&&scheduleChanged)||(finished&&scheduleChanged&&Date.parse(startTime)+durationMinutes*60000>Date.now())){
       await client.query('ROLLBACK');return res.status(409).json({error:'Utilisez Reporter la séance pour modifier un horaire à venir. Pour un replay, choisissez une date terminée.'});
     }
-    const multi=liveFeatures.multiAudience&&session.access_policy==='any_selected';
-    if(hasCourses && !multi && selectedCourses.length!==1){await client.query('ROLLBACK');return res.status(400).json({error:'Choisissez un seul cours pour cette séance.'});}
+    let multi=liveFeatures.multiAudience&&session.access_policy==='any_selected';
+    // Sharing a legacy replay with more courses: converted to the existing multi-course policy (one recording, one row,
+    // no file copied). Only for finished replays that are open to the course's students and nothing narrower, so the
+    // original course's access stays exactly the same and restricted recordings never widen.
+    const sharing=hasCourses&&!multi&&courseIds!==undefined&&selectedCourses.length>1;
+    if(sharing){
+      const restricted=session.offer_id!==null||session.audience_student_ids!==null||
+        (session.granted_student_ids?.length??0)>0||(session.additional_offer_ids?.length??0)>0;
+      const refuse=(status,error)=>client.query('ROLLBACK').then(()=>res.status(status).json({error}));
+      if(!liveFeatures.multiAudience||process.env.LIVE_MULTI_AUDIENCE_ENABLED!=='true')return refuse(400,'Le partage entre plusieurs cours n’est pas encore disponible.');
+      if(!finished)return refuse(409,'Seul un replay terminé peut être partagé entre plusieurs cours.');
+      if(restricted)return refuse(409,'Ce replay est réservé à une offre, à des étudiants choisis ou à des invités : il ne peut pas être partagé sans élargir son accès.');
+      if(!selectedCourses.includes(session.course_id))return refuse(400,'Gardez le cours d’origine parmi les cours sélectionnés.');
+    }
+    if(hasCourses && !multi && !sharing && selectedCourses.length!==1){await client.query('ROLLBACK');return res.status(400).json({error:'Choisissez un seul cours pour cette séance.'});}
     if(hasCourses){
       const courses=await client.query('SELECT id FROM courses WHERE id=ANY($1::uuid[]) FOR SHARE',[selectedCourses]);
       if(courses.rowCount!==selectedCourses.length){await client.query('ROLLBACK');return res.status(400).json({error:'Cours introuvable.'});}
       if(multi && !selectedCourses.length){
         const offers=await client.query('SELECT 1 FROM live_session_offers WHERE session_id=$1 LIMIT 1',[req.params.sessionId]);
         if(!offers.rowCount){await client.query('ROLLBACK');return res.status(400).json({error:'Conservez au moins un cours ou une offre.'});}
+      }
+      if(sharing){
+        await client.query("UPDATE live_sessions SET access_policy='any_selected',course_id=NULL"+(hasExtendedLiveAccess()?',additional_offer_ids=NULL':'')+' WHERE id=$1',[req.params.sessionId]);
+        multi=true;
       }
       if(multi){
         await client.query('DELETE FROM live_session_courses WHERE session_id=$1',[req.params.sessionId]);

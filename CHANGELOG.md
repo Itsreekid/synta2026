@@ -1,3 +1,8 @@
+### 2026-12-09 — Replays: share a recording with several courses
+
+- In Séances Live → Gérer la séance → Détails, an existing replay open to its course can now be linked to more courses, from any class or branch, without copying the recording or its resources.
+- Replays restricted to an offer, chosen students or invitations keep a single course.
+
 ### 2026-12-09 — Profile menu: progression in the identity card; Entraînement hero without Mini Bugi
 
 - Profile menu: the rank badge, level, XP bar and remaining XP now sit in the identity card. The row still opens « Ma progression ». The « Ma progression » heading is removed, and « Mes succès » moves to « Mon espace », after « Mes camarades ».

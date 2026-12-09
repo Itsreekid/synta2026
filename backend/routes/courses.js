@@ -3,7 +3,7 @@ import { enrollmentAccess } from "../utils/offerAccess.js";
 // COURSES API ROUTES
 // =====================================================
 import express from "express";
-import { liveSessionAccess, sessionCourseMatch, hasExtendedLiveAccess } from "../utils/offerAccess.js";
+import { liveSessionAccess, sessionCourseMatch, hasExtendedLiveAccess, hasMultiLiveAccess } from "../utils/offerAccess.js";
 import pool from "../config/db.js";
 import { authMiddleware, checkCourseEnrollment } from "../middleware/auth.js";
 import { authApiMiddleware } from "../middleware/requireAuth.js";
@@ -15,10 +15,12 @@ const router = express.Router();
 /**
  * A course's published replays, as any catalogue viewer may discover them: completed, past, with a replay, and not
  * individually restricted (no Zoom meeting, offer, audience or extended grants). Used by the course page's replay
- * previews and by the catalogue's empty-course rule (`ls` = live_sessions).
+ * previews and by the catalogue's empty-course rule (`ls` = live_sessions). A replay shared with several courses
+ * (multi-course policy, `live_session_courses`) counts for each of them, unless an offer is also linked to it.
  */
 function publishedReplayCondition(course) {
-  return `ls.course_id=${course} AND ls.zoom_meeting_id IS NULL
+  return `${sessionCourseMatch(course)} AND ls.zoom_meeting_id IS NULL
+        ${hasMultiLiveAccess() ? "AND (ls.access_policy='legacy' OR NOT EXISTS (SELECT 1 FROM live_session_offers so WHERE so.session_id=ls.id))" : ''}
         AND ls.offer_id IS NULL AND ls.audience_student_ids IS NULL
         ${hasExtendedLiveAccess() ? "AND cardinality(COALESCE(ls.granted_student_ids,'{}'::uuid[]))=0 AND cardinality(COALESCE(ls.additional_offer_ids,'{}'::uuid[]))=0" : ''}
         AND ls.status='completed' AND ls.replay_url IS NOT NULL AND btrim(ls.replay_url)<>''

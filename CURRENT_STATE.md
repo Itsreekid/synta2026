@@ -45,7 +45,13 @@
   - The immediate rerun passed 7/7 with no change to code or assertions.
   - Not hidden and not retried away: capture the full output (`--test-reporter=spec`) on the next failure. It may share a cause with the `learning-daily-quiz` note below (day-dependent Quiz du jour / bonus).
 - **POTENTIAL FLAKY TEST, `learning-daily-quiz`:** the first post-promotion run reported 3 failures of 7 (with Chrome). The details were not captured, and it then passed in 4 consecutive runs (3 of them with Chrome). Not hidden and not retried away: watch for it in the final release audit.
-- **Profile menu progression (owner request 2026-12-09; committed locally, NOT pushed):**
+- **Legacy replay sharing (owner request 2026-12-09; committed locally, NOT pushed; no migration):**
+  - `routes/live.js` `PATCH /:sessionId/details`: a legacy replay sent with several `courseIds` is converted to `any_selected` (course_id NULL, links), with the safeguards documented under « Finished replay administration » in BUSINESS_RULES.
+  - `routes/courses.js` `publishedReplayCondition` now matches linked courses, so the original course keeps its preview after the conversion.
+  - `admin/js/session-manager.js` (v9): the picker for eligible replays, with the new text. `admin/pages/sessions.html` `courseLabel` uses the course's own « Public cible » (class + branch) when set.
+  - Tests: `live-multi-audience` 20/20 (new subtest), `session-manager` 6/6 (new browser test at 390 and 1440 px).
+  - Not checked against production data: run the conversion on one replay in production first and confirm that a student of each course can open it.
+- **Profile menu progression (owner request 2026-12-09; pushed in 256b750):**
   - `partials/header.ejs`: the XP row (`[data-xp-menu]`, same `xp.js` filling, no new request) is the last child of `.profile-menu__head`. It is still a `.dropdown-item` (first in arrow-key order) with the accessible name « Ma progression … ».
   - The « Ma progression » section and heading are gone. « Mes succès » is in « Mon espace », after « Mes camarades », with the same flags (`profile.xp && profile.progression`).
   - CSS is in `user.css` (`.profile-menu__xp`, `?v=20261209-menu-progress`).

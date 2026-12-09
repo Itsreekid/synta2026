@@ -273,10 +273,18 @@
     function editDetails(session){
         const panel=document.getElementById('manager-details');
         const multi=session.access_policy==='any_selected';
+        // A finished legacy replay open to its course's students (no offer, chosen students, invitations or extra offers)
+        // can be shared with more courses through the same picker; the server applies the same rules.
+        const finished=session.status==='completed'||new Date(session.scheduled_at).getTime()+Number(session.duration_minutes||0)*60000<=Date.now();
+        const restricted=Boolean(session.offer_id||session.audience_student_ids||session.granted_student_ids?.length||session.additional_offer_ids?.length);
+        const shareable=!multi&&liveFeatures.multiAudience&&finished&&!restricted;
+        const picker=multi||shareable;
+        const note=picker?'Le replay et ses ressources sont partagés avec tous les cours sélectionnés, sans copie de fichier : retirer un cours ne supprime ni l’enregistrement ni ses ressources. Les fichiers et identifiants Zoom restent inchangés ; les offres et invitations sont conservées.'
+            :'Le titre, la date et la description sont affichés sur la plateforme. Les fichiers et identifiants Zoom restent inchangés. Changer le cours déplace le replay et ses ressources.'+(liveFeatures.multiAudience&&finished&&restricted?' Ce replay est réservé à une offre, à des étudiants choisis ou à des invités : il ne peut pas être partagé avec d’autres cours.':'');
         const selectedCourses=new Set(session.course_ids?.length?session.course_ids:session.course_id?[session.course_id]:[]);
         panel.innerHTML=`<form class="session-details-form"><div class="form-group"><label for="session-edit-title">Titre *</label><input id="session-edit-title" required maxlength="500"></div>
             <div class="form-row"><div class="form-group"><label for="session-edit-date">Date et heure *</label><input id="session-edit-date" type="datetime-local" required></div><div class="form-group"><label for="session-edit-duration">Durée (minutes) *</label><input id="session-edit-duration" type="number" min="1" max="1440" required></div></div>
-            ${multi?'<div class="form-group" id="session-edit-courses"></div>':'<div class="form-group"><label for="session-edit-course">Cours associé *</label><select id="session-edit-course" required></select></div>'}<p class="session-edit-note">Le titre, la date et la description sont affichés sur la plateforme. Les fichiers et identifiants Zoom restent inchangés. Changer les cours déplace le replay et ses ressources ; les offres et invitations sont conservées.</p>
+            ${picker?'<div class="form-group" id="session-edit-courses"></div>':'<div class="form-group"><label for="session-edit-course">Cours associé *</label><select id="session-edit-course" required></select></div>'}<p class="session-edit-note"></p>
             <div class="form-group"><label for="session-edit-description">Description</label><textarea id="session-edit-description" rows="4" maxlength="10000"></textarea></div>
             <div class="session-manager-actions"><button class="btn-primary" type="submit">Enregistrer les modifications</button><button class="btn-secondary" type="button" data-cancel-edit>Annuler</button></div><p data-edit-error role="alert"></p></form>`;
         const input=name=>panel.querySelector('#session-edit-'+name);
@@ -285,15 +293,17 @@
         input('duration').value=session.duration_minutes;input('description').value=session.description||'';
         if(new Date(session.scheduled_at).getTime()>Date.now()){input('date').disabled=true;input('duration').disabled=true;}
 
-        if(multi)renderAudiencePicker('session-edit-courses','Cours associés',allCourses,selectedCourses);
+        panel.querySelector('.session-edit-note').textContent=note;
+        if(picker)renderAudiencePicker('session-edit-courses','Cours associés',allCourses,selectedCourses);
         else {
-            input('course').replaceChildren(...allCourses.map(course=>new Option(course.title,course.id)));
+            input('course').replaceChildren(...allCourses.map(course=>new Option(course.label||course.title,course.id)));
             input('course').value=session.course_id;
         }
         panel.querySelector('[data-cancel-edit]').onclick=()=>renderDetails(session);
         panel.querySelector('form').onsubmit=async event=>{
             event.preventDefault();const controls=[...panel.querySelectorAll('input,select,textarea,button')];
-            const body={title:input('title').value.trim(),startTime:input('date').disabled?session.scheduled_at:input('date').value+':00+01:00',durationMinutes:Number(input('duration').value),...(multi?{courseIds:[...selectedCourses]}:{courseId:input('course').value}),description:input('description').value};
+            if(shareable&&!selectedCourses.size){panel.querySelector('[data-edit-error]').textContent='Choisissez au moins un cours.';return;}
+            const body={title:input('title').value.trim(),startTime:input('date').disabled?session.scheduled_at:input('date').value+':00+01:00',durationMinutes:Number(input('duration').value),...(picker?{courseIds:[...selectedCourses]}:{courseId:input('course').value}),description:input('description').value};
             controls.forEach(control=>control.disabled=true);
             try{
                 const response=await fetch(`${API}/api/live/${encodeURIComponent(session.id)}/details`,{method:'PATCH',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});

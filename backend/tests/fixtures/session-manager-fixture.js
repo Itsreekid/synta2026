@@ -3,7 +3,7 @@ import {fileURLToPath} from 'node:url';
 import {once} from 'node:events';
 import express from 'express';
 
-export async function createSessionManagerFixture() {
+export async function createSessionManagerFixture({ extraCourses = [] } = {}) {
     const emptyId = randomUUID(), singleId = randomUUID(), multiId = randomUUID();
     const resourceId = randomUUID(), courseId = randomUUID(), offerId = randomUUID();
     const makeSession = (id, title) => ({ id, title, scheduled_at:'2026-01-01T18:00:00Z', duration_minutes:90,
@@ -42,7 +42,7 @@ export async function createSessionManagerFixture() {
     app.get('/api/live/admin/sessions',(req,res)=>res.json(sessions));
     app.get('/api/live/admin/recordings',(req,res)=>failRecordings?res.status(503).json({error:'Synthetic outage'}):res.json(recordings.filter(row=>!row.delete_requested_at)));
     app.get('/api/admin/offers',(req,res)=>res.json({data:[{id:offerId,title:'Mensuel',fixed_price:60}]}));
-    app.get('/api/admin/courses',(req,res)=>res.json({data:[{id:courseId,title:'Python'}]}));
+    app.get('/api/admin/courses',(req,res)=>res.json({data:[{id:courseId,title:'Python'},...extraCourses]}));
     app.get('/api/live/admin/students',(req,res)=>res.json([]));
     app.post('/api/live/replays',(req,res)=>{
         const existing=sessions.find(item=>item.id===req.body.id);

@@ -4,6 +4,7 @@ import test from 'node:test';
 import { withTimedOfferBrowser } from './timed-offer-browser.js';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
+import {randomUUID} from 'node:crypto';
 
 test('recording presentation formats real metadata, unknown totals and safe markup',async()=>{
     const context={window:{},location:{href:'https://example.invalid/admin/'}};
@@ -237,3 +238,53 @@ test('session management dialog uses existing replay and resource actions on des
  }assert.deepEqual(errors,[]);
  });}finally{await new Promise(resolve=>fixture.server.close(resolve));}
  });
+
+test('legacy replay open to its course: shared with more courses through the multi-course picker; restricted keeps one course',{skip:!process.env.TIMED_QA_CHROME,timeout:60000},async()=>{
+  const info3={id:randomUUID(),title:'Algorithmique',audience_type:'academic',audiences:[{class:'3eme',branch:'informatique'}],offers_ids:[]};
+  const sci3={id:randomUUID(),title:'Algorithmique',audience_type:'academic',audiences:[{class:'3eme',branch:'sciences'}],offers_ids:[]};
+  const fixture=await createSessionManagerFixture({extraCourses:[info3,sci3]});
+  try{await withTimedOfferBrowser(process.env.TIMED_QA_CHROME,'http://127.0.0.1:'+fixture.server.address().port,async({open,evaluate,until,errors,screenshot})=>{
+    fixture.setMultiAudience(true);
+    const original=fixture.sessions[0].course_id;
+    for(const width of [390,1440]){
+      // Eligible: finished legacy replay with no offer, chosen students or invitations.
+      Object.assign(fixture.sessions[1],{access_policy:'legacy',status:'completed',course_id:original,course_ids:[],offer_id:null,offer_ids:[],granted_student_ids:[],audience_student_ids:null});
+      // Restricted: same finished replay, but tied to an offer.
+      Object.assign(fixture.sessions[2],{access_policy:'legacy',status:'completed',course_ids:[],offer_ids:[]});
+      await open('/admin/pages/sessions.html','synthetic-admin',width);await until(()=>evaluate('allSessions.length===3'),'sessions');
+      const openEditor=async id=>{
+        await evaluate(`openSessionManager('${id}')`);await until(()=>evaluate("!document.querySelector('[data-refresh]').disabled"),'ready');
+        await evaluate("document.querySelector('[data-tab=details]').click()");
+        await until(()=>evaluate("Boolean(document.querySelector('[data-edit-details]')) && !document.querySelector('[data-edit-details]').disabled"),'details ready');
+        await evaluate("document.querySelector('[data-edit-details]').click()");
+      };
+      await openEditor(fixture.singleId);
+      const picker=JSON.parse(await evaluate(`JSON.stringify({
+        select:!!document.querySelector('#session-edit-course'),
+        rows:[...document.querySelectorAll('#session-edit-courses label:has(input[type=checkbox])')].map(r=>({text:r.textContent.replace(/[\\u2066-\\u2069]/g,'').trim(),checked:r.querySelector('input').checked,tall:r.getBoundingClientRect().height>=44})),
+        note:document.querySelector('.session-edit-note').textContent,
+        inside:document.querySelector('.session-manager').getBoundingClientRect().right<=innerWidth})`));
+      assert.equal(picker.select,false,'no single « Cours associé » dropdown');
+      assert.deepEqual(picker.rows.filter(r=>r.checked).map(r=>r.text),['Python — aucune offre'],'original course selected');
+      for(const label of ['Algorithmique — 3ème Info · aucune offre','Algorithmique — 3ème Sciences · aucune offre'])assert.ok(picker.rows.some(r=>r.text===label),label);
+      assert.ok(picker.rows.every(r=>r.tall)&&picker.inside,JSON.stringify(picker));
+      assert.match(picker.note,/partagés avec tous les cours sélectionnés, sans copie de fichier/);
+      await evaluate(`[...document.querySelectorAll('#session-edit-courses label')].find(r=>r.textContent.includes('3ème Sciences')).querySelector('input').click()`);
+      if(process.env.REPLAY_SHARING_SCREENSHOTS)await screenshot(process.env.REPLAY_SHARING_SCREENSHOTS+'replay-sharing_'+width+'.png');
+      await evaluate("document.querySelector('.session-details-form').requestSubmit()");
+      await until(()=>evaluate("!document.querySelector('.session-details-form')"),'saved');
+      const patch=fixture.calls.filter(c=>c.method==='PATCH'&&c.path===`/live/${fixture.singleId}/details`).at(-1);
+      assert.deepEqual(patch.body.courseIds,[original,sci3.id],'original kept, one course added');
+      assert.equal(patch.body.courseId,undefined);
+      await evaluate("document.querySelector('.session-manager').close()");
+      // Restricted recording: one course only (moving it), with labels and the reason it cannot be shared.
+      await openEditor(fixture.multiId);
+      const single=JSON.parse(await evaluate(`JSON.stringify({picker:!!document.querySelector('#session-edit-courses'),options:[...document.querySelectorAll('#session-edit-course option')].map(o=>o.textContent.replace(/[\\u2066-\\u2069]/g,'')),note:document.querySelector('.session-edit-note').textContent})`));
+      assert.equal(single.picker,false);
+      assert.ok(single.options.includes('Algorithmique — 3ème Info · aucune offre'),JSON.stringify(single.options));
+      assert.match(single.note,/ne peut pas être partagé/);
+      await evaluate("document.querySelector('.session-manager').close()");
+    }
+    assert.deepEqual(errors,[]);
+  });}finally{await new Promise(resolve=>fixture.server.close(resolve));}
+});

@@ -192,6 +192,13 @@ For an older course-linked session, active paid access to that same course throu
 ### Finished replay administration — 2026-11-24
 
 - Administrators may correct finished manual or Zoom-linked session title, past scheduled date/time, duration, description and associated courses through the existing popup. This changes platform presentation; Zoom occurrence identity and cloud originals remain unchanged. Multi-audience offer and invitation rules remain intact.
+- **Sharing a legacy replay with more courses (owner request 2026-12-09):** Admin → Séances Live → Gérer la séance → Détails → Modifier shows the existing multi-course picker for an eligible legacy replay. Courses are labelled with their class/branch.
+  - Choosing more than one course converts the replay, in the same transaction, to the existing multi-course policy (`any_selected`, links in `live_session_courses`).
+  - Nothing is copied: the same row, recording, R2 file, Zoom identity, resources and viewing history are kept.
+  - Students of every selected course (active enrollment or timed grant) can watch. For the original course this is exactly the same access as before.
+  - Removing a course later removes only its link.
+  - **Eligible:** the multi-course feature is on (`LIVE_MULTI_AUDIENCE_ENABLED` + schema); the replay is finished; the original course stays selected; and there is no offer, chosen-student list, invitation, extra offer or free-session campaign.
+  - **Restricted or unfinished replays:** refused (409). They keep the single course selector, which still moves the replay as before, and the reason is shown.
 - Removing one finished session marks it cancelled locally, removing its student calendar/replay visibility and authorization while preserving storage and recording history. Upcoming/live and whole-series cancellations retain their existing provider confirmation behavior.
 
 # BUSINESS_RULES.md — Synta Academy
@@ -373,7 +380,7 @@ Two roles exist: `user` (student) and `admin`.
 - **Live sessions:** a live session the student can join or watch (the catalogue's `lives_count`) also keeps the course reachable, as before.
 - **Empty course card:** keeps the « Les leçons arrivent bientôt » card, with no action. Other cards keep their design and actions (Commencer / Continuer / Revoir / Découvrir le cours).
 - **Unchanged:** access, enrollment and publication rules. Replay-only courses open normally; their replays are listed without any media URL.
-- **Not shared yet:** a replay shared with another course through `live_session_courses` counts for that other course only through `lives_count` (students with access). It is not one of that course's catalogue previews.
+- **Shared replays (2026-12-09):** a replay shared through `live_session_courses` counts as published for each linked course, unless an offer is also linked to it.
 - **Evidence:** `tests/course-catalog.test.js` « empty-course rule (BR-06a) » covers the four combinations, through the API and on the cards.
 
 ### BR-07: Free Courses
