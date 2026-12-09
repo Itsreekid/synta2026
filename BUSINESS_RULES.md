@@ -365,6 +365,17 @@ Two roles exist: `user` (student) and `admin`.
 | Courses can be categorized (bac-info, bac-math, etc.) | ✅ | `category` field on courses |
 | Courses can be filtered by category and level | ✅ | `GET /api/courses?category=&level=` |
 
+### BR-06a: Empty course (« Les leçons arrivent bientôt ») — owner correction 2026-12-09
+
+- **Empty course:** a published course is empty only when it has **no chapter** and **no published replay**. A course with either is never shown as empty.
+- **Chapter:** a chapter placed in the course (`course_modules`). There is no chapter publication flag; a chapter counts even before its first lesson.
+- **Published replay:** the rule already used by the course page's replay previews (`routes/courses.js` `publishedReplayCondition`, shared by both): a past session, `completed`, with a non-empty `replay_url`, not individually restricted (no Zoom meeting, offer, audience or extended grant).
+- **Live sessions:** a live session the student can join or watch (the catalogue's `lives_count`) also keeps the course reachable, as before.
+- **Empty course card:** keeps the « Les leçons arrivent bientôt » card, with no action. Other cards keep their design and actions (Commencer / Continuer / Revoir / Découvrir le cours).
+- **Unchanged:** access, enrollment and publication rules. Replay-only courses open normally; their replays are listed without any media URL.
+- **Not shared yet:** a replay shared with another course through `live_session_courses` counts for that other course only through `lives_count` (students with access). It is not one of that course's catalogue previews.
+- **Evidence:** `tests/course-catalog.test.js` « empty-course rule (BR-06a) » covers the four combinations, through the API and on the cards.
+
 ### BR-07: Free Courses
 | Behavior | Status | Evidence |
 |----------|--------|----------|

@@ -181,8 +181,10 @@ function renderCatalogue() {
  * A published course with nothing inside yet (no lesson, quiz or live session) is a teaser: it is shown for
  * marketing (« Bientôt disponible ») but cannot be opened. It opens by itself once the first lesson is added.
  */
+// Empty course (BR-06a): no chapter and no published replay. Live sessions the student can join also keep the course
+// reachable, as before.
 function isComingSoon(course) {
-    return (Number(course.lessons_count) || 0) + (Number(course.quizzes_count) || 0) + (Number(course.lives_count) || 0) === 0;
+    return !(Number(course.chapters_count) > 0) && course.has_published_replays !== true && !(Number(course.lives_count) > 0);
 }
 
 function comingSoonCard(course, index) {

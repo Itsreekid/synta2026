@@ -41,7 +41,12 @@
   - `course-catalog` (setup, test-only): its « before the catalogue » inventory removes the learning core and XP migrations but not the later ones that depend on them (`202612080001`, `202612090001`, now `202612100001`). It fails identically with the economy file removed, so it has been broken since the `202612080001` promotion.
   - `sidebar-rail-browser`: 3 failures (hover tooltip opacity; CodeMirror height after resize). The test sets no learning flags, so no XP code runs; these are unrelated to the economy. Not investigated further.
 - **POTENTIAL FLAKY TEST, `learning-daily-quiz`:** the first post-promotion run reported 3 failures of 7 (with Chrome). The details were not captured, and it then passed in 4 consecutive runs (3 of them with Chrome). Not hidden and not retried away: watch for it in the final release audit.
-- **`course-catalog` (update):** the setup now leaves out `202612080001`, `202612090001` and `202612100001` (test-only, local commit, not pushed), and 9 of 10 subtests pass. One browser assertion still fails, and it is not caused by the setup or the economy:
+- **Empty-course rule corrected (BR-06a, owner request; committed locally, NOT pushed):** empty = no chapter AND no published replay. Live sessions the student can access still keep a course reachable.
+  - `routes/courses.js`: one shared `publishedReplayCondition`, used by the course page previews and by the catalogue's new `chapters_count` / `has_published_replays`.
+  - `public/js/courses.js` `isComingSoon` uses them (`courses.js?v=16`).
+  - The `course-catalog` fixtures cover the four combinations and give the Commencer / Découvrir courses a chapter.
+  - Tests: `course-catalog` 12/12 (with Chrome). Focused regressions: `live-multi-audience` 20/20, `security` 41/41, `timed-offers` 18/18, `account-deposit-bugi` 15/15, `content-security-policy` 7/7, `course-markdown` 1/1, `profile-menu-browser` 12/12.
+- **`course-catalog` (earlier note, now resolved by the entry above):** the setup now leaves out `202612080001`, `202612090001` and `202612100001` (test-only, local commit, not pushed), and 9 of 10 subtests pass. One browser assertion still fails, and it is not caused by the setup or the economy:
   - expected actions `Commencer`, `Continuer`, `Découvrir le cours`; got only `Continuer`.
   - Only one fixture course has lessons. Since `18bd7f9` (2026-12-04), a course with no lessons, quizzes or live sessions shows « Les leçons arrivent bientôt » without an action button (`public/js/courses.js` `isComingSoon`).
   - The fixture (2026-12-03) predates that rule. The failure was hidden behind the broken setup. Owner decision pending: give the fixture courses content (test data only), or treat it in the release audit.

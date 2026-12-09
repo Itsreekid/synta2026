@@ -12,6 +12,19 @@ import { catalogColumns, catalogVisibility, courseCatalogReady } from "../servic
 
 const router = express.Router();
 
+/**
+ * A course's published replays, as any catalogue viewer may discover them: completed, past, with a replay, and not
+ * individually restricted (no Zoom meeting, offer, audience or extended grants). Used by the course page's replay
+ * previews and by the catalogue's empty-course rule (`ls` = live_sessions).
+ */
+function publishedReplayCondition(course) {
+  return `ls.course_id=${course} AND ls.zoom_meeting_id IS NULL
+        AND ls.offer_id IS NULL AND ls.audience_student_ids IS NULL
+        ${hasExtendedLiveAccess() ? "AND cardinality(COALESCE(ls.granted_student_ids,'{}'::uuid[]))=0 AND cardinality(COALESCE(ls.additional_offer_ids,'{}'::uuid[]))=0" : ''}
+        AND ls.status='completed' AND ls.replay_url IS NOT NULL AND btrim(ls.replay_url)<>''
+        AND ls.scheduled_at<NOW()`;
+}
+
 router.get("/:courseId/resource-types", authApiMiddleware, async (req, res) => {
   try {
     const { courseId } = req.params;
@@ -86,6 +99,10 @@ router.get("/", authMiddleware, async (req, res) => {
         (SELECT COUNT(l.id) FROM lessons l JOIN course_modules cm ON cm.module_id = l.module_id WHERE cm.course_id = c.id AND l.type = 'quiz')::int AS quizzes_count,
         (SELECT COUNT(ls.id) FROM live_sessions ls WHERE ${sessionCourseMatch('c.id')}
           AND ${liveSessionAccess("$1")})::int AS lives_count,
+        -- Empty-course rule (BR-06a): chapters placed in the course, and its published replays (same rule as the
+        -- course page's replay previews). Only booleans/counts: nothing about a restricted session is revealed.
+        (SELECT COUNT(*) FROM course_modules cm WHERE cm.course_id = c.id)::int AS chapters_count,
+        EXISTS (SELECT 1 FROM live_sessions ls WHERE ${publishedReplayCondition('c.id')}) AS has_published_replays,
         ${catalogColumns(ready, "c")}
       FROM courses c
       LEFT JOIN users viewer ON viewer.id = $1
@@ -206,11 +223,7 @@ router.get("/:courseId", authMiddleware, async (req, res) => {
     // Course-wide historical replay discovery only. Never return media/file URLs,
     // or reveal individually restricted sessions to catalogue viewers.
     const previews = await pool.query(`SELECT ls.id,ls.title,ls.scheduled_at,ls.duration_minutes
-      FROM live_sessions ls WHERE ls.course_id=$1 AND ls.zoom_meeting_id IS NULL
-        AND ls.offer_id IS NULL AND ls.audience_student_ids IS NULL
-        ${hasExtendedLiveAccess() ? "AND cardinality(COALESCE(ls.granted_student_ids,'{}'::uuid[]))=0 AND cardinality(COALESCE(ls.additional_offer_ids,'{}'::uuid[]))=0" : ''}
-        AND ls.status='completed' AND ls.replay_url IS NOT NULL AND btrim(ls.replay_url)<>''
-        AND ls.scheduled_at<NOW() ORDER BY ls.scheduled_at DESC`,[courseId]);
+      FROM live_sessions ls WHERE ${publishedReplayCondition("$1")} ORDER BY ls.scheduled_at DESC`,[courseId]);
     course.replay_previews = previews.rows;
 
     const modulesResult = await pool.query(

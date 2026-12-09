@@ -1,3 +1,8 @@
+### 2026-12-09 — Catalogue: corrected « empty course » rule
+
+- A course shows « Les leçons arrivent bientôt » only when it has no chapter and no published replay (BR-06a).
+- Replay-only courses and courses whose chapters have no lesson yet show their normal card and action again.
+
 ### 2026-12-09 — XP economy migration promoted
 
 - `202612100001_xp_economy_launch.sql` (SHA-256 `b29ca471…471a`) moved unchanged to `database/migrations/`. The next deploy applies it and turns on the launch economy.
