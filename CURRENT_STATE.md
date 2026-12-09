@@ -50,6 +50,11 @@
   - `routes/courses.js` `publishedReplayCondition` now matches linked courses, so the original course keeps its preview after the conversion.
   - `admin/js/session-manager.js` (v9): the picker for eligible replays, with the new text. `admin/pages/sessions.html` `courseLabel` uses the course's own « Public cible » (class + branch) when set.
   - Tests: `live-multi-audience` 20/20 (new subtest), `session-manager` 6/6 (new browser test at 390 and 1440 px).
+  - **Follow-up, picker with 50–100 courses (verified 2026-12-09):**
+    - The course list (capped at 12rem, with internal scroll), search and the modal height were already bounded.
+    - Confirmed overflow, fixed: the selected-course chips grew without limit (5,189 px on a phone with 100 selected). They now scroll inside `max-height:7.5rem` (`renderAudiencePicker` in `sessions.html`, shared with « Nouvelle Séance »).
+    - New test: `session-manager` « bounded with 100 courses » (390 and 1440 px), 7/7.
+    - `live-multi-audience` with Chrome: its browser subtest waited for exactly 2 courses, which the replay-sharing subtest (79c78eb) broke by adding a third. It now waits for the database's course count. 21/21.
   - Not checked against production data: run the conversion on one replay in production first and confirm that a student of each course can open it.
 - **Profile menu progression (owner request 2026-12-09; pushed in 256b750):**
   - `partials/header.ejs`: the XP row (`[data-xp-menu]`, same `xp.js` filling, no new request) is the last child of `.profile-menu__head`. It is still a `.dropdown-item` (first in arrow-key order) with the accessible name « Ma progression … ».

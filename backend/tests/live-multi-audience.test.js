@@ -620,10 +620,12 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
     });
     if(process.env.TIMED_QA_CHROME) await t.test('desktop and mobile searchable selectors create one session',async()=>{
       await db.query("UPDATE live_sessions SET status='completed' WHERE id=$1",[mixed]);
+      // Every course in this database (earlier subtests may add some) must be loaded in the selectors.
+      const courseCount=(await db.query('SELECT count(*)::int n FROM courses')).rows[0].n;
       await withTimedOfferBrowser(process.env.TIMED_QA_CHROME,origin,async({open,evaluate,until,errors,screenshot})=>{
         for(const width of [1440,390]) {
           await open('/admin/pages/sessions.html',token(admin),width);
-          await until(()=>evaluate("document.querySelector('#multi-offers-search') && allCourses.length===2"),'multi selectors');
+          await until(()=>evaluate(`document.querySelector('#multi-offers-search') && allCourses.length===${courseCount}`),'multi selectors');
           await evaluate(`openSessionManager('${mixed}')`);
           await until(()=>evaluate("document.querySelector('[data-refresh]').disabled===false"),'multi audience manager loaded');
           await evaluate("document.querySelector('[data-tab=details]').click()");

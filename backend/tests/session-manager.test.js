@@ -239,6 +239,40 @@ test('session management dialog uses existing replay and resource actions on des
  });}finally{await new Promise(resolve=>fixture.server.close(resolve));}
  });
 
+test('multi-course picker stays bounded with 100 courses: list and selected chips scroll inside, search filters, actions stay close',{skip:!process.env.TIMED_QA_CHROME,timeout:90000},async()=>{
+  const classes=['1ere','2eme','3eme','bac'],branches=['informatique','sciences','mathematiques','technique','economie','lettres'];
+  const extra=Array.from({length:99},(_,i)=>({id:randomUUID(),title:i%3?`Algorithmique ${i}`:`Formation ${i}`,audience_type:i%3?'academic':'general',
+    audiences:i%3?[{class:classes[i%4],branch:branches[i%6]}]:[],offers_ids:[]}));
+  const fixture=await createSessionManagerFixture({extraCourses:extra});
+  try{await withTimedOfferBrowser(process.env.TIMED_QA_CHROME,'http://127.0.0.1:'+fixture.server.address().port,async({open,evaluate,until,errors})=>{
+    fixture.setMultiAudience(true);
+    for(const width of [390,1440]){
+      Object.assign(fixture.sessions[1],{access_policy:'legacy',status:'completed',offer_id:null,offer_ids:[],course_ids:[],granted_student_ids:[],audience_student_ids:null});
+      await open('/admin/pages/sessions.html','synthetic-admin',width);await until(()=>evaluate('allSessions.length===3'),'sessions');
+      await evaluate(`openSessionManager('${fixture.singleId}')`);await until(()=>evaluate("!document.querySelector('[data-refresh]').disabled"),'ready');
+      await evaluate("document.querySelector('[data-tab=details]').click()");
+      await until(()=>evaluate("Boolean(document.querySelector('[data-edit-details]')) && !document.querySelector('[data-edit-details]').disabled"),'details');
+      await evaluate("document.querySelector('[data-edit-details]').click()");
+      // Select all 100 (each tick re-renders the list).
+      await evaluate("(()=>{for(;;){const c=[...document.querySelectorAll('#session-edit-courses input[type=checkbox]')].find(c=>!c.checked);if(!c)break;c.click();}})()");
+      const m=JSON.parse(await evaluate(`JSON.stringify((()=>{const root=document.getElementById('session-edit-courses');const [,,chips,list]=root.children;
+        const body=document.querySelector('.session-manager-body'),save=document.querySelector('.session-details-form [type=submit]');
+        return {chips:chips.children.length,chipsH:chips.getBoundingClientRect().height,chipsScroll:chips.scrollHeight>chips.clientHeight,listH:list.getBoundingClientRect().height,listScroll:list.scrollHeight>list.clientHeight,
+          dialogFits:document.querySelector('.session-manager').getBoundingClientRect().bottom<=innerHeight,
+          saveOffset:save.getBoundingClientRect().bottom-body.getBoundingClientRect().top+body.scrollTop};})())`));
+      assert.equal(m.chips,100);
+      assert.ok(m.chipsH<=125&&m.chipsScroll&&m.listH<=200&&m.listScroll&&m.dialogFits,JSON.stringify({width,...m}));
+      assert.ok(m.saveOffset<1100,`save stays within one short scroll of the form: ${JSON.stringify({width,...m})}`);
+      await evaluate("document.querySelector('.session-manager-body').scrollTop=1e6");
+      assert.ok(await evaluate("(()=>{const r=document.querySelector('.session-details-form [type=submit]').getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight})()"),'save reachable');
+      const search=await evaluate("(()=>{const s=document.getElementById('session-edit-courses-search');s.value='3ème';s.dispatchEvent(new Event('input'));const rows=[...document.querySelectorAll('#session-edit-courses label:has(input)')];return rows.length>0&&rows.length<100&&rows.every(r=>r.textContent.includes('3ème'))})()");
+      assert.equal(search,true,'search filters the list');
+      await evaluate("document.querySelector('.session-manager').close()");
+    }
+    assert.deepEqual(errors,[]);
+  });}finally{await new Promise(resolve=>fixture.server.close(resolve));}
+});
+
 test('legacy replay open to its course: shared with more courses through the multi-course picker; restricted keeps one course',{skip:!process.env.TIMED_QA_CHROME,timeout:60000},async()=>{
   const info3={id:randomUUID(),title:'Algorithmique',audience_type:'academic',audiences:[{class:'3eme',branch:'informatique'}],offers_ids:[]};
   const sci3={id:randomUUID(),title:'Algorithmique',audience_type:'academic',audiences:[{class:'3eme',branch:'sciences'}],offers_ids:[]};

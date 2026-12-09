@@ -438,7 +438,8 @@ function renderAudiencePicker(rootId, labelText, items, selected) {
     search.id = label.htmlFor;
     search.placeholder = 'Rechercher…';
     const summary = document.createElement('div');
-    summary.style.cssText = 'display:flex;flex-wrap:wrap;gap:.4rem;margin:.5rem 0';
+    // Many selections (50–100 courses) scroll inside this row, so the list and the form actions stay close.
+    summary.style.cssText = 'display:flex;flex-wrap:wrap;gap:.4rem;margin:.5rem 0;max-height:7.5rem;overflow-y:auto';
     const options = document.createElement('div');
     options.style.cssText = 'max-height:12rem;overflow:auto;border:1px solid #dbe3ec;border-radius:10px;padding:.5rem';
     const refresh = () => {
