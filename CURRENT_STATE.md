@@ -1,3 +1,8 @@
+### 2026-12-09 — Replay archive layout
+
+- Published replays are ordered by the target course’s earliest level in the 2ème, 3ème and Bac sequence. Other courses follow, with training categories used for sorting when available.
+- The archive column is width-limited, with level shortcuts, course counts and expandable months.
+
 ### 2026-12-09 — Admin replay archive by course
 
 - Séances Live separates upcoming sessions, sessions to process, and published replays. The published archive groups by linked course and month, with title search and class-aware course filters.

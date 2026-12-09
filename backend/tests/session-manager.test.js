@@ -25,18 +25,27 @@ test('published replay archive groups original and shared links by course and mo
 },async()=>{
     const info = { id:randomUUID(), title:'Info Progress', audience_type:'academic', audiences:[{ class:'2eme', branch:'informatique' }] };
     const sciences = { id:randomUUID(), title:'Info Progress', audience_type:'academic', audiences:[{ class:'2eme', branch:'sciences' }] };
-    const fixture = await createSessionManagerFixture({ extraCourses:[info, sciences] });
+    const third = { id:randomUUID(), title:'A — Algorithmique', audience_type:'academic', audiences:[{class:'3eme',branch:'informatique'}] };
+    const bac = { id:randomUUID(), title:'A — Bac', audience_type:'academic', audiences:[{class:'bac',branch:'sciences'}] };
+    const formation = { id:randomUUID(), title:'A — Formation', audience_type:'general' };
+    const fixture = await createSessionManagerFixture({ extraCourses:[formation, bac, third, info, sciences] });
     Object.assign(fixture.sessions[1], { course_id:info.id, title:'Révision Tableaux', replay_share_course_ids:[sciences.id, sciences.id] });
     Object.assign(fixture.sessions[2], { course_id:sciences.id, title:'Matrices', scheduled_at:'2025-12-01T18:00:00Z', replay_url:'live-replays/matrices.mp4' });
+    for (const course of [formation, bac, third]) {
+        fixture.sessions.push({ ...fixture.sessions[2], id:randomUUID(), course_id:course.id, title:course.title });
+    }
     try {
         await withTimedOfferBrowser(process.env.TIMED_QA_CHROME, 'http://127.0.0.1:'+fixture.server.address().port, async ({open,evaluate,until,errors})=>{
             for (const width of [390,1440]) {
                 await open('/admin/pages/sessions.html', 'synthetic-admin', width);
                 await until(()=>evaluate("document.querySelector('#replay-course-filter').textContent.includes('2ème Sciences')"), 'course labels loaded');
-                assert.equal(await evaluate("document.querySelectorAll('[data-replay-course]').length"), 2);
+                assert.equal(await evaluate("document.querySelectorAll('[data-replay-course]').length"), 5);
+                assert.deepEqual(JSON.parse(await evaluate("JSON.stringify([...document.querySelectorAll('.replay-level h2')].map(h=>h.textContent))")), ['2ème','3ème','Bac','Autres formations']);
+                assert.equal(await evaluate("document.querySelectorAll('.replay-level-links a').length"), 4);
+                assert.ok(await evaluate("document.getElementById('sessions-list').getBoundingClientRect().width <= Math.min(window.innerWidth, 66 * parseFloat(getComputedStyle(document.documentElement).fontSize)) + 1"));
                 assert.equal(await evaluate(`document.querySelectorAll('[data-replay-id="${fixture.singleId}"]').length`), 2);
                 assert.match(await evaluate("document.querySelector('#sessions-list').textContent"), /2ème Info.*2ème Sciences/s);
-                assert.equal(await evaluate("document.querySelectorAll('[data-replay-month]').length"), 3);
+                assert.equal(await evaluate("document.querySelectorAll('[data-replay-month]').length"), 6);
                 assert.equal(await evaluate("document.querySelectorAll('[data-replay-month]:not([open])').length"), 1);
                 await evaluate(`document.getElementById('replay-course-filter').value='${sciences.id}';document.getElementById('replay-course-filter').dispatchEvent(new Event('change'))`);
                 assert.equal(await evaluate("document.querySelectorAll('[data-replay-course]').length"), 1);
