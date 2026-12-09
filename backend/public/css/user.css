@@ -863,6 +863,14 @@ iframe.loading {
 #app-header-top #profileDropdown.profile-menu .profile-menu__level { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; max-width: 100%; margin-top: 5px; padding: 3px 10px; border-radius: 999px;
   background: #eef5f9; color: #013f5c; font-size: .74rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #app-header-top #profileDropdown.profile-menu .profile-menu__level i { color: #f6851f; font-size: .72rem; }
+/* « Ma progression » inside the identity card: a full-width row under the avatar and identity (XP pilot only). */
+#app-header-top #profileDropdown.profile-menu .profile-menu__head:has(.profile-menu__xp) { flex-wrap: wrap; row-gap: 10px; padding-bottom: 8px; }
+#app-header-top #profileDropdown.profile-menu .profile-menu__head .profile-menu__identity { flex: 1 1 0; }
+#app-header-top #profileDropdown.profile-menu .profile-menu__xp { flex: 1 0 100%; min-height: 52px; margin: 0; padding: 8px 10px; gap: 10px;
+  border: 1px solid rgba(1, 48, 71, .07); border-radius: 10px; background: rgba(255, 255, 255, .7); }
+#app-header-top #profileDropdown.profile-menu .profile-menu__xp:hover, #app-header-top #profileDropdown.profile-menu .profile-menu__xp:focus-visible { background: #fff; }
+#app-header-top #profileDropdown.profile-menu .profile-menu__xp .xp-menu__badge { width: 36px; height: 36px; }
+#app-header-top #profileDropdown.profile-menu .profile-menu__xp .xp-menu__level { font-size: .9rem; }
 #app-header-top #profileDropdown.profile-menu .profile-menu__section { padding: 2px 0; }
 #app-header-top #profileDropdown.profile-menu .profile-menu__section + .profile-menu__section { margin-top: 4px; padding-top: 6px; border-top: 1px solid #edf1f5; }
 #app-header-top #profileDropdown.profile-menu .profile-menu__title { margin: 6px 10px 4px; font-size: .68rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: #8296a6; }

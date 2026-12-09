@@ -33,7 +33,8 @@
 .px-hero {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(260px, 320px);
+  /* Mini Bugi hidden for now (2026-12-09): text and panel only. With Mini Bugi: minmax(0, 1fr) auto minmax(260px, 320px). */
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);
   gap: 20px 24px;
   align-items: center;
   padding: 28px 32px;
@@ -56,7 +57,7 @@
   margin-bottom: -28px; pointer-events: none;
 }
 .px-hero-card {
-  grid-column: 3; grid-row: 1;
+  grid-column: 2; grid-row: 1; /* 3 with Mini Bugi */
   position: relative; z-index: 1;
   padding: 16px 18px; border-radius: 16px;
   background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .18);
@@ -301,13 +302,13 @@ html.px-sheet-open { overflow: hidden; }
   .px-hero { grid-template-columns: 1fr; padding: 22px 20px; }
   .px-hero-card { grid-column: 1; grid-row: 2; }
   .px-hero-bugi { position: absolute; width: 96px; right: 12px; top: 12px; margin: 0; }
-  .px-hero-hello, .px-hero h1 { padding-right: 104px; }
+  /* With Mini Bugi (hidden for now): .px-hero-hello, .px-hero h1 { padding-right: 104px; } */
 }
 @media (max-width: 640px) {
   .px-page { padding: 14px 14px 56px; }
   .px-hero { border-radius: 18px; gap: 12px; padding: 16px; }
   .px-hero-bugi { width: 60px; right: 10px; top: 10px; }
-  .px-hero-hello, .px-hero h1 { padding-right: 64px; }
+  /* With Mini Bugi (hidden for now): .px-hero-hello, .px-hero h1 { padding-right: 64px; } */
   .px-hero-hello { font-size: .95rem; }
   .px-hero h1 { font-size: 1.55rem; }
   .px-hero-sub { font-size: .9rem; margin-top: 4px; }

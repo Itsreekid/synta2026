@@ -229,9 +229,12 @@ test("practice hub (Phase 3A) through the real routes", { skip: !process.env.BUG
               assert.ok(await evaluate("[...document.querySelectorAll('#practice-start, .px-mode-btn, .px-track-link')].every(n => n.getBoundingClientRect().height >= 44)"), "44px targets");
             }
             assert.equal(await evaluate("document.querySelectorAll('.px-mode-icon svg').length"), 3, "mode icons without the CDN");
+            // Mini Bugi is hidden for now (owner request 2026-12-09); no empty column or title padding is left for it.
+            assert.equal(await evaluate("document.querySelector('.px-hero .px-hero-bugi, .px-hero img[src*=\"mini-bugi\"]')"), null, "no Mini Bugi in the hero");
+            assert.equal(await evaluate("getComputedStyle(document.querySelector('.px-hero h1')).paddingRight"), "0px", "no space kept for Mini Bugi");
             if (width === 1280) {
-              // Mini Bugi never overlaps the XP panel on desktop.
-              assert.ok(await evaluate("document.querySelector('.px-hero-bugi').getBoundingClientRect().right <= document.querySelector('.px-hero-card').getBoundingClientRect().left"), "Bugi beside the panel");
+              // Desktop: the XP panel sits right after the text column, separated by the grid gap only.
+              assert.ok(await evaluate("(() => { const hero = getComputedStyle(document.querySelector('.px-hero')); const text = document.querySelector('.px-hero-text').getBoundingClientRect(); const card = document.querySelector('.px-hero-card').getBoundingClientRect(); return hero.gridTemplateColumns.split(' ').length === 2 && Math.abs(card.left - text.right - parseFloat(hero.columnGap)) < 1; })()"), "panel beside the text");
             } else {
               assert.ok(await evaluate("document.getElementById('practice-start').getBoundingClientRect().bottom <= innerHeight"), "main CTA visible without scrolling at " + width);
             }

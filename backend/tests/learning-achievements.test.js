@@ -453,6 +453,19 @@ test("learning engine phase 3D: achievements and streak", { skip: !process.env.B
           await evaluate("document.querySelector('.profile-picture').click()");
           await waitFor("!document.getElementById('hdrStreakPopover').classList.contains('active') && document.getElementById('profileDropdown').classList.contains('active')", "outside click closes");
           assert.equal(await evaluate("[...document.querySelectorAll('#profileDropdown a')].some(a => a.getAttribute('href') === '/app/succes')"), true);
+          // Progression sits in the identity card (no « Ma progression » heading); « Mes succès » closes « Mon espace ».
+          await waitFor("document.querySelector('#profileDropdown [data-xp-level]').textContent !== 'Niveau …'", "menu progression filled");
+          assert.deepEqual(JSON.parse(await evaluate(`JSON.stringify((() => {
+            const menu = document.getElementById('profileDropdown'), row = menu.querySelector('[data-xp-menu]');
+            const head = menu.querySelector('.profile-menu__head'), identity = head.querySelector('.profile-menu__identity');
+            const space = menu.querySelector('[aria-labelledby="profile-menu-space"]');
+            return { inCard: row.parentElement === head, below: row.getBoundingClientRect().top >= identity.getBoundingClientRect().bottom,
+              tall: row.getBoundingClientRect().height >= 44, name: row.getAttribute('aria-label').startsWith('Ma progression'), href: row.getAttribute('href'),
+              titles: [...menu.querySelectorAll('.profile-menu__title')].map(n => n.textContent.trim()),
+              lastInSpace: [...space.querySelectorAll('.dropdown-item')].pop().getAttribute('href'),
+              keyboard: [...menu.querySelectorAll('.dropdown-item')].indexOf(row) };
+          })())`)), { inCard: true, below: true, tall: true, name: true, href: "/app/profile#progression", titles: ["Mon espace", "Préférences"], lastInSpace: "/app/succes", keyboard: 0 });
+          await shot("profile-menu-progression_1280.png");
           // « Sons »: a menuitemcheckbox, stored on this device, kept after a reload; off means no sound decision at all.
           assert.equal(await evaluate("document.querySelector('[data-sound-toggle]').getAttribute('aria-checked')"), "true");
           await evaluate("document.querySelector('[data-sound-toggle]').click()");
@@ -505,6 +518,16 @@ test("learning engine phase 3D: achievements and streak", { skip: !process.env.B
             const pop = JSON.parse(await evaluate("JSON.stringify(document.getElementById('hdrStreakPopover').getBoundingClientRect())"));
             assert.ok(pop.left >= 0 && pop.right <= width, `${width}: popover inside the screen`);
             await shot(`phase3d-streak-popover_${width}.png`);
+            // Profile menu on a phone: the progression row stays inside the card and the screen.
+            await evaluate("document.querySelector('.profile-picture').click()");
+            await waitFor("document.getElementById('profileDropdown').classList.contains('active') && document.querySelector('#profileDropdown [data-xp-level]').textContent !== 'Niveau …'", "mobile profile menu");
+            const card = JSON.parse(await evaluate(`JSON.stringify((() => {
+              const head = document.querySelector('#profileDropdown .profile-menu__head').getBoundingClientRect(), row = document.querySelector('#profileDropdown [data-xp-menu]').getBoundingClientRect();
+              return { inside: row.left >= head.left && row.right <= head.right && row.bottom <= head.bottom, onScreen: row.left >= 0 && row.right <= innerWidth, tall: row.height >= 44 };
+            })())`));
+            assert.deepEqual(card, { inside: true, onScreen: true, tall: true }, `${width}: progression row in the card`);
+            await shot(`profile-menu-progression_${width}.png`);
+            await evaluate("document.querySelector('.profile-picture').click()");
           }
 
           // Live update after a learning action, without a reload; the first day of a brand-new student.
