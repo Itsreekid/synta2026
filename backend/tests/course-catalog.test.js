@@ -92,6 +92,25 @@ test("course catalogue: migration safety, audience matching, admin « Public cib
     const lessons = (await db.query("INSERT INTO lessons(module_id,title,type,order_index) VALUES($1,'L1','video',1),($1,'L2','video',2) RETURNING id", [moduleId])).rows.map(r => r.id);
     await db.query("INSERT INTO lesson_progress(user_id,lesson_id,completed) VALUES($1,$2,true)", [bacInfo, lessons[0]]);
     await db.query("INSERT INTO enrollments(user_id,course_id,amount_paid) VALUES($1,$2,30),($1,$3,30)", [bacInfo, secondOnly, algo]);
+    // One lesson each for the owned-but-not-started course (« Commencer ») and the discoverable class course
+    // (« Découvrir le cours »). Courses with no content show « Les leçons arrivent bientôt » without an action (2026-12-04).
+    const addChapter = async (courseId, { lesson = true } = {}) => {
+      const chapter = (await db.query("INSERT INTO modules(course_id,title) VALUES($1,'Chapitre 1') RETURNING id", [courseId])).rows[0].id;
+      await db.query("INSERT INTO course_modules(course_id,module_id) VALUES($1,$2) ON CONFLICT DO NOTHING", [courseId, chapter]);
+      if (lesson) await db.query("INSERT INTO lessons(module_id,title,type,order_index) VALUES($1,'L1','video',1)", [chapter]);
+    };
+    const addReplay = (courseId, replayUrl) => db.query(
+      "INSERT INTO live_sessions(course_id,title,scheduled_at,status,replay_url) VALUES($1,'Séance enregistrée',NOW()-interval '7 days','completed',$2)",
+      [courseId, replayUrl]);
+    for (const withContent of [algo, sti]) await addChapter(withContent);
+    // Empty-course rule (BR-06a), the four combinations among the Bac student's training courses. Chapters count even
+    // without lessons yet; a replay counts only once published (completed with a replay), so `legacyBac` stays empty
+    // despite its unrecorded session.
+    await addChapter(marketing, { lesson: false });
+    await addReplay(marketing, "https://example.invalid/replay-marketing.mp4"); // chapters + replays
+    await addChapter(uiux, { lesson: false }); // chapters only
+    await addReplay(legacyOpen, "https://example.invalid/replay-ancien.mp4"); // replays only
+    await addReplay(legacyBac, null); // neither: a completed session without replay is not a published replay
     // Expired access: never counted as owned.
     await db.query("INSERT INTO enrollments(user_id,course_id,amount_paid,expires_at) VALUES($1,$2,30,NOW()-interval '1 day')", [independent, sti]);
     const snapshot = async () => (await db.query(`SELECT
@@ -309,6 +328,20 @@ test("course catalogue: migration safety, audience matching, admin « Public cib
       assert.equal(mine.find(row => row.course_id === secondOnly).progress, 50, "progress preserved");
     });
 
+    await t.test("empty-course rule (BR-06a): chapters or published replays, the four combinations", async () => {
+      const bac = await visible(bacInfo);
+      const shape = id => [bac[id].chapters_count, bac[id].has_published_replays, bac[id].lives_count];
+      assert.deepEqual(shape(marketing), [1, true, 0], "chapters + replays");
+      assert.deepEqual(shape(uiux), [1, false, 0], "chapters only (no lesson yet)");
+      assert.deepEqual(shape(legacyOpen), [0, true, 0], "replays only");
+      assert.deepEqual(shape(legacyBac), [0, false, 0], "neither: a completed session without replay is not published");
+      // Replay-only courses stay reachable: the course page answers and lists the replay among its previews.
+      const replayOnly = await api(bacInfo, "GET", `/api/courses/${legacyOpen}`);
+      assert.equal(replayOnly.status, 200);
+      assert.deepEqual([replayOnly.body.modules, replayOnly.body.replay_previews.map(row => row.title)], [[], ["Séance enregistrée"]]);
+      assert.equal(JSON.stringify(replayOnly.body.replay_previews).includes("replay-ancien"), false, "no media URL in previews");
+    });
+
     await t.test("profile change: owned courses stay, new level's courses appear", async () => {
       await db.query("UPDATE users SET class='2eme', branch='sciences' WHERE id=$1", [bacInfo]);
       const changed = await visible(bacInfo);
@@ -353,6 +386,11 @@ test("course catalogue: migration safety, audience matching, admin « Public cib
             assert.equal(sections[1].title, "Autres formations 4");
             assert.deepEqual(sections[1].chips, ["Toutes les formations", "Marketing", "UI/UX", "E-commerce & vente"]);
             assert.ok(!sections[1].cards.includes("Programmation 2ème"));
+            // Empty-course rule (BR-06a) on the cards: only the course with neither chapters nor published replays is « bientôt ».
+            assert.deepEqual(await evaluate(`Object.fromEntries(["Marketing digital", "UI/UX pour débutants", "Ancien cours ouvert", "Ancien cours Bac"].map(title => {
+              const card = [...document.querySelectorAll('.course-card')].find(node => node.querySelector('.course-card-title')?.textContent.trim() === title);
+              return [title, card ? (card.querySelector('.course-card-soon') ? 'soon' : card.querySelector('.course-card-action') ? 'action' : 'other') : 'missing'];
+            }))`), { "Marketing digital": "action", "UI/UX pour débutants": "action", "Ancien cours ouvert": "action", "Ancien cours Bac": "soon" });
             const columns = await evaluate("getComputedStyle(document.querySelector('[data-catalog-section=\"training\"] .courses-grid')).gridTemplateColumns.split(' ').length");
             if (width < 600) assert.equal(columns, 2, "phones down to 320px: two compact cards per row");
             else assert.ok(columns >= 3, "desktop uses the width: " + columns + " columns");
