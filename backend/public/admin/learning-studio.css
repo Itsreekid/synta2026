@@ -93,3 +93,7 @@ table.list tr:hover td { background: #f8fbfd; }
 table.xp-levels td, table.xp-levels th { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .xp-search { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .6rem; margin-bottom: .6rem; }
 .xp-results { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: .35rem; }
+/* Embedded in Synta Studio (learning-bank.html?embed=1): only the editor, filling the dialog. */
+body.is-embedded > :not(#editor):not(#studio-alert):not(script) { display: none; }
+body.is-embedded .drawer { background: none; }
+body.is-embedded .drawer-panel { width: 100%; box-shadow: none; }

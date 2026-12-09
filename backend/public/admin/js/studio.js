@@ -7,6 +7,7 @@
     let chapters = [];
     let courses = [];
     let current = null;
+    let learningTypes = null; // activity types of the Banque d'activités (null until known or when disabled)
 
     function node(tag, text, className) {
         const item = document.createElement(tag);
@@ -76,7 +77,22 @@
             courseLine.dir = 'auto';
             button.append(title, node('span', counts, 'chapter-counts'), courseLine);
             button.addEventListener('click', () => openChapter(chapter.id, true));
-            item.append(button);
+            const actions = node('div', undefined, 'chapter-actions');
+            const rename = node('button', undefined, 'studio-icon');
+            rename.type = 'button';
+            rename.title = 'Renommer';
+            rename.setAttribute('aria-label', 'Renommer « ' + chapter.title + ' »');
+            rename.append(icon('fa-pen'));
+            rename.addEventListener('click', () => renameChapter(chapter));
+            const remove = node('button', undefined, 'studio-icon danger');
+            remove.type = 'button';
+            remove.title = 'Supprimer';
+            remove.setAttribute('aria-label', 'Supprimer « ' + chapter.title + ' »');
+            remove.append(icon('fa-trash'));
+            remove.addEventListener('click', () => deleteChapter(chapter));
+            actions.append(rename, remove);
+            item.className = 'chapter-row';
+            item.append(button, actions);
             return item;
         }));
         $('list-status').textContent = !chapters.length
@@ -104,6 +120,7 @@
     }
 
     // ── One chapter ──
+    // items: [label, meta, needsWork, onClick?]; action: one { label, iconName, run, disabledNote? } or a list of them.
     function section({ key, iconName, title, summary, ready, items, empty, action, disabledNote }) {
         const box = node('details', undefined, 'studio-section' + (ready ? ' is-ready' : ''));
         box.dataset.section = key;
@@ -119,10 +136,15 @@
         const body = node('div', undefined, 'section-body');
         if (items.length) {
             const list = node('ul', undefined, 'section-items');
-            list.append(...items.map(([label, meta, warn]) => {
+            list.append(...items.map(([label, meta, warn, onClick]) => {
                 const row = node('li', undefined, warn ? 'needs-work' : '');
-                const name = node('span', label, 'item-label');
+                const name = node(onClick ? 'button' : 'span', label, 'item-label' + (onClick ? ' item-link' : ''));
                 name.dir = 'auto';
+                if (onClick) {
+                    name.type = 'button';
+                    name.title = 'Modifier';
+                    name.addEventListener('click', onClick);
+                }
                 row.append(name);
                 if (meta) row.append(node('span', meta, 'item-meta'));
                 return row;
@@ -131,14 +153,21 @@
         } else {
             body.append(node('p', empty, 'studio-note'));
         }
-        if (action) {
-            const button = node('button', undefined, 'studio-ghost');
-            button.type = 'button';
-            button.append(icon(action.iconName || 'fa-pen'), document.createTextNode(' ' + action.label));
-            button.disabled = Boolean(disabledNote);
-            button.addEventListener('click', action.run);
-            body.append(button);
-            if (disabledNote) body.append(node('p', disabledNote, 'studio-note'));
+        const actions = [].concat(action || []);
+        if (actions.length) {
+            const bar = node('div', undefined, 'section-actions');
+            const notes = [];
+            for (const item of actions) {
+                const button = node('button', undefined, item.primary ? 'studio-ghost is-primary' : 'studio-ghost');
+                button.type = 'button';
+                button.append(icon(item.iconName || 'fa-pen'), document.createTextNode(' ' + item.label));
+                const blocked = item.disabledNote ?? disabledNote;
+                button.disabled = Boolean(blocked);
+                if (blocked && !notes.includes(blocked)) notes.push(blocked);
+                button.addEventListener('click', item.run);
+                bar.append(button);
+            }
+            body.append(bar, ...notes.map(note => node('p', note, 'studio-note')));
         }
         box.append(head, body);
         return box;
@@ -253,7 +282,22 @@
         const statusLabel = { published: 'Publiée', draft: 'Brouillon' };
         const activityItems = list => list.map(item => [item.title || 'Sans titre',
             [statusLabel[item.status] || item.status, item.difficulty ? 'Niveau ' + item.difficulty : ''].filter(Boolean).join(' · '),
-            item.status !== 'published']);
+            item.status !== 'published', () => openActivityEditor({ edit: item.id })]);
+        const courseIds = linked.map(course => course.id);
+        const bankLink = { label: 'Banque d’activités', iconName: 'fa-layer-group', run: () => openAdminPage('learning-bank') };
+        const linkFirst = linked.length ? null : 'Associez d’abord le chapitre à un cours.';
+        const practiceActions = [
+            { label: 'Nouvelle activité', iconName: 'fa-plus', primary: true, disabledNote: linkFirst,
+                run: () => openActivityEditor({ courseIds }) },
+            bankLink
+        ];
+        const challengeActions = [
+            { label: 'Nouveau défi de code', iconName: 'fa-plus', primary: true,
+                disabledNote: linkFirst || (learningTypes && !learningTypes.includes('code_challenge')
+                    ? 'Les défis de code ne sont pas encore activés sur ce serveur.' : null),
+                run: () => openActivityEditor({ type: 'code_challenge', courseIds }) },
+            bankLink
+        ];
         const replays = chapter.sessions.filter(session => session.has_replay);
         const upcoming = chapter.sessions.filter(session => Date.parse(session.scheduled_at) > Date.now());
         const noLinks = linked.length ? '' : 'Associez le chapitre à un cours pour voir ces éléments.';
@@ -262,12 +306,12 @@
                 summary: activities === null ? 'Non activé' : plural(practice.length, 'activité', 'activités'),
                 ready: practice.length > 0, empty: noLinks || bankNote || 'Aucune activité liée à ces cours.',
                 items: activityItems(practice),
-                action: activities === null ? null : { label: 'Ouvrir la Banque d’activités', iconName: 'fa-layer-group', run: () => openAdminPage('learning-bank') } }),
+                action: activities === null ? null : practiceActions }),
             section({ key: 'challenges', iconName: 'fa-code', title: 'Défis de code',
                 summary: activities === null ? 'Non activé' : plural(challenges.length, 'défi', 'défis'),
                 ready: challenges.length > 0, empty: noLinks || bankNote || 'Aucun défi de code lié à ces cours.',
                 items: activityItems(challenges),
-                action: activities === null ? null : { label: 'Ouvrir la Banque d’activités', iconName: 'fa-layer-group', run: () => openAdminPage('learning-bank') } }),
+                action: activities === null ? null : challengeActions }),
             section({ key: 'replays', iconName: 'fa-video', title: 'Replays et séances',
                 summary: [plural(replays.length, 'replay', 'replays'), upcoming.length ? plural(upcoming.length, 'séance à venir', 'séances à venir') : ''].filter(Boolean).join(' · '),
                 ready: replays.length > 0, empty: noLinks || 'Aucune séance pour ces cours.',
@@ -330,15 +374,43 @@
         } catch (error) { toast(error.message, 'error'); }
     });
 
-    $('rename-chapter').addEventListener('click', async () => {
-        const title = prompt('Titre du chapitre (modifié dans tous ses cours)', current.title);
-        if (title === null || !title.trim() || title.trim() === current.title) return;
+    // chapter: a list entry or the open chapter ({ id, title, description? })
+    async function renameChapter(chapter) {
+        const title = prompt('Titre du chapitre (modifié dans tous ses cours)', chapter.title);
+        if (title === null || !title.trim() || title.trim() === chapter.title) return;
         try {
-            await request(`/api/admin/modules/${encodeURIComponent(current.id)}`, {
-                method: 'PATCH', body: JSON.stringify({ title: title.trim(), description: current.description || '' })
+            await request(`/api/admin/modules/${encodeURIComponent(chapter.id)}`, {
+                method: 'PATCH', body: JSON.stringify({ title: title.trim(), description: chapter.description || '' })
             });
             await refresh('Chapitre renommé.');
         } catch (error) { toast(error.message, 'error'); }
+    }
+
+    async function deleteChapter(chapter) {
+        const lessons = chapter.videos + chapter.documents + chapter.quizzes;
+        const lines = ['Supprimer définitivement le chapitre « ' + chapter.title + ' » ?'];
+        if (chapter.courses.length) lines.push('Il disparaîtra de ' + plural(chapter.courses.length, 'cours', 'cours') + ' : ' + chapter.courses.map(c => c.title).join(', ') + '.');
+        if (lessons || chapter.files) lines.push('Ses leçons, quiz et fichiers seront supprimés, avec la progression des élèves sur ces leçons.');
+        lines.push('Cette action est irréversible.');
+        if (!confirm(lines.join('\n\n'))) return;
+        try {
+            await request(`/api/admin/studio/chapters/${encodeURIComponent(chapter.id)}`, { method: 'DELETE' });
+            if (current?.id === chapter.id) {
+                current = null;
+                $('chapter-view').hidden = true;
+                $('workspace-empty').hidden = false;
+                if (new URLSearchParams(location.search).get('chapter')) history.replaceState(null, '', location.pathname);
+                root.dataset.view = 'list';
+            }
+            await loadChapters();
+            toast('Chapitre « ' + chapter.title + ' » supprimé.');
+        } catch (error) { toast(error.message, 'error'); }
+    }
+
+    $('rename-chapter').addEventListener('click', () => renameChapter(current));
+    $('delete-chapter').addEventListener('click', () => {
+        const entry = chapters.find(chapter => chapter.id === current.id);
+        if (entry) deleteChapter(entry);
     });
 
     const form = $('new-chapter-form');
@@ -368,6 +440,35 @@
         } catch (error) { toast(error.message, 'error'); }
     });
 
+    // ── Activity editor (Banque d'activités, embedded) ──
+    const activityDialog = $('activity-dialog');
+    const activityFrame = $('activity-frame');
+    let activityChanged = false;
+    // target: { edit: activityId } or { type?, courseIds } for a new activity linked to the chapter's courses.
+    function openActivityEditor(target) {
+        const params = new URLSearchParams({ embed: '1' });
+        if (target.edit) params.set('edit', target.edit);
+        else {
+            if (target.type) params.set('new', target.type);
+            params.set('courses', target.courseIds.join(','));
+        }
+        activityChanged = false;
+        activityFrame.style.visibility = 'hidden'; // no flash of the previous editor while the new one loads
+        activityFrame.src = '/admin/pages/learning-bank.html?' + params;
+        activityDialog.showModal();
+    }
+    activityFrame.addEventListener('load', () => { activityFrame.style.visibility = ''; });
+    window.addEventListener('message', event => {
+        if (event.origin !== location.origin || event.source !== activityFrame.contentWindow) return;
+        if (event.data?.source !== 'synta-activity-editor' || !activityDialog.open) return;
+        if (event.data.event === 'saved') activityChanged = true;
+        if (event.data.event === 'closed') activityDialog.close();
+    });
+    activityDialog.addEventListener('close', () => {
+        if (activityChanged && current) refresh('Activité enregistrée.');
+        activityChanged = false;
+    });
+
     $('chapter-search').addEventListener('input', renderList);
     $('studio-back').addEventListener('click', () => {
         if (history.state?.chapter) history.back(); else showList();
@@ -379,7 +480,10 @@
     });
 
     (async () => {
-        await Promise.all([loadChapters(), loadCourses()]);
+        const meta = request('/api/admin/learning/meta')
+            .then(data => { learningTypes = (data.types || []).map(type => type.type); })
+            .catch(() => {});
+        await Promise.all([loadChapters(), loadCourses(), meta]);
         const id = new URLSearchParams(location.search).get('chapter');
         if (id) openChapter(id, false);
     })();

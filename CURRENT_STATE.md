@@ -1,3 +1,10 @@
+### 2026-12-10 (later) — Synta Studio: edit activities in place, rename/delete chapters — no database change
+
+- Each chapter row (and the chapter header) has « Renommer » and « Supprimer ». Delete: `DELETE /api/admin/studio/chapters/:id` (requireAdmin), one transaction with an `admin_audit_log` entry `chapter.delete`. Existing cascades remove lessons, their `learning_resources` rows, course placements and student progress on those lessons; R2 objects are not removed (same as lesson deletion). A FK that blocks (student answers without cascade) returns 409. The browser asks for confirmation naming the affected courses.
+- Entraînement / Défis de code: « Nouvelle activité », « Nouveau défi de code » and a click on an activity open the Banque d'activités editor in a dialog (`learning-bank.html?embed=1&edit=<id>` or `&new=<type>&courses=<ids>`). New activities are prefilled Premium with the chapter's courses checked (that course link is how they appear in Studio). `learning-studio.js` embed mode shows only the editor and posts `saved` / `closed` to the parent; asset versions bumped (js v2, css v4 on all three learning pages).
+- « Nouveau défi de code » is disabled when `code_challenge` is not in `/api/admin/learning/meta` types (held migration 202612080001).
+- Tests: `tests/admin-studio.test.js` 6/6, `security.test.js` 42/42; `learning-engine.test.js` skipped (needs DB). Browser-checked with mocked APIs. Still NOT run against PostgreSQL.
+
 ### 2026-12-10 — Synta Studio (chapter workspace) and grouped admin sidebar — no database change
 
 - Sidebar (`admin/dashboard.html`, `admin/admin.css`): Vue d'ensemble, then collapsible groups Pédagogie (Synta Studio, Gestion des cours, Matières & formations, Programmes & compétences, Banque d'activités), Séances (Séances Live, Séance gratuite), Étudiants (Liste, Modération Camarades), Commercial (Offres, Paiements), Gamification (XP et niveaux, Avatars). Same page ids and feature-flag probes; a group hides while all its pages are hidden; open groups are remembered in localStorage; the group of the open page expands.

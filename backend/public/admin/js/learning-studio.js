@@ -333,6 +333,14 @@
     var selected = new Set();
     var current = null; // activity being edited (null = new)
     var preview = null; // renderer of the preview box
+    // Embedded editor (Synta Studio): learning-bank.html?embed=1&edit=<id> or &new=<type>&courses=<id,id>.
+    // Only the editor shows; the parent page is told when the activity is saved or the editor closes.
+    var params = new URLSearchParams(location.search);
+    var embedded = params.get('embed') === '1' && window.parent !== window;
+    if (embedded) document.body.classList.add('is-embedded');
+    function notifyParent(event) {
+      if (embedded) window.parent.postMessage({ source: 'synta-activity-editor', event: event, id: current && current.id }, location.origin);
+    }
 
     function fillFilters() {
       var form = $('filters');
@@ -421,12 +429,15 @@
     }
 
     // ── Editor ──
-    function buildForm(activity) {
+    // preset (new activity only): { type, courseIds } from Synta Studio; course links make it Premium.
+    function buildForm(activity, preset) {
       var form = $('editor-form');
       form.textContent = '';
+      preset = activity ? null : preset;
       var published = Boolean(activity && activity.current_version_id);
       var draft = activity ? (activity.draft || { title: activity.published_title, content: activity.published_content, solution: activity.published_solution, evaluation: activity.published_evaluation }) : null;
-      var type = activity ? activity.type : meta.types[0].type;
+      var presetType = preset && meta.types.some(function (t) { return t.type === preset.type; }) ? preset.type : null;
+      var type = activity ? activity.type : presetType || meta.types[0].type;
       var example = function (t) { return meta.typeCatalogue.filter(function (c) { return c.type === t; })[0].example; };
       var body = draft || example(type);
 
@@ -452,7 +463,8 @@
       assoc.appendChild(el('h3', {}, 'Public, accès et programmes'));
       var audGrid = el('div', { className: 'grid' });
       audGrid.appendChild(field('Public', select('audienceType', [['general', 'Tout le monde (général)'], ['academic', 'Classes précises (scolaire)']], activity ? activity.audience_type : 'academic')));
-      audGrid.appendChild(field('Accès', select('access', [['free', 'Gratuit'], ['premium', 'Premium (lié à des cours)']], activity ? activity.access_level : 'free')));
+      var presetCourses = preset && preset.courseIds && preset.courseIds.length ? preset.courseIds : null;
+      audGrid.appendChild(field('Accès', select('access', [['free', 'Gratuit'], ['premium', 'Premium (lié à des cours)']], activity ? activity.access_level : presetCourses ? 'premium' : 'free')));
       assoc.appendChild(audGrid);
       var levelsField = el('div', { className: 'field', id: 'levels-field' });
       levelsField.appendChild(document.createTextNode('Classes'));
@@ -460,7 +472,7 @@
       assoc.appendChild(levelsField);
       var courseField = el('div', { className: 'field', id: 'courses-field' });
       courseField.appendChild(document.createTextNode('Cours qui débloquent cette activité (Premium)'));
-      courseField.appendChild(checks('course', meta.courses.map(function (c) { return [c.id, c.title + (c.is_published ? '' : ' (non publié)')]; }), activity ? activity.course_ids : []));
+      courseField.appendChild(checks('course', meta.courses.map(function (c) { return [c.id, c.title + (c.is_published ? '' : ' (non publié)')]; }), activity ? activity.course_ids : presetCourses || []));
       assoc.appendChild(courseField);
       var progField = el('div', { className: 'field' });
       progField.appendChild(document.createTextNode('Programmes (et niveau dans le programme)'));
@@ -590,7 +602,7 @@
       box.appendChild(panel);
     }
 
-    function openEditor(id) {
+    function openEditor(id, preset) {
       $('editor').hidden = false;
       showErrors($('editor-errors'), null);
       $('preview').textContent = '';
@@ -601,7 +613,7 @@
         $('editor-title').textContent = activity ? activity.title : 'Nouvelle activité';
         $('editor-sub').textContent = activity ? STATUS_LABEL[activity.status] + (activity.published_version ? ', version publiée v' + activity.published_version : '') + (activity.draft && activity.current_version_id ? ', brouillon non publié' : '') : 'Brouillon';
         $('editor-publish').hidden = !activity;
-        buildForm(activity);
+        buildForm(activity, preset);
         drawSide(activity);
         drawWarnings(activity);
         $('editor-form').querySelector('input').focus();
@@ -621,7 +633,7 @@
         drawSide(current);
         drawWarnings(current);
         alertBox('Brouillon enregistré.', true);
-        load(false);
+        if (embedded) notifyParent('saved'); else load(false);
         return current;
       }).catch(function (error) { showErrors($('editor-errors'), error); throw error; }).finally(function () { $('editor-save').disabled = false; });
     }
@@ -637,10 +649,13 @@
         buildForm(current); drawSide(current); drawWarnings(current);
         $('editor-sub').textContent = 'Publiée, version v' + data.version;
         alertBox('Publiée (version ' + data.version + ').', true);
-        load(false);
+        if (embedded) notifyParent('saved'); else load(false);
       }).catch(function (error) { if (error.status) showErrors($('editor-errors'), error); });
     });
-    $('editor-close').addEventListener('click', function () { $('editor').hidden = true; current = null; });
+    $('editor-close').addEventListener('click', function () {
+      if (embedded) { notifyParent('closed'); return; }
+      $('editor').hidden = true; current = null;
+    });
     $('editor').addEventListener('keydown', function (event) { if (event.key === 'Escape') $('editor-close').click(); });
     $('preview-run').addEventListener('click', function () {
       if (!current) { save().then(runPreview).catch(function () {}); return; }
@@ -760,7 +775,13 @@
     $('filters').q.addEventListener('input', function () { clearTimeout(searchTimer); searchTimer = setTimeout(function () { load(false); }, 300); });
     $('filters').addEventListener('submit', function (event) { event.preventDefault(); load(false); });
 
-    loadMeta().then(function () { fillFilters(); return load(false); }).catch(function (error) { alertBox(error.message); });
+    loadMeta().then(function () {
+      fillFilters();
+      if (!embedded) return load(false);
+      var courseIds = (params.get('courses') || '').split(',').filter(Boolean);
+      if (params.get('edit')) openEditor(params.get('edit'));
+      else openEditor(null, { type: params.get('new'), courseIds: courseIds });
+    }).catch(function (error) { alertBox(error.message); });
   }
 
   if (document.body.dataset.studioPage === 'programmes') loadMeta().then(programmesPage).catch(function (error) { alertBox(error.message); });

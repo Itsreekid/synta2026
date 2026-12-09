@@ -1,5 +1,35 @@
-// Synta Studio read model: chapter (`modules`) summaries from existing tables. SELECT only, no schema change.
+// Synta Studio read model: chapter (`modules`) summaries from existing tables, plus chapter deletion. No schema change.
 // Used by routes/admin-studio.js. zoom_start_url is never selected.
+import { recordAdminAction } from "./audit-log.js";
+
+/**
+ * Deletes a chapter, its lessons and their attached file records (existing ON DELETE CASCADE),
+ * and its placements in every course, in one transaction with an audit entry.
+ * Returns null when the chapter does not exist. R2 objects are not removed, as for a single lesson deletion.
+ */
+export async function deleteStudioChapter(client, adminId, moduleId) {
+  await client.query("BEGIN");
+  try {
+    const { rows: [chapter] } = await client.query(
+      `SELECT m.title,
+              (SELECT COUNT(*) FROM lessons l WHERE l.module_id = m.id)::int AS lesson_count,
+              (SELECT COUNT(*) FROM course_modules cm WHERE cm.module_id = m.id)::int AS course_count
+       FROM modules m WHERE m.id = $1 FOR UPDATE`, [moduleId]);
+    if (!chapter) {
+      await client.query("ROLLBACK");
+      return null;
+    }
+    await client.query("DELETE FROM modules WHERE id = $1", [moduleId]);
+    await recordAdminAction(client, { adminId, action: "chapter.delete", subjectType: "module", subjectId: moduleId,
+      metadata: { title: chapter.title, lessonCount: chapter.lesson_count, courseCount: chapter.course_count } });
+    await client.query("COMMIT");
+    return chapter;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  }
+}
+
 // Optional tables (feature migrations): detected per request, so Studio works before they exist.
 async function presentTables(db, names) {
   const { rows } = await db.query(

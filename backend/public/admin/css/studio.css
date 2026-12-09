@@ -39,6 +39,13 @@
 .new-chapter-form label { display: grid; gap: .3rem; color: var(--admin-ink); font-size: .82rem; font-weight: 600; }
 .form-actions { display: flex; justify-content: flex-end; gap: .5rem; flex-wrap: wrap; }
 .chapter-list { list-style: none; margin: 0 -.35rem; padding: 0 .35rem; overflow: auto; overscroll-behavior: contain; }
+.chapter-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .25rem; }
+.chapter-actions { display: flex; gap: .2rem; }
+.chapter-actions .studio-icon { border-color: transparent; background: transparent; color: #6a8494; }
+.chapter-actions .studio-icon:hover { border-color: var(--admin-line); background: #fff; color: var(--admin-navy); }
+.chapter-actions .studio-icon.danger:hover { color: #b42318; }
+.studio-ghost.danger { color: #b42318; }
+.studio-ghost.danger:hover { background: #fdf0ee; }
 .chapter-item {
     display: grid; gap: .15rem; width: 100%; padding: .7rem .75rem; border: 1px solid transparent; border-radius: 10px;
     background: transparent; color: var(--admin-ink); text-align: left; cursor: pointer;
@@ -130,6 +137,27 @@
 .item-label { min-width: 0; color: var(--admin-ink); overflow-wrap: anywhere; text-align: left; }
 .item-meta { color: var(--admin-muted); font-size: .8rem; }
 .needs-work .item-meta { color: #b45309; font-weight: 600; }
+
+.section-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.studio-ghost.is-primary { border-color: var(--studio-teal); color: var(--studio-teal); }
+.studio-ghost.is-primary:hover:not(:disabled) { background: #e8f4f8; }
+.item-link {
+    padding: 0; border: 0; background: none; color: #0b6a85; font: inherit; font-weight: 600; text-align: left; cursor: pointer;
+    text-decoration: underline; text-decoration-color: #0b6a8555; text-underline-offset: 3px;
+}
+.item-link:hover { text-decoration-color: currentColor; }
+.section-items li:has(.item-link) { min-height: 44px; align-items: center; }
+
+/* Banque d'activités editor in a near-fullscreen dialog */
+.activity-dialog {
+    width: min(1200px, calc(100vw - 2rem)); height: calc(100dvh - 2rem); max-width: none; max-height: none;
+    padding: 0; border: 0; border-radius: 16px; overflow: hidden; box-shadow: 0 24px 60px #012b4040;
+}
+.activity-dialog::backdrop { background: #012b4066; }
+.activity-dialog iframe { display: block; width: 100%; height: 100%; border: 0; }
+@media (max-width: 600px) {
+    .activity-dialog { width: 100vw; height: 100dvh; border-radius: 0; }
+}
 
 .studio-toast {
     position: fixed; right: 1rem; bottom: 1rem; z-index: 50; max-width: min(26rem, calc(100vw - 2rem)); padding: .8rem 1rem; border-radius: 12px;

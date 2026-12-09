@@ -1,7 +1,33 @@
 // Synta Studio read model (services/admin-studio.js): no schema change, optional tables detected at runtime.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { studioChapter } from "../services/admin-studio.js";
+import { studioChapter, deleteStudioChapter } from "../services/admin-studio.js";
+
+function fakeClient(chapter) {
+  const calls = [];
+  return {
+    calls,
+    async query(sql, params) {
+      calls.push(sql.trim().split(/\s+/).slice(0, 3).join(" "));
+      if (sql.includes("FOR UPDATE")) return { rows: chapter ? [chapter] : [] };
+      return { rows: [], rowCount: 1 };
+    }
+  };
+}
+
+test("deleting a chapter removes it and writes an audit entry in one transaction", async () => {
+  const client = fakeClient({ title: "Les tableaux", lesson_count: 2, course_count: 1 });
+  const deleted = await deleteStudioChapter(client, "admin-1", "m1");
+  assert.equal(deleted.title, "Les tableaux");
+  assert.deepEqual(client.calls.map(call => call.split(" ")[0]), ["BEGIN", "SELECT", "DELETE", "INSERT", "COMMIT"]);
+  assert.match(client.calls[3], /INSERT INTO admin_audit_log/);
+});
+
+test("deleting a missing chapter rolls back and returns null", async () => {
+  const client = fakeClient(null);
+  assert.equal(await deleteStudioChapter(client, "admin-1", "m1"), null);
+  assert.deepEqual(client.calls.map(call => call.split(" ")[0]), ["BEGIN", "SELECT", "ROLLBACK"]);
+});
 
 function fakeDb({ chapter, tables = [], activities = [], sessions = [] }) {
   const calls = [];

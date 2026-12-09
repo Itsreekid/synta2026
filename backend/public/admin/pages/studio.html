@@ -8,8 +8,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link rel="stylesheet" href="/admin/admin.css">
-    <link rel="stylesheet" href="/admin/css/studio.css?v=1">
-    <script defer src="/admin/js/studio.js?v=1"></script>
+    <link rel="stylesheet" href="/admin/css/studio.css?v=2">
+    <script defer src="/admin/js/studio.js?v=2"></script>
 </head>
 <body class="admin-page admin-studio">
     <div class="studio" data-view="list">
@@ -47,6 +47,7 @@
                     <div class="chapter-title-row">
                         <h2 id="chapter-title"></h2>
                         <button type="button" id="rename-chapter" class="studio-ghost"><i class="fas fa-pen" aria-hidden="true"></i> Renommer</button>
+                        <button type="button" id="delete-chapter" class="studio-ghost danger"><i class="fas fa-trash" aria-hidden="true"></i> Supprimer</button>
                     </div>
                     <p id="chapter-description" class="chapter-description"></p>
                 </header>
@@ -85,6 +86,10 @@
             </article>
         </main>
     </div>
+    <!-- The Banque d'activités editor, embedded (learning-bank.html?embed=1). -->
+    <dialog id="activity-dialog" class="activity-dialog" aria-label="Éditeur d’activité">
+        <iframe id="activity-frame" title="Éditeur d’activité"></iframe>
+    </dialog>
     <div class="studio-toast" id="studio-toast" role="status"></div>
 </body>
 </html>
