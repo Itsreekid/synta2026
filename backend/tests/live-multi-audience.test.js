@@ -132,6 +132,7 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
       // Personalized catalogue (courses.js, 2026-12-03): real module; this database has no catalogue tables, so
       // courses keep the pre-migration visibility rule.
       '../services/course-catalog.js':courseCatalog,
+      '../services/audit-log.js':await import('../services/audit-log.js'),
       // Live attendance log is not exercised here; premium discovery is the real module (same offerAccess instance).
       '../services/live-attendance.js':{recordLiveActivity:()=>{}},
       '../services/live-discovery.js':liveDiscovery,
@@ -172,6 +173,94 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
       const result=await response.json();assert.equal(response.status,201,JSON.stringify(result));return result.sessions[0].id;
     };
     await db.query(await readFile(new URL('../../database/migrations/202611050001_create_notifications.sql',import.meta.url),'utf8'));
+    await t.test('finished private replay sharing allows playback only, and revocation removes it', async () => {
+      const id = randomUUID();
+      const key = 'live-replays/' + id + '/approved.mp4';
+      await db.query(
+        `INSERT INTO live_sessions (id, course_id, offer_id, title, description, scheduled_at, status,
+          replay_url, zoom_meeting_id, zoom_join_url, zoom_start_url, audience_student_ids)
+         VALUES ($1,$2,$3,'Restricted Zoom replay','PRIVATE SOURCE NOTES',NOW()-INTERVAL '2 days','completed',
+                 $4,'share-fixture','https://zoom.us/j/private-fixture','private-host',ARRAY[$5::uuid])`,
+        [id, c1, o1, key, buyer]);
+      async function addPart(label, key, time) {
+        await db.query(
+          `INSERT INTO zoom_recording_imports (zoom_meeting_id, zoom_file_id, live_session_id, status, object_key, recording_start, zoom_meeting_uuid, download_url)
+           VALUES ('share-fixture',$1,$2,'published',$3,NOW()+$4::int*INTERVAL '1 second','share-occurrence','https://zoom.us/rec/synthetic')`, [label, id, key, time]);
+      }
+      const secondKey = 'live-replays/' + id + '/approved-second.mp4';
+      await addPart('share-original', key, -3);
+      await addPart('share-second', secondKey, -2);
+      const resource = (await db.query(
+        `INSERT INTO learning_resources(live_session_id,title,file_name,object_key,content_type,file_size)
+         VALUES ($1,'Private handout','private.py','synthetic/private.py','text/plain',9) RETURNING id`, [id])).rows[0].id;
+      const path = '/api/live/' + id;
+      const coursePath = '/api/live/course/' + c2;
+      const adminSession = (await (await request('/api/live/admin/sessions')).json()).find(row => row.id === id);
+      assert.equal(adminSession.can_share_replay, true);
+      const body = { courseIds: [c2], expectedCourseIds: [], replayVersion: adminSession.replay_share_version };
+      const targetReplays = async user => (await (await request(coursePath, user)).json()).filter(row => row.id === id);
+      assert.equal((await targetReplays(enrolled)).length, 0);
+      assert.equal((await request(path+'/replay-shares', enrolled, body, 'PUT')).status, 403);
+      assert.equal((await request(path+'/replay-shares', admin, { ...body, courseIds:[randomUUID()] }, 'PUT')).status, 409);
+      assert.equal((await request(path+'/replay-shares', admin, body, 'PUT')).status, 200);
+      assert.equal((await request(path+'/replay-shares', admin, body, 'PUT')).status, 409);
+      const sharedResponse = await request(coursePath, enrolled);
+      assert.equal(sharedResponse.headers.get('cache-control'), 'private, no-store');
+      const [shared] = (await sharedResponse.json()).filter(row => row.id === id);
+      assert.equal(shared.title, 'Restricted Zoom replay');
+      assert.equal(shared.replay_url, 'https://storage.example.invalid/'+key);
+      assert.equal(shared.replay_only, true);
+      assert.deepEqual(shared.replay_parts.map(part => part.url),
+        ['https://storage.example.invalid/'+key, 'https://storage.example.invalid/'+secondKey]);
+      await addPart('share-unreviewed', 'live-replays/'+id+'/unapproved.mp4', -1);
+      assert.equal((await targetReplays(enrolled))[0].replay_parts.length, 2);
+      assert.equal(shared.join_url, null);
+      assert.deepEqual(shared.resources, []);
+      assert.equal(shared.description, undefined);
+      assert.equal(await allowed(id, enrolled), false);
+      assert.equal((await request('/api/live/session/'+id, enrolled)).status, 404);
+      assert.equal((await request(path+'/join', enrolled)).status, 404);
+      assert.equal((await request('/api/live/resources/'+resource+'/code', enrolled)).status, 404);
+      assert.equal((await request(path+'/replay-view', enrolled, {}, 'POST')).status, 204);
+      assert.equal((await targetReplays(expired)).length, 0);
+      assert.equal((await targetReplays(stranger)).length, 0);
+      assert.equal((await request(coursePath, null)).status, 401);
+      const original = await (await request('/api/live/session/'+id, buyer)).json();
+      assert.equal(original.resources[0].id, resource);
+      await db.query("UPDATE live_sessions SET replay_url=$1 WHERE id=$2", ['live-replays/'+id+'/replacement.mp4', id]);
+      assert.equal((await targetReplays(enrolled)).length, 0);
+      await db.query("UPDATE live_sessions SET replay_url=$1 WHERE id=$2", [key, id]);
+      await db.query("UPDATE courses SET is_published=false WHERE id=$1", [c2]);
+      assert.equal((await targetReplays(enrolled)).length, 0);
+      await db.query("UPDATE courses SET is_published=true WHERE id=$1", [c2]);
+      assert.equal((await targetReplays(enrolled)).length, 1);
+      assert.equal((await request(path+'/replay-shares', admin, { courseIds:[], expectedCourseIds:[c2] }, 'PUT')).status, 200);
+      assert.equal((await targetReplays(enrolled)).length, 0);
+      assert.equal((await request(path+'/replay-view', enrolled, {}, 'POST')).status, 404);
+      assert.equal((await db.query("SELECT count(*)::int n FROM admin_audit_log WHERE subject_id=$1 AND action='replay.course_shares.update'", [id])).rows[0].n, 2);
+      assert.deepEqual(storageDeletes, []);
+      assert.equal((await db.query("SELECT replay_url FROM live_sessions WHERE id=$1", [id])).rows[0].replay_url, key);
+      if (process.env.TIMED_QA_CHROME) await withTimedOfferBrowser(process.env.TIMED_QA_CHROME, origin, async ({ open, evaluate, until, errors }) => {
+        for (const width of [390, 1440]) {
+          await open('/admin/pages/sessions.html', token(admin), width);
+          await until(() => evaluate(`allSessions.some(item => item.id === '${id}')`), 'replay loaded');
+          await evaluate(`openSessionManager('${id}')`);
+          await until(() => evaluate("!document.querySelector('[data-refresh]').disabled"), 'manager ready');
+          await evaluate("document.querySelector('[data-tab=details]').click()");
+          await evaluate("document.querySelector('[data-share-replay]').click()");
+          await evaluate("Array.from(document.querySelectorAll('#replay-share-courses label')).find(label => label.textContent.includes('Cours indépendant')).querySelector('input').click()");
+          await evaluate("document.querySelector('[data-replay-share-form]').requestSubmit()");
+          await until(() => evaluate("!document.querySelector('[data-replay-share-form]')"), 'share saved');
+          assert.equal((await targetReplays(enrolled)).length, 1);
+          await evaluate("document.querySelector('[data-share-replay]').click()");
+          await evaluate("document.querySelector('#replay-share-courses input[type=checkbox]:checked').click()");
+          await evaluate("document.querySelector('[data-replay-share-form]').requestSubmit()");
+          await until(() => evaluate("!document.querySelector('[data-replay-share-form]')"), 'share removed');
+          assert.equal((await targetReplays(enrolled)).length, 0);
+        }
+        assert.deepEqual(errors, []);
+      });
+    });
     await t.test('reschedule authorizes, rejects stale changes and atomically notifies eligible students once',async()=>{
       const id=await schedule({courseIds:[c1,c2],offerIds:[o1],grantedStudentIds:[guest]});
       const old=(await db.query('SELECT scheduled_at FROM live_sessions WHERE id=$1',[id])).rows[0].scheduled_at.toISOString();

@@ -1,8 +1,8 @@
 // Live-session features that depend on held migrations. Until the owner applies
 // them, the existing behavior is kept and the new options stay unavailable.
-import { setFreeReservationAccess, setExtendedLiveAccess, setFreeSessionAccess, setMultiLiveAccess } from "../utils/offerAccess.js";
+import { setFreeReservationAccess, setExtendedLiveAccess, setFreeSessionAccess, setMultiLiveAccess, setReplayCourseSharing } from "../utils/offerAccess.js";
 
-export const liveFeatures = { extendedAccess: false, recordingsTable: false, multiAudience: false, freeSessions: false };
+export const liveFeatures = { extendedAccess: false, recordingsTable: false, multiAudience: false, freeSessions: false, replayCourseSharing: false };
 export let recordingSchemaState = 'unavailable';
 export function recordingDiagnostics(workerRunning = false) {
   const required = ['ZOOM_ACCOUNT_ID','ZOOM_CLIENT_ID','ZOOM_CLIENT_SECRET','ZOOM_WEBHOOK_SECRET_TOKEN',
@@ -29,6 +29,7 @@ export async function detectLiveFeatures(pool) {
        to_regclass('live_session_courses') IS NOT NULL AND to_regclass('live_session_offers') IS NOT NULL
        AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema()
          AND table_name='live_sessions' AND column_name='access_policy') AS multi_audience,
+       to_regclass('live_replay_course_shares') IS NOT NULL AS replay_course_sharing,
        to_regclass('free_session_reservations') IS NOT NULL AS free_reservations,
        EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='live_sessions' AND column_name='free_reservation_required') AS reservation_column,
        to_regclass('free_session_participants') IS NOT NULL AND EXISTS (SELECT 1 FROM information_schema.columns
@@ -69,6 +70,8 @@ export async function detectLiveFeatures(pool) {
   setExtendedLiveAccess(liveFeatures.extendedAccess);
   liveFeatures.multiAudience = liveFeatures.extendedAccess && Boolean(row.multi_audience);
   setMultiLiveAccess(liveFeatures.multiAudience);
+  liveFeatures.replayCourseSharing = Boolean(row.replay_course_sharing);
+  setReplayCourseSharing(liveFeatures.replayCourseSharing);
   if(row.reservation_column&&!row.free_reservations)throw new Error('Free-session reservation schema incomplete');
   setFreeReservationAccess(Boolean(row.reservation_column&&row.free_reservations));
   liveFeatures.freeSessions = Boolean(row.free_sessions);

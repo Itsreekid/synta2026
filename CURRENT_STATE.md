@@ -1,3 +1,13 @@
+### 2026-12-09 — Replay-only sharing for finished sessions
+
+- The admin can choose or remove target courses independently of the Zoom session audience. One private R2 recording is reused. The new association migration is additive.
+- Production verification is pending. No production shares or files were changed.
+
+### 2026-12-09 — Admin course deletion and timed offer access
+
+- Added an active-student preview, confirmed course deletion with shared-chapter preservation, and a red access-removal action for timed installments that preserves payment history.
+- No migration. Production deployment and use on real accounts are pending.
+
 ### 2026-12-09 — Entraînement session lifecycle fix + « Défis de code » gap (local commit, approved under the freeze)
 
 - **Reproduced (headless Chrome, before any change):**

@@ -10,7 +10,9 @@ import { requireAdmin } from "../middleware/requireAdmin.js";
 import { rescheduleZoomMeeting, createZoomMeeting, deleteZoomMeeting, getZoomOccurrenceRecordings, getZoomPastInstances } from "../utils/zoomClient.js";
 import { createR2UploadUrl, generateSignedUrl } from "../utils/r2Utils.js";
 import { r2Client, R2_BUCKET } from "../config/r2.js";
-import { liveSessionAccess, offerEntitlement, enrollmentAccess, hasExtendedLiveAccess, sessionCourseMatch } from "../utils/offerAccess.js";
+import { recordAdminAction } from "../services/audit-log.js";
+import { liveSessionAccess, offerEntitlement, enrollmentAccess, hasExtendedLiveAccess, sessionCourseMatch,
+  privateFinishedReplay, replayShareViewer, replayShareAccess } from "../utils/offerAccess.js";
 import { liveFeatures, recordingImportsEnabled, recordingDiagnostics, recordingSchemaState } from "../services/live-features.js";
 import { touchStudentActivity } from "../services/activity.js";
 import { recordLiveActivity } from "../services/live-attendance.js";
@@ -261,9 +263,9 @@ router.get('/session/:sessionId', authApiMiddleware, async (req, res) => {
 });
 
 /** Published Zoom segments beyond the first are exposed as extra replay parts. */
-async function attachReplayParts(sessions) {
-  if (!liveFeatures.recordingsTable || !sessions.length) return sessions;
-  const { rows } = await pool.query(
+async function publishedReplayParts(db, sessionIds) {
+  if (!liveFeatures.recordingsTable || !sessionIds.length) return [];
+  const { rows } = await db.query(
     `SELECT r.id, r.live_session_id, r.object_key FROM zoom_recording_imports r
      JOIN live_sessions published_session ON published_session.id=r.live_session_id
      WHERE r.live_session_id = ANY($1) AND r.status = 'published' AND r.object_key IS NOT NULL
@@ -271,15 +273,21 @@ async function attachReplayParts(sessions) {
          WHERE current_part.live_session_id=r.live_session_id AND current_part.status='published'
            AND current_part.object_key=published_session.replay_url)
      ORDER BY r.recording_start, r.id`,
-    [sessions.map(session => session.id)]
+    [sessionIds]
   );
+  return rows;
+}
+
+async function attachReplayParts(sessions) {
+  const rows = await publishedReplayParts(pool, sessions.map(session => session.id));
   const bySession = new Map();
   for (const row of rows) {
     if (!bySession.has(row.live_session_id)) bySession.set(row.live_session_id, []);
     bySession.get(row.live_session_id).push(row);
   }
-  return Promise.all(sessions.map(async session => {
-    const parts = bySession.get(session.id) || [];
+  return Promise.all(sessions.map(async ({ approved_part_keys, ...session }) => {
+    const parts = (bySession.get(session.id) || []).filter(part =>
+      !approved_part_keys || approved_part_keys.includes(part.object_key));
     if (parts.length < 2) return session;
     return {
       ...session,
@@ -373,7 +381,25 @@ router.get("/course/:courseId", authApiMiddleware, async (req, res) => {
       ...sessionTiming(session,has_join_link),
       replay_url: await signReplay(session.replay_url),
     })));
-    res.json(await attachSessionResources(await attachReplayParts(sessions), true));
+    const original = await attachSessionResources(await attachReplayParts(sessions), true);
+    if (liveFeatures.replayCourseSharing) {
+      const { rows } = await pool.query(
+        `SELECT ls.id, ls.title, ls.scheduled_at, ls.duration_minutes, ls.replay_url,
+                rs.part_keys AS approved_part_keys
+         FROM live_replay_course_shares rs
+         JOIN courses rc ON rc.id=rs.course_id AND rc.is_published
+         JOIN live_sessions ls ON ls.id=rs.session_id AND ls.replay_url=rs.replay_key
+         WHERE rs.course_id=$1 AND ${privateFinishedReplay()} AND ${replayShareViewer("rs.course_id", "$2")}
+           AND NOT (ls.id=ANY($3::uuid[]))`, [courseId, userId, original.map(session => session.id)]);
+      const shared = await attachReplayParts(await Promise.all(rows.map(async session => ({
+        ...session, status: "completed", replay_only: true, has_join_link: false, join_url: null, resources: [],
+        replay_url: await signReplay(session.replay_url),
+      }))));
+      original.push(...shared);
+      original.sort((a, b) => new Date(b.scheduled_at) - new Date(a.scheduled_at));
+    }
+    res.set("Cache-Control", "private, no-store");
+    res.json(original);
   } catch (error) {
     console.error("Error fetching course live sessions:", error);
     res.status(500).json({ error: "Internal server error" });
@@ -579,7 +605,8 @@ router.post("/:sessionId/replay-view", authApiMiddleware, async (req, res) => {
   if (!uuidPattern.test(req.params.sessionId)) return res.status(400).json({ error: "Séance invalide." });
   try {
     const { rowCount } = await pool.query(
-      `SELECT 1 FROM live_sessions ls WHERE ls.id = $1 AND ls.replay_url IS NOT NULL AND ${liveSessionAccess("$2")}`,
+      `SELECT 1 FROM live_sessions ls WHERE ls.id = $1 AND ls.replay_url IS NOT NULL
+       AND (${liveSessionAccess("$2")} OR ${replayShareAccess(null, "$2")})`,
       [req.params.sessionId, req.user.id]);
     if (!rowCount) return res.status(404).json({ error: "Replay introuvable." });
     recordLiveActivity(pool, req.user, req.params.sessionId, "replay");
@@ -893,6 +920,64 @@ router.post("/:sessionId/replay-upload-url", requireAdmin, async (req, res) => {
 /**
  * GET /api/live/admin/sessions — ADMIN ONLY
  */
+router.put("/:sessionId/replay-shares", requireAdmin, rejectFreeSession, async (req, res) => {
+  if (!liveFeatures.replayCourseSharing) return res.status(409).json({ error: "Le partage des replays est indisponible." });
+  const { sessionId } = req.params;
+  const { courseIds, expectedCourseIds, replayVersion } = req.body ?? {};
+  const chosen = uuidList(courseIds);
+  const expected = uuidList(expectedCourseIds);
+  if (!uuidPattern.test(sessionId) || !Array.isArray(courseIds) || !Array.isArray(expectedCourseIds) ||
+      !chosen || !expected || chosen.length > 100 || expected.length > 100 ||
+      (chosen.length && (typeof replayVersion !== "string" || !/^[a-f0-9]{32}$/.test(replayVersion)))) {
+    return res.status(400).json({ error: "Sélection de cours invalide." });
+  }
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query("BEGIN");
+    const { rows: [session] } = await client.query(
+      `SELECT ls.replay_url, md5(ls.replay_url) AS version, (${privateFinishedReplay()}) AS eligible
+       FROM live_sessions ls WHERE ls.id=$1 FOR UPDATE`, [sessionId]);
+    const { rows: current } = session ? await client.query(
+      "SELECT course_id FROM live_replay_course_shares WHERE session_id=$1 ORDER BY course_id", [sessionId]) : { rows: [] };
+    if (!session || (chosen.length && (!session.eligible || session.version !== replayVersion)) ||
+        current.map(row => row.course_id).join(",") !== expected.sort().join(",")) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ error: "Le replay ou son partage a changé. Actualisez la séance." });
+    }
+
+    if (chosen.length) {
+      const targets = await client.query(
+        "SELECT id FROM courses WHERE id=ANY($1::uuid[]) AND is_published FOR SHARE", [chosen]);
+      if (targets.rowCount !== chosen.length) {
+        await client.query("ROLLBACK");
+        return res.status(409).json({ error: "Sélectionnez uniquement des cours publiés." });
+      }
+    }
+    const parts = chosen.length ? await publishedReplayParts(client, [sessionId]) : [];
+    const approvedParts = parts.map(part => part.object_key).filter(key => key.startsWith("live-replays/"));
+    await client.query("DELETE FROM live_replay_course_shares WHERE session_id=$1 AND NOT (course_id=ANY($2::uuid[]))",
+      [sessionId, chosen]);
+    if (chosen.length) {
+      await client.query(
+        `INSERT INTO live_replay_course_shares (session_id, course_id, replay_key, part_keys)
+         SELECT $1, unnest($2::uuid[]), $3, $4::text[]
+         ON CONFLICT (session_id, course_id) DO NOTHING`,
+        [sessionId, chosen, session.replay_url, approvedParts]);
+    }
+    await recordAdminAction(client, { adminId: req.user.id, action: "replay.course_shares.update",
+      subjectType: "live_session", subjectId: sessionId, metadata: { courses: chosen, courseCount: chosen.length } });
+    await client.query("COMMIT");
+    return res.json({ success: true });
+  } catch (error) {
+    if (client) await client.query("ROLLBACK").catch(() => {});
+    console.error("Replay course sharing update failed:", error.code ?? error.name);
+    return res.status(500).json({ error: "Impossible de modifier le partage du replay." });
+  } finally {
+    client?.release();
+  }
+});
+
 router.get("/admin/sessions", requireAdmin, async (req, res) => {
   try {
     const result = await pool.query(
@@ -902,6 +987,11 @@ router.get("/admin/sessions", requireAdmin, async (req, res) => {
               ${liveFeatures.multiAudience ? "ls.access_policy, ARRAY(SELECT course_id FROM live_session_courses WHERE session_id=ls.id) AS course_ids, ARRAY(SELECT offer_id FROM live_session_offers WHERE session_id=ls.id) AS offer_ids," : ""}
               ${hasExtendedLiveAccess() ? "COALESCE((SELECT json_agg(json_build_object('id',u.id,'name',u.name,'email',u.email)) FROM users u WHERE u.id=ANY(ls.granted_student_ids)), '[]'::json) AS invited_students," : ""}
               ${liveFeatures.recordingsTable ? "EXISTS(SELECT 1 FROM zoom_recording_imports r WHERE r.live_session_id=ls.id AND r.status='published' AND r.object_key=ls.replay_url)" : "false"} AS replay_is_zoom,
+              ${liveFeatures.replayCourseSharing ? `(${privateFinishedReplay()}) AS can_share_replay,
+                md5(ls.replay_url) AS replay_share_version,
+                ARRAY(SELECT course_id FROM live_replay_course_shares WHERE session_id=ls.id ORDER BY course_id) AS replay_share_course_ids,
+                EXISTS(SELECT 1 FROM live_replay_course_shares WHERE session_id=ls.id
+                  AND replay_key IS DISTINCT FROM ls.replay_url) AS replay_shares_need_review,` : ""}
               ls.zoom_start_url IS NOT NULL AS has_host_link, c.title AS course_title
        FROM live_sessions ls
        LEFT JOIN courses c ON c.id = ls.course_id
@@ -932,6 +1022,7 @@ router.get("/admin/features", requireAdmin, (req, res) => {
   res.set('Cache-Control','private, no-store');
   res.json({ extendedAccess: hasExtendedLiveAccess(), recordings: liveFeatures.recordingsTable,
     multiAudience: liveFeatures.multiAudience && process.env.LIVE_MULTI_AUDIENCE_ENABLED === 'true',
+    ...(liveFeatures.replayCourseSharing ? { replayCourseSharing: true } : {}),
     recordingDiagnostics: recordingDiagnostics(recordingWorker.isRunning?.() || false) });
 });
 

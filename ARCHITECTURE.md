@@ -1,3 +1,7 @@
+## Replay-only course sharing
+
+`live_replay_course_shares` authorizes recording playback in a selected target course through the course live-session API. The server checks the target course is published and the viewer has current access. The original session API, meeting joins, live listings and resource authorization continue to use the source session policy. The shared projection contains title, date, duration and signed media only.
+
 ### Learning engine Phase 3D (achievements and learning streak) — 2026-12-09, local, migration HELD
 
 - **Service:** `services/learning/achievements.js` (catalogue, readiness probe, streak, awarding, one-time reconciliation, reads). No new flag: visible when `learningFeatureFor(user, "xp")` (XP flag + pilot list) and the 202612090001 tables exist (`profile.progression`).

@@ -42,6 +42,34 @@ export function enrollmentAccess(alias) {
     OR ${timedCourseGrant(alias + ".user_id", alias + ".course_id")})`;
 }
 
+let replayCourseSharing = false;
+
+export function setReplayCourseSharing(enabled) { replayCourseSharing = Boolean(enabled); }
+export function hasReplayCourseSharing() { return replayCourseSharing; }
+
+// These predicates apply only to published playback. They never authorize the source session or its resources.
+export function privateFinishedReplay() {
+  return `ls.status <> 'cancelled' AND ls.scheduled_at < NOW()
+    AND (ls.status = 'completed' OR ls.scheduled_at + ls.duration_minutes * INTERVAL '1 minute' <= NOW())
+    AND ls.replay_url LIKE 'live-replays/%'`;
+}
+
+export function replayShareViewer(course, user) {
+  return `(EXISTS (SELECT 1 FROM enrollments e
+    WHERE e.course_id = ${course} AND e.user_id = ${user} AND ${enrollmentAccess("e")})
+    OR ${timedCourseGrant(user, course)})`;
+}
+
+export function replayShareAccess(course, user) {
+  if (!replayCourseSharing) return "FALSE";
+  return `EXISTS (
+    SELECT 1 FROM live_replay_course_shares rs JOIN courses rc ON rc.id = rs.course_id AND rc.is_published
+    WHERE rs.session_id = ls.id AND rs.replay_key = ls.replay_url
+      ${course ? `AND rs.course_id = ${course}` : ""}
+      AND ${privateFinishedReplay()} AND ${replayShareViewer("rs.course_id", user)}
+  )`;
+}
+
 let extendedLiveAccess = false;
 let multiLiveAccess = false;
 

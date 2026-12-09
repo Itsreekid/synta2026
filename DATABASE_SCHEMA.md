@@ -529,6 +529,8 @@ Migration `202611100003_unique_active_offer_payments.sql` adds a partial unique 
 
 ### 2.12 `live_sessions`
 
+**Replay-only course sharing** — `migrations/202612100002_live_replay_course_shares.sql` creates `live_replay_course_shares`. Its composite key links a session to a course, and both foreign keys cascade only to these share rows. `replay_key` and `part_keys` store the private recording objects approved for that share. The application requires an exact match to the current primary recording and only signs supplemental parts that are still published and were included in the approval. Sessions, recordings, and Zoom audiences retain their independent lifecycle.
+
 **Promoted 2026-11-30 (owner approval), applied by the next deployment** — `migrations/202611200004_live_session_multi_audience.sql` adds `access_policy` (`legacy` by default, or `any_selected`) and allows `course_id` to be null for new OR sessions. Existing rows retain their course, offer, audience and access policy. New OR sessions use `live_session_courses(session_id, course_id)` and `live_session_offers(session_id, offer_id)`, each with a composite primary key, foreign keys and a reverse lookup index. `session_id` cascades on session deletion; course and offer deletion is restricted while selected. Invited students reuse `granted_student_ids` from held migration `202611200002`. Deferred constraints require at least one selected course or offer for OR sessions. Link mutations lock the parent session to serialize concurrent audience changes. Validated on disposable PostgreSQL 17.6 with 002 and 003 on 2026-11-21; no production execution.
 
 **Purpose:** Scheduled Zoom sessions linked to a course (and optionally an offer).

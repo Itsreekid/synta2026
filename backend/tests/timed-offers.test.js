@@ -14,11 +14,41 @@ import { customInstallmentPlans, installmentDates, installmentBreakdown, saveUpg
 import pg from "pg";
 import {
   amount, nextMonthlyDate, offerTerms, createOfferQuote, buyTimedOffer, createInstallment,
-  confirmInstallment, collectInstallment, changeInstallmentDeadline, reverseInstallmentPayment
+  confirmInstallment, collectInstallment, changeInstallmentDeadline, reverseInstallmentPayment, revokeInstallmentAccess
 } from "../services/timed-offers.js";
 import { enrollmentAccess, offerEntitlement } from "../utils/offerAccess.js";
 import { sendOfferExpiryReminders } from "../services/offer-reminders.js";
 import { calendarSuggestions } from "../services/offer-calendar.js";
+
+test("removing installment access is scoped to its grant, auditable and safe to retry", async () => {
+  const userId = randomUUID();
+  const adminId = randomUUID();
+  const grantId = randomUUID();
+  const arrangementId = randomUUID();
+  const operations = [];
+  let revokedAt = null;
+  const query = async (sql, args) => {
+    operations.push(sql);
+    if (sql.includes("FOR UPDATE OF a")) {
+      assert.deepEqual(args, [userId, arrangementId]);
+      return { rows: [{ grant_id: grantId, revoked_at: revokedAt }] };
+    }
+    if (sql.startsWith("UPDATE offer_access_grants")) {
+      assert.deepEqual(args, [grantId, userId]);
+      if (revokedAt) return { rows: [] };
+      revokedAt = new Date();
+      return { rows: [{ id: grantId }] };
+    }
+    if (sql.includes("INSERT INTO admin_audit_log")) {
+      assert.deepEqual(args.slice(0, 5), [adminId, "offer_access.revoke", userId, "offer_access_grant", grantId]);
+    }
+    return { rows: [] };
+  };
+  const db = { connect: async () => ({ query, release() {} }) };
+  assert.deepEqual(await revokeInstallmentAccess(db, userId, arrangementId, adminId), { revoked: true });
+  assert.deepEqual(await revokeInstallmentAccess(db, userId, arrangementId, adminId), { alreadyRevoked: true });
+  assert.equal(operations.filter(sql => sql.includes("INSERT INTO admin_audit_log")).length, 1);
+});
 
 test("calendar suggestions isolate credentials and accept only grounded dates", async t => {
   const settings = ["GEMINI_API_KEY", "LEARNING_GEMINI_API_KEY", "LEARNING_GEMINI_ENABLED"];

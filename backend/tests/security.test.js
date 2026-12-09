@@ -105,6 +105,7 @@ async function loadRoute(name, doubles, env = {}) {
     "../utils/passwordPolicy.js": passwordPolicy,
     // Personalized catalogue: real SQL builders and validation; readiness comes from the route's database double.
     "../services/course-catalog.js": courseCatalog,
+    "../services/audit-log.js": { recordAdminAction: async () => {} },
     // Learning XP (content.js, 2026-12-07): flags off here, so lessons keep the legacy payload.
     // learning-xp.test.js covers the server-graded mode.
     "../services/learning/flags.js": { learningFeatureFor: () => false, xpReadySafe: async () => false },
@@ -449,6 +450,40 @@ test("admin installment enrollment grants an overlapping offer once and enforces
   assert.equal(balance, 90);
   assert.equal(grants, 1);
   assert.equal(ledger, 1);
+});
+
+test("course deletion requires the current student preview and preserves shared chapters", async () => {
+  const queries = [];
+  let unshared = true;
+  const query = async (sql, args) => {
+    queries.push(sql);
+    if (sql.includes("SELECT title FROM courses")) return { rows: [{ title: "Test course" }] };
+    if (sql.includes("SELECT id FROM courses")) return { rowCount: 1 };
+    if (sql.includes("JOIN users u ON u.id=e.user_id")) {
+      assert.deepEqual(Array.from(args), [OFFER]);
+      return { rows: [{ id: USER, name: "Test student" }] };
+    }
+    if (sql.includes("SELECT 1 FROM modules")) return { rowCount: Number(unshared) };
+    return { rows: [], rowCount: 0 };
+  };
+  const call = await loadRoute("admin-api", {
+    "../config/db.js": { default: { query, connect: async () => ({ query, release() {} }) } },
+    "../utils/r2Utils.js": { createR2UploadUrl() {}, deleteFromR2() {}, readR2ObjectMetadata() {}, listRecentR2Objects() {}, uploadToR2() {} },
+  });
+  const req = { user: { id: USER, role: "admin" }, params: { courseId: OFFER } };
+  const preview = "get /api/admin/courses/:courseId/deletion-preview";
+  const remove = "delete /api/admin/courses/:courseId";
+  assert.equal((await call(preview, { ...req, user: { id: USER } })).statusCode, 403);
+  assert.equal((await call(preview, req)).body.students[0].id, USER);
+  assert.equal((await call(remove, { ...req, body: { studentIds: [] } })).statusCode, 409);
+  assert.equal((await call(remove, { ...req, body: { studentIds: [USER] } })).statusCode, 409);
+  assert.ok(!queries.some(sql => sql.startsWith("DELETE FROM courses")));
+  unshared = false;
+  const start = queries.length;
+  assert.equal((await call(remove, { ...req, body: { studentIds: [USER] } })).statusCode, 200);
+  const committed = queries.slice(start);
+  assert.ok(committed.findIndex(sql => sql.includes("UPDATE modules")) < committed.findIndex(sql => sql.startsWith("DELETE FROM courses")));
+  assert.equal(committed.at(-1), "COMMIT");
 });
 
 test("the placement page renders with its real route locals and both changed pages have valid inline scripts", async () => {

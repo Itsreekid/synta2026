@@ -3,7 +3,7 @@ import { enrollmentAccess } from "../utils/offerAccess.js";
 // COURSES API ROUTES
 // =====================================================
 import express from "express";
-import { liveSessionAccess, sessionCourseMatch, hasExtendedLiveAccess, hasMultiLiveAccess } from "../utils/offerAccess.js";
+import { liveSessionAccess, sessionCourseMatch, hasExtendedLiveAccess, hasMultiLiveAccess, hasReplayCourseSharing, replayShareAccess } from "../utils/offerAccess.js";
 import pool from "../config/db.js";
 import { authMiddleware, checkCourseEnrollment } from "../middleware/auth.js";
 import { authApiMiddleware } from "../middleware/requireAuth.js";
@@ -104,7 +104,8 @@ router.get("/", authMiddleware, async (req, res) => {
         -- Empty-course rule (BR-06a): chapters placed in the course, and its published replays (same rule as the
         -- course page's replay previews). Only booleans/counts: nothing about a restricted session is revealed.
         (SELECT COUNT(*) FROM course_modules cm WHERE cm.course_id = c.id)::int AS chapters_count,
-        EXISTS (SELECT 1 FROM live_sessions ls WHERE ${publishedReplayCondition('c.id')}) AS has_published_replays,
+        EXISTS (SELECT 1 FROM live_sessions ls WHERE (${publishedReplayCondition('c.id')})
+          ${hasReplayCourseSharing() ? `OR ${replayShareAccess("c.id", "$1")}` : ""}) AS has_published_replays,
         ${catalogColumns(ready, "c")}
       FROM courses c
       LEFT JOIN users viewer ON viewer.id = $1

@@ -6,7 +6,7 @@ import { authRateLimit } from "../middleware/authRateLimit.js";
 import { requireActiveAccount, requireVerifiedEmail } from "../services/account-status.js";
 import {
   UUID, createOfferQuote, buyTimedOffer, createInstallment, confirmInstallment,
-  collectInstallment, changeInstallmentDeadline, reverseInstallmentPayment
+  collectInstallment, changeInstallmentDeadline, reverseInstallmentPayment, revokeInstallmentAccess
 } from "../services/timed-offers.js";
 import { calendarSuggestions } from "../services/offer-calendar.js";
 import { suggestInstallments } from "../services/offer-installment-advisor.js";
@@ -125,7 +125,8 @@ router.get(arrangements, requireAdmin, reply(async req => {
   const { rows } = await pool.query(
     `SELECT a.id,a.offer_id,o.title,a.quoted_price,a.required_initial_payment,a.paid_total,
       a.credit_total, CASE WHEN a.grant_id IS NOT NULL THEN a.quoted_price-a.paid_total-a.credit_total END AS remaining,
-      a.next_due_date::text, g.starts_at, g.expires_at,
+      a.next_due_date::text, g.starts_at, g.expires_at, g.revoked_at,
+      (g.revoked_at IS NULL AND g.expires_at > NOW()) AS can_revoke_access,
       COALESCE((SELECT json_agg(json_build_object('position',s.position,'remaining',s.remaining::text,'dueDate',s.due_date) ORDER BY s.position)
         FROM offer_installment_schedule_balances s WHERE s.arrangement_id=a.id), '[]'::json) AS schedule,
       COALESCE((SELECT json_agg(json_build_object('id',c.id,'amount',c.amount::text,'sourceTitle',source.title,
@@ -160,6 +161,9 @@ router.post(arrangements + "/:arrangementId/payments", requireAdmin, reply(req =
 ));
 router.post(arrangements + "/:arrangementId/payments/:paymentId/reversal", requireAdmin, reply(req =>
   reverseInstallmentPayment(pool, req.params.id, req.params.arrangementId, req.params.paymentId, req.user.id, req.body ?? {})
+));
+router.post(arrangements + "/:arrangementId/revoke-access", requireAdmin, reply(req =>
+  revokeInstallmentAccess(pool, req.params.id, req.params.arrangementId, req.user.id)
 ));
 router.patch(arrangements + "/:arrangementId/deadline", requireAdmin, reply(req =>
   changeInstallmentDeadline(pool, req.params.id, req.params.arrangementId, req.user.id, req.body ?? {})

@@ -1,3 +1,4 @@
+import { recordAdminAction } from "./audit-log.js";
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { matchesOfferTarget, legacyOfferEntitlement } from "../utils/offerAccess.js";
 import { decodeCourseImage } from "../utils/courseImages.js";
@@ -252,11 +253,28 @@ async function installment(db, userId, id) {
   if (!UUID.test(id)) fail(400, "Tranche invalide.");
   const { rows: [draft] } = await db.query(
     `SELECT a.*,a.quoted_cutoff_date::text AS cutoff,a.next_due_date::text AS due,
-       g.expires_at FROM offer_installment_arrangements a
+       g.expires_at, g.revoked_at FROM offer_installment_arrangements a
        LEFT JOIN offer_access_grants g ON g.id=a.grant_id
        WHERE a.user_id=$1 AND a.id=$2 FOR UPDATE OF a`, [userId, id]);
   if (!draft || draft.cancelled_at) fail(404, "Tranche introuvable.");
   return draft;
+}
+export async function revokeInstallmentAccess(db, userId, id, adminId) {
+  return transaction(db, async client => {
+    const arrangement = await installment(client, userId, id);
+    if (!arrangement.grant_id) fail(409, "Aucun accès à retirer.");
+    const { rows: [grant] } = await client.query(
+      `UPDATE offer_access_grants SET revoked_at=NOW()
+       WHERE id=$1 AND user_id=$2 AND revoked_at IS NULL AND expires_at>NOW()
+       RETURNING id`, [arrangement.grant_id, userId]);
+    if (!grant) {
+      if (arrangement.revoked_at) return { alreadyRevoked: true };
+      fail(409, "Cet accès a déjà expiré.");
+    }
+    await recordAdminAction(client, { adminId, action: "offer_access.revoke", targetUserId: userId,
+      subjectType: "offer_access_grant", subjectId: grant.id });
+    return { revoked: true };
+  });
 }
 export async function recordPayment(db, id, input, fingerprint, transactionId, paid, actor) {
   const { rows: [payment] } = await db.query(
@@ -347,6 +365,7 @@ export async function collectInstallment(db, userId, id, actor, input, studentCh
     const user = await student(client, userId);
     const draft = await installment(client, userId, id);
     if (!draft.grant_id) fail(409, "Confirmez la première tranche.");
+    if (draft.revoked_at) fail(409, "L’accès à cette offre a été retiré.");
     const prior = await priorOperation(client, "offer_installment_payments", id, input.requestId, fingerprint);
     if (prior) {
       const { rows: [balance] } = await client.query(

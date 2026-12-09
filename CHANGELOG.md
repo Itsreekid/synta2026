@@ -1,3 +1,12 @@
+### 2026-12-09 — Share a finished replay with additional courses
+
+- Session details can share a private recording with additional courses and remove those shares later. The original meeting and resource permissions are preserved.
+
+### 2026-12-09 — Course deletion and timed offer access in admin
+
+- Review active students before deleting a course. Shared chapters retain their lessons and files through their remaining course links.
+- Remove a timed installment offer’s access from the student record. The payment, receipt and payment reversal history stay visible.
+
 ### 2026-12-09 — Entraînement: finished sessions no longer come back as « Continuer »
 
 - Back or forward onto a finished session's address returns to the hub. It no longer starts a new revision with « 0 sur 6 faits ».

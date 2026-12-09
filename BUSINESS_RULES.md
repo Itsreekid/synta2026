@@ -105,6 +105,9 @@ Owner decisions: `docs/LEARNING_ENGINE_PHASE0.md` Part II (Q1–Q7). Phase 1 has
 - Private: no leaderboard, nothing in Camarades.
 - Off unless `LEARNING_STUDIO_ENABLED` / `LEARNING_PRACTICE_ENABLED` are set and migration `202612060003_learning_core.sql` (promoted 2026-12-07) is applied; `LEARNING_PILOT_USER_IDS` limits practice to listed students.
 
+- Admins preview active students before deleting a course. Shared chapters are kept by moving their historical course reference to another linked course. Deletion is refused when chapters, sessions or protected history still depend on the course.
+- The student’s timed installment offer can be revoked separately from reversing a payment. Revocation affects only that grant and is audited. Other valid entitlements still qualify.
+
 ### BR-34: Personalized course catalogue (« Public cible ») — implemented locally 2026-12-03, migration held
 
 - Every course has a « Public cible »: **Cours scolaire** (one or more school levels — year + section, or a whole year — plus one academic subject), **Formation libre** (every learner, one or more training categories), or **À classer** (not classified yet). Audience, subject, training category, offers/price and enrollment are separate: being visible never makes a course free, and purchases keep the existing offer/payment rules.
@@ -199,6 +202,7 @@ For an older course-linked session, active paid access to that same course throu
   - Removing a course later removes only its link.
   - **Eligible:** the multi-course feature is on (`LIVE_MULTI_AUDIENCE_ENABLED` + schema); the replay is finished; the original course stays selected; and there is no offer, chosen-student list, invitation, extra offer or free-session campaign.
   - **Restricted or unfinished replays:** refused (409). They keep the single course selector, which still moves the replay as before, and the reason is shown.
+- **Partager le replay** gives students with current access to selected published courses access to a finished private recording in those courses. It grants no meeting, invitation, resource, lesson, offer or enrollment rights. Links reference the approved recording and its approved published parts. Removing a share stops new signed links for that course. Previously issued R2 links expire in up to one hour.
 - Removing one finished session marks it cancelled locally, removing its student calendar/replay visibility and authorization while preserving storage and recording history. Upcoming/live and whole-series cancellations retain their existing provider confirmation behavior.
 
 # BUSINESS_RULES.md — Synta Academy

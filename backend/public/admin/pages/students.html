@@ -1050,12 +1050,33 @@
                         }
                         card.append(row);
                     }
+                    if (item.revoked_at) {
+                        const revoked = document.createElement('p');
+                        revoked.textContent = 'Accès retiré';
+                        card.append(revoked);
+                    }
                     if (item.starts_at) {
                         const coverage = document.createElement('p');
                         coverage.textContent = 'Début d’accès : ' + new Intl.DateTimeFormat('fr-FR', {
                             timeZone: 'Africa/Tunis', dateStyle: 'short', timeStyle: 'short'
                         }).format(new Date(item.starts_at)) + '';
                         card.append(coverage);
+                    }
+                    const revoke = document.createElement('button');
+                    if (item.can_revoke_access) {
+                        revoke.type = 'button';
+                        revoke.className = 'btn';
+                        revoke.style.color = '#b91c1c';
+                        revoke.textContent = 'Retirer l’accès';
+                        revoke.addEventListener('click', async () => {
+                            if (!confirm('Retirer l’accès de cet élève à « ' + item.title + ' » ? Les paiements enregistrés sont conservés.')) return;
+                            revoke.disabled = true;
+                            try {
+                                await send(itemUrl + '/revoke-access', 'POST', {});
+                                await openStudentDetailsModal(studentId);
+                            } catch (error) { alert('Erreur : ' + error.message); }
+                            finally { revoke.disabled = false; }
+                        });
                     }
                     for (const payment of item.payments || []) {
                         const row = document.createElement('p');
@@ -1089,11 +1110,13 @@
                                 finally { reverse.disabled = false; }
                             });
                             row.append(' ', reverse);
+                            if (item.can_revoke_access && !revoke.parentNode) row.append(' ', revoke);
                         }
                         card.append(row);
                     }
+                    if (item.can_revoke_access && !revoke.parentNode) card.append(revoke);
 
-                    if (['draft', 'due', 'overdue', 'no_due_date'].includes(item.status)) {
+                    if (!item.revoked_at && ['draft', 'due', 'overdue', 'no_due_date'].includes(item.status)) {
                         const draft = item.status === 'draft';
                         const form = document.createElement('form');
                         form.innerHTML = '<label>Montant (DT) <input name="amount" type="number" min="0.01" step="0.01" required></label>' +

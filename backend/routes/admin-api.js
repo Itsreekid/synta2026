@@ -9,7 +9,8 @@ import { passwordProblem } from "../utils/passwordPolicy.js";
 import jwt from "jsonwebtoken";
 import { createR2UploadUrl, deleteFromR2, listRecentR2Objects, readR2ObjectMetadata, uploadToR2 } from "../utils/r2Utils.js";
 import { LESSON_THUMBNAIL_MAX_BYTES, LESSON_THUMBNAIL_TYPE, isLessonId, lessonThumbnailExists, lessonThumbnailKey, lessonVideoReadUrl } from "../services/lesson-thumbnails.js";
-import { offerEntitlement, legacyOfferEntitlement, matchesOfferTarget } from "../utils/offerAccess.js";
+import { recordAdminAction } from "../services/audit-log.js";
+import { enrollmentAccess, offerEntitlement, legacyOfferEntitlement, matchesOfferTarget } from "../utils/offerAccess.js";
 import { liveFeatures } from "../services/live-features.js";
 import { CatalogInputError, courseCatalogReady, listCourseCategories, parseCourseAudience, saveCourseAudience } from "../services/course-catalog.js";
 import { revokeAllUserSessions } from "../services/sessions.js";
@@ -859,6 +860,83 @@ router.patch("/api/admin/modules/:moduleId", requireAdmin, async (req, res) => {
   } catch (error) {
     console.error("Error updating chapter:", error.message);
     res.status(500).json({ success: false, error: "Could not update chapter" });
+  }
+});
+
+async function activeCourseStudents(db, courseId) {
+  const { rows } = await db.query(
+    `SELECT u.id, u.name FROM enrollments e JOIN users u ON u.id=e.user_id
+     WHERE e.course_id=$1 AND ${enrollmentAccess("e")} ORDER BY u.id`, [courseId]);
+  return rows;
+}
+
+router.get("/api/admin/courses/:courseId/deletion-preview", requireAdmin, async (req, res) => {
+  const { courseId } = req.params;
+  if (!UUID.test(courseId)) return res.status(400).json({ error: "Cours invalide." });
+  try {
+    const { rows: [course] } = await pool.query("SELECT title FROM courses WHERE id=$1", [courseId]);
+    if (!course) return res.status(404).json({ error: "Cours introuvable." });
+    res.set("Cache-Control", "private, no-store");
+    return res.json({ title: course.title, students: await activeCourseStudents(pool, courseId) });
+  } catch (error) {
+    console.error("Course deletion preview failed:", error.code ?? error.name);
+    return res.status(500).json({ error: "Impossible de vérifier les inscriptions." });
+  }
+});
+
+router.delete("/api/admin/courses/:courseId", requireAdmin, async (req, res) => {
+  const { courseId } = req.params;
+  const studentIds = req.body?.studentIds;
+  if (!UUID.test(courseId) || !Array.isArray(studentIds) || studentIds.some(id => typeof id !== "string" || !UUID.test(id))) {
+    return res.status(400).json({ error: "Ouvrez la liste des inscrits avant de confirmer." });
+  }
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query("BEGIN");
+    const course = await client.query("SELECT id FROM courses WHERE id=$1 FOR UPDATE", [courseId]);
+    if (!course.rowCount) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: "Cours introuvable." });
+    }
+    const students = await activeCourseStudents(client, courseId);
+    if (studentIds.length !== students.length || studentIds.some((id, index) => id !== students[index].id)) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ error: "Les inscriptions ont changé. Rouvrez la liste et vérifiez les élèves." });
+    }
+    const sessions = await client.query("SELECT 1 FROM live_sessions WHERE course_id=$1 LIMIT 1", [courseId]);
+    if (sessions.rowCount) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ error: "Déplacez les séances et replays associés avant de supprimer ce cours." });
+    }
+    // Transférer le lien historique des chapitres partagés avant toute suppression en cascade.
+    await client.query(
+      `UPDATE modules m SET course_id=(
+         SELECT link.course_id FROM course_modules link
+         WHERE link.module_id=m.id AND link.course_id<>$1 ORDER BY link.course_id LIMIT 1 FOR KEY SHARE
+       )
+       WHERE m.course_id=$1 AND EXISTS (
+         SELECT 1 FROM course_modules link WHERE link.module_id=m.id AND link.course_id<>$1
+       )`, [courseId]);
+    const owned = await client.query("SELECT 1 FROM modules WHERE course_id=$1 LIMIT 1", [courseId]);
+    if (owned.rowCount) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ error: "Associez les chapitres de ce cours à un autre cours avant de le supprimer." });
+    }
+    await client.query("DELETE FROM courses WHERE id=$1", [courseId]);
+    await recordAdminAction(client, { adminId: req.user.id, action: "course.delete",
+      subjectType: "course", subjectId: courseId, metadata: { activeStudentCount: students.length } });
+    await client.query("COMMIT");
+    return res.json({ success: true });
+  } catch (error) {
+    if (client) await client.query("ROLLBACK").catch(() => {});
+    if (error.code === "23503" || error.code === "23502") {
+      return res.status(409).json({ error: "Ce cours est encore lié à un chapitre, un replay ou un historique à conserver." });
+    }
+    console.error("Course deletion failed:", error.code ?? error.name);
+    return res.status(500).json({ error: "Impossible de supprimer le cours." });
+  } finally {
+    client?.release();
   }
 });
 

@@ -240,11 +240,18 @@
             ['Participants restreints',session.audience_student_ids?.length ? session.audience_student_ids.join(', ') : 'Tous les étudiants admissibles'],
             ['Zoom Meeting ID',session.zoom_meeting_id || 'Non associé'],['Description',session.description || 'Aucune description'],
         ];
+        const replayShareIds = session.replay_share_course_ids || [];
+        if (liveFeatures.replayCourseSharing && (session.can_share_replay || replayShareIds.length)) {
+            rows.push(['Partage du replay', names(replayShareIds, allCourses)]);
+        }
         document.getElementById('manager-details').innerHTML = `<dl>${rows.map(([label,value])=>`<dt>${escT(label)}</dt><dd dir="auto">${escT(value)}</dd>`).join('')}</dl>
+            ${liveFeatures.replayCourseSharing && (session.can_share_replay || replayShareIds.length) ?
+                '<div class="session-manager-actions"><button type="button" class="btn-secondary" data-share-replay>Partager le replay</button></div>' : ''}
             ${session.status!=='cancelled' && (session.status==='completed'||Date.now()>=end||Date.now()<date.getTime()) ? '<div class="session-manager-actions"><button type="button" class="btn-primary" data-edit-details>Modifier</button></div>' : ''}
             ${['scheduled','live'].includes(session.status)&&Date.now()>=date.getTime()?'<div class="session-manager-actions"><button type="button" class="btn-primary" data-finish>Terminer la séance</button></div>':''}
             ${session.status==='scheduled' && Date.now()<date.getTime()?'<div class="session-manager-actions"><button type="button" class="btn-primary" data-reschedule>Reporter la séance</button></div>':''}
             ${session.has_host_link ? `<div class="session-manager-actions"><a class="btn-host" href="/admin/sessions/${encodeURIComponent(session.id)}/host" target="_blank" rel="noopener noreferrer">Lancer (Hôte)</a></div>` : ''}`;
+        document.querySelector('#manager-details [data-share-replay]')?.addEventListener('click', () => editReplaySharing(session));
         document.querySelector('#manager-details [data-finish]')?.addEventListener('click',async event=>{
             if(!confirm('Marquer cette séance terminée sur Synta ? Terminez aussi la réunion pour tous dans Zoom. Les enregistrements arriveront après leur traitement par Zoom.'))return;
             event.currentTarget.disabled=true;
@@ -254,6 +261,49 @@
         document.querySelector('#manager-details [data-reschedule]')?.addEventListener('click',()=>reschedule(session));
         document.querySelector('#manager-details [data-edit-details]')?.addEventListener('click',()=>editDetails(session));
     }
+    function editReplaySharing(session) {
+        const panel = document.getElementById('manager-details');
+        const original = session.replay_share_course_ids || [];
+        const published = allCourses.filter(course => course.is_published !== false);
+        const selected = new Set(original.filter(id => session.can_share_replay && published.some(course => course.id === id)));
+        panel.innerHTML = `<form class="session-details-form" data-replay-share-form>
+            <h3>Partager le replay</h3>
+            <p>Les élèves ayant accès aux cours choisis pourront regarder la vidéo. Le partage ne donne accès ni à Zoom ni aux fichiers de la séance.</p>
+            <div id="replay-share-courses"></div>
+            ${session.replay_shares_need_review ? '<p>La vidéo a changé. Pour autoriser la nouvelle vidéo dans un cours déjà sélectionné, retirez ce cours et enregistrez, puis ajoutez-le à nouveau.</p>' : ''}
+            <p>Retirer un cours arrête les nouveaux liens de lecture. Un lien déjà délivré peut rester valable une heure.</p>
+            <div class="session-manager-actions"><button type="submit" class="btn-primary">Enregistrer le partage</button>
+            <button type="button" class="btn-secondary" data-cancel-share>Annuler</button></div>
+            <p role="alert" data-share-error></p></form>`;
+        if (session.can_share_replay) {
+            renderAudiencePicker('replay-share-courses', 'Cours autorisés à regarder le replay', published, selected);
+        } else {
+            panel.querySelector('#replay-share-courses').textContent =
+                'Ce replay ne peut plus être partagé. Vous pouvez retirer les partages existants.';
+        }
+        panel.querySelector('[data-cancel-share]').onclick = () => renderDetails(session);
+        panel.querySelector('form').onsubmit = async event => {
+            event.preventDefault();
+            const submit = event.currentTarget.querySelector('[type="submit"]');
+            submit.disabled = true;
+            try {
+                const response = await fetch(API + '/api/live/' + encodeURIComponent(session.id) + '/replay-shares', {
+                    method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ courseIds: [...selected], expectedCourseIds: original,
+                        replayVersion: session.replay_share_version })
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.error || 'Partage impossible.');
+                await loadSessions();
+                window.sessionManagerNotice('Partage du replay enregistré.', 'success');
+            } catch (error) {
+                panel.querySelector('[data-share-error]')?.replaceChildren(error.message);
+            } finally {
+                submit.disabled = false;
+            }
+        };
+    }
+
     function reschedule(session){
         const panel=document.getElementById('manager-details');
         panel.innerHTML='<form class="session-details-form"><h3>Reporter la séance</h3><p data-old-date></p><div class="form-group"><label for="session-new-date">Nouvelle date et heure</label><input type="datetime-local" id="session-new-date" required></div><p>Les étudiants ayant accès à cette séance recevront une notification avec la nouvelle date. Les autres séances restent inchangées.</p><div class="session-manager-actions"><button type="submit" class="btn-primary">Confirmer le report et notifier</button><button type="button" class="btn-secondary" data-cancel>Annuler</button></div><p role="alert" data-error></p></form>';
@@ -280,7 +330,8 @@
         const shareable=!multi&&liveFeatures.multiAudience&&finished&&!restricted;
         const picker=multi||shareable;
         const note=picker?'Le replay et ses ressources sont partagés avec tous les cours sélectionnés, sans copie de fichier : retirer un cours ne supprime ni l’enregistrement ni ses ressources. Les fichiers et identifiants Zoom restent inchangés ; les offres et invitations sont conservées.'
-            :'Le titre, la date et la description sont affichés sur la plateforme. Les fichiers et identifiants Zoom restent inchangés. Changer le cours déplace le replay et ses ressources.'+(liveFeatures.multiAudience&&finished&&restricted?' Ce replay est réservé à une offre, à des étudiants choisis ou à des invités : il ne peut pas être partagé avec d’autres cours.':'');
+            :'Le titre, la date et la description sont affichés sur la plateforme. Les fichiers et identifiants Zoom restent inchangés. Changer le cours déplace le replay et ses ressources.'+(liveFeatures.multiAudience&&finished&&restricted?' Ce replay est réservé à une offre, à des étudiants choisis ou à des invités'+
+                (liveFeatures.replayCourseSharing&&session.can_share_replay?' : utilisez « Partager le replay » pour partager uniquement la vidéo.':' : il ne peut pas être partagé avec d’autres cours.'):'');
         const selectedCourses=new Set(session.course_ids?.length?session.course_ids:session.course_id?[session.course_id]:[]);
         panel.innerHTML=`<form class="session-details-form"><div class="form-group"><label for="session-edit-title">Titre *</label><input id="session-edit-title" required maxlength="500"></div>
             <div class="form-row"><div class="form-group"><label for="session-edit-date">Date et heure *</label><input id="session-edit-date" type="datetime-local" required></div><div class="form-group"><label for="session-edit-duration">Durée (minutes) *</label><input id="session-edit-duration" type="number" min="1" max="1440" required></div></div>

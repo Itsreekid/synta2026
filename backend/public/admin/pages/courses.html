@@ -597,6 +597,18 @@
         </table>
     </div>
 
+    <dialog id="courseDeletionDialog" aria-labelledby="courseDeletionTitle" style="max-width:min(36rem, 90vw); max-height:85vh">
+        <h2 id="courseDeletionTitle">Supprimer le cours</h2>
+        <p id="courseDeletionSummary"></p>
+        <ul id="courseDeletionStudents" style="max-height:35vh; overflow:auto"></ul>
+        <p>Les chapitres partagés et leurs leçons restent disponibles dans les autres cours.</p>
+        <p id="courseDeletionError" role="alert"></p>
+        <form method="dialog">
+            <button class="btn" value="cancel" autofocus>Annuler</button>
+            <button class="btn btn-danger" id="courseDeletionConfirm" type="button">Supprimer le cours</button>
+        </form>
+    </dialog>
+
     <!-- Modal Create / Edit -->
     <div id="courseModal" class="modal">
         <div class="modal-content">
@@ -964,6 +976,7 @@
                         <td style="color:var(--text-muted); font-size:0.85rem;">${created}</td>
                         <td>
                             <div class="actions">
+                                <button class="btn-icon danger" title="Supprimer le cours" aria-label="Supprimer le cours" data-delete-course><i class="fas fa-trash" aria-hidden="true"></i></button>
                                 <button class="btn-icon" title="Dupliquer le cours" aria-label="Dupliquer le cours" data-copy-course><i class="fas fa-copy" aria-hidden="true"></i></button>
                                 <button class="btn-icon" title="Modifier" data-edit-course>
                                     <i class="fas fa-edit" style="pointer-events:none;"></i>
@@ -998,11 +1011,53 @@
                     cell.prepend(image);
                     image.src = url;
                 }
+                row.querySelector('[data-delete-course]').addEventListener('click', () => previewCourseDeletion(course.id));
                 row.querySelector('[data-copy-course]').addEventListener('click', () => duplicateCourse(course.id));
                 row.querySelector('[data-edit-course]').addEventListener('click', () => editCourse(course.id));
                 row.querySelector('[data-course-chapters]').addEventListener('click', () => openChapterManager(course.id));
                 row.querySelector('[data-publish-course]').addEventListener('click', () => togglePublish(course.id, course.is_published));
             });
+        }
+
+        async function previewCourseDeletion(courseId) {
+            const url = '/api/admin/courses/' + encodeURIComponent(courseId);
+            const dialog = document.getElementById('courseDeletionDialog');
+            const confirmButton = document.getElementById('courseDeletionConfirm');
+            const errorMessage = document.getElementById('courseDeletionError');
+            try {
+                const response = await fetch(url + '/deletion-preview', { credentials: 'include' });
+                const preview = await response.json();
+                if (!response.ok) throw new Error(preview.error);
+                document.getElementById('courseDeletionSummary').textContent =
+                    preview.title + ' · Inscriptions actives : ' + preview.students.length;
+                document.getElementById('courseDeletionStudents').replaceChildren(...preview.students.map(student => {
+                    const row = document.createElement('li');
+                    row.textContent = student.name || 'Élève sans nom';
+                    return row;
+                }));
+                errorMessage.textContent = '';
+                confirmButton.onclick = async () => {
+                    confirmButton.disabled = true;
+                    try {
+                        const result = await fetch(url, {
+                            method: 'DELETE', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ studentIds: preview.students.map(student => student.id) })
+                        });
+                        const data = await result.json();
+                        if (!result.ok) throw new Error(data.error);
+                        dialog.close();
+                        await loadCourses();
+                        showToast('Cours supprimé.', 'success');
+                    } catch (error) {
+                        errorMessage.textContent = error.message;
+                    } finally {
+                        confirmButton.disabled = false;
+                    }
+                };
+                if (!dialog.open) dialog.showModal();
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
         }
 
         async function openChapterManager(courseId) {
