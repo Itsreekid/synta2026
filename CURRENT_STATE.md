@@ -41,6 +41,19 @@
   - `course-catalog` (setup, test-only): its « before the catalogue » inventory removes the learning core and XP migrations but not the later ones that depend on them (`202612080001`, `202612090001`, now `202612100001`). It fails identically with the economy file removed, so it has been broken since the `202612080001` promotion.
   - `sidebar-rail-browser`: 3 failures (hover tooltip opacity; CodeMirror height after resize). The test sets no learning flags, so no XP code runs; these are unrelated to the economy. Not investigated further.
 - **POTENTIAL FLAKY TEST, `learning-daily-quiz`:** the first post-promotion run reported 3 failures of 7 (with Chrome). The details were not captured, and it then passed in 4 consecutive runs (3 of them with Chrome). Not hidden and not retried away: watch for it in the final release audit.
+- **Profile menu progression (owner request 2026-12-09; committed locally, NOT pushed):**
+  - `partials/header.ejs`: the XP row (`[data-xp-menu]`, same `xp.js` filling, no new request) is the last child of `.profile-menu__head`. It is still a `.dropdown-item` (first in arrow-key order) with the accessible name « Ma progression … ».
+  - The « Ma progression » section and heading are gone. « Mes succès » is in « Mon espace », after « Mes camarades », with the same flags (`profile.xp && profile.progression`).
+  - CSS is in `user.css` (`.profile-menu__xp`, `?v=20261209-menu-progress`).
+  - Tests: `learning-achievements` covers it at 1280 / 375 / 320.
+- **Mini Bugi hidden in the Entraînement hero (owner request 2026-12-09, temporary):**
+  - The `<img class="px-hero-bugi">` is an EJS comment in `pages/practice/index.ejs`, with restore instructions. `/source/study-mini-bugi.webp` is kept, and Mini Bugi is unchanged elsewhere.
+  - `practice.css`: two-column hero, card in column 2, no title padding for the illustration (`?v=20261209-no-bugi`).
+- **Mini-défi XP, pilot report « no visible XP » (investigated 2026-12-09; no code regression):**
+  - Reproduced on a fresh student with `LEARNING_XP_ENABLED` and `LEARNING_QUIZ_SERVER_GRADING` on, all migrations applied (`learning-xp-economy`, new subtest): first pass at 2/3 = +30 (15 + 15 « premier mini-défi »), another Mini-défi +15, a repeat 0. Ledger, bonus, header summary and drift are all consistent.
+  - Mini-défi XP exists ONLY when `LEARNING_QUIZ_SERVER_GRADING` is also on for that student (same pilot rules). When it is off, the quiz is graded in the browser through the legacy path, and no event or XP can be created.
+  - Likely cause in production: that flag is off. `.env.example` defaults it to `false`, and it is separate from `LEARNING_XP_ENABLED`. The owner can check it in Admin → XP → Statut (« Mini-défis corrigés par le serveur »).
+  - Other possible explanations: the student had already passed that same Mini-défi, or did not have course access at the moment of the pass.
 - **Empty-course rule corrected (BR-06a, owner request; committed locally, NOT pushed):** empty = no chapter AND no published replay. Live sessions the student can access still keep a course reachable.
   - `routes/courses.js`: one shared `publishedReplayCondition`, used by the course page previews and by the catalogue's new `chapters_count` / `has_published_replays`.
   - `public/js/courses.js` `isComingSoon` uses them (`courses.js?v=16`).

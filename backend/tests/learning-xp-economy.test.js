@@ -341,6 +341,44 @@ test("launch XP economy through the real routes", { skip: !process.env.BUGI_QA_P
       assert.equal(await count("SELECT COUNT(*) AS n FROM learning_days WHERE user_id = $1", [quizzer]), 1);
       assert.equal(await drift(), 0);
     });
+
+    await t.test("mini-défi through the real routes: first pass +15 + 15 discovery, another +15, a repeat nothing; graded in the browser, no XP", async () => {
+      const student = await user("minidefi");
+      const course = (await db.query("INSERT INTO courses(title,description,is_published,price) VALUES('Python','d',true,30) RETURNING id")).rows[0].id;
+      const module = (await db.query("INSERT INTO modules(course_id,title) VALUES($1,'Chapitre 1') RETURNING id", [course])).rows[0].id;
+      await db.query("INSERT INTO course_modules(course_id,module_id) VALUES($1,$2)", [course, module]);
+      const QUESTIONS = [
+        { type: "multiple_choice", text: "Affiche ?", options: ["print", "input"], answer: "print" },
+        { type: "multiple_choice", text: "Lit ?", options: ["print", "input"], answer: "input" },
+        { type: "multiple_choice", text: "Boucle ?", options: ["for", "if"], answer: "for" },
+      ];
+      const quizLesson = async title => (await db.query("INSERT INTO lessons(module_id,title,type,content) VALUES($1,$2,'quiz',$3) RETURNING id",
+        [module, title, JSON.stringify({ version: 1, questions: QUESTIONS, timeLimitSeconds: 60 })])).rows[0].id;
+      const [first, second] = [await quizLesson("Mini-défi 1"), await quizLesson("Mini-défi 2")];
+      await db.query("INSERT INTO enrollments(user_id,course_id,amount_paid) VALUES($1,$2,30)", [student, course]);
+      const play = async (lessonId, responses) => {
+        const attempt = ok(await api(student, "POST", "/api/learning/lesson-quiz/attempts", { lessonId }));
+        for (const [index, response] of responses.entries()) ok(await api(student, "POST", `/api/learning/lesson-quiz/attempts/${attempt.attemptId}/answers`, { index, response }));
+        return ok(await api(student, "POST", `/api/learning/lesson-quiz/attempts/${attempt.attemptId}/finish`, {}));
+      };
+      process.env.LEARNING_QUIZ_SERVER_GRADING = "true";
+      try {
+        const pass = await play(first, ["print", "print", "for"]); // 2 of 3
+        assert.deepEqual([pass.correct, pass.passed, pass.firstPass, pass.xp?.awarded, pass.xp?.bonus], [2, true, true, 30, 15], JSON.stringify(pass));
+        assert.deepEqual(await bonuses(student), [["discovery.first_quiz", 15]]);
+        assert.equal(await total(student), 30);
+        const other = await play(second, ["print", "input", "for"]);
+        assert.deepEqual([other.firstPass, other.xp?.awarded, other.xp?.bonus], [true, 15, undefined]);
+        const repeat = await play(first, ["print", "input", "for"]);
+        assert.deepEqual([repeat.passed, repeat.firstPass, repeat.xp], [true, false, undefined], "no duplicate XP");
+        assert.equal(await total(student), 45);
+        const summary = ok(await api(student, "GET", "/api/learning/xp/summary"));
+        assert.equal(summary.progress.total, 45, "the header summary reads the same total");
+        assert.equal(await drift(), 0);
+      } finally { process.env.LEARNING_QUIZ_SERVER_GRADING = "false"; }
+      // Server grading off: the Mini-défi routes are closed, so the browser grades the quiz and no XP can exist.
+      assert.equal((await api(student, "POST", "/api/learning/lesson-quiz/attempts", { lessonId: second })).status, 404);
+    });
   } finally {
     await new Promise(resolve => server ? server.close(resolve) : resolve());
     await routePool?.end().catch(() => {});

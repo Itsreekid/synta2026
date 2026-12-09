@@ -1,3 +1,8 @@
+### 2026-12-09 — Profile menu: progression in the identity card; Entraînement hero without Mini Bugi
+
+- Profile menu: the rank badge, level, XP bar and remaining XP now sit in the identity card. The row still opens « Ma progression ». The « Ma progression » heading is removed, and « Mes succès » moves to « Mon espace », after « Mes camarades ».
+- Entraînement: the Mini Bugi illustration in the « À toi de jouer ! » hero is hidden for now, without leaving empty space. The asset is kept for a new design.
+
 ### 2026-12-09 — Catalogue: corrected « empty course » rule
 
 - A course shows « Les leçons arrivent bientôt » only when it has no chapter and no published replay (BR-06a).
