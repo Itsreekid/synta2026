@@ -108,6 +108,11 @@ Owner decisions: `docs/LEARNING_ENGINE_PHASE0.md` Part II (Q1–Q7). Phase 1 has
 - Admins preview active students before deleting a course. Shared chapters are kept by moving their historical course reference to another linked course. Deletion is refused when chapters, sessions or protected history still depend on the course.
 - The student’s timed installment offer can be revoked separately from reversing a payment. Revocation affects only that grant and is audited. Other valid entitlements still qualify.
 
+### Admin revenue planning
+
+- Monthly forecasts use Tunis dates. They add recorded sales, non-overdue scheduled installment balances and the next potential renewal for each student and eligible monthly offer. Annual subscriptions appear through actual recorded sales and scheduled balances. Unscheduled or overdue balances are shown separately. Renewals require a new purchase and future new sales are not projected.
+- The admin activity feed shows registrations and confirmed offer purchases from the last seven days. Header alerts for newly observed entries are tracked per admin and browser.
+
 ### BR-34: Personalized course catalogue (« Public cible ») — implemented locally 2026-12-03, migration held
 
 - Every course has a « Public cible »: **Cours scolaire** (one or more school levels — year + section, or a whole year — plus one academic subject), **Formation libre** (every learner, one or more training categories), or **À classer** (not classified yet). Audience, subject, training category, offers/price and enrollment are separate: being visible never makes a course free, and purchases keep the existing offer/payment rules.

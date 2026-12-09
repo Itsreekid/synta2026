@@ -2,6 +2,7 @@ import { saveUpgradePolicy, customInstallmentPlans } from "../services/offer-upg
 import { offerTerms, UUID } from "../services/timed-offers.js";
 import { randomUUID } from "node:crypto";
 import express from "express";
+import { adminPlanning, adminOverviewActivity } from "../services/admin-planning.js";
 import pool from "../config/db.js";
 import { requireAdmin } from "../middleware/requireAdmin.js";
 import bcrypt from "bcrypt";
@@ -20,6 +21,30 @@ import { COURSE_IMAGE_PREFIX, courseImagePath, decodeCourseImage, decodeReceiptD
 
 const router = express.Router();
 const SALT_ROUNDS = 12;
+
+router.get("/api/admin/overview-planning", requireAdmin, async (req, res) => {
+  const month = req.query.month;
+  if (month !== undefined && (typeof month !== "string" || !/^20\d\d-(0[1-9]|1[0-2])$/.test(month))) {
+    return res.status(400).json({ error: "Mois invalide." });
+  }
+  try {
+    res.set("Cache-Control", "private, no-store");
+    return res.json(await adminPlanning(pool, month));
+  } catch (error) {
+    console.error("Admin planning failed:", error.code ?? error.name);
+    return res.status(500).json({ error: "Prévisions indisponibles." });
+  }
+});
+
+router.get("/api/admin/overview-activity", requireAdmin, async (req, res) => {
+  try {
+    res.set("Cache-Control", "private, no-store");
+    return res.json({ viewer: req.user.id, events: await adminOverviewActivity(pool) });
+  } catch (error) {
+    console.error("Admin overview activity failed:", error.code ?? error.name);
+    return res.status(500).json({ error: "Activité indisponible." });
+  }
+});
 
 /**
  * GET /api/admin/overview-stats

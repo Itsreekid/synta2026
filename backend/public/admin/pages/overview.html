@@ -1,211 +1,42 @@
 <!DOCTYPE html>
 <html lang="fr">
-
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Overview - Admin</title>
-    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    <style>
-        :root {
-            --primary: #ff7b1a;
-            --secondary: #1E3448;
-            --success: #10b981;
-            --bg: #f8fafc;
-        }
-
-        body {
-            font-family: 'Tajawal', sans-serif;
-            background: var(--bg);
-            padding: 2rem;
-            color: var(--secondary);
-        }
-
-        .header {
-            margin-bottom: 2rem;
-        }
-
-        h1 {
-            font-size: 1.5rem;
-            font-weight: 700;
-        }
-
-        .stats-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-            gap: 1.5rem;
-            margin-bottom: 3rem;
-        }
-
-        .stat-card {
-            background: white;
-            padding: 1.5rem;
-            border-radius: 16px;
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-            display: flex;
-            align-items: center;
-            gap: 1.5rem;
-        }
-
-        .stat-icon {
-            width: 50px;
-            height: 50px;
-            border-radius: 12px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.5rem;
-        }
-
-        .stat-icon.students {
-            background: rgba(59, 130, 246, 0.1);
-            color: #3b82f6;
-        }
-
-        .stat-icon.offers {
-            background: rgba(168, 85, 247, 0.1);
-            color: #a855f7;
-        }
-
-        .stat-icon.revenue {
-            background: rgba(16, 185, 129, 0.1);
-            color: #10b981;
-        }
-
-        .stat-info h3 {
-            font-size: 0.9rem;
-            color: #64748b;
-            margin-bottom: 0.25rem;
-        }
-
-        .stat-info .value {
-            font-size: 1.5rem;
-            font-weight: 700;
-        }
-
-        .chart-placeholder {
-            background: white;
-            padding: 2rem;
-            border-radius: 16px;
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-            height: 300px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: #64748b;
-            border: 2px dashed #e2e8f0;
-        }
-
-        .loading-overlay {
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: rgba(255, 255, 255, 0.8);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            z-index: 1000;
-        }
-
-        .spinner {
-            width: 40px;
-            height: 40px;
-            border: 4px solid var(--primary);
-            border-bottom-color: transparent;
-            border-radius: 50%;
-            animation: rotation 1s linear infinite;
-        }
-
-        @keyframes rotation {
-            0% {
-                transform: rotate(0deg);
-            }
-
-            100% {
-                transform: rotate(360deg);
-            }
-        }
-    </style>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Tableau de bord administrateur</title>
     <link rel="stylesheet" href="/admin/admin.css">
+    <link rel="stylesheet" href="/admin/css/overview.css">
+    <script defer src="/admin/js/overview.js"></script>
 </head>
-
 <body class="admin-page admin-overview">
-    <div id="loading" class="loading-overlay">
-        <div class="spinner"></div>
-    </div>
-
-    <div class="header">
-        <h1>Tableau de bord administrateur</h1>
-        <p>Aperçu de l'activité de Synta Academy</p>
-    </div>
-
-    <div class="stats-grid">
-        <div class="stat-card">
-            <div class="stat-icon students"><i class="fas fa-user-graduate"></i></div>
-            <div class="stat-info">
-                <h3>Étudiants inscrits</h3>
-                <div class="value" id="count-students">0</div>
+    <main class="overview">
+        <header class="overview-header">
+            <div><h1>Tableau de bord administrateur</h1>
+                <p><span id="count-students">—</span> étudiants · <span id="count-offers">—</span> offres actives</p>
             </div>
+            <label for="overview-month">Mois affiché<input id="overview-month" type="month" min="2000-01" max="2099-12"></label>
+        </header>
+        <p class="overview-error" role="status" id="planning-status"></p>
+        <section aria-labelledby="planning-heading">
+            <h2 id="planning-heading">Prévisions de revenus</h2>
+            <div class="planning-months" id="planning-months" aria-live="polite"></div>
+            <p class="overview-note" id="payment-followup"></p>
+            <p class="overview-note">Les renouvellements mensuels supposent que les étudiants renouvellent. Les nouveaux achats annuels sont comptés au fur et à mesure des paiements enregistrés.</p>
+        </section>
+        <div class="overview-grid">
+            <section class="overview-panel" aria-labelledby="calendar-heading">
+                <h2 id="calendar-heading">Séances à venir</h2>
+                <p id="calendar-month" class="overview-note"></p>
+                <div id="session-calendar" class="session-calendar"></div>
+                <div id="calendar-sessions" aria-live="polite"></div>
+                <a href="/admin/pages/sessions.html" data-admin-page="sessions">Gérer les séances</a>
+            </section>
+            <section class="overview-panel" id="activity" aria-labelledby="activity-heading">
+                <div class="activity-heading"><h2 id="activity-heading">Activité récente</h2><button id="refresh-activity" type="button">Actualiser</button></div>
+                <p id="activity-status" class="overview-note" role="status"></p>
+                <ul id="overview-activity" class="overview-activity"></ul>
+            </section>
         </div>
-        <div class="stat-card">
-            <div class="stat-icon offers"><i class="fas fa-tags"></i></div>
-            <div class="stat-info">
-                <h3>Offres actives</h3>
-                <div class="value" id="count-offers">0</div>
-            </div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-icon revenue"><i class="fas fa-money-bill-wave"></i></div>
-            <div class="stat-info">
-                <h3>Ventes encaissées</h3>
-                <div class="value" id="count-revenue">0.00 DT</div>
-                <div id="finance-breakdown"></div>
-            </div>
-        </div>
-    </div>
-
-    <div class="header">
-        <h2>Activité récente</h2>
-    </div>
-    <div class="chart-placeholder">
-        <div class="text-center">
-            <i class="fas fa-chart-area fa-3x mb-3" style="opacity: 0.2;"></i>
-            <p>Le graphique d'activité sera disponible bientôt</p>
-        </div>
-    </div>
-
-    <script src="/js/authentication.js"></script>
-    <script src="../js/admin-dashboard.js"></script>
-    <script>
-        document.addEventListener('DOMContentLoaded', async () => {
-            await initOverview();
-        });
-
-        async function initOverview() {
-            // Wait for auth
-            let attempts = 0;
-            while (!window.auth && attempts < 20) {
-                await new Promise(resolve => setTimeout(resolve, 100));
-                attempts++;
-            }
-
-            if (window.AdminDashboard) {
-                const stats = await window.AdminDashboard.loadOverview();
-                if (stats.success) {
-                    document.getElementById('count-students').textContent = stats.students;
-                    document.getElementById('count-offers').textContent = stats.offers;
-                    document.getElementById('count-revenue').textContent = stats.revenue + ' DT';
-                    document.getElementById('finance-breakdown').textContent =
-                        'Recharges : ' + stats.wallet_funding + ' DT · Tranches à encaisser : ' + stats.installment_outstanding +
-                        ' DT · Achats historiques (registre séparé) : ' + stats.legacy_purchases + ' DT';
-                }
-            }
-            document.getElementById('loading').style.display = 'none';
-        }
-    </script>
+    </main>
 </body>
-
 </html>

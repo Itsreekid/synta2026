@@ -1,3 +1,7 @@
+### 2026-12-09 — Admin planning dashboard
+
+- Added month-by-month revenue forecasts, a calendar for upcoming classes, and an activity feed with alerts for registrations and offer purchases.
+
 ### 2026-12-09 — Published replays grouped by course
 
 - The admin sessions page separates upcoming work from the replay archive. Published replays are searchable and listed under their linked courses and months.

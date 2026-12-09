@@ -1,3 +1,8 @@
+### 2026-12-09 — Admin planning dashboard
+
+- Added monthly gross sales forecasts, an upcoming-session calendar in Tunis time, and registration and purchase activity with a header badge. Reports are read-only and require the admin role.
+- Revenue uses the completed transaction ledger, due installments, and the next possible renewal per monthly offer and student. Wallet funding is excluded to avoid double-counting. No migration.
+
 ### 2026-12-09 — Replay archive layout
 
 - Published replays are ordered by the target course’s earliest level in the 2ème, 3ème and Bac sequence. Other courses follow, with training categories used for sorting when available.

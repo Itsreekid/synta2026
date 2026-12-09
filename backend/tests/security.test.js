@@ -105,6 +105,7 @@ async function loadRoute(name, doubles, env = {}) {
     "../utils/passwordPolicy.js": passwordPolicy,
     // Personalized catalogue: real SQL builders and validation; readiness comes from the route's database double.
     "../services/course-catalog.js": courseCatalog,
+    "../services/admin-planning.js": await import("../services/admin-planning.js"),
     "../services/audit-log.js": { recordAdminAction: async () => {} },
     // Learning XP (content.js, 2026-12-07): flags off here, so lessons keep the legacy payload.
     // learning-xp.test.js covers the server-graded mode.
