@@ -1,3 +1,8 @@
+### 2026-12-09 — XP economy migration promoted
+
+- `202612100001_xp_economy_launch.sql` (SHA-256 `b29ca471…471a`) moved unchanged to `database/migrations/`. The next deploy applies it and turns on the launch economy.
+- Test setups adapted.
+
 ### 2026-12-09 — XP economy migration fixed for the deploy runner (held)
 
 - The promotion of `202612100001` was reverted (`9de4516`): its `DELETE FROM xp_levels` would have been refused by the deploy runner's safety guard, stopping the deploy.

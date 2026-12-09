@@ -1,3 +1,47 @@
+### 2026-12-09 — Corrected XP economy migration promoted (`afa44ac`); test setups adapted (`3f87ea1`)
+
+- **Promotion:** `database/migrations/202612100001_xp_economy_launch.sql`, unchanged, SHA-256 `b29ca4716aa3f567ea3ca60bd87ce44deb03a502ad16ef4f752f2f7c894d471a`.
+  - Owner confirmed in production: `202612090001` applied, no `202612100001` row, `xp_levels` = 100 rows (1…100), and a fresh backup.
+  - The next deploy applies it, which turns on the launch economy (BR-39).
+- **Full active sequence, checked with the real runner (`scripts/migrate.js` via `tests/migration-runner-fixture.js`):** on a fresh database it applies, then a second run reports « already applied ». 100 levels on the new curve, ranks 1/8/16/25/35/46/56/67/79/92.
+- **Test setups:**
+  - `learning-xp-economy` reads the migration from `migrations/` and applies it last through the runner.
+  - `learning-xp`, `learning-achievements` and `learning-engine` leave it out of their earlier-phase scenarios, since it depends on 202612070001 and 202612090001.
+  - `learning-practice-hub` now expects the approved economy rather than the old values:
+    - the first solve is +5 plus the one-time +20;
+    - the answer that completes the day's first Quiz du jour carries +30;
+    - Lina reaches level 5, so « Apprentissage rapide » shows once (successes are not deferred by sessions);
+    - the level reached before leaving a session shows once on the next page.
+  - No assertion was removed or loosened.
+- **Results (one after another):**
+
+  | Suite | Result |
+  |---|---|
+  | `learning-xp-economy` | 10/10 |
+  | `learning-xp` | 18/18 |
+  | `learning-achievements` | 17/17 |
+  | `learning-engine` | 24/24 |
+  | `learning-code-challenges` | 10/10 |
+  | `learning-daily-quiz` | 7/7, three runs in a row |
+  | `learning-practice-subjects` | 6/6 |
+  | `learning-practice-hub` | 7/7 |
+  | `lesson-completion` | 1/1 |
+  | `learning-player` | 1/1 |
+  | `academic-requests` | 13/13 |
+  | `personal-avatars` | 12/12 |
+  | `tracking-response` | 6/6 |
+  | `student-social` | 46/46 |
+  | `code-workspace-browser` | 1/1 |
+  | `profile-menu-browser` | 12/12 |
+  | `camarades-browser` | 18/18 |
+  | `avatar-admin-browser` | 8/8 |
+  | `social-profile-browser` | 17/17 |
+
+- **Failing, NOT caused by this change (not fixed, no scope expansion):**
+  - `course-catalog` (setup, test-only): its « before the catalogue » inventory removes the learning core and XP migrations but not the later ones that depend on them (`202612080001`, `202612090001`, now `202612100001`). It fails identically with the economy file removed, so it has been broken since the `202612080001` promotion.
+  - `sidebar-rail-browser`: 3 failures (hover tooltip opacity; CodeMirror height after resize). The test sets no learning flags, so no XP code runs; these are unrelated to the economy. Not investigated further.
+- **One unexplained run:** the first post-promotion run of `learning-daily-quiz` reported 3 failures, then passed in 4 consecutive runs (3 of them with Chrome). The details were not captured and the failure did not reproduce.
+
 ### 2026-12-09 — P0 fixed locally: XP economy migration refused by the deploy runner; promotion reverted
 
 - **Incident:** the promoted `202612100001` (commit `3818e1c`) contained `DELETE FROM xp_levels`. `scripts/migrate.js` refuses any migration containing `DELETE FROM`, `TRUNCATE`, `DROP TABLE/SCHEMA/DATABASE` or `DROP COLUMN`, before opening its transaction. So a deploy would have stopped before the app started.

@@ -1,6 +1,8 @@
-### HELD 2026-12-09 — launch XP economy, 202612100001 — local only
+### PROMOTED 2026-12-09 — launch XP economy, 202612100001 — approved, not yet applied in production
 
-File: `database/pending-migrations/202612100001_xp_economy_launch.sql` (sha256 `b29ca4716aa3f567ea3ca60bd87ce44deb03a502ad16ef4f752f2f7c894d471a`, CRLF normalised as in `scripts/migrate.js`; corrected 2026-12-09, previously `986d8cb6…1762`, which the runner refused and was never applied). Not promoted; promotion needs owner approval. It contains no statement refused by the runner's destructive-statement guard. It requires `202612070001` and `202612090001` (fails closed), runs in one transaction and can be re-run with no effect. No new table or column.
+Owner-approved promotion after confirming in production: `202612090001` applied, no `202612100001` row in `schema_migrations`, `xp_levels` = 100 rows (1…100), and a fresh backup. Moved unchanged; never edit it now. The next deploy applies it before the app starts.
+
+File: `database/migrations/202612100001_xp_economy_launch.sql` (sha256 `b29ca4716aa3f567ea3ca60bd87ce44deb03a502ad16ef4f752f2f7c894d471a`, CRLF normalised as in `scripts/migrate.js`; corrected 2026-12-09, previously `986d8cb6…1762`, which the runner refused and was never applied). It contains no statement refused by the runner's destructive-statement guard. It requires `202612070001` and `202612090001` (fails closed), runs in one transaction and can be re-run with no effect. No new table or column.
 
 | Object | Change |
 |---|---|
