@@ -18,6 +18,8 @@ import { streakFrom } from "../services/learning/achievements.js";
 import { dailyQuiz, tunisDay } from "../services/learning/practice-modes.js";
 
 const MIGRATION = "202612090001_learning_achievements_streaks.sql";
+// Builds on MIGRATION, so it stays out of this Phase 3D scenario (covered by tests/learning-xp-economy.test.js).
+const ECONOMY = "202612100001_xp_economy_launch.sql";
 
 test("streak and day helpers (pure)", () => {
   assert.equal(tunisDay(new Date("2026-12-08T22:59:59Z")).key, "2026-12-08", "23:59:59 in Tunis is still the same day");
@@ -56,7 +58,7 @@ test("learning engine phase 3D: achievements and streak", { skip: !process.env.B
     await db.query(await readFile(new URL("schema_postgres.sql", root), "utf8"));
     const files = new Map();
     // Promoted 2026-12-08: replay production's order — everything before it first, then this migration (tested below).
-    for (const file of (await readdir(new URL("migrations/", root))).sort()) if (file.endsWith(".sql") && file !== MIGRATION) files.set(file, await readFile(new URL("migrations/" + file, root), "utf8"));
+    for (const file of (await readdir(new URL("migrations/", root))).sort()) if (file.endsWith(".sql") && file !== MIGRATION && file !== ECONOMY) files.set(file, await readFile(new URL("migrations/" + file, root), "utf8"));
     assert.equal((await runMigrations(db, files)).code, 0);
     const migrationSql = await readFile(new URL("migrations/" + MIGRATION, root), "utf8");
 
@@ -185,7 +187,7 @@ test("learning engine phase 3D: achievements and streak", { skip: !process.env.B
       assert.deepEqual((await earned(lina)).map(row => [row.achievement_key, row.verification, row.seen_at !== null]), [["goal_achiever", "server", true]]);
       assert.deepEqual(await days(lina), [today], "today's history became a learning day");
       assert.deepEqual([summary.streak.current, summary.streak.longest, summary.streak.learnedToday], [1, 1, true]);
-      // Version 1 until the launch economy migration (202612100001, held) is in; then RECONCILE_VERSION (2).
+      // Version 1 while the launch economy migration (202612100001) is not applied, as here; then RECONCILE_VERSION (2).
       assert.equal((await db.query("SELECT reconciled_version FROM learning_progress_state WHERE user_id = $1", [lina])).rows[0].reconciled_version, 1);
       assert.equal(achievements.RECONCILE_VERSION, 2);
       ok(await api(lina, "GET", "/api/learning/xp/summary"));

@@ -46,6 +46,7 @@ test("learning engine phase 1: migration, studio, import/export, practice, secur
     files.delete("202612070001_learning_xp.sql");
     files.delete("202612080001_learning_code_challenge.sql");
     files.delete("202612090001_learning_achievements_streaks.sql");
+    files.delete("202612100001_xp_economy_launch.sql");
     assert.equal((await runMigrations(db, files)).code, 0, "the inventory before the learning migration applies");
 
     Object.assign(process.env, {

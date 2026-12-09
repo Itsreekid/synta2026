@@ -174,19 +174,27 @@ test("practice hub (Phase 3A) through the real routes", { skip: !process.env.BUG
       assert.equal(wrong.isCorrect, false);
       assert.ok(wrong.correction.explanation.includes("division entière"), "educational correction");
       assert.equal(await xpTotal(sami), 0, "no XP lost or gained on a wrong answer");
-      assert.equal((await answer(1, { answer: "b" })).xp.awarded, 5, "first correct answer: difficulty 1 = 5 XP");
-      assert.equal((await answer(2, { answer: false })).xp.awarded, 5);
-      assert.equal((await answer(3, { pairs: { l1: "r1", l2: "r2", l3: "r3", l4: "r4" } })).xp.awarded, 10);
-      assert.equal((await answer(4, { blanks: ["if", "else"] })).xp.awarded, 10);
-      assert.equal((await answer(5, { line: 3 })).xp.awarded, 20);
-      const last = await answer(6, { output: "13" });
-      assert.equal(last.xp.awarded, 20);
-      assert.equal(await xpTotal(sami), 70);
+      // Launch economy (202612100001): the very first solve also brings the one-time +20 « premier exercice ». Answering
+      // all six pilot activities also completes today's Quiz du jour (a subset of them, chosen per day): the answer that
+      // completes it carries the one-time +30. Each answer's own XP is unchanged.
+      const solves = [];
+      for (const [n, response] of [[1, { answer: "b" }], [2, { answer: false }], [3, { pairs: { l1: "r1", l2: "r2", l3: "r3", l4: "r4" } }],
+        [4, { blanks: ["if", "else"] }], [5, { line: 3 }], [6, { output: "13" }]]) {
+        const xp = (await answer(n, response)).xp;
+        solves.push({ xp, quiz: ok(await api(sami, "GET", "/api/learning/hub")).dailyQuiz.status });
+      }
+      assert.deepEqual(solves.map(s => s.xp.awarded - (s.xp.bonus ?? 0)), [5, 5, 10, 10, 20, 20], "difficulty 1–2 = 5, 3 = 10, 4–5 = 20 XP");
+      assert.equal(solves[0].xp.bonus, 20, "first correct answer: plus the « premier exercice » bonus");
+      const completing = solves.findIndex(s => s.quiz === "completed");
+      assert.ok(completing > 0, "the six answers complete today's quiz");
+      assert.deepEqual(solves.map((s, i) => s.xp.bonus ?? 0), solves.map((s, i) => (i === 0 ? 20 : 0) + (i === completing ? 30 : 0)),
+        "the « premier Quiz du jour » bonus comes once, with the answer that completes the quiz");
+      assert.equal(await xpTotal(sami), 120, "70 for the six activities + 20 + 30 discovery bonuses");
       const again = await answer(1, { answer: "b" });
       assert.equal(again.isCorrect, true);
       assert.equal(again.firstSolve, false);
       assert.equal(again.xp, undefined, "a revision never awards again");
-      assert.equal(await xpTotal(sami), 70);
+      assert.equal(await xpTotal(sami), 120);
       const hub = ok(await api(sami, "GET", "/api/learning/hub"));
       assert.deepEqual(hub.stats, { available: 6, solved: 6, locked: 1 });
       assert.deepEqual(hub.recommendation, { mode: "rapide", kind: "review" }, "everything solved: revision");
@@ -245,11 +253,11 @@ test("practice hub (Phase 3A) through the real routes", { skip: !process.env.BUG
           await until(() => evaluate("document.querySelector('.px-verdict.is-wrong') && document.querySelector('.px-explanation')"), "wrong verdict");
           await shot("4a-incorrect_1280.png");
           await evaluate("document.getElementById('practice-submit').click()");
-          // Step 2: right answer → +5 XP line.
+          // Step 2: right answer → +5 XP line, with Lina's one-time discovery bonus (first solve).
           await until(() => evaluate("document.getElementById('practice-step').textContent === '2 / 6' && document.querySelectorAll('.px-option').length === 2"), "step 2");
           await evaluate("[...document.querySelectorAll('.px-option')].find(o => o.textContent.trim() === 'Faux').querySelector('input').click(); document.getElementById('practice-submit').click()");
           await until(() => evaluate("document.querySelector('.px-verdict.is-right .xp-inline') !== null"), "right verdict with XP");
-          assert.equal(await evaluate("document.querySelector('.px-verdict.is-right .xp-inline').textContent"), "+5 XP");
+          assert.equal(await evaluate("document.querySelector('.px-verdict.is-right .xp-inline').textContent"), "+25 XP (dont 20 de bonus découverte)");
           await shot("4b-correct_1280.png");
           await evaluate("document.getElementById('practice-submit').click()");
           await until(() => evaluate("document.getElementById('practice-step').textContent === '3 / 6' && document.querySelectorAll('.px-select').length === 4"), "step 3 matching");
@@ -258,6 +266,11 @@ test("practice hub (Phase 3A) through the real routes", { skip: !process.env.BUG
           await until(() => evaluate("location.search === '' && document.getElementById('practice-sheet').hidden && !document.getElementById('practice-cta').hidden"), "left session");
           await open("/app/entrainement", token(lina), 1280);
           await until(() => evaluate("document.getElementById('practice-start').textContent === 'Continuer mon entraînement'"), "resume CTA");
+          // Launch economy: step 2 (5 XP + the one-time +20) already reached level 2 (25 XP). The session was left before
+          // its summary, so that level-up is shown once on this page and acknowledged (the session's deferral rule).
+          await until(() => evaluate("[...document.querySelectorAll('.xp-toast--level')].some(n => n.textContent.includes('Niveau 2 atteint'))"), "level 2 shown on the next page");
+          await until(async () => Number((await db.query("SELECT celebrated_level FROM user_xp_totals WHERE user_id = $1", [lina])).rows[0].celebrated_level) === 2, "level 2 acknowledged");
+          await until(() => evaluate("document.querySelectorAll('.xp-toast--level').length === 0"), "the note closes by itself");
           const hint = await evaluate("document.getElementById('practice-cta-hint').textContent");
           assert.ok(hint.includes("2 sur 6"), hint);
           await evaluate("document.getElementById('practice-start').click()");
@@ -284,22 +297,30 @@ test("practice hub (Phase 3A) through the real routes", { skip: !process.env.BUG
           await until(() => evaluate("document.querySelector('.px-verdict.is-right') !== null && document.getElementById('practice-submit').textContent === 'Voir mon bilan'"), "last right");
           await evaluate("document.getElementById('practice-submit').click()");
           await until(() => evaluate("document.querySelector('.px-summary') !== null && document.querySelector('.px-summary-level').textContent !== ''"), "summary");
-          assert.deepEqual(await evaluate("[...document.querySelectorAll('.px-summary-stat dd')].map(n => n.textContent)"), ["6", "5", "+65"], "6 done, 5 right, 5+10+10+20+20 XP");
-          assert.ok((await evaluate("document.querySelector('.px-summary-level').textContent")).includes("niveau 3"), "65 XP: level 1 → 3");
-          assert.equal(await xpTotal(lina), 65, "the summary matches the server ledger");
+          assert.deepEqual(await evaluate("[...document.querySelectorAll('.px-summary-stat dd')].map(n => n.textContent)"), ["6", "5", "+115"],
+            "6 done, 5 right, 5+10+10+20+20 XP + 20 (premier exercice) + 30 (the session completes her first Quiz du jour)");
+          assert.ok((await evaluate("document.querySelector('.px-summary-level').textContent")).includes("niveau 5"), "115 XP: level 1 → 5 (L5 = 112, L6 = 145)");
+          assert.equal(await xpTotal(lina), 115, "the summary matches the server ledger");
           assert.equal(await evaluate("document.querySelectorAll('.xp-toast--level, .xp-toast--rank, .xp-toast--xp').length"), 0, "no stacked toasts: the summary is the celebration");
-          await until(async () => Number((await db.query("SELECT celebrated_level FROM user_xp_totals WHERE user_id = $1", [lina])).rows[0].celebrated_level) === 3, "level-up acknowledged");
+          await until(async () => Number((await db.query("SELECT celebrated_level FROM user_xp_totals WHERE user_id = $1", [lina])).rows[0].celebrated_level) === 5, "level-up acknowledged");
           assert.equal(await evaluate("document.querySelector('.px-summary-note').textContent.startsWith('1 exercice reste à revoir : il reviendra')"), true, "singular");
           await shot("5-summary_1280.png");
           await evaluate("document.getElementById('practice-submit').click()");
           await until(() => evaluate("location.search === '' && document.getElementById('practice-start').textContent === 'Continuer mon entraînement'"), "back on the hub");
           await new Promise(resolve => setTimeout(resolve, 500));
-          assert.equal(await evaluate("document.querySelectorAll('.xp-toast--level, .xp-cel').length"), 0, "the summary's level-up is not announced a second time");
+          assert.equal(await evaluate("document.querySelectorAll('.xp-toast--level, .xp-cel--rank').length"), 0, "the summary's level-up is not announced a second time");
+          // Launch economy: 115 XP reaches level 5, which unlocks « Apprentissage rapide ». Successes are not deferred by a
+          // session (Phase 3D): one card, once, already marked seen on the server.
+          assert.deepEqual(await evaluate("[...document.querySelectorAll('.xp-cel')].map(n => [n.querySelector('.xp-cel__kicker').textContent, n.querySelector('.xp-cel__title').textContent])"),
+            [["Nouveau succès", "Apprentissage rapide"]]);
+          await until(async () => (await db.query("SELECT seen_at IS NOT NULL AS seen FROM user_achievements WHERE user_id = $1 AND achievement_key = 'fast_learner'", [lina])).rows[0]?.seen === true, "success marked seen");
+          await evaluate("document.querySelector('.xp-cel__go').click()");
+          await until(() => evaluate("document.querySelectorAll('.xp-cel').length === 0"), "success card closed");
           // A session left before its summary keeps the level-up pending on the server: the next page shows it once.
-          await db.query("UPDATE user_xp_totals SET celebrated_level = 2 WHERE user_id = $1", [lina]);
+          await db.query("UPDATE user_xp_totals SET celebrated_level = 4 WHERE user_id = $1", [lina]);
           await open("/app/entrainement", token(lina), 1280);
-          await until(() => evaluate("[...document.querySelectorAll('.xp-toast--level')].some(n => n.textContent.includes('Niveau 3 atteint'))"), "deferred level-up shown on the next page");
-          await until(async () => Number((await db.query("SELECT celebrated_level FROM user_xp_totals WHERE user_id = $1", [lina])).rows[0].celebrated_level) === 3, "and acknowledged once");
+          await until(() => evaluate("[...document.querySelectorAll('.xp-toast--level')].some(n => n.textContent.includes('Niveau 5 atteint'))"), "deferred level-up shown on the next page");
+          await until(async () => Number((await db.query("SELECT celebrated_level FROM user_xp_totals WHERE user_id = $1", [lina])).rows[0].celebrated_level) === 5, "and acknowledged once");
           await open("/app/entrainement", token(lina), 375);
           await until(() => evaluate("!document.getElementById('practice-cta').hidden"), "cta mobile");
           await evaluate("document.getElementById('practice-start').click()");

@@ -1,4 +1,4 @@
-// Launch XP economy (held migration database/pending-migrations/202612100001_xp_economy_launch.sql) on disposable
+// Launch XP economy (migration database/migrations/202612100001_xp_economy_launch.sql, promoted 2026-12-09) on disposable
 // PostgreSQL, through the real routes. Covers: the new curve XP(L) = (L − 1)(L + 23) and rank boundaries; the migration
 // applied by the production runner (scripts/migrate.js, its destructive-statement guard included): rollback on failure,
 // recorded once, re-run safe, constraints, ranks/artwork keys unchanged; fair credit for existing students from reliable evidence only
@@ -52,10 +52,10 @@ test("launch XP economy through the real routes", { skip: !process.env.BUGI_QA_P
     db = new pg.Pool({ ...connection, database: name });
     await db.query(await readFile(new URL("schema_postgres.sql", root), "utf8"));
     const files = new Map();
-    for (const file of (await readdir(new URL("migrations/", root))).sort()) if (file.endsWith(".sql")) files.set(file, await readFile(new URL("migrations/" + file, root), "utf8"));
-    assert.equal((await runMigrations(db, files)).code, 0, "the committed inventory applies");
-    const economySql = await readFile(new URL("pending-migrations/" + ECONOMY, root), "utf8");
-    // Same checksum rule as backend/scripts/migrate.js (CRLF normalised): reported for the owner's approval.
+    // Promoted: replay production's order — everything before it first, then this migration through the runner (below).
+    for (const file of (await readdir(new URL("migrations/", root))).sort()) if (file.endsWith(".sql") && file !== ECONOMY) files.set(file, await readFile(new URL("migrations/" + file, root), "utf8"));
+    assert.equal((await runMigrations(db, files)).code, 0, "the inventory before the economy applies");
+    const economySql = await readFile(new URL("migrations/" + ECONOMY, root), "utf8");    // Same checksum rule as backend/scripts/migrate.js (CRLF normalised): reported for the owner's approval.
     const economyChecksum = createHash("sha256").update(economySql.replace(/\r\n/g, "\n")).digest("hex");
     console.log(`[xp-economy] ${ECONOMY} sha256 ${economyChecksum}`);
 

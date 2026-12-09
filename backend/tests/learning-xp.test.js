@@ -59,7 +59,8 @@ test("learning engine phase 2: XP, ranks, mini-défis, evidence, admin", { skip:
     const files = new Map();
     // Promoted 2026-12-08: replay production's order — everything before Phase 2 first, then the XP migration. The
     // Phase 3D achievements migration (promoted 2026-12-09) builds on Phase 2, so it stays out of this Phase 2 scenario.
-    const LATER = new Set([XP_MIGRATION, "202612090001_learning_achievements_streaks.sql"]);
+    // The launch economy (202612100001) needs Phase 2 and 3D too; covered by tests/learning-xp-economy.test.js.
+    const LATER = new Set([XP_MIGRATION, "202612090001_learning_achievements_streaks.sql", "202612100001_xp_economy_launch.sql"]);
     for (const file of (await readdir(new URL("migrations/", root))).sort()) if (file.endsWith(".sql") && !LATER.has(file)) files.set(file, await readFile(new URL("migrations/" + file, root), "utf8"));
     assert.equal((await runMigrations(db, files)).code, 0, "the inventory before Phase 2 applies");
     const xpSql = await readFile(new URL("migrations/" + XP_MIGRATION, root), "utf8");
