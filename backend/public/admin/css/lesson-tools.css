@@ -19,6 +19,34 @@
 .lt-settings input[type="number"] { width: 8rem; margin-top: .35rem; }
 .lt-check { display: flex; align-items: center; gap: .5rem; min-height: 44px; }
 .lt-check input { width: 1.1rem; height: 1.1rem; }
+.lt-quiz textarea.lt-code {
+    background: #0f2a3a; color: #f1f5f9; border-color: #0f2a3a; white-space: pre; tab-size: 4;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9rem; line-height: 1.5;
+}
+.lt-quiz textarea.lt-code::placeholder { color: #8aa3b3; }
+.lt-code-field { display: grid; gap: .4rem; }
+.lt-code-field > label { display: grid; gap: .35rem; font-size: .88rem; font-weight: 600; }
+.lt-gap-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .75rem; }
+.lt-gap-tools[hidden] { display: none; }
+.lt-gap-button { min-height: 40px; padding: 0 .85rem; border-color: #c2410c; color: #c2410c; font-size: .85rem; }
+.lt-gap-button:hover { background: #fff4ec; }
+[data-gap-status] { margin: 0; font-weight: 600; }
+[data-gap-status][data-state="ok"] { color: #1f7a4d; }
+[data-gap-status][data-state="todo"] { color: #b54708; }
+.lt-choices { display: grid; gap: .45rem; }
+.lt-label { font-size: .88rem; font-weight: 600; }
+.lt-choice-list { display: grid; gap: .4rem; margin: 0; padding: 0; list-style: none; }
+.lt-choice { display: grid; grid-template-columns: 34px minmax(0, 1fr) 44px; align-items: center; gap: .45rem; }
+.lt-choice::before {
+    content: attr(data-letter); display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px;
+    background: #e8f0f5; color: #476274; font-size: .82rem; font-weight: 700;
+}
+.lt-choice:has(input:focus)::before { background: #0b6a85; color: #fff; }
+.lt-choice .lt-icon { border-color: transparent; background: transparent; color: #6a8494; }
+.lt-choice .lt-icon:hover:not(:disabled) { color: #b42318; background: #fdf0ee; }
+.lt-choice .lt-icon:disabled { opacity: .3; cursor: default; }
+.lt-add-choice { justify-self: start; min-height: 40px; padding: 0 .85rem; font-size: .85rem; color: #0b6a85; border-color: #0b6a85; }
+.lt-add-choice[hidden] { display: none; }
 .lt-question { display: grid; gap: .65rem; padding: 1rem; border: 1px solid #dbe5ec; border-radius: 12px; background: #fff; }
 .lt-question-fields { display: grid; grid-template-columns: 1fr 1fr; gap: .65rem; }
 .lt-wide { grid-column: 1 / -1; }

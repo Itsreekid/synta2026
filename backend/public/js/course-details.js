@@ -2638,7 +2638,11 @@ async function openQuizLesson(lessonId, loadedContent = null) {
             } else if (question.type === 'true_false') {
                 interaction = `<button class="quiz-choice" data-choice="true">Vrai</button><button class="quiz-choice" data-choice="false">Faux</button>`;
             } else if (question.type === 'code_drag_drop') {
-                interaction = `<div class="quiz-code-prompt" dir="ltr">${escapeQuizHtml(question.text).replace('___','<span class="quiz-drop-zone" data-drop-zone>dépose ici</span>')}</div><div class="quiz-token-tray">${(question.options || []).map((word,index) => `<button class="quiz-token" dir="auto" draggable="true" data-token-index="${index}">${escapeQuizHtml(word)}</button>`).join('')}</div>`;
+                // The gap ___ is in the code block when one is given, otherwise in the question text (older mini-défis).
+                const gapSource = question.code && question.code.includes('___') ? question.code : question.text;
+                const dropZone = '<span class="quiz-drop-zone" data-drop-zone>dépose ici</span>';
+                const promptHtml = gapSource === question.code ? highlightQuizCode(gapSource, dropZone) : escapeQuizHtml(gapSource).replace('___', dropZone);
+                interaction = `<div class="quiz-code-prompt" dir="ltr">${promptHtml}</div><div class="quiz-token-tray">${(question.options || []).map((word,index) => `<button class="quiz-token" dir="auto" draggable="true" data-token-index="${index}">${escapeQuizHtml(word)}</button>`).join('')}</div>`;
             } else if (question.type === 'ordering') {
                 interaction = `<div class="quiz-order-list">${(selectedAnswer || []).map((item,index) => `<div class="quiz-order-item" draggable="true" data-order-index="${index}"><span><i class="fas fa-grip-lines" aria-hidden="true"></i> <bdi>${escapeQuizHtml(item)}</bdi></span><span><button type="button" data-move="up" aria-label="Monter">↑</button><button type="button" data-move="down" aria-label="Descendre">↓</button></span></div>`).join('')}</div>`;
             } else if (question.type === 'matching') {
@@ -2653,7 +2657,8 @@ async function openQuizLesson(lessonId, loadedContent = null) {
                         <span class="quiz-step-label">Question ${currentQuestionIndex + 1}/${questions.length}</span>
                     </div>
                     <p class="quiz-type-label">${typeLabels[question.type] || 'Question'}</p>
-                    <h2 class="quiz-prompt" dir="auto" tabindex="-1">${question.type === 'code_drag_drop' ? 'Quel élément complète le code ?' : escapeQuizHtml(question.text)}</h2>
+                    <h2 class="quiz-prompt" dir="auto" tabindex="-1">${question.type === 'code_drag_drop' && !(question.code && question.code.includes('___')) ? 'Quel élément complète le code ?' : escapeQuizHtml(question.text)}</h2>
+                    ${question.code && !(question.type === 'code_drag_drop' && question.code.includes('___')) ? `<pre class="quiz-code-block" dir="ltr"><code>${highlightQuizCode(question.code)}</code></pre>` : ''}
                     <div class="quiz-interaction">${interaction}</div>
                     <div class="quiz-feedback" id="quiz-feedback" aria-live="polite"></div>
                 </div>
@@ -2857,6 +2862,68 @@ async function quizRequest(path, body) {
 
 function escapeQuizHtml(value) {
     return String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+}
+
+// ── Mini-défi code colouring (display only: grading and the ___ gap are unchanged) ──
+// Python or the Tunisian school algorithm notation, detected from the code itself (← or French keywords = algo).
+// Synta Code Palette (course-details.css), same meaning in Python and algo:
+//   keyword (if/Si, for/Pour, while/Tant que, def, return…), function (print/Écrire, input/Lire, len/Long, range…),
+//   string (text between quotes), comment. Variables, numbers, operators and punctuation keep the default text colour.
+const quizWordSet = words => new Set(words.split(' '));
+const QUIZ_WORDS = {
+    python: {
+        keyword: quizWordSet('for while in break continue if elif else match case def return import from as and or not '
+            + 'True False None try except'),
+        function: quizWordSet('print input len range int float str bool list type abs round pow min max sum sorted ord chr sqrt '
+            + 'floor ceil randint random upper lower find count index replace split join strip append insert pop remove '
+            + 'isdigit isalpha isupper islower'),
+    },
+    // Keys are lower-case with single spaces (« Fin Pour », « Tant que » and « Jusqu'à » are one token).
+    algo: {
+        keyword: quizWordSet('pour de à faire finpour fin_pour répéter repeter jusqu\'à jusqu’à jusqua fintantque fin_tantque '
+            + 'si alors sinon finsi fin_si selon finselon algorithme début debut fin procédure procedure fonction '
+            + 'retourner et ou non vrai faux'),
+        function: quizWordSet('écrire ecrire lire abs carré carre racinecarré racinecarre racine_carré racine_carre aléa alea arrondi '
+            + 'ent tronc long pos souschaine sous_chaine effacer majus convch estnum valeur chr ord'),
+    },
+};
+// Two-word structures of the algorithm notation.
+const QUIZ_ALGO_PHRASES = new Set(['tant que', 'fin tant que', 'fin tantque', 'fin pour', 'fin si', 'fin selon']);
+const QUIZ_ALGO_HINT = /←|(?:^|[^\wÀ-ÿ])(?:Pour|Si|Sinon|Tant\s+que|Répéter|Repeter|Fin\s*Pour|FinSi|Lire|[EÉ]crire|Algorithme|DIV|MOD)(?![\wÀ-ÿ])/u;
+// Groups: gap, comment, string, number, word (« Jusqu'à » is one word), operator, any other character.
+// Comments: # in Python, // in algo (in Python // is the integer division operator).
+const quizCodeToken = algo => new RegExp('(___)|(' + (algo ? '\\/\\/[^\\n]*' : '#[^\\n]*') + ')'
+    + '|("(?:[^"\\\\\\n]|\\\\.)*"|\'(?:[^\'\\\\\\n]|\\\\.)*\')|(\\d+(?:\\.\\d+)?)'
+    + '|([Ff]in[ \\t]+[Tt]ant[ \\t]*que|[Ff]in[ \\t]+(?:[Pp]our|[Ss]i|[Ss]elon)(?![\\wÀ-ÿ])|[Tt]ant[ \\t]+que|[Jj]usqu[\'’][àa]|[A-Za-zÀ-ÿ_][\\wÀ-ÿ]*)|(←|<-|==|!=|<=|>=|\\/\\/|\\*\\*|[-+*/%=<>])|([\\s\\S])', 'gu');
+
+/**
+ * HTML for a mini-défi code block with coloured tokens. Every token is escaped.
+ * gapHtml (optional) replaces the first ___ (the drop zone of « Mot à glisser dans le code »).
+ */
+function highlightQuizCode(source, gapHtml = null) {
+    const code = String(source ?? '');
+    const algo = QUIZ_ALGO_HINT.test(code);
+    const words = algo ? QUIZ_WORDS.algo : QUIZ_WORDS.python;
+    const kindOf = word => {
+        const key = algo ? word.toLocaleLowerCase('fr').replace(/\s+/g, ' ') : word;
+        if (algo && QUIZ_ALGO_PHRASES.has(key)) return 'keyword';
+        return ['keyword', 'function'].find(kind => words[kind].has(key)) || null;
+    };
+    const paint = (kind, text) => kind ? `<span class="qc-${kind}">${text}</span>` : text;
+    let gapUsed = false;
+    let html = '';
+    for (const match of code.matchAll(quizCodeToken(algo))) {
+        const [token, gap, comment, string, , word] = match;
+        const text = escapeQuizHtml(token);
+        if (gap) {
+            html += gapHtml && !gapUsed ? gapHtml : text;
+            gapUsed = true;
+        } else if (comment) html += paint('comment', text);
+        else if (string) html += paint('string', text);
+        else if (word) html += paint(kindOf(word), text);
+        else html += text;
+    }
+    return html;
 }
 
 function formatQuizTime(milliseconds) {

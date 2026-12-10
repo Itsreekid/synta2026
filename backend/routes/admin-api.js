@@ -1042,6 +1042,8 @@ function isValidInteractiveQuiz(content) {
       content.timeLimitSeconds < 15 || content.timeLimitSeconds > 3600)) return false;
   return content.questions.every((question) => {
     if (!question || typeof question.text !== "string" || !question.text.trim() || !allowedTypes.has(question.type)) return false;
+    // Optional code shown to the student in a code block (kept as typed: indentation matters in Python).
+    if (question.code !== undefined && (typeof question.code !== "string" || question.code.length > 4000)) return false;
     if (question.type === "multiple_choice") return Array.isArray(question.options) && question.options.length >= 2 && question.options.includes(question.answer);
     if (question.type === "true_false") return typeof question.answer === "boolean";
     if (question.type === "code_drag_drop") return Array.isArray(question.options) && question.options.length >= 2 && question.options.includes(question.answer);

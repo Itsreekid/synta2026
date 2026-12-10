@@ -1200,15 +1200,38 @@ button.lesson-icon.quiz:focus-visible { outline: 2px solid #6d28d9; outline-offs
     padding: 1rem;
     overflow-x: auto;
     border-radius: 13px;
-    background: #0f172a;
-    color: #e2e8f0;
-    font-family: ui-monospace, SFMono-Regular, monospace;
-    font-size: 0.95rem;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
 }
 
-.quiz-drop-zone { display: inline-block; min-width: 90px; padding: 0.2rem 0.6rem; border: 1px dashed #fdba74; border-radius: 8px; color: #fed7aa; text-align: center; }
+/* Code shown with a mini-défi question (« Code affiché » in the admin builder): kept exactly as typed. */
+.quiz-code-block {
+    margin: -0.25rem 0 1rem;
+    padding: 1rem 1.1rem;
+    overflow-x: auto;
+    border-radius: 13px;
+}
+.quiz-code-block code { font: inherit; }
+
+/* Synta Code Palette, shared by both code views (highlightQuizCode in course-details.js). Same colours in Python and algo.
+   white-space: pre keeps indentation; long lines scroll sideways on mobile instead of wrapping. */
+:is(.quiz-code-block, .quiz-code-prompt) {
+    background: #102b39;
+    color: #f1f5f9;                     /* variables, numbers, operators, punctuation */
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 0.95rem;
+    font-weight: 500;
+    line-height: 1.65;
+    white-space: pre;
+    text-align: left;
+    tab-size: 4;
+    -webkit-overflow-scrolling: touch;
+}
+:is(.quiz-code-block, .quiz-code-prompt) .qc-keyword { color: #ffb36b; }   /* if/Si, for/Pour, while/Tant que, def, return */
+:is(.quiz-code-block, .quiz-code-prompt) .qc-function { color: #7dd3fc; }  /* print/Écrire, input/Lire, len/Long, range */
+:is(.quiz-code-block, .quiz-code-prompt) .qc-string { color: #86d9ae; }    /* quoted text only */
+:is(.quiz-code-block, .quiz-code-prompt) .qc-comment { color: #94a3b8; }
+@media (max-width: 560px) { :is(.quiz-code-block, .quiz-code-prompt) { font-size: 0.86rem; padding: 0.85rem 0.9rem; } }
+
+.quiz-drop-zone { display: inline-block; min-width: 90px; padding: 0.2rem 0.6rem; border: 1px dashed #ffb36b; border-radius: 8px; color: #fed7aa; text-align: center; }
 .quiz-drop-zone.has-token { border-style: solid; background: #9a3412; color: #ffffff; }
 
 .quiz-token-tray { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.8rem; }

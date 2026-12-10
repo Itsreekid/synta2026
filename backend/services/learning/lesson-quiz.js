@@ -34,7 +34,7 @@ function shuffled(items) {
 
 /** A question without its answer (server-graded mode): ordering items and matching choices are shuffled by the server. */
 export function publicLessonQuestion(question) {
-  const base = { type: question.type, text: question.text };
+  const base = { type: question.type, text: question.text, ...(question.code ? { code: question.code } : {}) };
   switch (question.type) {
     case "multiple_choice":
     case "code_drag_drop":

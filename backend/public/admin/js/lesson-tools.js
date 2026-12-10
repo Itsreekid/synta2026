@@ -208,7 +208,7 @@ window.LessonTools = (() => {
     const DEFAULT_QUESTIONS = [
         { type: 'multiple_choice', text: 'Quelle réponse est correcte ?', options: ['Réponse A', 'Réponse B', 'Réponse C'], answer: 'Réponse A' },
         { type: 'true_false', text: 'Cette affirmation est-elle vraie ?', answer: true },
-        { type: 'code_drag_drop', text: 'Complète le code : ___', options: ['mot1', 'mot2', 'mot3'], answer: 'mot1' }
+        { type: 'code_drag_drop', text: 'Complète le code pour afficher les nombres de 0 à 4.', code: 'for i in ___(5):\n    print(i)', options: ['range', 'len', 'input'], answer: 'range' }
     ];
     const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
     let quizDialog = null;
@@ -219,8 +219,121 @@ window.LessonTools = (() => {
         if (type === 'true_false') return `<label>Bonne réponse<select data-answer><option value="true" ${question.answer === true ? 'selected' : ''}>Vrai</option><option value="false" ${question.answer === false ? 'selected' : ''}>Faux</option></select></label><span class="lt-hint">L’élève choisira entre Vrai et Faux.</span>`;
         if (type === 'ordering') return `<label class="lt-wide">Éléments dans le bon ordre<textarea data-items rows="3" placeholder="Un élément par ligne">${escape((question.items || question.answer || []).join('\n'))}</textarea></label><span class="lt-hint">L’élève devra remettre ces éléments dans l’ordre.</span>`;
         if (type === 'matching') return `<label class="lt-wide">Paires à associer<textarea data-pairs rows="4" placeholder="Terme | Définition&#10;Variable | Zone mémoire">${escape((question.pairs || []).map(pair => `${pair.left} | ${pair.right}`).join('\n'))}</textarea></label><span class="lt-hint">Une paire par ligne, séparée par |</span>`;
+        // QCM and « mot à glisser »: one field per choice; the right answer is picked from them (no retyping).
         const isCode = type === 'code_drag_drop';
-        return `<label>Choix de réponse (un par ligne)<textarea data-options rows="3">${escape((question.options || []).join('\n'))}</textarea></label><label>Bonne réponse<input data-answer value="${escape(question.answer || '')}" placeholder="Saisis l’un des choix"></label>${isCode ? '<span class="lt-hint lt-wide">Indique la zone à compléter avec ___ dans l’énoncé.</span>' : ''}`;
+        const options = question.options?.length ? question.options : ['', '', ''];
+        return `<div class="lt-wide lt-choices" data-choices>
+                <span class="lt-label">${isCode ? 'Mots proposés' : 'Choix de réponse'}</span>
+                <ol class="lt-choice-list">${options.map(choiceRowHtml).join('')}</ol>
+                <button type="button" class="lt-button lt-add-choice" data-add-choice><i class="fas fa-plus" aria-hidden="true"></i> Ajouter un choix</button>
+            </div>
+            <label class="lt-wide">Bonne réponse<select data-answer data-answer-index="${options.indexOf(question.answer)}"></select></label>`;
+    }
+
+    const MAX_CHOICES = 6;
+    const letter = index => String.fromCharCode(65 + index);
+    const choiceRowHtml = value => `<li class="lt-choice">
+            <input data-choice value="${escape(value)}" maxlength="300" placeholder="Écris un choix" dir="auto">
+            <button type="button" class="lt-icon" data-remove-choice aria-label="Supprimer ce choix"><i class="fas fa-xmark" aria-hidden="true"></i></button>
+        </li>`;
+
+    /** Rebuilds the « Bonne réponse » list from the choices typed so far; the pick follows its row (data-answer-index). */
+    function refreshChoices(card) {
+        const list = card.querySelector('.lt-choice-list');
+        const select = card.querySelector('select[data-answer]');
+        if (!list || !select) return;
+        const rows = [...list.querySelectorAll('.lt-choice')];
+        const picked = Number(select.dataset.answerIndex);
+        rows.forEach((row, index) => {
+            row.dataset.letter = letter(index);
+            row.querySelector('[data-choice]').setAttribute('aria-label', 'Choix ' + letter(index));
+            row.querySelector('[data-remove-choice]').disabled = rows.length <= 2;
+            row.querySelector('[data-remove-choice]').setAttribute('aria-label', 'Supprimer le choix ' + letter(index));
+        });
+        const filled = rows.map((row, index) => ({ index, value: row.querySelector('[data-choice]').value.trim() })).filter(item => item.value);
+        select.replaceChildren(new Option(filled.length ? 'Choisis la bonne réponse…' : 'Écris d’abord les choix', ''),
+            ...filled.map(item => new Option(letter(item.index) + '. ' + item.value, String(item.index))));
+        select.value = filled.some(item => item.index === picked) ? String(picked) : '';
+        list.parentElement.querySelector('[data-add-choice]').hidden = rows.length >= MAX_CHOICES;
+    }
+
+    // « Mot à glisser dans le code »: the code box holds the code to complete, with one gap ___.
+    // « Faire un trou » turns the selected command into the gap, adds it to the choices and picks it as the answer.
+    function syncCodeField(card) {
+        const isGap = card.querySelector('[data-question-type]').value === 'code_drag_drop';
+        const code = card.querySelector('[data-question-code]');
+        const text = card.querySelector('[data-question-text]');
+        card.querySelector('[data-code-label]').textContent = isGap ? 'Code à compléter' : 'Code affiché (facultatif)';
+        card.querySelector('[data-code-hint]').textContent = isGap
+            ? 'Écris le code complet, sélectionne la commande que l’élève doit glisser, puis « Faire un trou ».'
+            : 'Montré à l’élève dans un bloc de code, exactement comme tu l’écris (retraits compris).';
+        card.querySelector('[data-gap-tools]').hidden = !isGap;
+        if (!isGap) return;
+        const gaps = (code.value.match(/___/g) || []).length + (code.value.includes('___') ? 0 : (text.value.match(/___/g) || []).length);
+        const status = card.querySelector('[data-gap-status]');
+        status.textContent = gaps === 1 ? '✓ Trou placé' : gaps > 1 ? 'Un seul trou ___ par question.' : 'Pas encore de trou ___.';
+        status.dataset.state = gaps === 1 ? 'ok' : 'todo';
+    }
+
+    function makeGap(card) {
+        const code = card.querySelector('[data-question-code]');
+        const status = card.querySelector('[data-gap-status]');
+        const { selectionStart: start, selectionEnd: end, value } = code;
+        const word = value.slice(start, end).trim();
+        if (value.includes('___')) {
+            status.textContent = 'Il y a déjà un trou : efface ___ pour en placer un autre.';
+            status.dataset.state = 'todo';
+            return;
+        }
+        if (!word) {
+            status.textContent = 'Sélectionne d’abord la commande à cacher dans le code.';
+            status.dataset.state = 'todo';
+            code.focus();
+            return;
+        }
+        // Keep the spaces around the selection: only the command becomes the gap.
+        const lead = value.slice(start, end).match(/^\s*/)[0];
+        const trail = value.slice(start, end).match(/\s*$/)[0];
+        code.value = value.slice(0, start) + lead + '___' + trail + value.slice(end);
+        const inputs = [...card.querySelectorAll('[data-choice]')];
+        let row = inputs.find(input => input.value.trim() === word) || inputs.find(input => !input.value.trim());
+        if (!row) {
+            addChoice(card);
+            row = [...card.querySelectorAll('[data-choice]')].at(-1);
+        }
+        row.value = word;
+        const index = [...card.querySelectorAll('[data-choice]')].indexOf(row);
+        card.querySelector('select[data-answer]').dataset.answerIndex = String(index);
+        refreshChoices(card);
+        syncCodeField(card);
+        const next = [...card.querySelectorAll('[data-choice]')].find(input => !input.value.trim());
+        (next || code).focus();
+    }
+
+    function addChoice(card, afterRow = null) {
+        const list = card.querySelector('.lt-choice-list');
+        if (list.children.length >= MAX_CHOICES) return;
+        const holder = document.createElement('template');
+        holder.innerHTML = choiceRowHtml('');
+        const row = holder.content.firstElementChild;
+        const select = card.querySelector('select[data-answer]');
+        const picked = Number(select.dataset.answerIndex);
+        const position = afterRow ? [...list.children].indexOf(afterRow) + 1 : list.children.length;
+        if (picked >= position) select.dataset.answerIndex = String(picked + 1);
+        list.insertBefore(row, list.children[position] || null);
+        refreshChoices(card);
+        row.querySelector('input').focus();
+    }
+
+    function removeChoice(card, row) {
+        const list = card.querySelector('.lt-choice-list');
+        if (list.children.length <= 2) return;
+        const select = card.querySelector('select[data-answer]');
+        const index = [...list.children].indexOf(row);
+        const picked = Number(select.dataset.answerIndex);
+        select.dataset.answerIndex = String(picked === index ? -1 : picked > index ? picked - 1 : picked);
+        row.remove();
+        refreshChoices(card);
     }
 
     function questionCardHtml(question, index) {
@@ -230,11 +343,25 @@ window.LessonTools = (() => {
                 ${Object.entries(TYPE_NAMES).map(([value, label]) => `<option value="${value}" ${question.type === value ? 'selected' : ''}>${label}</option>`).join('')}
             </select></label>
             <label>Énoncé<textarea data-question-text rows="2" placeholder="Écris une question courte">${escape(question.text || '')}</textarea></label>
+            <div class="lt-code-field">
+                <label><span data-code-label>Code affiché (facultatif)</span><textarea class="lt-code" data-question-code rows="4" spellcheck="false" dir="ltr" placeholder="X ← 17 DIV 5&#10;print(17 // 5)">${escape(question.code || '')}</textarea></label>
+                <div class="lt-gap-tools" data-gap-tools>
+                    <button type="button" class="lt-button lt-gap-button" data-make-gap><i class="fas fa-scissors" aria-hidden="true"></i> Faire un trou</button>
+                    <span class="lt-hint" data-gap-status role="status"></span>
+                </div>
+                <span class="lt-hint" data-code-hint>Montré à l’élève dans un bloc de code, exactement comme tu l’écris (retraits compris).</span>
+            </div>
             <div class="lt-question-fields" data-question-fields>${quizFieldsHtml(question)}</div>
         </section>`;
     }
 
     function collectQuestion(card) {
+        const code = card.querySelector('[data-question-code]').value.replace(/\s+$/, '');
+        const question = readQuestion(card);
+        return code ? { ...question, code } : question;
+    }
+
+    function readQuestion(card) {
         const type = card.querySelector('[data-question-type]').value;
         const text = card.querySelector('[data-question-text]').value.trim();
         if (type === 'true_false') return { type, text, answer: card.querySelector('[data-answer]').value === 'true' };
@@ -248,16 +375,27 @@ window.LessonTools = (() => {
             }).filter(pair => pair.left && pair.right);
             return { type, text, pairs };
         }
-        const options = [...new Set(card.querySelector('[data-options]').value.split('\n').map(value => value.trim()).filter(Boolean))];
-        return { type, text, options, answer: card.querySelector('[data-answer]').value.trim() };
+        const values = [...card.querySelectorAll('[data-choice]')].map(input => input.value.trim());
+        const picked = Number(card.querySelector('select[data-answer]').value === '' ? -1 : card.querySelector('select[data-answer]').value);
+        return { type, text, options: values.filter(Boolean), answer: values[picked] || '' };
     }
+
+    const hasDuplicates = options => new Set(options).size !== options.length;
 
     function quizError(questions, title, timeLimitSeconds) {
         if (!Number.isInteger(timeLimitSeconds) || timeLimitSeconds < 15 || timeLimitSeconds > 3600) return 'Indique un temps compris entre 15 et 3 600 secondes.';
         if (!title) return 'Donne un titre à ce mini-défi.';
         if (questions.some(question => !question.text)) return 'Chaque question doit avoir un énoncé.';
-        if (questions.some(question => question.type === 'multiple_choice' && (question.options.length < 2 || !question.options.includes(question.answer)))) return 'Pour chaque QCM, ajoute au moins 2 choix et indique la bonne réponse exacte.';
-        if (questions.some(question => question.type === 'code_drag_drop' && (question.options.length < 2 || !question.options.includes(question.answer) || !question.text.includes('___')))) return 'Le quiz code doit avoir au moins 2 mots, la bonne réponse et le symbole ___ dans l’énoncé.';
+        const choiceProblem = questions.findIndex(question => ['multiple_choice', 'code_drag_drop'].includes(question.type)
+            && (question.options.length < 2 || hasDuplicates(question.options) || !question.answer));
+        if (choiceProblem >= 0) {
+            const question = questions[choiceProblem];
+            const where = 'Question ' + (choiceProblem + 1) + ' : ';
+            if (question.options.length < 2) return where + 'écris au moins 2 choix.';
+            if (hasDuplicates(question.options)) return where + 'deux choix sont identiques.';
+            return where + 'choisis la bonne réponse dans la liste.';
+        }
+        if (questions.some(question => question.type === 'code_drag_drop' && (question.options.length < 2 || !question.options.includes(question.answer) || !(question.text.includes('___') || question.code?.includes('___'))))) return 'Le quiz code doit avoir au moins 2 mots, la bonne réponse et le symbole ___ dans le code ou dans l’énoncé.';
         if (questions.some(question => question.type === 'ordering' && question.items.length < 2)) return 'Ajoute au moins 2 éléments à remettre dans l’ordre.';
         if (questions.some(question => question.type === 'matching' && question.pairs.length < 2)) return 'Ajoute au moins 2 paires à associer.';
         return '';
@@ -289,10 +427,40 @@ window.LessonTools = (() => {
         document.body.append(dialog);
         dialog.querySelectorAll('[data-quiz-cancel]').forEach(button => button.addEventListener('click', () => dialog.close()));
         dialog.addEventListener('change', event => {
+            const card = event.target.closest('.lt-question');
+            if (!card) return;
+            if (event.target.matches('select[data-answer]') && card.querySelector('[data-choices]')) {
+                event.target.dataset.answerIndex = event.target.value === '' ? '-1' : event.target.value;
+                return;
+            }
             const select = event.target.closest('[data-question-type]');
             if (!select) return;
-            const card = select.closest('.lt-question');
-            card.querySelector('[data-question-fields]').innerHTML = quizFieldsHtml({ type: select.value, text: card.querySelector('[data-question-text]').value });
+            card.querySelector('[data-question-fields]').innerHTML = quizFieldsHtml({ type: select.value });
+            refreshChoices(card);
+            syncCodeField(card);
+        });
+        dialog.addEventListener('input', event => {
+            if (event.target.matches('[data-choice]')) refreshChoices(event.target.closest('.lt-question'));
+            if (event.target.matches('[data-question-code], [data-question-text]')) syncCodeField(event.target.closest('.lt-question'));
+        });
+        // Keep the code selection when the « Faire un trou » button is pressed.
+        dialog.addEventListener('mousedown', event => { if (event.target.closest('[data-make-gap]')) event.preventDefault(); });
+        dialog.addEventListener('click', event => {
+            const card = event.target.closest('.lt-question');
+            if (!card) return;
+            if (event.target.closest('[data-make-gap]')) makeGap(card);
+            if (event.target.closest('[data-add-choice]')) addChoice(card);
+            const remove = event.target.closest('[data-remove-choice]');
+            if (remove) removeChoice(card, remove.closest('.lt-choice'));
+        });
+        // Enter in a choice goes to the next one (adds a choice after the last) instead of submitting the form.
+        dialog.addEventListener('keydown', event => {
+            if (event.key !== 'Enter' || !event.target.matches('[data-choice]')) return;
+            event.preventDefault();
+            const row = event.target.closest('.lt-choice');
+            const next = row.nextElementSibling?.querySelector('[data-choice]');
+            if (next) next.focus();
+            else addChoice(event.target.closest('.lt-question'), row);
         });
         dialog.querySelector('form').addEventListener('submit', async event => {
             event.preventDefault();
@@ -319,6 +487,7 @@ window.LessonTools = (() => {
         dialog.querySelector('[data-quiz-error]').textContent = '';
         const existing = lesson?.content?.questions || [];
         dialog.querySelector('[data-quiz-questions]').innerHTML = [0, 1, 2].map(index => questionCardHtml(existing[index] || DEFAULT_QUESTIONS[index], index)).join('');
+        dialog.querySelectorAll('.lt-question').forEach(card => { refreshChoices(card); syncCodeField(card); });
         dialog.showModal();
         dialog.querySelector('[data-quiz-title]').focus();
     }
