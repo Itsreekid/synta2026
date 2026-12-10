@@ -182,25 +182,12 @@
         .chapter-card.is-dragging,.lesson-row.is-dragging { opacity:.45; }
         .chapter-card.drop-target,.lesson-row.drop-target { outline:2px dashed #f97316; outline-offset:2px; }
         .drag-grip { color:#94a3b8; margin-right:.55rem; cursor:grab; }
-        .quiz-builder { width:min(900px,96vw); max-width:900px; max-height:92vh; overflow:auto; }
-        .quiz-question-card { padding:1rem; margin:.75rem 0; border:1px solid var(--border); border-radius:12px; background:#fff; }
-        .quiz-question-card textarea,.quiz-question-card input,.quiz-question-card select { width:100%; padding:.65rem; border:1px solid var(--border); border-radius:8px; font:inherit; }
-        .quiz-question-fields { display:grid; grid-template-columns:1fr 1fr; gap:.65rem; margin-top:.65rem; }
-        .quiz-builder-hint { color:var(--text-muted); font-size:.84rem; }
-        .quiz-settings { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; }
-        .quiz-settings input[type="number"] { width: 7rem; margin-inline-start: .5rem; padding: .5rem; }
-        #quizBuilderModal .quiz-builder { padding: clamp(1rem, 3vw, 1.75rem); max-height: 92dvh; background: #f4f8fb; }
-        #quizBuilderHeading { margin: 0; color: #062c40; }
-        .quiz-question-card > strong { display: block; margin-bottom: .7rem; color: #062c40; }
-        .quiz-question-card > label { display: block; margin-bottom: .65rem; }
-        .quiz-builder-footer { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .55rem; padding: .75rem 0; background: #f4f8fb; border-top: 1px solid #dbe5ec; }
-        @media (max-width: 560px) { .quiz-builder .quiz-question-fields { grid-template-columns: minmax(0, 1fr); } }
         .chapter-lessons { padding:0 .5rem .6rem 1rem; }
         .chapter-form { display:grid; grid-template-columns:1fr 1fr auto; gap:.6rem; margin:1rem 0; }
         .chapter-form input, .chapter-form select { min-width:0; padding:.65rem; border:1px solid var(--border); border-radius:8px; }
         .lesson-form { display:grid; grid-template-columns:1.2fr 1fr 1.2fr 90px 85px 1fr auto; gap:.5rem; padding:.8rem 0; align-items:center; }
         .chapter-modal button { font-family:inherit; }
-        @media(max-width:700px) { .chapter-form,.lesson-form,.quiz-question-fields { grid-template-columns:1fr; } }
+        @media(max-width:700px) { .chapter-form,.lesson-form { grid-template-columns:1fr; } }
 
         .badge {
             font-size: 0.72rem;
@@ -523,6 +510,7 @@
     </style>
     <link rel="stylesheet" href="/admin/admin.css">
 <link rel="stylesheet" href="/admin/css/catalog-filters.css?v=1">
+<link rel="stylesheet" href="/admin/css/lesson-tools.css?v=1">
 <script src="/admin/js/catalog-filters.js?v=3"></script>
 </head>
 
@@ -758,29 +746,13 @@
         </div>
     </div>
 
-    <div id="quizBuilderModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="quizBuilderHeading">
-        <div class="modal-content quiz-builder">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem">
-                <div><h2 id="quizBuilderHeading">Créer un quiz</h2><p class="quiz-builder-hint">Prépare trois questions et leurs corrections.</p></div>
-                <button type="button" class="btn-icon" onclick="closeQuizBuilder()" aria-label="Fermer"><i class="fas fa-times"></i></button>
-            </div>
-            <label style="display:block;margin:.8rem 0">Titre du quiz<input id="quizLessonTitle" style="display:block;width:100%;padding:.7rem;border:1px solid var(--border);border-radius:8px" placeholder="Ex. Mini-défi : les variables"></label>
-            <label style="display:block;margin:.8rem 0">Petite consigne (facultatif)<input id="quizLessonDescription" style="display:block;width:100%;padding:.7rem;border:1px solid var(--border);border-radius:8px" placeholder="3 questions pour vérifier ce que tu as retenu"></label>
-            <div class="quiz-settings">
-                <label>Temps total (secondes)<input type="number" id="quizTimeLimit" min="15" max="3600" step="1" required></label>
-                <label><input type="checkbox" id="quizPreview"> Disponible en aperçu gratuit</label>
-            </div>
-            <div id="quizQuestionBuilder"></div>
-            <div class="quiz-builder-footer"><button type="button" class="btn" onclick="closeQuizBuilder()">Annuler</button><button type="button" class="btn btn-primary" id="quizSaveButton" onclick="saveQuizBuilder()">Enregistrer le quiz</button></div>
-        </div>
-    </div>
-
     <!-- Scripts -->
     <script src="../../js/authentication.js"></script>
     <script src="../js/admin-auth.js"></script>
     <script src="../js/admin-render.js"></script>
     <script src="/js/offers-config.js"></script>
     <script src="../js/course-audience.js?v=3"></script>
+    <script src="/admin/js/lesson-tools.js?v=1"></script>
     <script>
         let allCourses = [];
         let allOffers = [];
@@ -788,8 +760,6 @@
         let activeCourseChapters = [];
         let chapterLibrary = [];
         let dragState = null;
-        let activeQuizModuleId = null;
-        let activeQuizLessonId = null;
 
         document.addEventListener('dragstart', event => {
             const lessonRow = event.target.closest('.lesson-row[data-lesson-id]');
@@ -1189,107 +1159,12 @@
             } catch (error) { showToast(error.message, 'error'); await loadChapterManager(); }
         }
 
+        // Mini-défi builder: shared with Synta Studio (/admin/js/lesson-tools.js).
         function openQuizBuilder(moduleId, lesson = null) {
-            activeQuizModuleId = moduleId;
-            activeQuizLessonId = lesson?.id || null;
-            document.getElementById('quizBuilderHeading').textContent = lesson ? 'Modifier le quiz' : 'Créer un quiz interactif';
-            document.getElementById('quizLessonTitle').value = lesson?.title || '';
-            document.getElementById('quizLessonDescription').value = lesson?.description || '';
-            document.getElementById('quizTimeLimit').value = lesson?.content?.timeLimitSeconds ?? 90;
-            document.getElementById('quizPreview').checked = Boolean(lesson?.is_preview);
-            const existing = lesson?.content?.questions || [];
-            const defaults = [
-                { type:'multiple_choice', text:'Quelle réponse est correcte ?', options:['Réponse A','Réponse B','Réponse C'], answer:'Réponse A' },
-                { type:'true_false', text:'Cette affirmation est-elle vraie ?', answer:true },
-                { type:'code_drag_drop', text:'Complète le code : ___', options:['mot1','mot2','mot3'], answer:'mot1' }
-            ];
-            renderQuizQuestionBuilder([0,1,2].map(index => existing[index] || defaults[index]));
-            document.getElementById('quizBuilderModal').style.display = 'flex';
-            document.getElementById('quizLessonTitle').focus();
-        }
-
-        function closeQuizBuilder() { document.getElementById('quizBuilderModal').style.display = 'none'; }
-
-        function renderQuizQuestionBuilder(questions) {
-            const typeNames = { multiple_choice:'QCM', true_false:'Vrai ou faux', code_drag_drop:'Mot à glisser dans le code', ordering:'Remettre dans l’ordre', matching:'Associer les éléments' };
-            document.getElementById('quizQuestionBuilder').innerHTML = questions.map((question, index) => `
-                <section class="quiz-question-card" data-question-index="${index}">
-                    <strong>Question ${index + 1}</strong>
-                    <label>Type de question<select data-question-type onchange="renderQuizQuestionFields(${index},this.value)" style="margin-top:.35rem">
-                        ${Object.entries(typeNames).map(([value,label]) => `<option value="${value}" ${question.type === value ? 'selected' : ''}>${label}</option>`).join('')}
-                    </select></label>
-                    <label>Énoncé<textarea data-question-text rows="2" placeholder="Écris une question courte" style="margin-top:.35rem">${escHtml(question.text || '')}</textarea></label>
-                    <div class="quiz-question-fields" data-question-fields>${quizFieldsHtml(question)}</div>
-                </section>`).join('');
-        }
-
-        function quizFieldsHtml(question) {
-            const type = question.type;
-            if (type === 'true_false') return `<label>Bonne réponse<select data-answer><option value="true" ${question.answer === true ? 'selected' : ''}>Vrai</option><option value="false" ${question.answer === false ? 'selected' : ''}>Faux</option></select></label><span class="quiz-builder-hint">L’élève choisira entre Vrai et Faux.</span>`;
-            if (type === 'ordering') return `<label style="grid-column:1/-1">Éléments dans le bon ordre<textarea data-items rows="3" placeholder="Un élément par ligne">${escHtml((question.items || question.answer || []).join('\n'))}</textarea></label><span class="quiz-builder-hint">L’élève devra remettre ces éléments dans l’ordre.</span>`;
-            if (type === 'matching') return `<label style="grid-column:1/-1">Paires à associer<textarea data-pairs rows="4" placeholder="Terme | Définition&#10;Variable | Zone mémoire">${escHtml((question.pairs || []).map(pair => `${pair.left} | ${pair.right}`).join('\n'))}</textarea></label><span class="quiz-builder-hint">Une paire par ligne, séparée par |</span>`;
-            const isCode = type === 'code_drag_drop';
-            return `<label>Choix de réponse (un par ligne)<textarea data-options rows="3">${escHtml((question.options || []).join('\n'))}</textarea></label><label>Bonne réponse<input data-answer value="${escHtml(question.answer || '')}" placeholder="Saisis l’un des choix"></label>${isCode ? '<span class="quiz-builder-hint" style="grid-column:1/-1">Indique la zone à compléter avec ___ dans l’énoncé.</span>' : ''}`;
-        }
-
-        function renderQuizQuestionFields(index, type) {
-            const card = document.querySelector(`[data-question-index="${index}"]`);
-            const defaults = { type, text:card.querySelector('[data-question-text]').value };
-            card.querySelector('[data-question-fields]').innerHTML = quizFieldsHtml(defaults);
-        }
-
-        function collectQuizQuestion(card) {
-            const type = card.querySelector('[data-question-type]').value;
-            const text = card.querySelector('[data-question-text]').value.trim();
-            if (type === 'true_false') return { type, text, answer:card.querySelector('[data-answer]').value === 'true' };
-            if (type === 'ordering') {
-                const items = card.querySelector('[data-items]').value.split('\n').map(value => value.trim()).filter(Boolean);
-                return { type, text, items, answer:[...items] };
-            }
-            if (type === 'matching') {
-                const pairs = card.querySelector('[data-pairs]').value.split('\n').map(line => {
-                    const [left, ...right] = line.split('|'); return { left:left.trim(), right:right.join('|').trim() };
-                }).filter(pair => pair.left && pair.right);
-                return { type, text, pairs };
-            }
-            const options = [...new Set(card.querySelector('[data-options]').value.split('\n').map(value => value.trim()).filter(Boolean))];
-            return { type, text, options, answer:card.querySelector('[data-answer]').value.trim() };
-        }
-
-        async function saveQuizBuilder() {
-            const saveButton = document.getElementById('quizSaveButton');
-            if (saveButton.disabled) return;
-            const title = document.getElementById('quizLessonTitle').value.trim();
-            const description = document.getElementById('quizLessonDescription').value.trim();
-            const timeLimitSeconds = document.getElementById('quizTimeLimit').valueAsNumber;
-            if (!Number.isInteger(timeLimitSeconds) || timeLimitSeconds < 15 || timeLimitSeconds > 3600) {
-                return showToast('Indique un temps compris entre 15 et 3 600 secondes.', 'error');
-            }
-            const questions = [...document.querySelectorAll('.quiz-question-card')].map(collectQuizQuestion);
-            if (!title) return showToast('Donne un titre à ce quiz.', 'error');
-            if (questions.some(question => !question.text)) return showToast('Chaque question doit avoir un énoncé.', 'error');
-            if (questions.some(question => question.type === 'multiple_choice' && (question.options.length < 2 || !question.options.includes(question.answer)))) return showToast('Pour chaque QCM, ajoute au moins 2 choix et indique la bonne réponse exacte.', 'error');
-            if (questions.some(question => question.type === 'code_drag_drop' && (question.options.length < 2 || !question.options.includes(question.answer) || !question.text.includes('___')))) return showToast('Le quiz code doit avoir au moins 2 mots, la bonne réponse et le symbole ___ dans l’énoncé.', 'error');
-            if (questions.some(question => question.type === 'ordering' && question.items.length < 2)) return showToast('Ajoute au moins 2 éléments à remettre dans l’ordre.', 'error');
-            if (questions.some(question => question.type === 'matching' && question.pairs.length < 2)) return showToast('Ajoute au moins 2 paires à associer.', 'error');
-            const body = { title, description, type:'quiz', duration:0,
-                isPreview:document.getElementById('quizPreview').checked,
-                content:{ version:1, questions, timeLimitSeconds } };
-            saveButton.disabled = true;
-            saveButton.textContent = 'Enregistrement…';
-            try {
-                const url = activeQuizLessonId ? `/api/admin/lessons/${activeQuizLessonId}` : `/api/admin/modules/${activeQuizModuleId}/lessons`;
-                const response = await fetch(url, { method:activeQuizLessonId ? 'PATCH' : 'POST', credentials:'include', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
-                const data = await response.json();
-                if (!response.ok || !data.success) throw new Error(data.error || 'Impossible d’enregistrer ce quiz');
-                closeQuizBuilder();
-                showToast(activeQuizLessonId ? 'Quiz mis à jour.' : 'Quiz ajouté dans le chapitre.', 'success');
+            LessonTools.openQuizBuilder({ moduleId, lesson, onSaved: async ({ created }) => {
+                showToast(created ? 'Quiz ajouté dans le chapitre.' : 'Quiz mis à jour.', 'success');
                 await loadChapterManager();
-            } catch (error) { showToast(error.message, 'error'); }
-            finally {
-                saveButton.disabled = false;
-                saveButton.textContent = 'Enregistrer le quiz';
-            }
+            } });
         }
 
         function editInteractiveQuiz(lessonId) {
@@ -1334,50 +1209,15 @@
         }
 
         async function uploadLessonPracticeFiles(lessonId) {
-            const input = document.createElement('input');
-            input.type = 'file'; input.multiple = true;
-            input.accept = '.pdf,.doc,.docx,.odt,.rtf,.ppt,.pptx,.odp,.xls,.xlsx,.ods,.csv,.md,.txt,.py,.html,.htm,.css,.js,.mjs,.json,.c,.cpp,.h,.hpp,.java,.pas,.alg,.algo,.zip,.png,.jpg,.jpeg,.webp,.gif,.svg';
-            input.setAttribute('aria-label', 'Ajouter plusieurs ressources à la leçon');
-            input.onchange = async () => {
-                const files = [...(input.files || [])];
-                if (!files.length) return;
-                let uploaded = 0;
-                const failures = [];
-                for (const file of files) {
-                    try { await uploadPracticeFile({ lessonId }, file); uploaded++; }
-                    catch (error) { failures.push(error); }
-                }
-                if (uploaded) await loadChapterManager();
-                if (failures.length) showToast(`${uploaded}/${files.length} fichiers ajoutés. ${failures.length} transfert(s) ont échoué : ${failures[0].message}`, 'error');
-                else showToast(`${uploaded} fichier(s) ajouté(s) à la leçon.`, 'success');
-            };
-            input.click();
+            const files = await LessonTools.pickFiles({ multiple: true, label: 'Ajouter plusieurs ressources à la leçon' });
+            if (!files.length) return;
+            const { uploaded, failures } = await LessonTools.uploadPracticeFiles({ lessonId }, files);
+            if (uploaded) await loadChapterManager();
+            if (failures.length) showToast(`${uploaded}/${files.length} fichiers ajoutés. ${failures.length} transfert(s) ont échoué : ${failures[0].message}`, 'error');
+            else showToast(`${uploaded} fichier(s) ajouté(s) à la leçon.`, 'success');
         }
 
-        async function uploadPracticeFile(owner, file) {
-            if (file.size > 25 * 1024 * 1024) throw new Error(`${file.name} dépasse la limite de 25 Mo.`);
-            const contentType = file.type || 'application/octet-stream';
-            const signedResponse = await fetch('/api/admin/resources/upload-url', {
-                method:'POST', credentials:'include', headers:{'Content-Type':'application/json'},
-                body:JSON.stringify({ ...owner, fileName:file.name, contentType, size:file.size })
-            });
-            const signed = await signedResponse.json();
-            if (!signedResponse.ok) throw new Error(signed.error || `Impossible de préparer ${file.name}`);
-            let uploadResponse;
-            try {
-                uploadResponse = await fetch(signed.uploadUrl, { method:'PUT', headers:{'Content-Type':contentType}, body:file });
-            } catch (error) {
-                console.error('R2 practice-file upload failed:', error);
-                throw new Error(`Transfert de ${file.name} vers R2 bloqué. Vérifiez le CORS du bucket : autorisez PUT depuis l’origine exacte de cette page admin et l’en-tête Content-Type.`);
-            }
-            if (!uploadResponse.ok) throw new Error(`Échec du transfert de ${file.name}. Vérifiez le CORS R2.`);
-            const saveResponse = await fetch('/api/admin/resources', {
-                method:'POST', credentials:'include', headers:{'Content-Type':'application/json'},
-                body:JSON.stringify({ ...owner, title:file.name.replace(/\.[^.]+$/, ''), fileName:file.name, contentType, size:file.size, key:signed.key })
-            });
-            const saved = await saveResponse.json();
-            if (!saveResponse.ok) throw new Error(saved.error || `Impossible d’attacher ${file.name}`);
-        }
+        const uploadPracticeFile = (owner, file) => LessonTools.uploadPracticeFile(owner, file);
 
         async function deletePracticeResource(resourceId) {
             if (!confirm('Supprimer ce fichier ?')) return;
@@ -1417,131 +1257,25 @@
             } finally { input.disabled = false; }
         }
 
-        function uploadLessonVideo(lessonId, button) {
-            const input = document.createElement('input');
-            input.type = 'file';
-            input.accept = '.mp4,.webm,video/mp4,video/webm';
-            input.onchange = async () => {
-                const file = input.files[0];
-                if (!file) return;
-                const controls = [...button.closest('.lesson-row').querySelectorAll('button')];
-                controls.forEach(control => { control.disabled = true; });
-                const label = button.textContent;
-                button.textContent = 'Téléversement…';
-                const url = '/api/admin/lessons/' + encodeURIComponent(lessonId);
-                try {
-                    const response = await fetch(url + '/video-upload-url', {
-                        method:'POST', credentials:'include', headers:{'Content-Type':'application/json'},
-                        body:JSON.stringify({ fileName:file.name, size:file.size })
-                    });
-                    const data = await response.json();
-                    if (!response.ok) throw new Error(data.error || 'Téléversement indisponible.');
-                    const upload = await fetch(data.uploadUrl, {
-                        method:'PUT', headers:{'Content-Type':data.contentType}, body:file
-                    });
-                    if (!upload.ok) throw new Error('Le téléversement a échoué. Réessayez.');
-                    try { await chapterRequest(url + '/video', 'PATCH', { key:data.key }); }
-                    catch { return; }
-                    // Thumbnail for the student dashboard: a random frame of the local file (no download needed).
-                    button.textContent = 'Miniature…';
-                    const localVideo = URL.createObjectURL(file);
-                    try { await saveLessonThumbnail(lessonId, await captureVideoFrame(localVideo)); }
-                    catch (error) { showToast('Vidéo enregistrée, mais la miniature n’a pas pu être créée : ' + error.message, 'error'); }
-                    finally { URL.revokeObjectURL(localVideo); }
-                    await loadChapterManager();
-                } catch (error) {
-                    showToast(error.message, 'error');
-                } finally {
-                    button.textContent = label;
-                    controls.forEach(control => { control.disabled = false; });
-                }
-            };
-            input.click();
-        }
-
-        // ── Lesson thumbnails (student dashboard cards) ──────────────────────────
-        // A random, non-black frame of the lesson video, saved as a small JPEG in R2
-        // (lesson-thumbnails/<lessonId>.jpg). Captured in this browser: no server-side video processing.
-
-        /** Resolves when the video fires `eventName`; rejects on error or after 30 s. */
-        function videoEvent(video, eventName) {
-            return new Promise((resolve, reject) => {
-                const done = callback => () => { clearTimeout(timer); video.removeEventListener(eventName, ok); video.removeEventListener('error', fail); callback(); };
-                const ok = done(resolve);
-                const fail = done(() => reject(new Error('lecture de la vidéo impossible')));
-                const timer = setTimeout(done(() => reject(new Error('la vidéo met trop de temps à charger'))), 30000);
-                video.addEventListener(eventName, ok);
-                video.addEventListener('error', fail);
-            });
-        }
-
-        async function captureVideoFrame(source, { crossOrigin = false } = {}) {
-            const video = document.createElement('video');
-            video.muted = true; video.playsInline = true; video.preload = 'auto';
-            if (crossOrigin) video.crossOrigin = 'anonymous';
-            const metadata = videoEvent(video, 'loadeddata');
-            video.src = source;
+        async function uploadLessonVideo(lessonId, button) {
+            const [file] = await LessonTools.pickFiles({ accept: LessonTools.VIDEO_ACCEPT });
+            if (!file) return;
+            const controls = [...button.closest('.lesson-row').querySelectorAll('button')];
+            controls.forEach(control => { control.disabled = true; });
+            const label = button.textContent;
             try {
-                try { await metadata; }
-                catch (error) {
-                    if (crossOrigin) throw new Error('vidéo bloquée : autorisez GET depuis cette page admin dans le CORS du bucket R2');
-                    throw error;
-                }
-                // Some WebM recordings report no duration until the end is reached: seek far ahead once to learn it.
-                if (!Number.isFinite(video.duration)) {
-                    const known = videoEvent(video, 'durationchange').catch(() => {});
-                    video.currentTime = 1e101;
-                    await known;
-                    if (!Number.isFinite(video.duration)) await new Promise(resolve => setTimeout(resolve, 300));
-                }
-                const duration = Number.isFinite(video.duration) && video.duration > 1 ? video.duration : 0;
-                const canvas = document.createElement('canvas');
-                const width = Math.min(640, video.videoWidth || 640);
-                canvas.width = width;
-                canvas.height = Math.round(width * (video.videoHeight || 9) / (video.videoWidth || 16));
-                const context = canvas.getContext('2d', { willReadFrequently: true });
-                let best = -1;
-                for (let attempt = 0; attempt < 4; attempt++) {
-                    if (duration) {
-                        const seeked = videoEvent(video, 'seeked');
-                        video.currentTime = duration * (0.15 + Math.random() * 0.6); // skip intro and ending
-                        await seeked;
-                    }
-                    context.drawImage(video, 0, 0, canvas.width, canvas.height);
-                    let pixels;
-                    try { pixels = context.getImageData(0, 0, canvas.width, canvas.height).data; }
-                    catch { throw new Error('image bloquée par le CORS R2 : autorisez GET depuis cette page admin'); }
-                    let light = 0;
-                    for (let index = 0; index < pixels.length; index += 64) light += (pixels[index] + pixels[index + 1] + pixels[index + 2]) / 3;
-                    best = light / (pixels.length / 64);
-                    if (best > 35 || !duration) break; // not a black transition frame
-                }
-                return await new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('image impossible à créer')), 'image/jpeg', 0.82));
+                const { thumbnailError } = await LessonTools.uploadLessonVideo(lessonId, file, stage => {
+                    button.textContent = stage === 'upload' ? 'Téléversement…' : 'Miniature…';
+                });
+                showToast(thumbnailError ? 'Vidéo enregistrée, mais la miniature n’a pas pu être créée : ' + thumbnailError.message : 'Modifications enregistrées.',
+                    thumbnailError ? 'error' : 'success');
+                await loadChapterManager();
+            } catch (error) {
+                showToast(error.message, 'error');
             } finally {
-                video.removeAttribute('src');
-                video.load();
+                button.textContent = label;
+                controls.forEach(control => { control.disabled = false; });
             }
-        }
-
-        async function saveLessonThumbnail(lessonId, blob) {
-            const response = await fetch('/api/admin/lessons/' + encodeURIComponent(lessonId) + '/thumbnail-upload-url', {
-                method:'POST', credentials:'include', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ size:blob.size })
-            });
-            const data = await response.json();
-            if (!response.ok) throw new Error(data.error || 'préparation impossible');
-            let upload;
-            try { upload = await fetch(data.uploadUrl, { method:'PUT', headers:{'Content-Type':data.contentType}, body:blob }); }
-            catch { throw new Error('transfert vers R2 bloqué (CORS du bucket)'); }
-            if (!upload.ok) throw new Error('le transfert a échoué');
-        }
-
-        /** Frame from the video already stored for the lesson (needs the bucket CORS to allow GET from this page). */
-        async function captureStoredLessonFrame(lessonId) {
-            const response = await fetch('/api/admin/lessons/' + encodeURIComponent(lessonId) + '/video-url', { credentials:'include' });
-            const data = await response.json();
-            if (!response.ok) throw new Error(data.error || 'vidéo indisponible');
-            const crossOrigin = new URL(data.url, location.href).origin !== location.origin;
-            return captureVideoFrame(data.url, { crossOrigin });
         }
 
         async function regenerateLessonThumbnail(lessonId, button) {
@@ -1549,7 +1283,7 @@
             const icon = button.querySelector('i');
             if (icon) icon.className = 'fas fa-spinner fa-spin';
             try {
-                await saveLessonThumbnail(lessonId, await captureStoredLessonFrame(lessonId));
+                await LessonTools.regenerateThumbnail(lessonId);
                 showToast('Nouvelle miniature enregistrée.', 'success');
             } catch (error) {
                 showToast('Miniature impossible : ' + error.message, 'error');
@@ -1575,7 +1309,7 @@
                 let done = 0; const failures = [];
                 for (const lessonId of data.missing) {
                     button.textContent = `Miniatures ${done + failures.length + 1}/${data.missing.length}…`;
-                    try { await saveLessonThumbnail(lessonId, await captureStoredLessonFrame(lessonId)); done++; }
+                    try { await LessonTools.regenerateThumbnail(lessonId); done++; }
                     catch (error) { failures.push(error.message); }
                 }
                 if (failures.length) showToast(`${done}/${data.missing.length} miniatures créées. Erreur : ${failures[0]}`, 'error');

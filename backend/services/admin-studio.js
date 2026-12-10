@@ -60,7 +60,8 @@ export async function studioChapter(db, moduleId) {
                                                         'order_index', cm.order_index) ORDER BY c.title)
                       FROM course_modules cm JOIN courses c ON c.id = cm.course_id WHERE cm.module_id = m.id), '[]') AS courses,
             COALESCE((SELECT json_agg(json_build_object(
-                'id', l.id, 'title', l.title, 'type', l.type, 'duration', l.duration, 'order_index', l.order_index,
+                'id', l.id, 'title', l.title, 'description', l.description, 'type', l.type, 'duration', l.duration, 'order_index', l.order_index,
+                'content', CASE WHEN l.type = 'quiz' THEN l.content END,
                 'is_preview', l.is_preview, 'has_video', (NULLIF(TRIM(l.video_key), '') IS NOT NULL),
                 'has_document', (l.pdf_key IS NOT NULL),
                 'questions', CASE WHEN jsonb_typeof(l.content->'questions') = 'array'

@@ -8,9 +8,11 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link rel="stylesheet" href="/admin/admin.css">
-    <link rel="stylesheet" href="/admin/css/studio.css?v=3">
+    <link rel="stylesheet" href="/admin/css/lesson-tools.css?v=1">
+    <link rel="stylesheet" href="/admin/css/studio.css?v=4">
     <script defer src="/admin/js/course-labels.js?v=1"></script>
-    <script defer src="/admin/js/studio.js?v=3"></script>
+    <script defer src="/admin/js/lesson-tools.js?v=1"></script>
+    <script defer src="/admin/js/studio.js?v=4"></script>
 </head>
 <body class="admin-page admin-studio">
     <div class="studio" data-view="list">
@@ -76,9 +78,11 @@
                     <div class="card-head">
                         <h3 id="content-heading">Contenu du chapitre</h3>
                         <span id="ready-count" class="studio-note"></span>
+                        <button type="button" id="new-lesson" class="studio-ghost is-primary"><i class="fas fa-plus" aria-hidden="true"></i> Nouvelle leçon</button>
                     </div>
                     <div class="ready-bar" aria-hidden="true"><span id="ready-fill"></span></div>
-                    <div id="chapter-sections" class="studio-sections"></div>
+                    <p class="studio-note lesson-help">Chaque leçon regroupe sa vidéo, ses mini-défis et ses documents. Les élèves les voient dans cet ordre.</p>
+                    <ol id="lesson-list" class="lesson-list"></ol>
                 </section>
 
                 <section aria-labelledby="course-content-heading" class="content-block">
@@ -95,6 +99,51 @@
     <dialog id="activity-dialog" class="activity-dialog" aria-label="Éditeur d’activité">
         <iframe id="activity-frame" title="Éditeur d’activité"></iframe>
     </dialog>
-    <div class="studio-toast" id="studio-toast" role="status"></div>
-</body>
+    <!-- Lesson editor: create or edit a lesson, its video and its files (with upload progress). -->
+    <dialog id="lesson-dialog" class="lesson-dialog" aria-labelledby="lesson-dialog-title">
+        <form id="lesson-form" method="dialog" novalidate>
+            <header class="lesson-dialog-head">
+                <div>
+                    <h2 id="lesson-dialog-title">Nouvelle leçon</h2>
+                    <p id="lesson-dialog-context" class="studio-note"></p>
+                </div>
+                <button type="button" class="studio-icon" data-lesson-close aria-label="Fermer"><i class="fas fa-times" aria-hidden="true"></i></button>
+            </header>
+            <div class="lesson-dialog-body">
+                <label class="lesson-field">Titre de la leçon<input name="title" required maxlength="200" placeholder="Ex. La boucle Pour en Python"></label>
+                <label class="lesson-field">Description (facultatif)<textarea name="description" rows="2" maxlength="500" placeholder="Ce que l’élève va apprendre"></textarea></label>
+                <div class="lesson-field-row">
+                    <label class="lesson-field">Type<select name="type"><option value="video">Vidéo</option><option value="pdf">Document</option></select></label>
+                    <label class="lesson-field">Durée (minutes)<input name="minutes" type="number" min="0" step="1" inputmode="numeric" placeholder="Ex. 12"></label>
+                </div>
+                <label class="lesson-check"><input name="isPreview" type="checkbox"> Aperçu gratuit : visible sans abonnement</label>
+
+                <section class="upload-block" data-video-block aria-labelledby="video-heading">
+                    <h3 id="video-heading">Vidéo de la leçon</h3>
+                    <div class="drop-zone" data-drop="video" tabindex="0" role="button" aria-describedby="video-formats">
+                        <span class="drop-icon"><i class="fas fa-file-video" aria-hidden="true"></i><i class="fas fa-arrow-up" aria-hidden="true"></i></span>
+                        <span>Glissez la vidéo ici ou <u>choisissez un fichier</u></span>
+                    </div>
+                    <p class="drop-meta" id="video-formats"><span>Formats : MP4, WebM</span><span>Une seule vidéo par leçon</span></p>
+                    <ul class="upload-list" data-video-list></ul>
+                </section>
+
+                <section class="upload-block" aria-labelledby="files-heading">
+                    <h3 id="files-heading">Documents, séries et fichiers Python</h3>
+                    <div class="drop-zone" data-drop="files" tabindex="0" role="button" aria-describedby="files-formats">
+                        <span class="drop-icon"><i class="fas fa-file-lines" aria-hidden="true"></i><i class="fas fa-arrow-up" aria-hidden="true"></i></span>
+                        <span>Glissez les fichiers ici ou <u>choisissez des fichiers</u></span>
+                    </div>
+                    <p class="drop-meta" id="files-formats"><span>PDF, Word, PowerPoint, .py, images, .zip…</span><span>25 Mo maximum par fichier</span></p>
+                    <ul class="upload-list" data-file-list></ul>
+                </section>
+                <p class="lesson-error" data-lesson-error role="alert"></p>
+            </div>
+            <footer class="lesson-dialog-foot">
+                <button type="button" class="studio-ghost" data-lesson-close>Annuler</button>
+                <button type="submit" class="studio-primary" data-lesson-save>Créer la leçon</button>
+            </footer>
+        </form>
+    </dialog>
+    <div class="studio-toast" id="studio-toast" role="status"></div></body>
 </html>

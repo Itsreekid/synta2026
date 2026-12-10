@@ -1,3 +1,12 @@
+### 2026-12-10 (later) — Synta Studio: edit lessons in place (lesson popup with upload progress) — no database change
+
+- « Contenu du chapitre » is now the chapter's lesson list. Each video/document lesson shows its mini-défis and its files (« Documents et séries »), with move up/down, Modifier, delete, « + Mini-défi », « + Fichiers ».
+- Mini-défis per lesson without schema change: a quiz lesson belongs to the lesson it follows in `order_index`. Adding a mini-défi or moving a lesson rewrites `order_index` of the chapter's lessons (PATCH `/api/admin/lessons/:id`). Quizzes before the first lesson are listed in a « Mini-défis avant la première leçon » block. Deleting a lesson also deletes its mini-défis (confirmed).
+- « Fiches de révision » and « Séries d'exercices et fichiers » were the same thing for students (lesson `pdf_key` + `learning_resources` are served together by `GET /api/content/lesson/:id/resources`), so Studio shows one « Documents et séries » list per lesson.
+- Lesson popup (create and edit): title, description, type, duration (minutes), « Aperçu gratuit », a video drop zone and a multi-file drop zone; each upload row shows its own progress bar and percentage (XHR to the signed R2 URL), can be cancelled, files over 25 MB are refused before upload.
+- Shared `public/admin/js/lesson-tools.js` + `css/lesson-tools.css` (`LessonTools`): file and video uploads with progress, thumbnails, and the 3-question mini-défi builder (now a `<dialog>`). `pages/courses.html` uses it instead of its own copies (same behaviour; its quiz modal markup/CSS removed). `studioChapter` now also returns lesson `description` and quiz `content`.
+- Tests: admin-studio 6/6, security 42/42; course-page tests are skipped without DB. Browser-checked with mocked APIs only: real R2 uploads (progress, CORS) not exercised.
+
 ### 2026-12-10 (later) — Synta Studio: separate « Cours » / « Formation » pickers with class labels — no database change
 
 - New chapter and « Associer » forms have two selects: Cours (school courses) and Formation (`audience_type = 'general'`). One or both may be picked; picking both links the chapter to each.

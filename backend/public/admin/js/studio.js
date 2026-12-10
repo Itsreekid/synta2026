@@ -260,48 +260,8 @@
         fillCoursePickers($('link-course-select'), $('link-formation-select'), linkedIds);
         $('link-course-form').hidden = courses.every(course => linkedIds.has(course.id));
 
-        // Chapter content: shared by every linked course
-        const lessons = chapter.lessons;
-        const videos = lessons.filter(lesson => lesson.type === 'video');
-        const documents = lessons.filter(lesson => lesson.type === 'pdf' || (lesson.type !== 'quiz' && lesson.has_document));
-        const quizzes = lessons.filter(lesson => lesson.type === 'quiz');
-        const files = lessons.flatMap(lesson => lesson.resources.map(file => ({ file, lesson })));
-        const editCourse = linked[0];
-        const edit = {
-            label: 'Modifier dans Gestion des cours',
-            run: () => openAdminPage('courses', 'chapters=' + encodeURIComponent(editCourse.id))
-        };
-        const noCourse = editCourse ? '' : 'Associez d’abord le chapitre à un cours pour ajouter du contenu.';
-        const videoSeconds = videos.reduce((sum, lesson) => sum + (Number(lesson.duration) || 0), 0);
-        const questionCount = quizzes.reduce((sum, lesson) => sum + lesson.questions, 0);
-        const parts = [
-            section({ key: 'videos', iconName: 'fa-circle-play', title: 'Cours et notions',
-                summary: videos.length ? [plural(videos.length, 'leçon', 'leçons'), minutes(videoSeconds)].filter(Boolean).join(' · ') : 'Aucune leçon vidéo',
-                ready: videos.length > 0, empty: 'Ajoutez une leçon vidéo depuis le chapitre.',
-                items: videos.map(lesson => [lesson.title,
-                    [lesson.has_video ? minutes(Number(lesson.duration) || 0) : 'Vidéo manquante', lesson.is_preview ? 'Aperçu gratuit' : ''].filter(Boolean).join(' · '),
-                    !lesson.has_video]),
-                action: edit, disabledNote: noCourse }),
-            section({ key: 'documents', iconName: 'fa-file-lines', title: 'Fiches de révision',
-                summary: documents.length ? plural(documents.length, 'document', 'documents') : 'Aucun document',
-                ready: documents.length > 0, empty: 'Ajoutez une leçon « Document » ou joignez une fiche à une leçon.',
-                items: documents.map(lesson => [lesson.title, lesson.has_document ? 'Document joint' : 'Document manquant', !lesson.has_document]),
-                action: edit, disabledNote: noCourse }),
-            section({ key: 'quizzes', iconName: 'fa-bolt', title: 'Mini-défis',
-                summary: quizzes.length ? plural(quizzes.length, 'mini-défi', 'mini-défis') + ' · ' + plural(questionCount, 'question', 'questions') : 'Aucun mini-défi',
-                ready: quizzes.length > 0, empty: 'Ajoutez un quiz interactif de 3 questions au chapitre.',
-                items: quizzes.map(lesson => [lesson.title, plural(lesson.questions, 'question', 'questions')]),
-                action: edit, disabledNote: noCourse }),
-            section({ key: 'files', iconName: 'fa-paperclip', title: 'Séries d’exercices et fichiers',
-                summary: files.length ? plural(files.length, 'fichier', 'fichiers') : 'Aucun fichier',
-                ready: files.length > 0, empty: 'Joignez des séries ou des fichiers de code aux leçons du chapitre.',
-                items: files.map(({ file, lesson }) => [file.file_name || file.title, 'dans « ' + lesson.title + ' »']),
-                action: edit, disabledNote: noCourse })
-        ];
-        const ready = parts.filter(part => part.classList.contains('is-ready')).length;
-        $('ready-count').textContent = ready + '/' + parts.length + ' sections préparées';
-        $('ready-fill').style.width = (ready / parts.length * 100) + '%';
-        $('chapter-sections').replaceChildren(...parts);
+        // Chapter content (shared by every linked course): its lessons, each with mini-défis and files
+        renderLessons(chapter);
 
         // Course-level content
         const activities = chapter.activities;
@@ -352,6 +312,440 @@
         );
         renderList();
     }
+
+    // ── Chapter content: lessons with their mini-défis and files ──
+    // A mini-défi is a quiz lesson of the chapter; it belongs to the lesson it follows in the chapter order
+    // (no schema change). Moving a lesson or adding a mini-défi rewrites order_index of the chapter's lessons.
+    function groupLessons(lessons) {
+        const leading = []; // quizzes placed before the first lesson
+        const groups = [];
+        for (const lesson of lessons) {
+            if (lesson.type === 'quiz') (groups.at(-1)?.quizzes || leading).push(lesson);
+            else groups.push({ lesson, quizzes: [] });
+        }
+        return { leading, groups };
+    }
+    const flatten = ({ leading, groups }) => [...leading, ...groups.flatMap(group => [group.lesson, ...group.quizzes])];
+
+    async function saveOrder(sequence) {
+        for (const [index, lesson] of sequence.entries()) {
+            if (lesson.order_index === index) continue;
+            await request('/api/admin/lessons/' + encodeURIComponent(lesson.id), { method: 'PATCH', body: JSON.stringify({ orderIndex: index }) });
+            lesson.order_index = index;
+        }
+    }
+
+    const fileSize = bytes => !bytes ? '' : bytes >= 1048576
+        ? (bytes / 1048576).toFixed(1).replace('.', ',') + ' Mo' : Math.max(1, Math.round(bytes / 1024)) + ' Ko';
+    const hasFiles = lesson => lesson.has_document || lesson.resources.length > 0;
+    const hasMain = lesson => lesson.type === 'video' ? lesson.has_video : hasFiles(lesson);
+    const isComplete = group => hasMain(group.lesson) && group.quizzes.length > 0 && hasFiles(group.lesson);
+
+    function button(label, iconName, className, onClick, ariaLabel) {
+        const item = node('button', undefined, className);
+        item.type = 'button';
+        if (iconName) item.append(icon(iconName));
+        if (label) item.append(document.createTextNode((iconName ? ' ' : '') + label));
+        if (ariaLabel) { item.setAttribute('aria-label', ariaLabel); item.title = ariaLabel; }
+        item.addEventListener('click', onClick);
+        return item;
+    }
+
+    function quizRow(quiz) {
+        const row = node('li', undefined, 'quiz-row');
+        const name = node('span', quiz.title, 'quiz-name');
+        name.dir = 'auto';
+        const meta = node('span', plural(quiz.questions, 'question', 'questions') + (quiz.is_preview ? ', gratuit' : ''), 'quiz-meta');
+        row.append(icon('fa-bolt'), name, meta,
+            button('Modifier', 'fa-pen', 'studio-ghost compact', () => LessonTools.openQuizBuilder({
+                moduleId: current.id, lesson: quiz, onSaved: () => refresh('Mini-défi enregistré.') })),
+            button('', 'fa-trash', 'studio-icon danger', () => deleteLessonItems([quiz], 'Supprimer le mini-défi « ' + quiz.title + ' » ?'),
+                'Supprimer le mini-défi « ' + quiz.title + ' »'));
+        return row;
+    }
+
+    function part(label, content, action) {
+        const box = node('div', undefined, 'lesson-part');
+        box.append(node('span', label, 'part-label'), content);
+        if (action) box.append(action);
+        return box;
+    }
+
+    function lessonBlock(group, index, layout) {
+        const { lesson, quizzes } = group;
+        const item = node('li', undefined, 'lesson-block' + (isComplete(group) ? ' is-complete' : ''));
+        const head = node('div', undefined, 'lesson-head');
+        const heading = node('div', undefined, 'lesson-heading');
+        const title = node('strong', lesson.title);
+        title.dir = 'auto';
+        const facts = [lesson.type === 'video' ? 'Vidéo' : 'Document', minutes(Number(lesson.duration) || 0)].filter(Boolean).join(', ');
+        const meta = node('span', facts, 'lesson-meta');
+        if (lesson.type === 'video' && !lesson.has_video) meta.append(node('span', 'Vidéo manquante', 'warn'));
+        if (lesson.is_preview) meta.append(node('span', 'Gratuite', 'free'));
+        heading.append(title, meta);
+        const tools = node('div', undefined, 'lesson-tools');
+        const up = button('', 'fa-arrow-up', 'studio-icon', () => moveLesson(layout, index, -1), 'Monter « ' + lesson.title + ' »');
+        const down = button('', 'fa-arrow-down', 'studio-icon', () => moveLesson(layout, index, 1), 'Descendre « ' + lesson.title + ' »');
+        up.disabled = index === 0;
+        down.disabled = index === layout.groups.length - 1;
+        tools.append(up, down,
+            button('Modifier', 'fa-pen', 'studio-ghost', () => openLessonDialog(lesson)),
+            button('', 'fa-trash', 'studio-icon danger', () => deleteLessonItems([lesson, ...quizzes],
+                'Supprimer la leçon « ' + lesson.title + ' »' + (quizzes.length ? ' et ' + plural(quizzes.length, 'son mini-défi', 'ses mini-défis') : '')
+                + ' ? Elle disparaîtra de tous les cours qui utilisent ce chapitre.'), 'Supprimer « ' + lesson.title + ' »'));
+        head.append(node('span', String(index + 1), 'lesson-number'), heading, tools);
+
+        const quizList = node('ul', undefined, 'quiz-list');
+        quizList.append(...quizzes.map(quizRow));
+        if (!quizzes.length) quizList.append(node('li', 'Aucun mini-défi pour cette leçon.', 'part-empty'));
+        const addQuiz = button('Mini-défi', 'fa-plus', 'studio-ghost compact is-primary', () => LessonTools.openQuizBuilder({
+            moduleId: current.id, context: 'Après la leçon « ' + lesson.title + ' »',
+            onSaved: async ({ created, lesson: saved }) => {
+                if (created) {
+                    quizzes.push({ id: saved.id, order_index: -1 });
+                    await saveOrder(flatten(layout)).catch(error => toast(error.message, 'error'));
+                }
+                await refresh('Mini-défi ajouté.');
+            } }));
+
+        const fileList = node('ul', undefined, 'file-chips');
+        if (lesson.has_document) {
+            const chip = node('li', undefined, 'file-chip');
+            chip.append(icon('fa-file-pdf'), node('span', 'Document du cours'));
+            fileList.append(chip);
+        }
+        fileList.append(...lesson.resources.map(resource => {
+            const chip = node('li', undefined, 'file-chip');
+            const name = node('span', resource.file_name || resource.title);
+            name.dir = 'auto';
+            chip.append(icon(fileIcon(resource.file_name)), name, node('small', fileSize(Number(resource.file_size))),
+                button('', 'fa-xmark', 'chip-remove', () => deleteResource(resource), 'Supprimer ' + (resource.file_name || resource.title)));
+            return chip;
+        }));
+        if (!hasFiles(lesson)) fileList.append(node('li', 'Aucun document ni série.', 'part-empty'));
+        const addFiles = button('Fichiers', 'fa-plus', 'studio-ghost compact is-primary', () => openLessonDialog(lesson, { focusFiles: true }));
+
+        const parts = node('div', undefined, 'lesson-parts');
+        parts.append(part('Mini-défis', quizList, addQuiz), part('Documents et séries', fileList, addFiles));
+        item.append(head, parts);
+        return item;
+    }
+
+    function fileIcon(name = '') {
+        const extension = name.toLowerCase().split('.').pop();
+        if (extension === 'pdf') return 'fa-file-pdf';
+        if (['py', 'js', 'html', 'css', 'c', 'cpp', 'java', 'pas', 'alg', 'algo', 'json'].includes(extension)) return 'fa-file-code';
+        if (['doc', 'docx', 'odt', 'rtf'].includes(extension)) return 'fa-file-word';
+        if (['ppt', 'pptx', 'odp'].includes(extension)) return 'fa-file-powerpoint';
+        if (['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'].includes(extension)) return 'fa-file-image';
+        if (extension === 'zip') return 'fa-file-zipper';
+        return 'fa-file-lines';
+    }
+
+    function renderLessons(chapter) {
+        const layout = groupLessons(chapter.lessons);
+        const total = layout.groups.length;
+        const complete = layout.groups.filter(isComplete).length;
+        $('ready-count').textContent = total ? complete + '/' + total + ' leçons complètes' : 'Aucune leçon';
+        $('ready-fill').style.width = (total ? complete / total * 100 : 0) + '%';
+        const items = [];
+        if (layout.leading.length) {
+            const lead = node('li', undefined, 'lesson-block is-leading');
+            const quizList = node('ul', undefined, 'quiz-list');
+            quizList.append(...layout.leading.map(quizRow));
+            lead.append(part('Mini-défis avant la première leçon', quizList));
+            items.push(lead);
+        }
+        items.push(...layout.groups.map((group, index) => lessonBlock(group, index, layout)));
+        if (!total && !layout.leading.length) items.push(node('li', 'Ce chapitre est vide. Ajoutez sa première leçon avec « Nouvelle leçon ».', 'lesson-empty'));
+        $('lesson-list').replaceChildren(...items);
+    }
+
+    async function moveLesson(layout, index, step) {
+        const target = index + step;
+        [layout.groups[index], layout.groups[target]] = [layout.groups[target], layout.groups[index]];
+        try {
+            await saveOrder(flatten(layout));
+            await refresh('Ordre enregistré.');
+        } catch (error) {
+            toast(error.message, 'error');
+            await refresh();
+        }
+    }
+
+    async function deleteLessonItems(items, question) {
+        if (!confirm(question)) return;
+        try {
+            for (const item of items) await request('/api/admin/lessons/' + encodeURIComponent(item.id), { method: 'DELETE' });
+            await refresh(items.length > 1 || items[0].type !== 'quiz' ? 'Leçon supprimée.' : 'Mini-défi supprimé.');
+        } catch (error) {
+            toast(error.message, 'error');
+            await refresh();
+        }
+    }
+
+    async function deleteResource(resource) {
+        if (!confirm('Supprimer « ' + (resource.file_name || resource.title) + ' » ?')) return false;
+        try {
+            await request('/api/admin/resources/' + encodeURIComponent(resource.id), { method: 'DELETE' });
+            await refresh('Fichier supprimé.');
+            return true;
+        } catch (error) { toast(error.message, 'error'); return false; }
+    }
+
+    // ── Lesson dialog: create or edit a lesson, its video and its files, with upload progress ──
+    const lessonDialog = $('lesson-dialog');
+    const lessonForm = $('lesson-form');
+    let editing = null; // { lesson (null until created), video, removeVideo, files: [], busy, changed }
+
+    function uploadRow(item, onRemove) {
+        const row = node('li', undefined, 'upload-row');
+        const badge = node('span', undefined, 'upload-icon');
+        badge.append(icon(item.kind === 'video' ? 'fa-file-video' : fileIcon(item.name)));
+        const text = node('div', undefined, 'upload-text');
+        const name = node('strong', item.name);
+        name.dir = 'auto';
+        const status = node('span', '', 'upload-status');
+        text.append(name, status);
+        const remove = button('', 'fa-xmark', 'studio-icon upload-remove', onRemove, 'Retirer ' + item.name);
+        const bar = node('div', undefined, 'upload-bar');
+        const fill = node('span');
+        bar.append(fill);
+        const percent = node('span', '', 'upload-percent');
+        row.append(badge, text, remove, bar, percent);
+        item.ui = { row, status, fill, percent, remove };
+        paintUpload(item);
+        return row;
+    }
+
+    function paintUpload(item) {
+        if (!item.ui) return;
+        const { row, status, fill, percent, remove } = item.ui;
+        const value = Math.round((item.progress || 0) * 100);
+        row.dataset.state = item.state;
+        fill.style.width = value + '%';
+        percent.textContent = item.state === 'stored' ? '' : value + ' %';
+        status.textContent = {
+            stored: item.detail || 'En ligne',
+            queued: [fileSize(item.size), 'prêt à envoyer'].filter(Boolean).join(', '),
+            uploading: fileSize(item.size) + ', envoi en cours',
+            thumbnail: 'Création de la miniature…',
+            done: 'Envoyé',
+            error: item.error || 'Échec de l’envoi'
+        }[item.state] || '';
+        remove.hidden = item.state === 'done' || item.state === 'thumbnail';
+        remove.setAttribute('aria-label', (item.state === 'uploading' ? 'Annuler l’envoi de ' : 'Retirer ') + item.name);
+    }
+
+    function renderUploads() {
+        const lesson = editing.lesson;
+        const videoList = lessonForm.querySelector('[data-video-list]');
+        const videoItems = [];
+        if (editing.video) {
+            videoItems.push(uploadRow(editing.video, () => {
+                if (editing.video.state === 'uploading') return editing.video.controller.abort();
+                editing.video = null;
+                renderUploads();
+            }));
+        } else if (lesson?.has_video && !editing.removeVideo) {
+            videoItems.push(uploadRow({ kind: 'video', name: 'Vidéo actuelle', state: 'stored', detail: 'En ligne. Déposez une autre vidéo pour la remplacer.' }, () => {
+                editing.removeVideo = true;
+                renderUploads();
+            }));
+        } else if (editing.removeVideo) {
+            const undo = node('li', undefined, 'upload-note');
+            undo.append(document.createTextNode('La vidéo actuelle sera retirée à l’enregistrement. '),
+                button('Annuler', '', 'link-button', () => { editing.removeVideo = false; renderUploads(); }));
+            videoItems.push(undo);
+        }
+        videoList.replaceChildren(...videoItems);
+
+        const fileList = lessonForm.querySelector('[data-file-list]');
+        const stored = [];
+        if (lesson?.has_document) stored.push(uploadRow({ kind: 'file', name: 'Document du cours', state: 'stored', detail: 'PDF de la leçon' }, () => {}));
+        if (stored[0]) stored[0].querySelector('.upload-remove').hidden = true;
+        for (const resource of lesson?.resources || []) {
+            stored.push(uploadRow({ kind: 'file', name: resource.file_name || resource.title, state: 'stored', detail: fileSize(Number(resource.file_size)) }, async () => {
+                if (await deleteResource(resource)) {
+                    lesson.resources = lesson.resources.filter(item => item.id !== resource.id);
+                    renderUploads();
+                }
+            }));
+        }
+        fileList.replaceChildren(...stored, ...editing.files.map(item => uploadRow(item, () => {
+            if (item.state === 'uploading') return item.controller.abort();
+            editing.files = editing.files.filter(other => other !== item);
+            renderUploads();
+        })));
+    }
+
+    function syncTypeFields() {
+        lessonForm.querySelector('[data-video-block]').hidden = lessonForm.elements.type.value !== 'video';
+    }
+
+    function openLessonDialog(lesson = null, { focusFiles = false } = {}) {
+        editing = { lesson, video: null, removeVideo: false, files: [], busy: false, changed: false };
+        lessonForm.reset();
+        $('lesson-dialog-title').textContent = lesson ? 'Modifier la leçon' : 'Nouvelle leçon';
+        $('lesson-dialog-context').textContent = 'Chapitre « ' + current.title + ' »';
+        lessonForm.querySelector('[data-lesson-save]').textContent = lesson ? 'Enregistrer' : 'Créer la leçon';
+        lessonForm.querySelector('[data-lesson-error]').textContent = '';
+        if (lesson) {
+            lessonForm.elements.title.value = lesson.title;
+            lessonForm.elements.description.value = lesson.description || '';
+            lessonForm.elements.type.value = lesson.type;
+            const total = Math.round((Number(lesson.duration) || 0) / 60);
+            lessonForm.elements.minutes.value = total || '';
+            lessonForm.elements.isPreview.checked = Boolean(lesson.is_preview);
+        }
+        syncTypeFields();
+        renderUploads();
+        lessonDialog.showModal();
+        if (focusFiles) lessonForm.querySelector('[data-drop="files"]').focus();
+        else lessonForm.elements.title.focus();
+    }
+
+    function addFiles(kind, files) {
+        if (editing.busy || !files.length) return;
+        if (kind === 'video') {
+            const file = files[0];
+            const ok = /\.(mp4|webm)$/i.test(file.name) || ['video/mp4', 'video/webm'].includes(file.type);
+            editing.video = { kind: 'video', file, name: file.name, size: file.size, progress: 0,
+                state: ok ? 'queued' : 'error', error: ok ? '' : 'Format non pris en charge : MP4 ou WebM.' };
+            editing.removeVideo = false;
+        } else {
+            for (const file of files) {
+                const tooBig = file.size > 25 * 1024 * 1024;
+                editing.files.push({ kind: 'file', file, name: file.name, size: file.size, progress: 0,
+                    state: tooBig ? 'error' : 'queued', error: tooBig ? 'Plus de 25 Mo : réduisez le fichier.' : '' });
+            }
+        }
+        renderUploads();
+    }
+
+    for (const zone of lessonForm.querySelectorAll('[data-drop]')) {
+        const kind = zone.dataset.drop;
+        const choose = async () => addFiles(kind, await LessonTools.pickFiles(kind === 'video'
+            ? { accept: LessonTools.VIDEO_ACCEPT, label: 'Choisir la vidéo' }
+            : { multiple: true, label: 'Choisir des fichiers' }));
+        zone.addEventListener('click', choose);
+        zone.addEventListener('keydown', event => {
+            if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); choose(); }
+        });
+        zone.addEventListener('dragover', event => { event.preventDefault(); zone.classList.add('is-over'); });
+        zone.addEventListener('dragleave', () => zone.classList.remove('is-over'));
+        zone.addEventListener('drop', event => {
+            event.preventDefault();
+            zone.classList.remove('is-over');
+            addFiles(kind, [...(event.dataTransfer?.files || [])]);
+        });
+    }
+    lessonForm.elements.type.addEventListener('change', syncTypeFields);
+
+    function setBusy(state, busy) {
+        state.busy = busy;
+        if (state !== editing) return; // dialog closed meanwhile
+        for (const field of lessonForm.querySelectorAll('input, textarea, select')) field.disabled = busy;
+        lessonForm.querySelectorAll('[data-drop]').forEach(zone => zone.classList.toggle('is-disabled', busy));
+        const save = lessonForm.querySelector('[data-lesson-save]');
+        save.disabled = busy;
+        save.textContent = busy ? 'Enregistrement…' : (state.lesson ? 'Enregistrer' : 'Créer la leçon');
+    }
+
+    async function uploadItem(item, run) {
+        item.controller = new AbortController();
+        item.state = 'uploading';
+        item.progress = 0;
+        paintUpload(item);
+        try {
+            await run({ signal: item.controller.signal, onProgress: value => { item.progress = value; paintUpload(item); } });
+            item.state = 'done';
+            item.progress = 1;
+        } catch (error) {
+            item.state = 'error';
+            item.error = error.message;
+        }
+        paintUpload(item);
+        return item.state === 'done';
+    }
+
+    lessonForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        const state = editing;
+        if (state.busy) return;
+        const errorBox = lessonForm.querySelector('[data-lesson-error]');
+        const title = lessonForm.elements.title.value.trim();
+        if (!title) {
+            errorBox.textContent = 'Donnez un titre à la leçon.';
+            return lessonForm.elements.title.focus();
+        }
+        errorBox.textContent = '';
+        const type = lessonForm.elements.type.value;
+        const body = { title, type, description: lessonForm.elements.description.value.trim(),
+            duration: Math.max(0, Number(lessonForm.elements.minutes.value) || 0) * 60,
+            isPreview: lessonForm.elements.isPreview.checked };
+        const created = !state.lesson;
+        setBusy(state, true);
+        let failed = false;
+        try {
+            if (created) {
+                const data = await request('/api/admin/modules/' + encodeURIComponent(current.id) + '/lessons', { method: 'POST', body: JSON.stringify(body) });
+                state.lesson = { ...data.data, has_video: false, has_document: false, resources: [] };
+            } else {
+                await request('/api/admin/lessons/' + encodeURIComponent(state.lesson.id), { method: 'PATCH', body: JSON.stringify(body) });
+            }
+            state.changed = true;
+            const lessonId = state.lesson.id;
+            if (type === 'video' && state.removeVideo && !state.video) {
+                await LessonTools.removeLessonVideo(lessonId);
+                state.lesson.has_video = false;
+                state.removeVideo = false;
+            }
+            const video = type === 'video' && state.video?.state === 'queued' ? state.video : null;
+            if (video) {
+                let thumbnailError = null;
+                const sent = await uploadItem(video, options => LessonTools.uploadLessonVideo(lessonId, video.file, stage => {
+                    if (stage === 'thumbnail') { video.state = 'thumbnail'; paintUpload(video); }
+                }, options).then(result => { thumbnailError = result.thumbnailError; }));
+                if (sent) state.lesson.has_video = true;
+                else failed = true;
+                if (thumbnailError) toast('Vidéo enregistrée, mais la miniature n’a pas pu être créée : ' + thumbnailError.message, 'error');
+            }
+            for (const item of state.files.filter(file => file.state === 'queued')) {
+                if (state.stopped) break;
+                if (!await uploadItem(item, options => LessonTools.uploadPracticeFile({ lessonId }, item.file, options))) failed = true;
+            }
+        } catch (error) {
+            failed = true;
+            errorBox.textContent = error.message;
+        }
+        setBusy(state, false);
+        if (state.stopped) return;
+        if (failed || state.files.some(item => item.state === 'error') || state.video?.state === 'error') {
+            $('lesson-dialog-title').textContent = 'Modifier la leçon';
+            if (!errorBox.textContent) errorBox.textContent = 'Certains fichiers n’ont pas été envoyés. Retirez-les ou ajoutez-les à nouveau, puis enregistrez.';
+            return;
+        }
+        lessonDialog.close();
+        toast(created ? 'Leçon créée.' : 'Leçon enregistrée.');
+    });
+
+    function closeLessonDialog() {
+        if (editing?.busy) {
+            if (!confirm('Des fichiers sont en cours d’envoi. Arrêter et fermer ?')) return;
+            editing.stopped = true;
+            editing.video?.controller?.abort();
+            editing.files.forEach(item => item.controller?.abort());
+        }
+        lessonDialog.close();
+    }
+    lessonForm.querySelectorAll('[data-lesson-close]').forEach(item => item.addEventListener('click', closeLessonDialog));
+    lessonDialog.addEventListener('cancel', event => { event.preventDefault(); closeLessonDialog(); });
+    lessonDialog.addEventListener('close', () => {
+        if (editing?.changed && current) refresh();
+        editing = null;
+    });
+    $('new-lesson').addEventListener('click', () => openLessonDialog(null));
 
     async function openChapter(id, push) {
         root.dataset.view = 'detail';
