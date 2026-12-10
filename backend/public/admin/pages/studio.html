@@ -8,8 +8,9 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link rel="stylesheet" href="/admin/admin.css">
-    <link rel="stylesheet" href="/admin/css/studio.css?v=2">
-    <script defer src="/admin/js/studio.js?v=2"></script>
+    <link rel="stylesheet" href="/admin/css/studio.css?v=3">
+    <script defer src="/admin/js/course-labels.js?v=1"></script>
+    <script defer src="/admin/js/studio.js?v=3"></script>
 </head>
 <body class="admin-page admin-studio">
     <div class="studio" data-view="list">
@@ -25,7 +26,9 @@
             </div>
             <form id="new-chapter-form" class="new-chapter-form" hidden>
                 <label>Titre du chapitre<input name="title" required maxlength="200" placeholder="Ex. La boucle Pour"></label>
-                <label>Premier cours associé<select name="courseId" required></select></label>
+                <label>Cours (avec sa classe)<select name="courseId"></select></label>
+                <label>Formation<select name="formationId"></select></label>
+                <p class="studio-note">Choisissez un cours, une formation, ou les deux.</p>
                 <div class="form-actions">
                     <button type="button" data-cancel>Annuler</button>
                     <button type="submit" class="studio-primary">Créer le chapitre</button>
@@ -62,6 +65,8 @@
                     <form id="link-course-form" class="link-course-form">
                         <label class="visually-hidden" for="link-course-select">Ajouter ce chapitre à un cours</label>
                         <select id="link-course-select"></select>
+                        <label class="visually-hidden" for="link-formation-select">Ajouter ce chapitre à une formation</label>
+                        <select id="link-formation-select"></select>
                         <button type="submit" class="studio-ghost"><i class="fas fa-link" aria-hidden="true"></i> Associer</button>
                     </form>
                     <p class="studio-note">Les leçons, quiz et fichiers du chapitre sont partagés : une modification apparaît dans tous ces cours.</p>

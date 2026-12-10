@@ -1,3 +1,9 @@
+### 2026-12-10 (later) — Synta Studio: separate « Cours » / « Formation » pickers with class labels — no database change
+
+- New chapter and « Associer » forms have two selects: Cours (school courses) and Formation (`audience_type = 'general'`). One or both may be picked; picking both links the chapter to each.
+- Every course label in Studio shows its class (« Info Progress — Bac Math + Bac Sciences »), using the course's own « Public cible », else the classes of its offers (same rule as the live sessions page). Shared helper `public/admin/js/course-labels.js` (`CourseLabels.describe`). A course with no audience and no classed offer is listed under Formation as « (public à classer) »; a classified school course with no levels shows « classe à définir ».
+- Browser-checked with mocked APIs only.
+
 ### 2026-12-10 (later) — Synta Studio: edit activities in place, rename/delete chapters — no database change
 
 - Each chapter row (and the chapter header) has « Renommer » and « Supprimer ». Delete: `DELETE /api/admin/studio/chapters/:id` (requireAdmin), one transaction with an `admin_audit_log` entry `chapter.delete`. Existing cascades remove lessons, their `learning_resources` rows, course placements and student progress on those lessons; R2 objects are not removed (same as lesson deletion). A FK that blocks (student answers without cascade) returns 409. The browser asks for confirmation naming the affected courses.

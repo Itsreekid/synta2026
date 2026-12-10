@@ -102,6 +102,8 @@
 .tree-course::before { content: ""; position: absolute; top: -.7rem; left: 50%; height: .7rem; border-left: 1.5px solid #9fbccb; }
 .tree-course i { color: var(--studio-teal); }
 .tree-course span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tree-course .tree-text { display: grid; min-width: 0; text-align: left; }
+.tree-course small { overflow: hidden; color: #0b6a85; font-size: .74rem; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
 .tree-more { color: var(--admin-muted); }
 
 .course-links { list-style: none; margin: .5rem 0 0; padding: 0; }
@@ -110,8 +112,9 @@
 .course-name { flex: 1; min-width: 0; color: var(--admin-navy); font-weight: 600; overflow-wrap: anywhere; text-align: left; }
 .course-state { padding: .15rem .5rem; border-radius: 999px; background: #eef2f5; color: var(--admin-muted); font-size: .74rem; font-weight: 600; }
 .course-state.is-live { background: #e3f4ea; color: var(--studio-green); }
-.link-course-form { display: flex; gap: .5rem; margin-top: .75rem; }
-.link-course-form select { flex: 1; min-width: 0; }
+.link-course-form { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+.link-course-form select { flex: 1 1 14rem; min-width: 0; min-height: 44px; }
+.link-course-form select:disabled, .new-chapter-form select:disabled { opacity: .55; }
 
 /* Readiness and sections */
 .ready-bar { height: 6px; margin: .65rem 0 .85rem; border-radius: 999px; background: #e1ebf0; overflow: hidden; }

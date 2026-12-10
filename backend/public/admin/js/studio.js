@@ -54,7 +54,7 @@
     function renderList() {
         const query = $('chapter-search').value.trim().toLocaleLowerCase('fr');
         const list = $('chapter-list');
-        const visible = chapters.filter(chapter => !query || (chapter.title + ' ' + chapter.courses.map(c => c.title).join(' '))
+        const visible = chapters.filter(chapter => !query || (chapter.title + ' ' + chapter.courses.map(courseLabel).join(' '))
             .toLocaleLowerCase('fr').includes(query));
         list.replaceChildren(...visible.map(chapter => {
             const item = node('li');
@@ -71,7 +71,7 @@
                 chapter.files && plural(chapter.files, 'fichier', 'fichiers')
             ].filter(Boolean).join(' · ') || 'Aucun contenu';
             const linked = chapter.courses.length
-                ? chapter.courses.map(course => course.title).join(', ')
+                ? chapter.courses.map(courseLabel).join(', ')
                 : 'Associé à aucun cours';
             const courseLine = node('span', linked, 'chapter-courses' + (chapter.courses.length ? '' : ' is-orphan'));
             courseLine.dir = 'auto';
@@ -109,15 +109,40 @@
         }
     }
 
+    // Courses always show their class (several courses share a title); formations are listed apart.
     async function loadCourses() {
         try {
-            const data = await request('/api/admin/courses');
-            courses = (data.data || []).map(course => ({ id: String(course.id), title: course.title }))
-                .sort((a, b) => a.title.localeCompare(b.title, 'fr'));
+            const [data, offerData] = await Promise.all([
+                request('/api/admin/courses'),
+                request('/api/admin/offers').catch(() => ({ data: [] }))
+            ]);
+            const offers = offerData.data || [];
+            courses = (data.data || []).map(course => {
+                const info = CourseLabels.describe(course, offers);
+                const label = info.kind === 'course'
+                    ? course.title + ' — ' + (info.classText || 'classe à définir')
+                    : course.title + (info.unclassified ? ' (public à classer)' : '');
+                return { id: String(course.id), title: course.title, kind: info.kind, rank: info.rank, classText: info.classText, label };
+            }).sort((a, b) => a.title.localeCompare(b.title, 'fr') || a.rank - b.rank || a.label.localeCompare(b.label, 'fr'));
         } catch { courses = []; }
-        const select = document.querySelector('#new-chapter-form select');
-        select.replaceChildren(...courses.map(course => new Option(course.title, course.id)));
+        const form = $('new-chapter-form');
+        fillCoursePickers(form.elements.courseId, form.elements.formationId, new Set());
+        renderList(); // chapter rows show course labels with their class
     }
+    const courseLabel = course => courses.find(item => item.id === String(course.id))?.label || course.title;
+
+    // Fills a « Cours » and a « Formation » select, leaving out the ids in `exclude`.
+    function fillCoursePickers(courseSelect, formationSelect, exclude) {
+        for (const [select, kind, empty, none] of [
+            [courseSelect, 'course', 'Choisir un cours…', 'Aucun autre cours'],
+            [formationSelect, 'formation', 'Choisir une formation…', 'Aucune autre formation']
+        ]) {
+            const options = courses.filter(course => course.kind === kind && !exclude.has(course.id));
+            select.replaceChildren(new Option(options.length ? empty : none, ''), ...options.map(course => new Option(course.label, course.id)));
+            select.disabled = !options.length;
+        }
+    }
+    const pickedCourses = (...selects) => selects.map(select => select.value).filter(Boolean);
 
     // ── One chapter ──
     // items: [label, meta, needsWork, onClick?]; action: one { label, iconName, run, disabledNote? } or a list of them.
@@ -198,7 +223,13 @@
             branches.style.setProperty('--branches', String(Math.min(linked.length, 4)));
             branches.append(...linked.slice(0, 4).map(course => {
                 const leaf = node('div', undefined, 'tree-course');
-                leaf.append(icon('fa-graduation-cap'), node('span', course.title));
+                const known = courses.find(item => item.id === String(course.id));
+                const text = node('span', undefined, 'tree-text');
+                text.title = courseLabel(course);
+                text.append(node('span', course.title));
+                const tag = known && (known.kind === 'formation' ? 'Formation' : known.classText || 'Classe à définir');
+                if (tag) text.append(node('small', tag));
+                leaf.append(icon('fa-graduation-cap'), text);
                 return leaf;
             }));
             if (linked.length > 4) branches.append(node('div', '+' + (linked.length - 4), 'tree-course tree-more'));
@@ -206,18 +237,18 @@
         }
         $('course-links').replaceChildren(...linked.map(course => {
             const row = node('li');
-            const title = node('span', course.title, 'course-name');
+            const title = node('span', courseLabel(course), 'course-name');
             title.dir = 'auto';
             const state = node('span', course.is_published ? 'Publié' : 'Brouillon', 'course-state' + (course.is_published ? ' is-live' : ''));
             const open = node('button', undefined, 'studio-icon');
             open.type = 'button';
-            open.setAttribute('aria-label', 'Ouvrir les chapitres de ' + course.title);
+            open.setAttribute('aria-label', 'Ouvrir les chapitres de ' + courseLabel(course));
             open.title = 'Ouvrir dans Gestion des cours';
             open.append(icon('fa-arrow-up-right-from-square'));
             open.addEventListener('click', () => openAdminPage('courses', 'chapters=' + encodeURIComponent(course.id)));
             const unlink = node('button', undefined, 'studio-icon danger');
             unlink.type = 'button';
-            unlink.setAttribute('aria-label', 'Retirer le chapitre de ' + course.title);
+            unlink.setAttribute('aria-label', 'Retirer le chapitre de ' + courseLabel(course));
             unlink.title = 'Retirer de ce cours';
             unlink.append(icon('fa-link-slash'));
             unlink.addEventListener('click', () => unlinkCourse(course));
@@ -226,10 +257,8 @@
         }));
         if (!linked.length) $('course-links').append(node('li', 'Ce chapitre n’est visible dans aucun cours. Associez-le à un cours.', 'is-empty'));
         const linkedIds = new Set(linked.map(course => String(course.id)));
-        const available = courses.filter(course => !linkedIds.has(course.id));
-        $('link-course-select').replaceChildren(new Option(available.length ? 'Ajouter à un cours…' : 'Tous les cours l’utilisent déjà', ''),
-            ...available.map(course => new Option(course.title, course.id)));
-        $('link-course-form').hidden = !courses.length;
+        fillCoursePickers($('link-course-select'), $('link-formation-select'), linkedIds);
+        $('link-course-form').hidden = courses.every(course => linkedIds.has(course.id));
 
         // Chapter content: shared by every linked course
         const lessons = chapter.lessons;
@@ -352,27 +381,37 @@
 
     async function unlinkCourse(course) {
         if (current.courses.length === 1 && !confirm('Ce chapitre ne sera plus visible dans aucun cours. Continuer ?')) return;
-        if (current.courses.length > 1 && !confirm('Retirer ce chapitre de « ' + course.title + ' » ? Il reste dans les autres cours.')) return;
+        if (current.courses.length > 1 && !confirm('Retirer ce chapitre de « ' + courseLabel(course) + ' » ? Il reste dans les autres cours.')) return;
         try {
             await request(`/api/admin/courses/${encodeURIComponent(course.id)}/modules/${encodeURIComponent(current.id)}`, { method: 'DELETE' });
-            await refresh('Chapitre retiré de « ' + course.title + ' ».');
+            await refresh('Chapitre retiré de « ' + courseLabel(course) + ' ».');
         } catch (error) { toast(error.message, 'error'); }
     }
 
     $('link-course-form').addEventListener('submit', async event => {
         event.preventDefault();
-        const courseId = $('link-course-select').value;
-        if (!courseId) return toast('Choisissez un cours.', 'error');
-        const course = courses.find(item => item.id === courseId);
+        const ids = pickedCourses($('link-course-select'), $('link-formation-select'));
+        if (!ids.length) return toast('Choisissez un cours ou une formation.', 'error');
+        const added = [];
         try {
-            // Placed at the end of that course's chapter list; reorder it from Gestion des cours.
-            const order = (await request(`/api/admin/courses/${encodeURIComponent(courseId)}/modules`)).data.length;
-            await request(`/api/admin/courses/${encodeURIComponent(courseId)}/modules`, {
-                method: 'POST', body: JSON.stringify({ moduleId: current.id, orderIndex: order })
-            });
-            await refresh('Chapitre ajouté à « ' + course.title + ' ».');
-        } catch (error) { toast(error.message, 'error'); }
+            for (const courseId of ids) {
+                await linkToCourse(courseId, { moduleId: current.id });
+                added.push(courseLabel({ id: courseId }));
+            }
+            await refresh('Chapitre ajouté à « ' + added.join(' » et « ') + ' ».');
+        } catch (error) {
+            if (added.length) await refresh();
+            toast(error.message, 'error');
+        }
     });
+
+    // Adds a chapter at the end of a course's chapter list (reorder it from Gestion des cours).
+    // body: { moduleId } to link an existing chapter, or { title } to create one there.
+    async function linkToCourse(courseId, body) {
+        const path = `/api/admin/courses/${encodeURIComponent(courseId)}/modules`;
+        const order = (await request(path)).data.length;
+        return request(path, { method: 'POST', body: JSON.stringify({ ...body, orderIndex: order }) });
+    }
 
     // chapter: a list entry or the open chapter ({ id, title, description? })
     async function renameChapter(chapter) {
@@ -424,20 +463,22 @@
     form.querySelector('[data-cancel]').addEventListener('click', () => { form.reset(); form.hidden = true; });
     form.addEventListener('submit', async event => {
         event.preventDefault();
-        const courseId = form.elements.courseId.value;
+        const [firstId, secondId] = pickedCourses(form.elements.courseId, form.elements.formationId);
         const title = form.elements.title.value.trim();
-        if (!courseId || !title) return;
+        if (!title) return;
+        if (!firstId) return toast('Choisissez un cours ou une formation.', 'error');
+        let created = null;
         try {
-            const order = (await request(`/api/admin/courses/${encodeURIComponent(courseId)}/modules`)).data.length;
-            const created = await request(`/api/admin/courses/${encodeURIComponent(courseId)}/modules`, {
-                method: 'POST', body: JSON.stringify({ title, orderIndex: order })
-            });
+            created = await linkToCourse(firstId, { title });
+            if (secondId) await linkToCourse(secondId, { moduleId: created.moduleId });
             form.reset();
             form.hidden = true;
-            await loadChapters();
-            await openChapter(created.moduleId, true);
             toast('Chapitre créé.');
         } catch (error) { toast(error.message, 'error'); }
+        if (created) {
+            await loadChapters();
+            await openChapter(created.moduleId, true);
+        }
     });
 
     // ── Activity editor (Banque d'activités, embedded) ──

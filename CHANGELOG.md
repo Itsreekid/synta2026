@@ -2,6 +2,7 @@
 
 - New « Synta Studio » admin page: pick a chapter and see its linked courses, lessons, revision sheets, mini-défis and files, plus the training activities, code challenges and replays of those courses. Link, unlink, rename, create and delete chapters there.
 - Training activities and code challenges can be created and edited from Studio, in the Banque d'activités editor opened in a dialog.
+- Studio course pickers are split into « Cours » and « Formation », and every course shows its class, so same-named courses can be told apart.
 - The admin sidebar is grouped into Pédagogie, Séances, Étudiants, Commercial and Gamification.
 
 ### 2026-12-09 — Admin dashboard and live page layout polish
