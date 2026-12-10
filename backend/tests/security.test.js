@@ -95,6 +95,8 @@ async function loadRoute(name, doubles, env = {}) {
     "../services/live-features.js": {recordingImportsEnabled:()=>false,recordingDiagnostics:()=>({status:"disabled"}),recordingSchemaState:"missing_migration", liveFeatures: { extendedAccess: false, recordingsTable: false } },
     "../services/recording-worker.js": { recordingStorage: {}, recordingWorker: { kick() {} } },
     "../services/activity.js": { touchStudentActivity: () => {} },
+    // « Notes d'appel » (2026-12-11): table absent here; student-call-notes.test.js covers it on PostgreSQL.
+    "../services/student-call-notes.js": { CALL_NOTE_MAX: 2000, callNotesReady: async () => false },
     // Live attendance log (admin student activity, 2026-12-05) and premium discovery (2026-12-06): not exercised here;
     // live-discovery.test.js and live-multi-audience.test.js cover discovery.
     "../services/live-attendance.js": { recordLiveActivity: () => {} },
@@ -759,11 +761,21 @@ test("admin rows encode harmless HTML-like text and bind original action data as
   context.openPassModal = (...args) => { passwordArgs = args; };
   loadFunction(studentPage, "freeSessionBadge", "renderStudents");
   loadFunction(studentPage, "renderStudents", "openPassModal");
+  vm.runInContext("var callNotesEnabled = false;", context);
   context.renderStudents([{ id: "student-id", fullname: value, email: value }]);
   assert.ok(!table.innerHTML.includes(value));
   assert.match(table.innerHTML, /&lt;b data-marker=&quot;synthetic&quot;&gt;O&#39;Reilly &amp; friends&lt;\/b&gt;/);
+  assert.match(table.innerHTML, /Sans offre/);
   bound["[data-student-password]"]();
   assert.deepEqual(passwordArgs, ["student-id", value]);
+  // Offer badge, phone link and latest « note d'appel » are encoded too.
+  vm.runInContext("callNotesEnabled = true;", context);
+  context.renderStudents([{ id: "student-id", fullname: "x", email: "x", number: value, offer_titles: [value],
+    call_notes_count: 1, last_call_note: { note: value, created_at: "2026-12-10T10:00:00Z" } }]);
+  assert.ok(!table.innerHTML.includes(value));
+  assert.match(table.innerHTML, /Abonné · &lt;b data-marker=&quot;synthetic&quot;/);
+  assert.match(table.innerHTML, /href="tel:"/, "the dial link keeps only digits and +");
+  assert.equal(typeof bound["[data-student-notes]"], "function");
 
   let paymentId;
   context.confirmPayment = id => { paymentId = id; };

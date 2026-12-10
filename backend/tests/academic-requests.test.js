@@ -290,6 +290,22 @@ test("class/branch change requests: student request, admin review, notifications
       const verified = await api(adminId, "GET", "/api/admin/students?verifiedFilter=verified&pageSize=50", null, "admin");
       assert.ok(verified.body.data.length && verified.body.data.every(row => row.email_verified === true && row.id !== spam));
       assert.equal((await api(adminId, "GET", "/api/admin/students?verifiedFilter=maybe", null, "admin")).status, 400);
+      // « Avec offre » / « Sans offre »: a completed payment counts, a refunded one does not; combines with other filters.
+      const offer = (await db.query("INSERT INTO offers(title,fixed_price) VALUES('Pack Bac Info',60) RETURNING id")).rows[0].id;
+      await db.query("INSERT INTO payments(user_id,offer_id,amount,status) VALUES($1,$2,60,'wallet_completed')", [maha, offer]);
+      await db.query("INSERT INTO payments(user_id,offer_id,amount,status) VALUES($1,$2,60,'refunded')", [ines, offer]);
+      const withOffer = await api(adminId, "GET", "/api/admin/students?offerFilter=with&pageSize=50", null, "admin");
+      assert.deepEqual(withOffer.body.data.map(row => [row.id, row.offer_titles]), [[maha, ["Pack Bac Info"]]]);
+      assert.equal(withOffer.body.count, 1);
+      const withoutOffer = await api(adminId, "GET", "/api/admin/students?offerFilter=without&pageSize=50", null, "admin");
+      assert.deepEqual(withoutOffer.body.data.map(row => row.id).sort(), [ines, spam].sort());
+      assert.ok(withoutOffer.body.data.every(row => Array.isArray(row.offer_titles) && !row.offer_titles.length));
+      const combined = await api(adminId, "GET", "/api/admin/students?offerFilter=without&verifiedFilter=unverified&classFilter=bac&pageSize=50", null, "admin");
+      assert.deepEqual([combined.body.count, combined.body.data.map(row => row.id)], [1, [spam]]);
+      assert.equal((await api(adminId, "GET", "/api/admin/students?offerFilter=maybe", null, "admin")).status, 400);
+      assert.equal((await api(spam, "GET", "/api/admin/students?offerFilter=without")).status, 403, "admins only");
+      await db.query("DELETE FROM payments WHERE offer_id = $1", [offer]);
+      await db.query("DELETE FROM offers WHERE id = $1", [offer]);
       await db.query("UPDATE users SET email_verified = true WHERE id = $1", [spam]);
     });
 

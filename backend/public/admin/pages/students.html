@@ -287,6 +287,35 @@
         .activity--online::before { background: #16a34a; box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18); }
         .activity--recent::before { background: #f59e0b; }
         .activity--none { color: #94a3b8; }
+        /* « Abonné » / « Sans offre »: who already bought an offer vs. students to call. */
+        .offer-status { display: inline-flex; align-items: center; gap: 0.35rem; margin-top: 0.3rem; padding: 2px 9px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; max-width: 260px; }
+        .offer-status span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .offer-status--owned { background: #dcfce7; color: #166534; }
+        .offer-status--none { background: #fff1e6; color: #b4510a; border: 1px dashed #fdba74; }
+        .phone-link { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 44px; color: var(--secondary); font-weight: 700; font-size: 1rem; letter-spacing: 0.03em; font-variant-numeric: tabular-nums; white-space: nowrap; text-decoration: none; user-select: all; }
+        .phone-link i { color: #94a3b8; font-size: 0.8rem; }
+        .phone-link:hover, .phone-link:focus-visible { color: var(--primary); }
+        .phone-link:hover i, .phone-link:focus-visible i { color: var(--primary); }
+        /* « Notes d'appel » */
+        .call-notes-btn { position: relative; }
+        .call-notes-count { position: absolute; top: -6px; right: -6px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--primary); color: #fff; font-size: 0.65rem; font-weight: 700; line-height: 16px; text-align: center; }
+        .call-note-hint { display: flex; align-items: center; gap: 0.35rem; max-width: 200px; padding: 0; border: 0; background: none; color: #64748b; font: inherit; font-size: 0.75rem; text-align: left; cursor: pointer; }
+        .call-note-hint span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .call-note-hint i { color: var(--primary); flex: none; }
+        .call-note-hint:hover span, .call-note-hint:focus-visible span { color: var(--secondary); text-decoration: underline; }
+        #callNotesModal .modal-content { max-height: calc(100dvh - 2rem); overflow-y: auto; padding: 1.75rem; }
+        .call-note-form { margin: 0.75rem 0 1.25rem; }
+        .call-note-form textarea { width: 100%; box-sizing: border-box; min-height: 88px; padding: 0.75rem; border: 1px solid #cbd5e1; border-radius: 10px; font: inherit; font-size: 0.95rem; color: var(--secondary); resize: vertical; }
+        .call-note-form textarea:focus { outline: none; border-color: var(--primary); }
+        .call-note-actions { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 0.5rem; flex-wrap: wrap; }
+        .admin-page #callNoteForm .btn { min-height: 44px; }
+        #callNotesStatus { color: #475569; font-size: 0.85rem; }
+        .call-notes-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+        .call-note { padding: 0.6rem 0.75rem; border: 1px solid #e2e8f0; border-left: 3px solid var(--primary); border-radius: 10px; background: #fffaf5; }
+        .call-note-meta { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; color: #64748b; font-size: 0.78rem; font-weight: 700; }
+        .call-note-text { margin: 0.25rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.92rem; line-height: 1.45; }
+        .call-note-delete { width: 44px; height: 44px; margin: -10px -10px -10px 0; border: 0; background: none; color: #94a3b8; cursor: pointer; border-radius: 8px; }
+        .call-note-delete:hover, .call-note-delete:focus-visible { color: #b42318; background: #fee2e2; }
         #studentActivityModal .modal-content { max-height: calc(100dvh - 2rem); overflow-y: auto; }
         .act-name { font-weight: 700; font-size: 1.05rem; }
         .act-mail { color: #64748b; font-size: 0.85rem; overflow-wrap: anywhere; }
@@ -383,6 +412,12 @@
             <option value="unverified">E-mail non confirmé</option>
             <option value="verified">E-mail confirmé</option>
         </select>
+
+        <select id="offerFilter" onchange="filterStudents()" aria-label="Offre achetée">
+            <option value="">Toutes les offres</option>
+            <option value="with">Avec offre</option>
+            <option value="without">Sans offre (à appeler)</option>
+        </select>
     </div>
 
     <div class="students-table-container" tabindex="0" role="region" aria-label="Tableau de gestion">
@@ -472,10 +507,32 @@
         </div>
     </div>
 
+    <!-- « Notes d'appel » modal (admin-only notes, never shown to the student) -->
+    <div id="callNotesModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="callNotesTitle">
+        <div class="modal-content" style="max-width: 560px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem;">
+                <h2 id="callNotesTitle" style="margin: 0;">Notes d’appel</h2>
+                <button class="btn-icon" onclick="closeCallNotes()" aria-label="Fermer"><i class="fas fa-times"></i></button>
+            </div>
+            <p id="callNotesWho" class="act-mail" style="margin: 0.35rem 0 0;"></p>
+            <div id="callNotesPhone"></div>
+            <form id="callNoteForm" class="call-note-form">
+                <label for="callNoteText">Ce dont vous avez parlé</label>
+                <textarea id="callNoteText" maxlength="2000" rows="3" placeholder="Ex. : intéressé par le Pack Bac, rappeler après les examens. Parent joint au téléphone."></textarea>
+                <div class="call-note-actions">
+                    <span id="callNotesStatus" role="status"></span>
+                    <button type="submit" class="btn btn-primary">Enregistrer la note</button>
+                </div>
+            </form>
+            <h3 class="act-title">Historique</h3>
+            <ul id="callNotesList" class="call-notes-list"></ul>
+        </div>
+    </div>
+
     <!-- Supabase Client Library -->
     <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
     <script src="/js/authentication.js"></script>
-    <script src="../js/admin-dashboard.js?v=3"></script>
+    <script src="../js/admin-dashboard.js?v=5"></script>
     <script src="../js/admin-render.js"></script>
     <script src="/js/offer-upgrade-checkout.js?v=3"></script>
     <script src="../js/academic-requests-admin.js?v=1" defer></script>
@@ -484,10 +541,12 @@
         const pageSize = 10;
         let totalCount = 0;
         let searchTimeout;
+        let callNotesEnabled = false;
 
         document.addEventListener('DOMContentLoaded', initStudents);
 
         async function initStudents() {
+            wireCallNoteForm();
             // Wait for auth
             let attempts = 0;
             while (!window.auth && attempts < 20) {
@@ -509,6 +568,7 @@
             const sourceFilter = document.getElementById('sourceFilter').value;
             const activityFilter = document.getElementById('activityFilter').value;
             const verifiedFilter = document.getElementById('verifiedFilter').value;
+            const offerFilter = document.getElementById('offerFilter').value;
 
             const result = await window.AdminDashboard.loadStudents(
                 currentPage,
@@ -518,10 +578,12 @@
                 branchFilter,
                 sourceFilter,
                 activityFilter,
-                verifiedFilter
+                verifiedFilter,
+                offerFilter
             );
 
             totalCount = result.count;
+            callNotesEnabled = result.callNotes;
             renderStudents(result.data);
             updatePaginationUI();
 
@@ -555,6 +617,117 @@
             return `<div style="margin-top:0.25rem;"><span title="${adminText(detail)}" style="background:#ffedd5;color:#c2410c;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:700;white-space:nowrap;">Séance gratuite${titles.length ? ' · ' + adminText(titles.length > 1 ? titles.length + ' séances' : titles[0]) : ''}</span>${student.signup_source === 'free_session' ? '' : '<span style="color:#64748b;font-size:0.72rem;margin-left:0.35rem;">(compte existant)</span>'}</div>`;
         }
 
+        // Offers the student currently owns (same rule as « Offres / Abonnements » in the details modal).
+        function offerStatusBadge(student) {
+            const titles = Array.isArray(student.offer_titles) ? student.offer_titles.filter(Boolean) : [];
+            if (!titles.length) {
+                return '<div><span class="offer-status offer-status--none" title="Aucune offre achetée : étudiant à appeler"><i class="fas fa-phone" aria-hidden="true"></i><span>Sans offre</span></span></div>';
+            }
+            const label = 'Abonné · ' + titles[0] + (titles.length > 1 ? ' +' + (titles.length - 1) : '');
+            return `<div><span class="offer-status offer-status--owned" title="${adminText(titles.join(', '))}"><i class="fas fa-circle-check" aria-hidden="true"></i><span>${adminText(label)}</span></span></div>`;
+        }
+
+        function phoneCell(number) {
+            const value = String(number || '').trim();
+            if (!value) return '<span style="color:#94a3b8;">-</span>';
+            const dial = value.replace(/[^\d+]/g, '');
+            return `<a class="phone-link" href="tel:${adminText(dial)}" title="Appeler"><i class="fas fa-phone" aria-hidden="true"></i>${adminText(value)}</a>`;
+        }
+
+        // Latest « note d'appel » under the phone number: what was said last time, before calling again.
+        function lastCallNoteHint(student) {
+            const last = student.last_call_note;
+            if (!callNotesEnabled || !last) return '';
+            const date = new Date(last.created_at).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', timeZone: 'Africa/Tunis' });
+            return `<button type="button" class="call-note-hint" data-call-note-hint title="${adminText(last.note)}"><i class="fas fa-note-sticky" aria-hidden="true"></i><span>${adminText(date)} · ${adminText(last.note)}</span></button>`;
+        }
+
+        // « Notes d'appel » popup: history newest first + new note (admin-only, never shown to the student).
+        let callNotesStudent = null;
+        function callNoteDate(value) {
+            return new Date(value).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Tunis' });
+        }
+        function renderCallNotes(notes) {
+            const list = document.getElementById('callNotesList');
+            if (!notes.length) {
+                list.innerHTML = '<li class="act-empty">Aucune note pour le moment. Ajoutez ce dont vous avez parlé après l’appel.</li>';
+                return;
+            }
+            list.innerHTML = notes.map(note => `<li class="call-note">
+                <div class="call-note-meta"><span>${adminText(callNoteDate(note.created_at))}${note.author ? ' · ' + adminText(note.author) : ''}</span>
+                    <button type="button" class="call-note-delete" data-note-id="${adminText(note.id)}" aria-label="Supprimer cette note" title="Supprimer cette note"><i class="fas fa-trash" aria-hidden="true"></i></button></div>
+                <p class="call-note-text">${adminText(note.note)}</p></li>`).join('');
+            list.querySelectorAll('[data-note-id]').forEach(button => button.addEventListener('click', () => deleteCallNote(button.dataset.noteId, button)));
+        }
+        async function loadCallNotes() {
+            const status = document.getElementById('callNotesStatus');
+            const response = await fetch(`/api/admin/students/${encodeURIComponent(callNotesStudent.id)}/call-notes`, { credentials: 'same-origin' });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(data.error || 'Impossible de charger les notes.');
+            status.textContent = '';
+            renderCallNotes(data.notes || []);
+        }
+        async function openCallNotes(student) {
+            callNotesStudent = student;
+            const modal = document.getElementById('callNotesModal');
+            document.getElementById('callNotesWho').textContent = student.fullname || 'Étudiant';
+            const phone = document.getElementById('callNotesPhone');
+            phone.innerHTML = student.number ? phoneCell(student.number) : '';
+            document.getElementById('callNotesList').innerHTML = '<li class="act-empty">Chargement…</li>';
+            document.getElementById('callNoteText').value = '';
+            document.getElementById('callNotesStatus').textContent = '';
+            modal.style.display = 'flex';
+            try { await loadCallNotes(); }
+            catch (error) { document.getElementById('callNotesList').innerHTML = `<li class="act-empty" style="color:#b42318;">${adminText(error.message)}</li>`; }
+            document.getElementById('callNoteText').focus();
+        }
+        function closeCallNotes() {
+            document.getElementById('callNotesModal').style.display = 'none';
+            callNotesStudent = null;
+        }
+        async function deleteCallNote(noteId, button) {
+            if (!callNotesStudent || !confirm('Supprimer cette note ?')) return;
+            button.disabled = true;
+            try {
+                const response = await fetch(`/api/admin/students/${encodeURIComponent(callNotesStudent.id)}/call-notes/${encodeURIComponent(noteId)}`, { method: 'DELETE', credentials: 'same-origin' });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(data.error || 'La note n’a pas été supprimée.');
+                await loadCallNotes();
+                fetchAndRenderStudents();
+            } catch (error) {
+                document.getElementById('callNotesStatus').textContent = error.message;
+                button.disabled = false;
+            }
+        }
+        function wireCallNoteForm() {
+        document.getElementById('callNoteForm').addEventListener('submit', async event => {
+            event.preventDefault();
+            const text = document.getElementById('callNoteText');
+            const button = event.target.querySelector('[type="submit"]');
+            const status = document.getElementById('callNotesStatus');
+            if (!callNotesStudent || button.disabled) return;
+            if (!text.value.trim()) { status.textContent = 'Écrivez la note avant de l’enregistrer.'; return; }
+            button.disabled = true;
+            status.textContent = '';
+            try {
+                const response = await fetch(`/api/admin/students/${encodeURIComponent(callNotesStudent.id)}/call-notes`, {
+                    method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ note: text.value })
+                });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(data.error || 'La note n’a pas été enregistrée.');
+                text.value = '';
+                await loadCallNotes();
+                status.textContent = 'Note enregistrée.';
+                fetchAndRenderStudents();
+            } catch (error) {
+                status.textContent = error.message;
+            } finally {
+                button.disabled = false;
+            }
+        });
+        }
+
         // Last activity is saved at most every 5 minutes, so « En ligne » means active within the last 10 minutes.
         function lastActivityCell(value) {
             if (!value) return '<span class="activity activity--none">—</span>';
@@ -585,12 +758,13 @@
                             <div class="avatar">${adminText(student.fullname?.charAt(0) || 'S')}</div>
                             <div>
                                 ${adminText(student.fullname || 'Étudiant')}
+                                ${offerStatusBadge(student)}
                                 ${freeSessionBadge(student)}
                             </div>
                         </div>
                     </td>
                     <td>${adminText(student.email)}${student.email_verified === false ? '<div style="margin-top:0.25rem;"><span title="L’étudiant n’a pas cliqué sur le lien de confirmation reçu par e-mail" style="background:#fee2e2;color:#b42318;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:700;white-space:nowrap;">E-mail non confirmé</span></div>' : ''}</td>
-                    <td>${adminText(student.number || '-')}</td>
+                    <td>${phoneCell(student.number)}${lastCallNoteHint(student)}</td>
                     <td><span class="badge badge-class">${adminText(student.class || '-')}</span></td>
                     <td><span class="badge badge-branch">${adminText(student.branch || '-')}</span></td>
                     <td>${adminText(new Date(student.created_at).toLocaleDateString('fr-FR'))}</td>
@@ -603,6 +777,9 @@
                         <button class="btn-icon" data-student-activity title="Activité de l'étudiant" aria-label="Activité de l'étudiant">
                             <i class="fas fa-chart-line"></i>
                         </button>
+                        ${callNotesEnabled ? `<button class="btn-icon call-notes-btn" data-student-notes title="Notes d’appel" aria-label="Notes d’appel (${student.call_notes_count || 0})">
+                            <i class="fas fa-note-sticky"></i>${student.call_notes_count ? `<span class="call-notes-count">${adminText(student.call_notes_count)}</span>` : ''}
+                        </button>` : ''}
                         <button class="btn-icon" data-student-password title="Changer le mot de passe">
                             <i class="fas fa-key"></i>
                         </button>
@@ -614,6 +791,8 @@
                 row.querySelector('[data-student-details]').addEventListener('click', () => openStudentDetailsModal(student.id));
                 row.querySelector('[data-student-activity]').addEventListener('click', () => openStudentActivity(student.id));
                 row.querySelector('[data-student-password]').addEventListener('click', () => openPassModal(student.id, student.email));
+                row.querySelector('[data-student-notes]')?.addEventListener('click', () => openCallNotes(student));
+                row.querySelector('[data-call-note-hint]')?.addEventListener('click', () => openCallNotes(student));
             });
         }
 

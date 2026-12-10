@@ -32,7 +32,7 @@ const AdminDashboard = {
         }
     },
 
-    async loadStudents(page = 1, pageSize = 10, searchTerm = '', classFilter = '', branchFilter = '', sourceFilter = '', activityFilter = '', verifiedFilter = '') {
+    async loadStudents(page = 1, pageSize = 10, searchTerm = '', classFilter = '', branchFilter = '', sourceFilter = '', activityFilter = '', verifiedFilter = '', offerFilter = '') {
         try {
             const params = new URLSearchParams({
                 page,
@@ -44,10 +44,11 @@ const AdminDashboard = {
             if (sourceFilter) params.set('sourceFilter', sourceFilter);
             if (activityFilter) params.set('activityFilter', activityFilter);
             if (verifiedFilter) params.set('verifiedFilter', verifiedFilter);
+            if (offerFilter) params.set('offerFilter', offerFilter);
             const response = await fetch(`/api/admin/students?${params.toString()}`);
             if (!response.ok) throw new Error('Failed to fetch students');
             const result = await response.json();
-            return { data: result.data, count: result.count };
+            return { data: result.data, count: result.count, callNotes: result.callNotes === true };
         } catch (error) {
             console.error('Error loading students:', error);
             return { data: [], count: 0 };

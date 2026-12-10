@@ -16,6 +16,7 @@ import { liveFeatures } from "../services/live-features.js";
 import { CatalogInputError, courseCatalogReady, listCourseCategories, parseCourseAudience, saveCourseAudience } from "../services/course-catalog.js";
 import { revokeAllUserSessions } from "../services/sessions.js";
 import { accountDeactivationReady, deleteStudentSafely, setStudentActive } from "../services/account-status.js";
+import { callNotesReady } from "../services/student-call-notes.js";
 
 import { COURSE_IMAGE_PREFIX, courseImagePath, decodeCourseImage, decodeReceiptDataUrl, isCourseImageKey } from "../utils/courseImages.js";
 
@@ -210,7 +211,15 @@ router.post("/api/admin/offers", requireAdmin, async (req, res) => {
  */
 router.get("/api/admin/students", requireAdmin, async (req, res) => {
   try {
-    const { page = 1, pageSize = 10, searchTerm = "", classFilter = "", branchFilter = "", sourceFilter = "", activityFilter = "", verifiedFilter = "" } = req.query;
+    const { page = 1, pageSize = 10, searchTerm = "", classFilter = "", branchFilter = "", sourceFilter = "", activityFilter = "", verifiedFilter = "", offerFilter = "" } = req.query;
+    // « Avec offre » / « Sans offre »: same rule as the student details « Offres / Abonnements » (offerEntitlement:
+    // a completed or admin-authorized payment, a non-revoked unexpired enrollment from the offer, or a current
+    // timed access grant). Lets the owner call students who have not bought anything yet.
+    const ownsOffer = `EXISTS (SELECT 1 FROM offers o WHERE ${offerEntitlement("u.id", "o.id")})`;
+    const offerConditions = { with: ` AND ${ownsOffer}`, without: ` AND NOT ${ownsOffer}` };
+    if (offerFilter && !Object.hasOwn(offerConditions, offerFilter)) {
+      return res.status(400).json({ success: false, error: "Filtre invalide" });
+    }
     // E-mail confirmation (users.email_verified): students who never clicked the link are easy to find and call.
     const verifiedConditions = { unverified: " AND NOT u.email_verified", verified: " AND u.email_verified" };
     if (verifiedFilter && !Object.hasOwn(verifiedConditions, verifiedFilter)) {
@@ -239,10 +248,23 @@ router.get("/api/admin/students", requireAdmin, async (req, res) => {
                 FROM free_session_participants p JOIN free_sessions f ON f.id = p.free_session_id
                 WHERE p.user_id = u.id), '[]'::json) AS free_sessions` : "";
     
+    // « Notes d'appel »: count and latest note, so the owner sees before calling what was already said.
+    const callNotes = await callNotesReady(pool).catch(() => false);
+    const noteColumns = callNotes ? `,
+      (SELECT count(*)::int FROM student_call_notes n WHERE n.student_id = u.id) AS call_notes_count,
+      (SELECT json_build_object('note', left(n.note, 200), 'created_at', n.created_at) FROM student_call_notes n
+        WHERE n.student_id = u.id ORDER BY n.created_at DESC, n.id DESC LIMIT 1) AS last_call_note` : "";
+
     let queryStr = `SELECT u.id, u.name as fullname, u.email, u.phone as number, u.class, u.branch, u.balance, u.created_at,
-      u.email_verified, to_jsonb(u)->>'deactivated_at' AS deactivated_at, ${lastActive} AS last_active_at${freeColumns}
+      u.email_verified, to_jsonb(u)->>'deactivated_at' AS deactivated_at, ${lastActive} AS last_active_at,
+      COALESCE((SELECT json_agg(o.title ORDER BY o.title) FROM offers o
+                WHERE ${offerEntitlement("u.id", "o.id")}), '[]'::json) AS offer_titles${noteColumns}${freeColumns}
       FROM users u WHERE u.role = 'user'`;
     let countStr = `SELECT count(*) FROM users u WHERE u.role = 'user'`;
+    if (offerFilter) {
+      queryStr += offerConditions[offerFilter];
+      countStr += offerConditions[offerFilter];
+    }
     if (verifiedFilter) {
       queryStr += verifiedConditions[verifiedFilter];
       countStr += verifiedConditions[verifiedFilter];
@@ -303,7 +325,7 @@ router.get("/api/admin/students", requireAdmin, async (req, res) => {
     
     const result = await pool.query(queryStr, params);
     
-    return res.json({ success: true, data: result.rows, count: totalCount });
+    return res.json({ success: true, data: result.rows, count: totalCount, callNotes });
   } catch (err) {
     console.error("Error fetching students:", err.message);
     return res.status(500).json({ success: false, error: "Internal server error" });

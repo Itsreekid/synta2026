@@ -1,3 +1,8 @@
+### 2026-12-11 — Students list: who has an offer, call notes
+
+- Each student shows « Abonné · <offre> » or « Sans offre », and a new filter « Avec offre / Sans offre (à appeler) » works with the other filters. The phone number is larger and opens the dialer.
+- « Notes d'appel »: private admin notes per student (what was said on each call), with the latest note shown under the phone number. Migration `database/migrations/202612110001_student_call_notes.sql` (owner-approved 2026-12-11) is applied by the next deploy; until then the notes stay hidden.
+
 ### 2026-12-10 — Synta Studio and grouped admin menu
 
 - New « Synta Studio » admin page: pick a chapter and see its linked courses, lessons, revision sheets, mini-défis and files, plus the training activities, code challenges and replays of those courses. Link, unlink, rename, create and delete chapters there.

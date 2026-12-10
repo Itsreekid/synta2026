@@ -791,6 +791,20 @@ Discarded imports retain their `object_key` as a deletion tombstone. They are ex
 
 **Promoted (owner approval 2026-11-26), not yet in production:** `database/migrations/202611260004_bugi_daily_usage.sql` (additive), applied by the next deploy. Also provides the platform-wide daily count for the shared Gemini budget. Until applied, the same quota is enforced in process memory (resets on restart). Separate from `bugi_messages`, so clearing chat history never resets the quota.
 
+### `student_call_notes` — « Notes d'appel » (admin-only)
+
+Private notes the admin writes when phoning a student (what was discussed), shown on the admin students page. Never returned to students. API: `routes/admin-student-notes.js` (requireAdmin).
+
+| Column | Type | Constraints | Notes |
+|--------|------|-------------|-------|
+| `id` | UUID | PK DEFAULT gen_random_uuid() | |
+| `student_id` | UUID | NOT NULL FK → users(id) ON DELETE CASCADE | index (`student_id`, `created_at` DESC) |
+| `author_id` | UUID | FK → users(id) ON DELETE SET NULL | admin who wrote the note |
+| `note` | TEXT | NOT NULL CHECK 1–2000 chars after trim | |
+| `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT NOW() | |
+
+**Promoted (owner approval 2026-12-11), not yet in production:** `database/migrations/202612110001_student_call_notes.sql` (additive), applied by the next deploy. Until it exists the notes endpoints answer 503 and the page hides the notes.
+
 ---
 
 ## 3. Migration Files Reference
