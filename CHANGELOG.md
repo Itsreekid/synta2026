@@ -5,6 +5,7 @@
 - Studio course pickers are split into « Cours » and « Formation », and every course shows its class, so same-named courses can be told apart.
 - Mini-défi questions can show code in a code block (« Code affiché »), as in Entraînement, in the Synta Code Palette (keywords, functions, strings and comments coloured the same way in Python and algorithm).
 - Mini-défi builder: one field per answer choice, and the right answer is picked from a dropdown of those choices.
+- Mini-défi « Associer les éléments »: one row per pair in the builder, and optional wrong answers mixed into the student's list.
 - Studio lists the chapter's lessons, each with its own mini-défis and documents; lessons are created and edited in a popup with drag-and-drop uploads and a progress percentage per file. The lesson tools are shared with Gestion des cours.
 - The admin sidebar is grouped into Pédagogie, Séances, Étudiants, Commercial and Gamification.
 

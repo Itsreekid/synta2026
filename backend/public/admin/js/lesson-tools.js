@@ -218,7 +218,22 @@ window.LessonTools = (() => {
         const type = question.type;
         if (type === 'true_false') return `<label>Bonne réponse<select data-answer><option value="true" ${question.answer === true ? 'selected' : ''}>Vrai</option><option value="false" ${question.answer === false ? 'selected' : ''}>Faux</option></select></label><span class="lt-hint">L’élève choisira entre Vrai et Faux.</span>`;
         if (type === 'ordering') return `<label class="lt-wide">Éléments dans le bon ordre<textarea data-items rows="3" placeholder="Un élément par ligne">${escape((question.items || question.answer || []).join('\n'))}</textarea></label><span class="lt-hint">L’élève devra remettre ces éléments dans l’ordre.</span>`;
-        if (type === 'matching') return `<label class="lt-wide">Paires à associer<textarea data-pairs rows="4" placeholder="Terme | Définition&#10;Variable | Zone mémoire">${escape((question.pairs || []).map(pair => `${pair.left} | ${pair.right}`).join('\n'))}</textarea></label><span class="lt-hint">Une paire par ligne, séparée par |</span>`;
+        if (type === 'matching') {
+            // One row per pair (element → its right answer), plus optional wrong answers mixed into the student's list.
+            const pairs = question.pairs?.length ? question.pairs : [{ left: '', right: '' }, { left: '', right: '' }, { left: '', right: '' }];
+            return `<div class="lt-wide lt-choices" data-pairs>
+                    <span class="lt-label">Paires à associer</span>
+                    <div class="lt-pair-head" aria-hidden="true"><span>Élément</span><span></span><span>Bonne réponse</span></div>
+                    <ol class="lt-pair-list">${pairs.map(pairRowHtml).join('')}</ol>
+                    <button type="button" class="lt-button lt-add-choice" data-add-pair><i class="fas fa-plus" aria-hidden="true"></i> Ajouter une paire</button>
+                </div>
+                <div class="lt-wide lt-choices" data-extras>
+                    <span class="lt-label">Réponses en trop (facultatif)</span>
+                    <span class="lt-hint">Mauvaises réponses ajoutées à la liste de l’élève, pour qu’il ne trouve pas la dernière par élimination.</span>
+                    <ol class="lt-extra-list">${(question.distractors || []).map(extraRowHtml).join('')}</ol>
+                    <button type="button" class="lt-button lt-add-choice" data-add-extra><i class="fas fa-plus" aria-hidden="true"></i> Ajouter une mauvaise réponse</button>
+                </div>`;
+        }
         // QCM and « mot à glisser »: one field per choice; the right answer is picked from them (no retyping).
         const isCode = type === 'code_drag_drop';
         const options = question.options?.length ? question.options : ['', '', ''];
@@ -228,6 +243,36 @@ window.LessonTools = (() => {
                 <button type="button" class="lt-button lt-add-choice" data-add-choice><i class="fas fa-plus" aria-hidden="true"></i> Ajouter un choix</button>
             </div>
             <label class="lt-wide">Bonne réponse<select data-answer data-answer-index="${options.indexOf(question.answer)}"></select></label>`;
+    }
+
+    const MAX_PAIRS = 6;
+    const MAX_EXTRAS = 4;
+    const pairRowHtml = pair => `<li class="lt-pair">
+            <input data-pair-left value="${escape(pair.left || '')}" maxlength="300" placeholder="Ex. 25" aria-label="Élément" dir="auto">
+            <span class="lt-pair-arrow" aria-hidden="true"><i class="fas fa-arrow-right"></i></span>
+            <input data-pair-right value="${escape(pair.right || '')}" maxlength="300" placeholder="Ex. Entier" aria-label="Bonne réponse" dir="auto">
+            <button type="button" class="lt-icon" data-remove-pair aria-label="Supprimer cette paire"><i class="fas fa-xmark" aria-hidden="true"></i></button>
+        </li>`;
+    const extraRowHtml = value => `<li class="lt-extra">
+            <input data-extra value="${escape(value || '')}" maxlength="300" placeholder="Ex. Réel" aria-label="Mauvaise réponse" dir="auto">
+            <button type="button" class="lt-icon" data-remove-extra aria-label="Supprimer cette mauvaise réponse"><i class="fas fa-xmark" aria-hidden="true"></i></button>
+        </li>`;
+
+    /** Keeps the matching rows in bounds: 2 to 6 pairs, 0 to 4 wrong answers. */
+    function refreshPairs(card) {
+        const pairs = card.querySelectorAll('.lt-pair');
+        if (!pairs.length) return;
+        pairs.forEach(row => { row.querySelector('[data-remove-pair]').disabled = pairs.length <= 2; });
+        card.querySelector('[data-add-pair]').hidden = pairs.length >= MAX_PAIRS;
+        card.querySelector('[data-add-extra]').hidden = card.querySelectorAll('.lt-extra').length >= MAX_EXTRAS;
+    }
+
+    function addRow(card, listSelector, html, max) {
+        const list = card.querySelector(listSelector);
+        if (list.children.length >= max) return;
+        list.insertAdjacentHTML('beforeend', html);
+        refreshPairs(card);
+        list.lastElementChild.querySelector('input').focus();
     }
 
     const MAX_CHOICES = 6;
@@ -370,10 +415,12 @@ window.LessonTools = (() => {
             return { type, text, items, answer: [...items] };
         }
         if (type === 'matching') {
-            const pairs = card.querySelector('[data-pairs]').value.split('\n').map(line => {
-                const [left, ...right] = line.split('|'); return { left: left.trim(), right: right.join('|').trim() };
-            }).filter(pair => pair.left && pair.right);
-            return { type, text, pairs };
+            const rows = [...card.querySelectorAll('.lt-pair')].map(row => ({
+                left: row.querySelector('[data-pair-left]').value.trim(), right: row.querySelector('[data-pair-right]').value.trim(),
+            }));
+            const distractors = [...card.querySelectorAll('[data-extra]')].map(input => input.value.trim()).filter(Boolean);
+            const question = { type, text, pairs: rows.filter(pair => pair.left || pair.right) };
+            return distractors.length ? { ...question, distractors } : question;
         }
         const values = [...card.querySelectorAll('[data-choice]')].map(input => input.value.trim());
         const picked = Number(card.querySelector('select[data-answer]').value === '' ? -1 : card.querySelector('select[data-answer]').value);
@@ -397,7 +444,17 @@ window.LessonTools = (() => {
         }
         if (questions.some(question => question.type === 'code_drag_drop' && (question.options.length < 2 || !question.options.includes(question.answer) || !(question.text.includes('___') || question.code?.includes('___'))))) return 'Le quiz code doit avoir au moins 2 mots, la bonne réponse et le symbole ___ dans le code ou dans l’énoncé.';
         if (questions.some(question => question.type === 'ordering' && question.items.length < 2)) return 'Ajoute au moins 2 éléments à remettre dans l’ordre.';
-        if (questions.some(question => question.type === 'matching' && question.pairs.length < 2)) return 'Ajoute au moins 2 paires à associer.';
+        for (const [index, question] of questions.entries()) {
+            if (question.type !== 'matching') continue;
+            const where = 'Question ' + (index + 1) + ' : ';
+            const rights = question.pairs.map(pair => pair.right);
+            if (question.pairs.some(pair => !pair.left || !pair.right)) return where + 'complète les deux côtés de chaque paire.';
+            if (question.pairs.length < 2) return where + 'ajoute au moins 2 paires à associer.';
+            if (hasDuplicates(question.pairs.map(pair => pair.left))) return where + 'deux éléments à gauche sont identiques.';
+            if (hasDuplicates(question.distractors || []) || (question.distractors || []).some(value => rights.includes(value))) {
+                return where + 'une réponse en trop est en double ou déjà une bonne réponse.';
+            }
+        }
         return '';
     }
 
@@ -437,6 +494,7 @@ window.LessonTools = (() => {
             if (!select) return;
             card.querySelector('[data-question-fields]').innerHTML = quizFieldsHtml({ type: select.value });
             refreshChoices(card);
+            refreshPairs(card);
             syncCodeField(card);
         });
         dialog.addEventListener('input', event => {
@@ -450,11 +508,27 @@ window.LessonTools = (() => {
             if (!card) return;
             if (event.target.closest('[data-make-gap]')) makeGap(card);
             if (event.target.closest('[data-add-choice]')) addChoice(card);
+            if (event.target.closest('[data-add-pair]')) addRow(card, '.lt-pair-list', pairRowHtml({}), MAX_PAIRS);
+            if (event.target.closest('[data-add-extra]')) addRow(card, '.lt-extra-list', extraRowHtml(''), MAX_EXTRAS);
+            const removeRow = event.target.closest('[data-remove-pair]:not(:disabled), [data-remove-extra]');
+            if (removeRow) { removeRow.closest('li').remove(); refreshPairs(card); }
             const remove = event.target.closest('[data-remove-choice]');
             if (remove) removeChoice(card, remove.closest('.lt-choice'));
         });
         // Enter in a choice goes to the next one (adds a choice after the last) instead of submitting the form.
         dialog.addEventListener('keydown', event => {
+            // Matching rows: Enter goes left → right → next pair (adds one after the last).
+            if (event.key === 'Enter' && event.target.matches('[data-pair-left], [data-pair-right], [data-extra]')) {
+                event.preventDefault();
+                const card = event.target.closest('.lt-question');
+                const row = event.target.closest('li');
+                if (event.target.matches('[data-pair-left]')) return row.querySelector('[data-pair-right]').focus();
+                const next = row.nextElementSibling?.querySelector('input');
+                if (next) return next.focus();
+                return event.target.matches('[data-extra]')
+                    ? addRow(card, '.lt-extra-list', extraRowHtml(''), MAX_EXTRAS)
+                    : addRow(card, '.lt-pair-list', pairRowHtml({}), MAX_PAIRS);
+            }
             if (event.key !== 'Enter' || !event.target.matches('[data-choice]')) return;
             event.preventDefault();
             const row = event.target.closest('.lt-choice');
@@ -487,7 +561,7 @@ window.LessonTools = (() => {
         dialog.querySelector('[data-quiz-error]').textContent = '';
         const existing = lesson?.content?.questions || [];
         dialog.querySelector('[data-quiz-questions]').innerHTML = [0, 1, 2].map(index => questionCardHtml(existing[index] || DEFAULT_QUESTIONS[index], index)).join('');
-        dialog.querySelectorAll('.lt-question').forEach(card => { refreshChoices(card); syncCodeField(card); });
+        dialog.querySelectorAll('.lt-question').forEach(card => { refreshChoices(card); refreshPairs(card); syncCodeField(card); });
         dialog.showModal();
         dialog.querySelector('[data-quiz-title]').focus();
     }

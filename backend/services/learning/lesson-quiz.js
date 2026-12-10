@@ -44,7 +44,9 @@ export function publicLessonQuestion(question) {
     case "ordering":
       return { ...base, items: shuffled(question.items ?? question.answer ?? []) };
     case "matching":
-      return { ...base, pairs: (question.pairs ?? []).map(pair => ({ left: pair.left })), rights: shuffled((question.pairs ?? []).map(pair => pair.right)) };
+      // Right answers and the optional wrong ones (distractors) are mixed in one list: nothing tells them apart.
+      return { ...base, pairs: (question.pairs ?? []).map(pair => ({ left: pair.left })),
+        rights: shuffled([...new Set([...(question.pairs ?? []).map(pair => pair.right), ...(question.distractors ?? [])])]) };
     default:
       return base;
   }

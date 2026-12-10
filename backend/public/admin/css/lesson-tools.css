@@ -47,6 +47,24 @@
 .lt-choice .lt-icon:disabled { opacity: .3; cursor: default; }
 .lt-add-choice { justify-self: start; min-height: 40px; padding: 0 .85rem; font-size: .85rem; color: #0b6a85; border-color: #0b6a85; }
 .lt-add-choice[hidden] { display: none; }
+/* « Associer les éléments »: element → right answer, one row per pair; optional wrong answers below. */
+.lt-pair-list, .lt-extra-list { display: grid; gap: .4rem; margin: 0; padding: 0; list-style: none; }
+.lt-pair, .lt-pair-head { display: grid; grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1fr) 44px; align-items: center; gap: .45rem; }
+.lt-pair-head { font-size: .78rem; font-weight: 600; color: #6a8494; }
+.lt-pair-arrow { color: #8aa2b1; text-align: center; font-size: .8rem; }
+.lt-extra { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; gap: .45rem; }
+.lt-extra input { border-style: dashed; }
+.lt-extra-list:empty { display: none; }
+:is(.lt-pair, .lt-extra) .lt-icon { border-color: transparent; background: transparent; color: #6a8494; }
+:is(.lt-pair, .lt-extra) .lt-icon:hover:not(:disabled) { color: #b42318; background: #fdf0ee; }
+.lt-pair .lt-icon:disabled { opacity: .3; cursor: default; }
+@media (max-width: 520px) {
+    .lt-pair-head { display: none; }
+    .lt-pair { grid-template-columns: minmax(0, 1fr) 44px; padding: .5rem; border: 1px solid #dbe6ec; border-radius: 12px; }
+    .lt-pair-arrow { display: none; }
+    .lt-pair [data-pair-right] { grid-row: 2; }
+    .lt-pair .lt-icon { grid-row: 1 / span 2; grid-column: 2; }
+}
 .lt-question { display: grid; gap: .65rem; padding: 1rem; border: 1px solid #dbe5ec; border-radius: 12px; background: #fff; }
 .lt-question-fields { display: grid; grid-template-columns: 1fr 1fr; gap: .65rem; }
 .lt-wide { grid-column: 1 / -1; }

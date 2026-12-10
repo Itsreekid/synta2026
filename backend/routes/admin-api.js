@@ -1048,6 +1048,10 @@ function isValidInteractiveQuiz(content) {
     if (question.type === "true_false") return typeof question.answer === "boolean";
     if (question.type === "code_drag_drop") return Array.isArray(question.options) && question.options.length >= 2 && question.options.includes(question.answer);
     if (question.type === "ordering") return Array.isArray(question.items) && question.items.length >= 2 && Array.isArray(question.answer) && question.answer.length === question.items.length;
+    // Optional wrong answers mixed into the student's list (never one of the right answers).
+    if (question.distractors !== undefined && (!Array.isArray(question.distractors) || question.distractors.length > 4
+        || question.distractors.some(value => typeof value !== "string" || !value.trim() || value.length > 300
+          || question.pairs?.some?.(pair => pair?.right === value)))) return false;
     return Array.isArray(question.pairs) && question.pairs.length >= 2 && question.pairs.every(pair => pair.left && pair.right);
   });
 }

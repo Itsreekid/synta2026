@@ -2646,7 +2646,7 @@ async function openQuizLesson(lessonId, loadedContent = null) {
             } else if (question.type === 'ordering') {
                 interaction = `<div class="quiz-order-list">${(selectedAnswer || []).map((item,index) => `<div class="quiz-order-item" draggable="true" data-order-index="${index}"><span><i class="fas fa-grip-lines" aria-hidden="true"></i> <bdi>${escapeQuizHtml(item)}</bdi></span><span><button type="button" data-move="up" aria-label="Monter">↑</button><button type="button" data-move="down" aria-label="Descendre">↓</button></span></div>`).join('')}</div>`;
             } else if (question.type === 'matching') {
-                const options = shuffleQuizItems(question.rights || (question.pairs || []).map(pair => pair.right));
+                const options = shuffleQuizItems(question.rights || [...new Set([...(question.pairs || []).map(pair => pair.right), ...(question.distractors || [])])]);
                 interaction = (question.pairs || []).map((pair,index) => `<label class="quiz-match-row"><strong dir="auto">${escapeQuizHtml(pair.left)}</strong><select dir="auto" data-match-index="${index}"><option value="">Choisir…</option>${options.map(option => `<option dir="auto" value="${escapeQuizHtml(option)}">${escapeQuizHtml(option)}</option>`).join('')}</select></label>`).join('');
             }
             const steps = questions.map((_, index) => `<span class="${index < currentQuestionIndex ? 'is-done' : index === currentQuestionIndex ? 'is-current' : ''}"></span>`).join('');
