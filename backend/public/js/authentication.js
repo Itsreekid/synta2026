@@ -63,7 +63,9 @@
                     name: userData.name || userData.fullname || userData.fullName,
                     phone: userData.phone,
                     class: userData.userClass,
-                    branch: userData.userBranch
+                    branch: userData.userBranch,
+                    // Free-session page the student came from (server re-validates it; statistics only).
+                    next: window.syntaReturnPath?.() || undefined
                 })
             });
 

@@ -16,6 +16,7 @@ import { generateVerificationToken, sendPasswordChangedEmail, sendPasswordResetE
 import { createResetToken, readResetToken, resetTokenMatches } from "../services/password-reset.js";
 import { DEACTIVATED_MESSAGE } from "../services/account-status.js";
 import { authApiMiddleware } from '../middleware/requireAuth.js';
+import { attributeCampaignSignup } from "../services/free-campaigns.js";
 
 const router = express.Router();
 const JWT_SECRET  = process.env.JWT_SECRET;
@@ -76,6 +77,8 @@ router.post("/api/auth/register", authRateLimit(10), async (req, res) => {
     );
 
     const user = result.rows[0];
+    // Signed up from a free-session page: record that campaign as the account's origin (statistics only).
+    await attributeCampaignSignup(pool, user.id, req.body?.next);
 
     // Send the verification email — non-blocking: failure is logged, not fatal
     sendVerificationEmail(user.email, user.name, verificationToken).catch((err) => {

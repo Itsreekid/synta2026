@@ -674,6 +674,31 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
       const afterUser=(await db.query('SELECT * FROM users WHERE id=$1',[newUser.id])).rows[0];
       assert.deepEqual({c:afterUser.class,b:afterUser.branch,s:afterUser.signup_source,bal:afterUser.balance},{c:newUser.class,b:newUser.branch,s:newUser.signup_source,bal:newUser.balance});
       assert.equal((await status(visitorJar)).reserved,true);
+      assert.equal((await db.query('SELECT source FROM free_session_participants WHERE user_id=$1 AND free_session_id=$2',[newUser.id,c.id])).rows[0].source,'existing_student','no campaign link, no attribution');
+      // Sign-up from the campaign link (« Réserver ma place gratuite » → /register?next=/session/<slug>?reserver=1):
+      // the account records the campaign, so it counts as « Inscrits via séance gratuite » and its booking as a new sign-up.
+      const linkJar=jar();
+      const linkSignup=await call('/api/auth/register',linkJar,{email:'simple-link@example.invalid',password:'simple-link-password',name:'Élève du lien',phone:'22445577',class:'bac',branch:'sciences',next:'/session/'+c.slug+'?reserver=1'});
+      assert.equal(linkSignup.status,201,await linkSignup.clone().text());
+      const linkUser=(await db.query("SELECT id,signup_source,signup_free_session_id,class,branch,balance FROM users WHERE email='simple-link@example.invalid'")).rows[0];
+      assert.deepEqual([linkUser.signup_source,linkUser.signup_free_session_id,linkUser.class,linkUser.branch],['free_session',c.id,'bac','sciences']);
+      assert.equal((await book(linkJar)).status,200);
+      assert.equal((await db.query('SELECT source FROM free_session_participants WHERE user_id=$1 AND free_session_id=$2',[linkUser.id,c.id])).rows[0].source,'new_signup');
+      // Unknown, foreign or non-campaign return paths never attribute.
+      for(const [index,next] of ['/session/does-not-exist','https://evil.example/session/'+c.slug,'//evil.example/session/'+c.slug,'/dashboard','/session',{slug:c.slug}].entries()){
+        const email='simple-noattr-'+index+'@example.invalid';
+        const res=await call('/api/auth/register',jar(),{email,password:'simple-noattr-password',name:'Élève',phone:'22445578',class:'bac',branch:'sciences',next});
+        assert.equal(res.status,201,String(next));
+        assert.equal((await db.query('SELECT signup_source FROM users WHERE email=$1',[email])).rows[0].signup_source,null,String(next));
+      }
+      // Google from the link: a new account is attributed; an existing account linked to Google is not relabelled.
+      googlePayload={sub:'simple-google-new',email:'simple-google-new@gmail.com',email_verified:true,name:'Google élève'};
+      assert.equal((await call('/api/auth/google',jar(),{credential:'mock-google-token',next:'/session/'+c.slug})).status,200);
+      assert.deepEqual((await db.query("SELECT signup_source,signup_free_session_id FROM users WHERE email='simple-google-new@gmail.com'")).rows[0],{signup_source:'free_session',signup_free_session_id:c.id});
+      const veteran=await createUser('simple-google-old@gmail.com');
+      googlePayload={sub:'simple-google-old',email:veteran.email,email_verified:true,name:'Ancien élève'};
+      assert.equal((await call('/api/auth/google',jar(),{credential:'mock-google-token',next:'/session/'+c.slug})).status,200);
+      assert.deepEqual((await db.query('SELECT google_id,signup_source FROM users WHERE id=$1',[veteran.id])).rows[0],{google_id:'simple-google-old',signup_source:null});
       // Existing free student: duplicates and concurrency give one reservation.
       const free=await createUser('simple-free@example.invalid'),freeJar=jar(free);
       const results=await Promise.all([1,2,3].map(()=>book(freeJar)));

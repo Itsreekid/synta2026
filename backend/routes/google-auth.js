@@ -9,6 +9,7 @@ import { OAuth2Client } from "google-auth-library";
 import pool from "../config/db.js";
 import { startSession } from "../services/sessions.js";
 import { safeReturnPath } from "../utils/returnPath.js";
+import { attributeCampaignSignup } from "../services/free-campaigns.js";
 import { DEACTIVATED_MESSAGE, isAccountActive } from "../services/account-status.js";
 
 const router = express.Router();
@@ -59,6 +60,7 @@ async function authenticateWithGoogleCredential(credential) {
     [googleId]
   );
   let user = byGoogleId.rows[0];
+  let created = false;
 
   if (!user) {
     const normalizedEmail = email.toLowerCase().trim();
@@ -72,10 +74,13 @@ async function authenticateWithGoogleCredential(credential) {
          updated_at = NOW()
        WHERE users.google_id = EXCLUDED.google_id
           OR (users.google_id IS NULL AND users.email_verified = true AND $4)
-       RETURNING id, email, name, role, phone, class, branch`,
+       RETURNING id, email, name, role, phone, class, branch, (xmax = 0) AS created`,
       [normalizedEmail, name || normalizedEmail.split("@")[0], googleId, canLinkByEmail]
     );
     user = insert.rows[0];
+    // xmax = 0 only for a freshly inserted row (not an existing account linked to Google).
+    created = Boolean(user?.created);
+    if (user) delete user.created;
     if (!user) {
       const error = new Error("يرجى تسجيل الدخول باستخدام طريقة تسجيلك الأصلية.");
       error.status = 409;
@@ -91,7 +96,7 @@ async function authenticateWithGoogleCredential(credential) {
 
   const needsOnboarding = !user.phone || !user.class || !user.branch;
 
-  return { user, needsOnboarding };
+  return { user, needsOnboarding, created };
 }
 
 /**
@@ -104,6 +109,7 @@ router.post("/api/auth/google", async (req, res) => {
   }
   try {
     const result = await authenticateWithGoogleCredential(req.body?.credential);
+    if (result.created) await attributeCampaignSignup(pool, result.user.id, req.body?.next);
     await startSession(pool, res, result.user, { previousRefreshToken: req.cookies?.synta_refresh });
     return res.json({
       success: true,
@@ -145,8 +151,9 @@ router.post(GOOGLE_CALLBACK_PATH, async (req, res) => {
     const credential = req.body?.credential;
     // Session cookies are SameSite=Lax so they are sent on the redirect that follows Google's cross-site POST.
     const result = await authenticateWithGoogleCredential(credential);
-    await startSession(pool, res, result.user, { previousRefreshToken: req.cookies?.synta_refresh });
     const returnTo = safeReturnPath(req.cookies?.synta_next);
+    if (result.created) await attributeCampaignSignup(pool, result.user.id, returnTo);
+    await startSession(pool, res, result.user, { previousRefreshToken: req.cookies?.synta_refresh });
     res.clearCookie("synta_next", { path: GOOGLE_CALLBACK_PATH });
     const next = result.needsOnboarding ? "/auth/complete-profile"+(returnTo?"?next="+encodeURIComponent(returnTo):"") : returnTo || "/dashboard";
     return res.redirect(303, next);

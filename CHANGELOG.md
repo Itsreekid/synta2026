@@ -1,3 +1,7 @@
+### 2026-12-11 — Free sessions: link sign-ups counted as new students
+
+- A student who creates an account (e-mail or Google) from a free-session link is now recorded as « Inscrit via séance gratuite », and their booking counts as a new sign-up in the campaign's list.
+
 ### 2026-12-11 — Students list: who has an offer, call notes
 
 - Each student shows « Abonné · <offre> » or « Sans offre », and a new filter « Avec offre / Sans offre (à appeler) » works with the other filters. The phone number is larger and opens the dialer.

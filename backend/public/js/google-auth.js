@@ -25,7 +25,8 @@
             const response = await fetch('/api/auth/google', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ credential }),
+                // next: free-session page the student came from (server re-validates it; statistics only).
+                body: JSON.stringify({ credential, next: window.syntaReturnPath?.() || undefined }),
             });
             const result = await response.json().catch(() => ({}));
             if (!response.ok || !result.success) {

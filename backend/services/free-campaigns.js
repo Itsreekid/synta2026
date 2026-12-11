@@ -1,3 +1,5 @@
+import { safeReturnPath } from '../utils/returnPath.js';
+
 export const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export const RESERVED_SLUGS = new Set(['admin','api','login','verify','status','questions','submit','register']);
 export const CAMPAIGN_COLUMNS = `id, slug, title, description, subject, target_class, target_branch,
@@ -29,6 +31,28 @@ export async function publishedCampaignOccurrence(db, campaignId) {
   return (await db.query(`SELECT id,title,scheduled_at,duration_minutes,status FROM live_sessions
     WHERE id=$1 AND free_session_id=$2 AND status='scheduled' AND scheduled_at>now()`,
   [policy.published_occurrence_id, campaignId])).rows[0] || null;
+}
+
+/**
+ * « Inscrits via séance gratuite »: an account created from a campaign page (« Réserver ma place gratuite »
+ * → /register?next=/session/<slug>, or Google from that page) records that campaign as its origin, so its
+ * booking counts as a new sign-up. Call only right after creating the account. Attribution only: no access,
+ * class or balance change. Never throws (sign-up must not fail on statistics).
+ */
+export async function attributeCampaignSignup(db, userId, returnPath) {
+  try {
+    const path = safeReturnPath(returnPath);
+    const slug = path && /^\/session\/([^/?]+)/.exec(path)?.[1];
+    if (!slug) return false;
+    const campaign = await findActiveCampaign(db, slug);
+    if (!campaign) return false;
+    const result = await db.query(`UPDATE users SET signup_source='free_session', signup_free_session_id=$2
+      WHERE id=$1 AND role='user' AND signup_source IS NULL`, [userId, campaign.id]);
+    return result.rowCount === 1;
+  } catch (error) {
+    console.error('[free-campaigns] Sign-up attribution skipped:', error.code || error.name);
+    return false;
+  }
 }
 
 /** Resolve canonical and historical links to the same active campaign, never another URL. */
