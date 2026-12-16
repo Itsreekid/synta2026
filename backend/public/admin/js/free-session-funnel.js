@@ -63,7 +63,7 @@
                 }
                 const save=document.createElement('button');save.type='submit';save.className='btn';save.textContent='Enregistrer les sections';sections.append(save);
                 const hint=document.createElement('small');hint.textContent='Aucune sélection : toutes les sections. La classe reste celle de la campagne.';sections.append(hint);
-                sections.onsubmit=async event=>{event.preventDefault();save.disabled=true;try{await api(endpoint(id)+'/target-sections','PUT',{sections:[...sections.querySelectorAll('input:checked')].map(input=>input.value)});await window.loadCampaignFunnel(id);}catch(error){status.textContent=error.message;}finally{save.disabled=false;}};
+                sections.onsubmit=async event=>{event.preventDefault();save.disabled=true;try{await api(endpoint(id)+'/target-sections','PUT',{sections:[...sections.querySelectorAll('input:checked')].map(input=>input.value)});await fetchCampaigns();}catch(error){status.textContent=error.message;}finally{save.disabled=false;}};
                 panel.append(sections);
                 const unpublish=document.createElement('button');unpublish.type='button';unpublish.className='btn';unpublish.textContent='Ne publier aucune date';unpublish.disabled=!data.policy.published_occurrence_id;
                 unpublish.onclick=async()=>{unpublish.disabled=true;try{await api(endpoint(id)+'/public-occurrence','PUT',{occurrenceId:null});await window.loadCampaignFunnel(id);}catch(error){status.textContent=error.message;unpublish.disabled=false;}};panel.append(unpublish);

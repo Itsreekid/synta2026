@@ -1,3 +1,7 @@
+### 2026-12-16 — Free campaign section picker
+
+Local only. Create/edit supports explicit all, one or multiple sections using existing fields in the same transaction. Bac scientifique preselects three editable choices. Existing reservations stay intact. Next step is owner review and saving the desired audience on the existing campaign. No new migration.
+
 ### 2026-12-16 — Scheduling migration promoted locally and Entraînement restored
 
 Only database/migrations/202612160001_learning_releases.sql was promoted, byte-for-byte. Its original local-only comment predates approval. Docker runs migrate before startup. Tests now simulate upgrading from the preceding inventory and restarting. Passed 59 migration/learning/catalogue checks, 52 practice/XP checks and 7 hosted-mode collaboration checks locally (overlapping suites). Restored the personalised greeting, class, teal palette and original solved count. Both local QA accounts received the rank panel with XP enabled. Next step is owner release review, including all new untracked files. No production deployment or live environment verification. Enable scheduling only once every reader is upgraded. Hosted Ensemble requires separate relay and runner services and the production social gate.

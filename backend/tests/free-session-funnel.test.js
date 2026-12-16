@@ -612,6 +612,14 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
           await evaluate('selectCampaign('+JSON.stringify(c.id)+')');
           await until(()=>evaluate("document.querySelector('#campaign-funnel-manager').dataset.campaignId==="+JSON.stringify(c.id)+" && !!document.querySelector('.campaign-sections-form')"),'allowed section controls');
           assert.equal(await evaluate("document.querySelectorAll('.campaign-sections-form input:checked').length"),2);
+          await evaluate("openCampaignModal(campaigns.find(x=>x.id===selectedId))");
+          assert.equal(await evaluate("document.querySelectorAll('#c-sections input:checked').length"),2);
+          await evaluate("const cls=document.querySelector('#c-class');cls.value='bac';cls.dispatchEvent(new Event('change'));document.querySelector('#c-scientific').click()");
+          assert.equal(await evaluate("Array.from(document.querySelectorAll('#c-sections input:checked'),x=>x.value).join(',')"),'mathematiques,sciences,technique');
+          await evaluate("document.querySelector('#c-subject').value='Mathématiques';document.querySelector('#c-sections [value=sciences]').click();document.querySelector('#c-sections [value=technique]').click()");
+          assert.equal(await evaluate("Array.from(document.querySelectorAll('#c-sections input:checked'),x=>x.value).join(',')"),'mathematiques');
+          assert.equal(await evaluate("document.querySelector('#c-sections').getBoundingClientRect().right<=innerWidth+1"),true);
+          await evaluate("closeCampaignModal()");
           assert.equal(await evaluate("[...document.querySelectorAll('#campaign-funnel-manager button')].some(b=>b.textContent==='Date publiée sur le lien public')"),true);
           assert.equal(await evaluate("document.querySelector('#campaign-funnel-manager').scrollWidth>document.querySelector('#campaign-funnel-manager').clientWidth+1"),false);
         }
@@ -659,6 +667,32 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
       assert.equal((await call('/api/session/admin/campaigns/'+c.id+'/public-occurrence',adminJar,{occurrenceId:session.id},'PUT')).status,200);
       assert.equal((await call('/api/session/member/booking?slug='+c.slug,jar())).status,401);
       assert.equal((await book(jar())).status,401,'visitors must sign in or create a normal account');
+      const science = ['mathematiques','sciences','technique'];
+      const adminPath='/api/session/admin/campaigns';
+      const form={slug:'bac-scientifique-test',title:'Bac scientifique',subject:'Info',target_class:'bac',target_branches:science,duration_minutes:60};
+      const saved=await call(adminPath,adminJar,form);
+      assert.equal(saved.status,201);
+      const scientific=(await saved.json()).campaign;
+      assert.deepEqual(scientific.target_branches,science);
+      const editPath=adminPath+'/'+scientific.id;
+      const live=await call(editPath+'/occurrences',adminJar,{id:randomUUID(),startTime:new Date(Date.now()+4*86400000).toISOString(),duration:60});
+      const liveId=(await live.json()).session.id;
+      assert.equal((await call(editPath+'/public-occurrence',adminJar,{occurrenceId:liveId},'PUT')).status,200);
+      for(const branch of [...science,'informatique','economie','lettres']) {
+        const pupil=await createUser('bac-'+branch+'@example.invalid');
+        await db.query('UPDATE users SET branch=$1 WHERE id=$2',[branch,pupil.id]);
+        const result=await book(jar(pupil),{slug:form.slug});
+        assert.equal(result.status,science.includes(branch)?200:403,branch);
+        if(science.includes(branch))assert.equal((await result.json()).reserved,true);
+      }
+      assert.equal((await call(editPath,adminJar,{...form,target_branches:['oops']},'PUT')).status,400);
+      for(const choices of [['mathematiques'],science,[]]){
+        const changed=await call(editPath,adminJar,{...form,subject:'Mathématiques',target_branches:choices,is_active:false},'PUT');
+        assert.equal(changed.status,200);
+        const record=(await changed.json()).campaign;
+        assert.equal(record.target_branch,choices.length===1?'mathematiques':null);
+        assert.deepEqual(record.target_branches,choices.length===3?science:null);
+      }
       // New visitor: normal Synta account, then one-click booking with the same identity.
       const visitorJar=jar();
       const signup=await call('/api/auth/register',visitorJar,{email:'simple-new@example.invalid',password:'simple-new-password',name:'Nouvelle élève',phone:'22445566',class:'bac',branch:'sciences'});
@@ -887,6 +921,8 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
         assert.deepEqual(JSON.parse(await evaluate("JSON.stringify([document.querySelector('#event-modal .free-event-reserved').hidden,document.querySelector('#join-btn').hidden,document.querySelector('#event-modal .free-event-hint').hidden])")),[false,true,false]);
         if(process.env.FREE_QA_SCREENSHOTS){await until(()=>evaluate("!document.querySelector('#event-modal').getAnimations({subtree:true}).some(a=>a.playState==='running')"),'popup settled'); await screenshot(process.env.FREE_QA_SCREENSHOTS+'-popup-booked-390.png');}
         const soon=(await db.query("UPDATE live_sessions SET scheduled_at=now()+interval '3 minutes' WHERE id=$1 RETURNING scheduled_at",[session.id])).rows[0].scheduled_at;
+        // Sync the rescheduled session before opening the modal so stale data cannot replace its new time.
+        await evaluate('window.syntaLiveReminders.refresh().then(()=>true)');
         await showPopup({...booked,scheduled_at:soon.toISOString(),join_opens_at:new Date(soon.getTime()-300000).toISOString()});
         assert.deepEqual(JSON.parse(await evaluate("JSON.stringify([document.querySelector('#join-btn').hidden,document.querySelector('#join-btn').disabled,document.querySelector('#join-btn').textContent,document.querySelector('#event-modal .free-event-hint').hidden])")),[false,false,'Rejoindre la séance',true]);
         if(process.env.FREE_QA_SCREENSHOTS){await until(()=>evaluate("!document.querySelector('#event-modal').getAnimations({subtree:true}).some(a=>a.playState==='running')"),'popup settled'); await screenshot(process.env.FREE_QA_SCREENSHOTS+'-popup-join-390.png');}

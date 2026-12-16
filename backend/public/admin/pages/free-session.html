@@ -9,6 +9,13 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link rel="stylesheet" href="../../css/user.css">
     <style>
+        #c-sections { min-width:0; margin:0 0 16px; padding:10px; border:1px solid #cfddea; border-radius:12px; color:#173d54 }
+        #c-sections legend { font-weight:700; padding:0 5px }
+        #c-sections .choices { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr)); gap:6px }
+        #c-sections label, #c-sections button { box-sizing:border-box; display:flex; align-items:center; gap:8px; margin:0; padding:6px 10px; min-height:44px; background:#f5f8fb; border:1px solid transparent; border-radius:9px; cursor:pointer; font:inherit; font-size:13px; font-weight:600; color:#173d54 }
+        #c-sections label:has(:checked), #c-sections button:hover { background:#fff5ea; border-color:#ff861c }
+        #c-sections input { width:17px; height:17px; flex:none; margin:0; accent-color:#ed7200 }
+        #c-scientific-wrap[hidden] { display:none }
         body { padding: 2rem; background: #f8fafc; font-family: 'Tajawal', sans-serif; color: #1e293b; }
         .card { background: white; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); padding: 1.5rem; margin-bottom: 2rem; }
         .card-header { display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none; padding-bottom: 0.5rem; border-bottom: 1px solid transparent; transition: border-bottom 0.2s; }
@@ -184,20 +191,25 @@
                         <option value="other">Autre</option>
                     </select>
                 </div>
-                <div class="input-group">
-                    <label for="c-branch">Section</label>
-                    <select id="c-branch">
-                        <option value="">Toutes (l’étudiant choisit)</option>
-                        <option value="informatique">Informatique</option>
-                        <option value="sciences">Sciences</option>
-                        <option value="mathematiques">Mathématiques</option>
-                        <option value="technique">Technique</option>
-                        <option value="economie">Économie</option>
-                        <option value="lettres">Lettres</option>
-                        <option value="other">Autre</option>
-                    </select>
+                <div class="input-group" id="c-scientific-wrap">
+                    <label for="c-scientific">Sélection rapide (facultatif)</label>
+                    <button type="button" style="min-height:44px" class="btn" id="c-scientific">Bac scientifique</button>
                 </div>
             </div>
+            <fieldset id="c-sections">
+                <legend>Sections autorisées</legend>
+                <p class="muted">Coche une ou plusieurs sections. Tu peux modifier la sélection à tout moment.</p>
+                <div class="choices">
+                    <label><input type="checkbox" id="c-all">Toutes les sections</label>
+                    <label><input type="checkbox" value="mathematiques">Mathématiques</label>
+                    <label><input type="checkbox" value="sciences">Sciences expérimentales</label>
+                    <label><input type="checkbox" value="technique">Sciences techniques</label>
+                    <label><input type="checkbox" value="informatique">Informatique</label>
+                    <label><input type="checkbox" value="economie">Économie et gestion</label>
+                    <label><input type="checkbox" value="lettres">Lettres</label>
+                    <label><input type="checkbox" value="other">Autre</label>
+                </div>
+            </fieldset>
             <div class="grid-2">
                 <div class="input-group">
                     <label for="c-date">Date &amp; heure (heure de Tunis)</label>
@@ -455,6 +467,21 @@
             if (selectedId === id) await window.loadCampaignFunnel?.(id);
         }
 
+        const sectionInputs = [...document.querySelectorAll('#c-sections input[value]')];
+        const allSections = document.getElementById('c-all');
+        const scientific = document.getElementById('c-scientific');
+        function showScientificShortcut() {
+            scientific.parentElement.hidden = document.getElementById('c-class').value !== 'bac';
+        }
+        function chooseSections(values) {
+            allSections.checked = !values.length;
+            for (const input of sectionInputs) input.checked = values.includes(input.value);
+        }
+        document.getElementById('c-class').addEventListener('change', showScientificShortcut);
+        scientific.onclick = () => chooseSections(['mathematiques','sciences','technique']);
+        allSections.onchange = () => { if (allSections.checked) chooseSections([]); };
+        for (const input of sectionInputs) input.onchange = () => { allSections.checked = false; };
+
         function openCampaignModal(campaign = null) {
             document.getElementById('c-error').style.display = 'none';
             document.getElementById('campaignModalTitle').textContent = campaign ? 'Modifier la séance gratuite' : 'Nouvelle séance gratuite';
@@ -464,7 +491,8 @@
             document.getElementById('c-subject').value = campaign?.subject || 'Informatique';
             document.getElementById('c-slug').value = campaign?.slug || '';
             document.getElementById('c-class').value = campaign?.target_class || '';
-            document.getElementById('c-branch').value = campaign?.target_branch || '';
+            showScientificShortcut();
+            chooseSections(campaign?.target_branches || (campaign?.target_branch ? [campaign.target_branch] : []));
             document.getElementById('c-date').value = toTunisInput(campaign?.scheduled_at);
             document.getElementById('c-duration').value = campaign?.duration_minutes || 60;
             document.getElementById('c-active').checked = campaign ? campaign.is_active : true;
@@ -482,13 +510,20 @@
             const errorBox = document.getElementById('c-error');
             errorBox.style.display = 'none';
             const id = document.getElementById('c-id').value;
+            const sections = sectionInputs.filter(input => input.checked).map(input => input.value);
+            if (!sections.length && !allSections.checked) {
+                errorBox.textContent = 'Choisis au moins une section ou coche « Toutes les sections ».';
+                errorBox.style.display = 'block';
+                allSections.focus();
+                return;
+            }
             const payload = {
                 title: document.getElementById('c-title').value,
                 description: document.getElementById('c-description').value,
                 subject: document.getElementById('c-subject').value,
                 slug: document.getElementById('c-slug').value.trim().toLowerCase(),
                 target_class: document.getElementById('c-class').value || null,
-                target_branch: document.getElementById('c-branch').value || null,
+                target_branches: sections,
                 scheduled_at: fromTunisInput(document.getElementById('c-date').value),
                 duration_minutes: parseInt(document.getElementById('c-duration').value, 10),
                 is_active: document.getElementById('c-active').checked,
@@ -788,6 +823,6 @@
 
         document.addEventListener('DOMContentLoaded', fetchCampaigns);
     </script>
-<script src="/admin/js/free-session-funnel.js?v=2" defer></script>
+<script src="/admin/js/free-session-funnel.js?v=3" defer></script>
 </body>
 </html>

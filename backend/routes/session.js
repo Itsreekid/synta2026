@@ -532,7 +532,7 @@ const adminHandler = handler => async (req, res) => {
 /** Validates the full campaign form. Returns { value } or { error }. */
 export function validateCampaign(body) {
   const b = body || {};
-  const allowed = ["slug", "title", "description", "subject", "target_class", "target_branch",
+  const allowed = ["slug", "title", "description", "subject", "target_class", "target_branch", "target_branches",
     "scheduled_at", "duration_minutes", "is_active", "is_default"];
   if (Object.keys(b).some(key => !allowed.includes(key))) return { error: "Champ inconnu." };
   const slug = typeof b.slug === "string" ? b.slug.trim().toLowerCase() : "";
@@ -547,7 +547,12 @@ export function validateCampaign(body) {
   const subject = typeof b.subject === "string" && b.subject.trim() ? b.subject.trim() : "Informatique";
   if (subject.length > 100) return { error: "Matière trop longue." };
   const targetClass = b.target_class || null;
-  const targetBranch = b.target_branch || null;
+  const branches = b.target_branches;
+  if (branches !== undefined && (b.target_branch != null || !validCampaignSections(branches))) {
+    return { error: "Sections invalides." };
+  }
+  const selected = branches && [...new Set(branches)];
+  const targetBranch = selected?.length === 1 ? selected[0] : b.target_branch || null;
   if (targetClass !== null && !SCHOOL_YEARS.includes(targetClass)) return { error: "Classe invalide." };
   if (targetBranch !== null && !SCHOOL_SECTIONS.includes(targetBranch)) return { error: "Section invalide." };
   let scheduledAt = null;
@@ -566,6 +571,7 @@ export function validateCampaign(body) {
   return {
     value: {
       slug, title, description, subject, target_class: targetClass, target_branch: targetBranch,
+      target_branches: selected,
       scheduled_at: scheduledAt, duration_minutes: duration,
       is_active: b.is_active !== false, is_default: b.is_default === true,
     },
@@ -746,6 +752,15 @@ async function saveCampaign(req, res, id) {
            scheduled_at, duration_minutes, is_active, is_default)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`, params);
     campaignId = saved.rows[0].id;
+    if (value.target_branches && !value.target_branch) {
+      if ((await campaignPublicPolicy(client,campaignId)).ready) {
+        await client.query('UPDATE free_sessions SET target_branches=$2 WHERE id=$1',
+          [campaignId, value.target_branches.length ? value.target_branches : null]);
+      } else if (value.target_branches.length) {
+        await client.query("ROLLBACK");
+        return res.status(503).json({error:"La sélection multiple attend sa migration."});
+      }
+    }
     await client.query("COMMIT");
   } catch (err) {
     await client.query("ROLLBACK").catch(() => {});
@@ -974,9 +989,12 @@ router.put('/admin/campaigns/:id/public-occurrence',requireAdmin,requireJson,fun
  if(!uuidPattern.test(req.params.id))return res.status(400).json({error:'Campagne invalide.'});
  res.json(await funnel.publishOccurrence(pool,req.params.id,req.body.occurrenceId));
 }));
+function validCampaignSections(sections) {
+  return Array.isArray(sections) && sections.length <= 7 && sections.every(value => SCHOOL_SECTIONS.includes(value));
+}
 router.put('/admin/campaigns/:id/target-sections',requireAdmin,requireJson,funnelHandler(async(req,res)=>{
  const sections=req.body.sections;
- if(!uuidPattern.test(req.params.id)||!Array.isArray(sections)||sections.length>7||sections.some(value=>!SCHOOL_SECTIONS.includes(value)))return res.status(400).json({error:'Sections invalides.'});
+ if(!uuidPattern.test(req.params.id)||!validCampaignSections(sections))return res.status(400).json({error:'Sections invalides.'});
  if(!(await campaignPublicPolicy(pool,req.params.id)).ready)return res.status(503).json({error:'La sélection multiple attend sa migration.'});
  const unique=[...new Set(sections)];
  const result=await pool.query('UPDATE free_sessions SET target_branch=$2,target_branches=$3,updated_at=now() WHERE id=$1 RETURNING id',[req.params.id,unique.length===1?unique[0]:null,unique.length>1?unique:null]);

@@ -1,3 +1,7 @@
+### 2026-12-16 — Free campaign audiences
+
+Added editable section checkboxes and an optional Bac scientifique shortcut in the admin popup. An empty custom selection requires an explicit choice before saving.
+
 ### 2026-12-16 — Exercise scheduling release preparation
 
 Promoted the scheduling migration into the startup inventory. Restored the Entraînement greeting, teal theme and compact progress summary while keeping the responsive exercise path and XP controls.

@@ -147,6 +147,14 @@ test("discovery: free campaign sessions for the student's class, with the public
   assert.equal(free.description, "Viens tester.");
   assert.doesNotMatch(JSON.stringify(free), LEAKS);
 
+  for (const allowed of [["mathematiques","sciences","technique"],["mathematiques"]]) {
+    const campaign = {...campaigns[0], target_branch: allowed.length===1 ? allowed[0] : null,
+      target_branches: allowed.length>1 ? allowed : null};
+    for (const branch of ["mathematiques","sciences","technique","informatique","economie","lettres"]) {
+      const db = fakeDb({profile:{class:"bac",branch,role:"user"}, campaigns:[campaign], occurrence});
+      assert.equal((await discoverLiveSessions(db,7)).some(s=>s.id==="o1"),allowed.includes(branch),branch);
+    }
+  }
   const campaignQuery = fakeDb({ campaigns: [] });
   await discoverLiveSessions(campaignQuery, 7);
   const sql = campaignQuery.calls.find(item => item.sql.includes("FROM free_sessions f")).sql;
