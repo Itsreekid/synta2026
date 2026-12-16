@@ -1,3 +1,4 @@
+import { loadRoom } from './fixture-room.mjs';
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -37,9 +38,9 @@ const origin = 'http://127.0.0.1:' + appPort;
 const runnerOrigin = 'http://localhost:' + runnerPort;
 const key = randomBytes(32);
 const students = Array.from({ length: 5 }, (_, n) => 'eeeeeeee-eeee-4eee-8eee-00000000000' + (n + 1));
-const rooms = new Map([['room-a', students.slice(0, 4)], ['room-b', students.slice(0, 2)]]);
+const rooms = new Map([['room-aaaaaaaa-aaaa-4aaa-8aaa-000000000051', students.slice(0, 4)], ['room-aaaaaaaa-aaaa-4aaa-8aaa-000000000052', students.slice(0, 2)]]);
 const colors = ['#c2410c', '#0369a1', '#7e22ce', '#15803d'];
-for (let n = 1; n <= 50; n++) rooms.set('room-load-' + n, students.slice(0, 4));
+for (let n = 1; n <= 50; n++) rooms.set(loadRoom(n), students.slice(0, 4));
 
 async function authorize(room, student) {
   const members = rooms.get(room);

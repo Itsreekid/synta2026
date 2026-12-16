@@ -1,3 +1,15 @@
+### 2026-12-16 — Exercise scheduling release preparation
+
+Promoted the scheduling migration into the startup inventory. Restored the Entraînement greeting, teal theme and compact progress summary while keeping the responsive exercise path and XP controls.
+
+### 2026-12-16 — Local scheduling and campaign review
+
+Refreshed Studio chapter choices before scheduling, cleared saved selections and guarded campaign details against out-of-order responses. Updated daily time-budget, booking confirmation and calendar timing regression coverage.
+
+### 2026-12-16 — Ensemble checkpoint regression resolved locally
+
+The old synthetic room-load-50 produced PostgreSQL 22P02 on the generated UUID column. Local fixtures now use UUID-backed practice_rooms with independent synthetic owners. No changes to application persistence, authorization or migrations. Relay regression passed including offline merge, two forced relay restarts, fresh second-client exact text recovery, stale writers, outage/retry and 10/25/50 rooms. Both Chrome tests passed including four-client convergence and Pyodide. PostgreSQL 18.6 restart preserved revision 12 and the snapshot SHA-256. Next step is separate hosted validation and safeguarding review before activation.
+
 ### 2026-12-11 — Free sessions: link sign-ups counted as new students
 
 - A student who creates an account (e-mail or Google) from a free-session link is now recorded as « Inscrit via séance gratuite », and their booking counts as a new sign-up in the campaign's list.
@@ -1519,3 +1531,22 @@ Added disposable audit tests and detailed NO-GO report. Confirmed free/multi-aud
 ## 2026-11-25 — Annual/monthly shared-course live access
 
 Fixed older sessions rejecting active annual buyers because their primary offer was monthly. Reused server-side course entitlement predicates; kept audience, expiry/revocation, cancellation and unrelated-course restrictions. Added disposable PostgreSQL/API regression coverage and npm test entry. No schema or production changes.
+
+### 2026-12-15 — Free session booking confirmation (local)
+- Updated responsive campaign layout, official horizontal logo and free-event dialog. Account returns with reserver=1 now follow a confirmed reservation to /dashboard. The dashboard matches the exact ID against authenticated upcoming free sessions and consumes the confirmation once. Manual bookings without that flag stay on the campaign.
+- Added booking-status retry, cleared withdrawn dates and removed the join action at session end. No schema or access changes.
+- Chrome with mocked APIs checked 320–1440px, retry, selection among two sessions, reload and unknown ID. Next: run free-session-funnel.test.js with disposable PostgreSQL and Chrome, then verify a new account on staging before deployment.
+
+- 2026-12-16 — Restored the desktop dashboard greeting and compact action while retaining the blue gradient and mobile layout.
+
+- 2026-12-16 — Tunisian Darija greetings on the dashboard and welcome sheet with French actions.
+
+- 2026-12-16 — Dashboard greeting adapts to card width, with separate space for Bugi and full-width actions on narrow cards.
+
+- 2026-12-16 — Entraînement now shows a completion ring, clearer practice modes and responsive daily quiz controls.
+
+- 2026-12-16 — Improved programme navigation and progress. Verified exact achievement grouping for variable daily quizzes.
+
+- 2026-12-16 — Connected exercise path with optional topic filtering and per-programme ordering in Studio.
+
+- 2026-12-16 — Local Learning Studio scheduling with immediate, dated and progressive release previews and server-enforced audience visibility.

@@ -43,19 +43,30 @@ export async function loadViewer(db, userId) {
 
 // ── Programmes ────────────────────────────────────────────────────────────────────────────────────────────────
 
-const PROGRAMME_COLUMNS = `p.id, p.slug, p.title, p.description, p.kind, p.content_locale, cc.label AS subject,
+// Fixed SQL aliases/parameters only. Recheck the optional migration, never swallow query failures.
+export async function releasesReady(db) {
+  return (await db.query("SELECT to_regclass('public.learning_releases') IS NOT NULL AS ready")).rows[0].ready;
+}
+async function released(db, klass, branch) {
+  if (!await releasesReady(db)) return 'TRUE';
+  return `(NOT EXISTS (SELECT 1 FROM learning_releases r WHERE r.activity_id=ap.activity_id)
+    OR EXISTS (SELECT 1 FROM learning_releases r WHERE r.activity_id=ap.activity_id
+      AND r.programme_id=ap.programme_id AND r.class=${klass} AND (r.branch='' OR r.branch=${branch})
+      AND r.state='scheduled' AND r.release_at <= statement_timestamp()))`;
+}
+const PROGRAMME_COLUMNS = gate => `p.id, p.slug, p.title, p.description, p.kind, p.content_locale, cc.label AS subject,
   p.subject_category_id AS subject_id, cc.kind AS subject_kind, cc.sort_order AS subject_sort,
   (SELECT COUNT(*)::int FROM learning_activity_programmes ap JOIN learning_activities a ON a.id = ap.activity_id
      WHERE ap.programme_id = p.id AND a.status = 'published' AND a.type <> ALL ('{${CODE_PRATIQUE_TYPES.join(",")}}'::text[])
-       AND ${activityAudienceMatch("a", "$2", "$3")}) AS activity_count,
+       AND ${gate} AND ${activityAudienceMatch("a", "$2", "$3")}) AS activity_count,
   (SELECT COUNT(DISTINCT e.source_id)::int FROM learning_events e JOIN learning_activity_programmes ap ON ap.activity_id::text = e.source_id
-     WHERE e.user_id = $1 AND e.event_type = 'activity.solved' AND ap.programme_id = p.id) AS solved_count,
+     WHERE e.user_id = $1 AND e.event_type = 'activity.solved' AND ap.programme_id = p.id AND ${gate}) AS solved_count,
   m.status AS membership_status, ml.label AS membership_level`;
 
 /** « Mes programmes » (followed) and « Découvrir » (independent programmes not joined). */
 export async function listStudentProgrammes(db, viewer) {
   const { rows } = await db.query(
-    `SELECT ${PROGRAMME_COLUMNS}, ${programmeFollowed("p", "$1", "$2", "$3")} AS followed
+    `SELECT ${PROGRAMME_COLUMNS(await released(db, "$2", "$3"))}, ${programmeFollowed("p", "$1", "$2", "$3")} AS followed
      FROM learning_programmes p
      LEFT JOIN course_categories cc ON cc.id = p.subject_category_id
      LEFT JOIN learning_programme_memberships m ON m.programme_id = p.id AND m.user_id = $1
@@ -127,6 +138,7 @@ export async function listProgrammeActivities(db, viewer, programmeId) {
      JOIN learning_activities a ON a.id = ap.activity_id
      LEFT JOIN learning_programme_levels l ON l.id = ap.level_id
      WHERE ap.programme_id = $1 AND a.status = 'published' AND a.type <> ALL ($5::text[]) AND ${activityAudienceMatch("a", "$3", "$4")}
+       AND ${await released(db, "$3", "$4")}
      ORDER BY ap.sort_order, a.difficulty, a.title, a.id
      LIMIT 500`,
     [programme.id, viewer.id, viewer.class, viewer.branch, CODE_PRATIQUE_TYPES]);
@@ -144,7 +156,7 @@ export async function listProgrammeActivities(db, viewer, programmeId) {
 // The student's eligible activities with their history. Quiz du jour (Phase 3B) reads the existing attempt and event
 // records split at the Tunis day boundary ($4, $5): the state before today picks the quiz (stable all day); today's
 // practice submissions give its status. Shared by the hub and the completion check after each answer (Phase 3D).
-const HUB_ACTIVITIES_SQL =
+const hubActivitiesSql = gate =>
     `SELECT a.id, a.type, a.title, a.difficulty, a.estimated_seconds, ap.programme_id, ap.sort_order,
             ${premiumUnlocked("a", "$1")} AS unlocked,
             EXISTS (SELECT 1 FROM learning_events e WHERE e.user_id = $1 AND e.dedupe_key = 'activity.solved:' || a.id::text) AS solved,
@@ -164,10 +176,10 @@ const HUB_ACTIVITIES_SQL =
      JOIN learning_programmes p ON p.id = ap.programme_id
      JOIN learning_activities a ON a.id = ap.activity_id
      WHERE p.status = 'published' AND ${programmeFollowed("p", "$1", "$2", "$3")}
-       AND a.status = 'published' AND ${activityAudienceMatch("a", "$2", "$3")}
+       AND a.status = 'published' AND ${gate} AND ${activityAudienceMatch("a", "$2", "$3")}
      ORDER BY p.kind, p.sort_order, p.title, ap.sort_order, a.difficulty, a.title, a.id
      LIMIT 2000`;
-const hubRows = (db, viewer, day) => db.query(HUB_ACTIVITIES_SQL, [viewer.id, viewer.class, viewer.branch, day.start, day.end]).then(r => r.rows);
+const hubRows = async (db, viewer, day) => db.query(hubActivitiesSql(await released(db, "$2", "$3")), [viewer.id, viewer.class, viewer.branch, day.start, day.end]).then(r => r.rows);
 const hubCard = (row, programmeOrder) => ({
   id: row.id, programmeId: row.programme_id, programmeOrder, sortOrder: row.sort_order,
   type: row.type, typeLabel: activityType(row.type)?.label ?? row.type, title: row.title, difficulty: row.difficulty,
@@ -301,7 +313,7 @@ export async function listCodeChallenges(db, viewer) {
      JOIN learning_programmes p ON p.id = ap.programme_id
      JOIN learning_activities a ON a.id = ap.activity_id
      WHERE p.status = 'published' AND ${programmeFollowed("p", "$1", "$2", "$3")}
-       AND a.status = 'published' AND a.type = ANY ($4::text[]) AND ${activityAudienceMatch("a", "$2", "$3")}
+       AND a.status = 'published' AND ${await released(db, "$2", "$3")} AND a.type = ANY ($4::text[]) AND ${activityAudienceMatch("a", "$2", "$3")}
      ORDER BY p.kind, p.sort_order, p.title, ap.sort_order, a.difficulty, a.title, a.id
      LIMIT 500`,
     [viewer.id, viewer.class, viewer.branch, CODE_PRATIQUE_TYPES]);
@@ -336,7 +348,7 @@ async function practiceContext(db, viewer, activityId, programmeId) {
                       JOIN courses c ON c.id = lac.course_id AND c.is_published WHERE lac.activity_id = a.id), '[]') AS courses
      FROM learning_activities a
      JOIN learning_activity_programmes ap ON ap.activity_id = a.id AND ap.programme_id = $2
-     WHERE a.id = $1 AND a.status = 'published' AND ${activityAudienceMatch("a", "$4", "$5")}`,
+     WHERE a.id = $1 AND a.status = 'published' AND ${await released(db, "$4", "$5")} AND ${activityAudienceMatch("a", "$4", "$5")}`,
     [activityId, programme.id, viewer.id, viewer.class, viewer.branch]);
   if (!row) throw notFound("Activité introuvable.");
   return { programme, activity: row };

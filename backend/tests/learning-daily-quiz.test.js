@@ -17,6 +17,18 @@ import { QUIZ_MAX_ITEMS, dailyQuiz, tunisDay } from "../services/learning/practi
 const card = (id, type, difficulty, extra = {}) => ({ id, programmeId: "p1", type, title: id, difficulty, estimatedSeconds: 60,
   locked: false, solvedBefore: false, attemptedBefore: false, lastBefore: null, doneToday: false, correctToday: false, ...extra });
 
+test("two long questions: one answer allows resume and two finish the quiz", () => {
+  const options = { userId: "local", day: "2026-12-16" };
+  const bank = [card("a1", "find_error", 4, { estimatedSeconds: 120 }),
+    card("a2", "predict_output", 4, { estimatedSeconds: 150 })];
+  const first = dailyQuiz(bank, options);
+  assert.equal(first.seconds, 270);
+  bank[0].doneToday = true;
+  assert.equal(dailyQuiz(bank, options).status, "in_progress");
+  bank[1].doneToday = true;
+  assert.equal(dailyQuiz(bank, options).status, "completed");
+});
+
 test("tunisDay: the day turns at midnight in Tunis (23:00 UTC), not at UTC midnight", () => {
   const late = tunisDay(new Date("2026-12-08T22:59:59Z"));
   assert.equal(late.key, "2026-12-08");
@@ -173,18 +185,20 @@ test("Quiz du jour (Phase 3B) through the real routes", { skip: !process.env.BUG
       const first = await quizOf(sami);
       assert.equal(first.day, tunisDay().key);
       assert.equal(first.status, "available");
-      assert.ok(first.count >= 3 && first.count <= 5, "up to five; the pilot activities are long (45–150 s), so the 5-minute budget decides");
+      assert.ok(first.count >= 2 && first.count <= 5, "two to five questions within the time budget");
+      if (first.count === 2) assert.equal(first.seconds, 270, "only the 120s and 150s pair leaves no room for another 45s question");
       assert.ok(first.seconds <= 300);
       assert.equal(first.items.length, first.count);
       assert.ok(!first.items.some(i => i.activityId === premium), "premium never planned without the course");
       assert.deepEqual(await quizOf(sami), first, "a refresh gives the same quiz");
       const one = await answer(sami, first.items[0], false);
       assert.equal(one.isCorrect, false);
+      assert.equal((await quizOf(sami)).status, "in_progress");
       const second = await answer(sami, first.items[1]);
       assert.ok(second.xp.awarded > 0, "the existing activity XP, once");
       const mid = await quizOf(sami);
       assert.deepEqual(mid.items.map(i => i.activityId), first.items.map(i => i.activityId), "answering does not reshuffle today's quiz");
-      assert.deepEqual([mid.status, mid.done, mid.correct], ["in_progress", 2, 1]);
+      assert.deepEqual([mid.status, mid.done, mid.correct], [first.count === 2 ? "completed" : "in_progress", 2, 1]);
       assert.deepEqual(mid.items.slice(0, 2).map(i => [i.doneToday, i.correctToday]), [[true, false], [true, true]]);
       for (const step of first.items.slice(2)) await answer(sami, step);
       const total = await xpTotal(sami);
@@ -260,20 +274,21 @@ test("Quiz du jour (Phase 3B) through the real routes", { skip: !process.env.BUG
           assert.equal(await evaluate("document.getElementById('practice-sheet-kind').textContent.startsWith('Quiz du jour')"), true);
           await evaluate("document.getElementById('practice-close').click()");
           await until(() => evaluate("document.getElementById('practice-sheet').hidden && document.querySelector('.px-quiz-go') !== null"), "left");
-          // Two answers given elsewhere (another device): the card says « Continuer » and the session resumes at question 3.
+          // Leave at least one unanswered question even when the two longest activities fill the budget.
+          const answered = Math.min(2, n - 1);
           await answer(nour, quiz.items[0]);
-          await answer(nour, quiz.items[1], false);
+          if (answered === 2) await answer(nour, quiz.items[1], false);
           await open("/app/entrainement", token(nour), 1280);
           await until(() => evaluate("document.querySelector('.px-quiz-go') && document.querySelector('.px-quiz-go').textContent === 'Continuer mon quiz'"), "in progress");
-          assert.equal(await evaluate("document.querySelector('.px-quiz-facts').textContent"), `2 questions sur ${n} faites.`);
+          assert.equal(await evaluate("document.querySelector('.px-quiz-facts').textContent"), answered === 1 ? "1 question sur 2 faite." : `2 questions sur ${n} faites.`);
           await shot("8-quiz-in-progress_1280.png");
           await open("/app/entrainement", token(nour), 375);
           await until(() => evaluate("document.querySelector('.px-quiz.is-in-progress') !== null"), "in progress mobile");
           await shot("8-quiz-in-progress_375.png");
           await evaluate("document.querySelector('.px-quiz-go').click()");
-          await until(() => evaluate("document.getElementById('practice-step').textContent === '3 / ${n}'".replace("${n}", n)), "resumes at question 3");
-          assert.deepEqual(await evaluate("[...document.querySelectorAll('.px-step-dot')].slice(0, 2).map(d => d.className.replace('px-step-dot', '').trim())"), ["is-right", "is-wrong"]);
-          for (const step of quiz.items.slice(2)) await answer(nour, step);
+          await until(() => evaluate(`document.getElementById('practice-step').textContent === '${answered + 1} / ${n}'`), "resumes at first unanswered question");
+          assert.deepEqual(await evaluate(`[...document.querySelectorAll('.px-step-dot')].slice(0, ${answered}).map(d => d.className.replace('px-step-dot', '').trim())`), ["is-right", "is-wrong"].slice(0, answered));
+          for (let i = answered; i < n; i++) await answer(nour, quiz.items[i], i !== 1);
           await open("/app/entrainement", token(nour), 1280);
           await until(() => evaluate("document.querySelector('.px-quiz.is-completed') !== null"), "completed");
           assert.equal(await evaluate("document.querySelector('.px-quiz h2').textContent"), "Quiz du jour terminé !");

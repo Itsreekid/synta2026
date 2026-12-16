@@ -1,3 +1,4 @@
+import { loadRoom } from './fixture-room.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { spawn, execFileSync } from 'node:child_process';
@@ -131,22 +132,22 @@ test('persistence crash recovery, partition/reconnect, stale writer and 10/25/50
   const disconnect = connection => { connection.close(); opened.delete(connection); };
   try {
     child = await start();
-    const denied = await connect(5, 'room-a');
+    const denied = await connect(5, 'room-aaaaaaaa-aaaa-4aaa-8aaa-000000000051');
     assert.equal(denied.refused, 403);
-    const foreign = new WebSocket('ws://127.0.0.1:4471/room-a', { origin: 'http://localhost:4472' });
+    const foreign = new WebSocket('ws://127.0.0.1:4471/room-aaaaaaaa-aaaa-4aaa-8aaa-000000000051', { origin: 'http://localhost:4472' });
     await once(foreign, 'close').catch(error => assert.match(error.message, /socket hang up|unexpected server response/i));
-    const scoped = new LocalSocket('ws://127.0.0.1:4471/room-a');
+    const scoped = new LocalSocket('ws://127.0.0.1:4471/room-aaaaaaaa-aaaa-4aaa-8aaa-000000000051');
     await once(scoped, 'open');
-    const wrongRoom = Uint8Array.from([6, ...Buffer.from('room-b'), 0]);
+    const wrongRoom = Uint8Array.from([41, ...Buffer.from('room-aaaaaaaa-aaaa-4aaa-8aaa-000000000052'), 0]);
     const close = once(scoped, 'close');
     scoped.send(wrongRoom);
     assert.equal((await close)[0], 1008);
-    const member = await connect(1, 'room-load-50');
+    let member = await connect(1, loadRoom(50));
     await waitSync(member).catch(error=>{ throw new Error(error.message + ' · ' + child.log()); });
     const first = marker();
     member.text.insert(member.text.length, first);
     await waitSaved(member);
-    const acknowledged = await loadState(db, 'room-load-50');
+    const acknowledged = await loadState(db, loadRoom(50));
     await stop(child);
     const disconnectedAt = performance.now();
     await until(() => !member.provider.synced, 'hard process death detected');
@@ -155,18 +156,29 @@ test('persistence crash recovery, partition/reconnect, stale writer and 10/25/50
     child = await start();
     await until(() => member.provider.synced, 'reconnection');
     await waitSaved(member);
-    const afterRestart = await loadState(db, 'room-load-50');
+    const afterRestart = await loadState(db, loadRoom(50));
     const restored = new Y.Doc();
     Y.applyUpdate(restored, afterRestart.snapshot);
     assert.ok(restored.getText('python').toString().includes(first));
     assert.ok(restored.getText('python').toString().includes(offline));
     assert.ok(afterRestart.revision > acknowledged.revision);
     report({ reconnectAndDurableMs: Math.round(performance.now() - disconnectedAt) });
+    // Close all prior clients so their local documents cannot repair a lost snapshot.
+    const expected = member.text.toString();
+    disconnect(member);
+    await stop(child);
+    child = await start();
+    const fresh = await connect(2, loadRoom(50));
+    await waitSync(fresh);
+    assert.equal(fresh.text.toString(), expected, 'fresh peer restores full code after hard restart');
+    disconnect(fresh);
+    member = await connect(1, loadRoom(50));
+    await waitSync(member);
     const fake = new Y.Doc();
     fake.getText('python').insert(0, marker());
     const different = Y.encodeStateAsUpdate(fake);
-    await assert.rejects(commitState(db, 'room-load-50', acknowledged.revision, different, different), /stale_writer/);
-    assert.equal(await commitState(db, 'room-load-50', afterRestart.revision, afterRestart.snapshot, afterRestart.snapshot), afterRestart.revision);
+    await assert.rejects(commitState(db, loadRoom(50), acknowledged.revision, different, different), /stale_writer/);
+    assert.equal(await commitState(db, loadRoom(50), afterRestart.revision, afterRestart.snapshot, afterRestart.snapshot), afterRestart.revision);
     fake.destroy();
     restored.destroy();
     // Isolate a persistence outage while authorization queries remain healthy.
@@ -186,15 +198,15 @@ test('persistence crash recovery, partition/reconnect, stale writer and 10/25/50
     await db.query('INSERT INTO student_blocks(blocker_id,blocked_id) VALUES ($1,$2)', [blocker,blocked]);
     try {
       await until(() => !member.provider.synced, 'existing connection revoked');
-      assert.equal((await connect(1, 'room-load-50')).refused, 403);
+      assert.equal((await connect(1, loadRoom(50))).refused, 403);
     } finally { await db.query('DELETE FROM student_blocks WHERE blocker_id=$1 AND blocked_id=$2', [blocker,blocked]); }
     disconnect(member);
-    const bounded = await connect(1, 'room-load-49');
+    const bounded = await connect(1, loadRoom(49));
     await waitSync(bounded);
-    const bound = await loadState(db, 'room-load-49');
+    const bound = await loadState(db, loadRoom(49));
     bounded.text.insert(0, 'x'.repeat(65_537));
     await until(() => !bounded.provider.synced, 'oversized document rejected');
-    assert.equal((await loadState(db, 'room-load-49')).revision, bound.revision);
+    assert.equal((await loadState(db, loadRoom(49))).revision, bound.revision);
     disconnect(bounded);
 
     report({ machine: { os: platform() + ' ' + release(), cpu: cpus()[0].model, logical: cpus().length, ramBytes: totalmem(),
@@ -203,7 +215,7 @@ test('persistence crash recovery, partition/reconnect, stale writer and 10/25/50
       const clients = [];
       const previous = await counters();
       for (let room = 1; room <= rooms; room++) {
-        clients.push(await connect(1, 'room-load-' + room), await connect(2, 'room-load-' + room));
+        clients.push(await connect(1, loadRoom(room)), await connect(2, loadRoom(room)));
       }
       await Promise.all(clients.map(waitSync));
       const active = processSample(child.pid);

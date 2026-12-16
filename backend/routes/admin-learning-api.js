@@ -22,6 +22,7 @@ import {
   previewVersion, programmeWarnings, publishActivity, restoreVersion, saveCompetency, saveProgramme, setArchived, studioMeta,
 } from "../services/learning/studio.js";
 import { MAX_IMPORT_BYTES, exportActivities, importTemplate, runImport } from "../services/learning/import-export.js";
+import { calendar, plan, changeBatch, withReleaseStatus } from "../services/learning/releases.js";
 
 const NOT_FOUND = { success: false, error: "Route not found" };
 
@@ -46,6 +47,9 @@ export function createAdminLearningRouter(db = pool) {
     }
   };
   const admin = req => req.user.id;
+  router.get(`${base}/releases`, ...studio, handle(() => calendar(db)));
+  router.post(`${base}/releases`, ...studio, handle(req => plan(db, admin(req), req.body ?? {})));
+  router.patch(`${base}/releases/:id`, ...studio, handle(req => changeBatch(db, admin(req), req.params.id, req.body ?? {})));
 
   // ── Reference data ──
   router.get(`${base}/meta`, ...studio, handle(async () => ({ ...(await studioMeta(db)), typeCatalogue: typeCatalogue() })));
@@ -72,7 +76,7 @@ export function createAdminLearningRouter(db = pool) {
   router.put(`${base}/competencies/:id`, ...studio, handle(async req => ({ id: await saveCompetency(db, admin(req), req.params.id, req.body) })));
 
   // ── Activities ──
-  router.get(`${base}/activities`, ...studio, handle(async req => listActivities(db, req.query)));
+  router.get(`${base}/activities`, ...studio, handle(async req => withReleaseStatus(db, await listActivities(db, req.query))));
   router.post(`${base}/activities`, ...studio, handle(async (req, res) => {
     const id = await createActivity(db, admin(req), req.body);
     res.status(201);

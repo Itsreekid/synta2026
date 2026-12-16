@@ -119,7 +119,7 @@ function showFreeEventDetails(event,date,options={}){
   join=button('Rejoindre la séance',true,()=>joinZoomSession(event.join_url||event.zoomLink||'/api/live/'+encodeURIComponent(event.id)+'/join'));join.id='join-btn';
   hint=document.createElement('p');hint.className='free-event-hint';hint.textContent='Le bouton Rejoindre apparaît 5 minutes avant le début.';
   actions.append(join,hint);
- }
+ }else if(options.bookingConfirmation)showReserved();
  if(event.replay_url){const play=button('Regarder le replay',true,()=>{
   let player;try{player=window.createSessionReplayPlayer(event.replay_url,event.title,event.id);}catch(error){play.textContent=error.message;return;}
   const frame=document.createElement('div');frame.className='calendar-replay-frame';frame.append(player);body.querySelector('.calendar-replay-frame')?.remove();body.prepend(frame);modal.classList.add('has-replay');
@@ -188,6 +188,20 @@ async function present(){
  if(document.visibilityState==='hidden'||blocked()||Date.now()>validUntil)return;
  const modal=document.getElementById('event-modal');
  if(modal?.open&&!automatic)return;
+ // A booking return takes priority over unrelated reminders. Only use entitled server data.
+ const url=new URL(location.href);
+ const bookedId=url.searchParams.get('reservedSession');
+ if(bookedId && /^\/dashboard\/?$/.test(url.pathname)){
+  const booked=sessions.find(item=>String(item.id)===bookedId && item.access==='free' && !['cancelled','completed'].includes(item.status));
+  if(booked && window.syntaImportantPopupController?.pause()===false)return;
+  url.searchParams.delete('reservedSession');
+  history.replaceState(history.state,'',url.pathname+url.search+url.hash);
+  if(booked){
+   showEventDetails(booked,new Date(booked.scheduled_at),{bookingConfirmation:true});
+   if(eligible(booked)){activeKey=key(booked);markDismissed();}
+   return;
+  }
+ }
  const event=candidates()[0];if(!event)return;
  if(!await claim())return;
  if(blocked()||seen(key(event))){release();return;}

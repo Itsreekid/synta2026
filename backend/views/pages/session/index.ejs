@@ -8,13 +8,13 @@
 <meta name="theme-color" content="#013047">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/session.css?v=7">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Arabic:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/session.css?v=8">
 </head>
 <body class="campaign-page">
 <a class="skip-link" href="#campaign-main">Aller au contenu</a>
 <header class="campaign-header">
-<a class="brand" href="/"><img src="/source/logo.webp" width="44" height="41" alt=""><span>Synta Academy</span></a>
+<a class="brand" href="/"><img src="/source/synta-horizontal-gradient.svg" width="220" height="53" alt="Synta Academy"></a>
 <% if (viewer) { %>
 <a class="header-link" href="/dashboard">Mon espace</a>
 <% } else if (campaign) { %>
@@ -51,7 +51,7 @@
 <div><dt>Lieu</dt><dd>En ligne, sur Zoom</dd></div>
 <div><dt>Prix</dt><dd>Gratuit</dd></div>
 </dl>
-<div class="ticket-stub" id="booking" aria-live="polite">
+<div class="ticket-stub" id="booking" tabindex="-1" aria-live="polite">
 <p class="booking-status" id="booking-status"><%= campaign.date ? 'Les places se réservent avec ton compte Synta Academy.' : 'La date sera annoncée ici très bientôt.' %></p>
 <p id="booking-error" class="booking-error" role="alert" hidden></p>
 <div class="booking-actions" id="booking-actions">
@@ -166,7 +166,7 @@
 </dialog>
 <script nonce="<%= locals.cspNonce %>">window.__SESSION__=<%- JSON.stringify(campaign ? {slug:campaign.slug,member:Boolean(viewer&&viewer.isStudent),preview:Boolean(viewer&&!viewer.isStudent),hasPlacement:Boolean(locals.hasPlacement)}:null).replace(/</g,'\\u003c') %>;</script>
 <% if(campaign) { %>
-<script src="/js/session.js?v=11" defer></script>
+<script src="/js/session.js?v=12" defer></script>
 <% } %>
 </body>
 </html>

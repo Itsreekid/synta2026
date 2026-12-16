@@ -47,6 +47,7 @@ test("learning engine phase 1: migration, studio, import/export, practice, secur
     files.delete("202612080001_learning_code_challenge.sql");
     files.delete("202612090001_learning_achievements_streaks.sql");
     files.delete("202612100001_xp_economy_launch.sql");
+    files.delete("202612160001_learning_releases.sql"); // Requires the learning core.
     assert.equal((await runMigrations(db, files)).code, 0, "the inventory before the learning migration applies");
 
     Object.assign(process.env, {
@@ -540,6 +541,12 @@ test("learning engine phase 1: migration, studio, import/export, practice, secur
           await evaluate("document.getElementById('preview-source').value = 'published'; document.getElementById('preview-run').click()");
           await until(() => evaluate("document.querySelector('#preview .px-prompt') !== null"), "preview");
           if (shots) await screenshot(`${shots}admin-editor_1280.png`);
+          const orderControl = '#editor-form input[name^="programme-order-"]:enabled';
+          assert.ok(await evaluate(`document.querySelector('${orderControl}') !== null`), "selected programme has an order field");
+          await evaluate(`document.querySelector('${orderControl}').value = '37'; document.getElementById('editor-save').click()`);
+          await until(() => evaluate("!document.getElementById('editor-save').disabled"), "save exercise order");
+          assert.equal(await evaluate("document.getElementById('editor-errors').textContent"), "");
+          assert.equal((await db.query("SELECT COUNT(*)::int AS n FROM learning_activity_programmes WHERE sort_order = $1", [37])).rows[0].n, 1);
           await evaluate("document.getElementById('editor-close').click(); document.getElementById('open-import').click()");
           if (shots) await screenshot(`${shots}admin-import_1280.png`);
           await open("/admin/pages/learning-programmes.html", token(adminId, "admin"), 1280);

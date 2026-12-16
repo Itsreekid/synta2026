@@ -1,4 +1,5 @@
-// Dashboard JavaScript
+// Keep the confirmed event highlighted after the reminder removes the one-time URL parameter.
+const dashboardBookingId = new URLSearchParams(location.search).get('reservedSession');
 document.addEventListener('DOMContentLoaded', function () {
     initializeDashboard();
 });
@@ -42,7 +43,16 @@ function loadUserData() {
         const userEmail = user.email || 'Non disponible';
 
         const userNameEl = document.getElementById('user-name');
-        if (userNameEl) userNameEl.textContent = userName;
+        if (userNameEl) {
+            const [first, ...rest] = userName.trim().split(/\s+/);
+            userNameEl.textContent = first;
+            if (rest.length) {
+                const surname = document.createElement('span');
+                surname.className = 'greeting-surname';
+                surname.textContent = ' ' + rest.join(' ');
+                userNameEl.append(surname);
+            }
+        }
 
         const userEmailEl = document.getElementById('user-email');
         if (userEmailEl) userEmailEl.textContent = userEmail;
@@ -130,14 +140,14 @@ function renderGreetingResume(course) {
     const progress = Math.round(Math.max(0, Math.min(100, Number(course.progress) || 0)));
     const started = courseActivityDate(course) > 0 || progress > 0 || (Number(course.completed_lessons) || 0) > 0;
     const title = course.title || 'ta formation';
+    const highlight = text => Object.assign(document.createElement('strong'), { textContent: text, dir: 'auto' });
     message.textContent = '';
     if (!started) {
-        message.append('Ta formation ', Object.assign(document.createElement('strong'), { textContent: title }), ' t’attend. Lance ta première leçon !');
+        message.append('Ta formation ', highlight(title), ' t’attend. Lance ta première leçon !');
     } else if (progress >= 100) {
-        message.append('Bravo, tu as terminé ', Object.assign(document.createElement('strong'), { textContent: title }), ' ! Tu peux revoir les leçons quand tu veux.');
+        message.append('Bravo, tu as terminé ', highlight(title), ' ! Tu peux revoir les leçons quand tu veux.');
     } else {
-        message.append('Tu en es à ', Object.assign(document.createElement('strong'), { textContent: progress + ' %' }),
-            ' de ', Object.assign(document.createElement('strong'), { textContent: title }), '. Continue là où tu t’es arrêté.');
+        message.append('Tu as terminé ', highlight(progress + ' %'), ' du cours ', highlight(title), '. Continue là où tu t’es arrêté.');
     }
     const cta = !started ? 'Commencer' : progress >= 100 ? 'Revoir' : 'Continuer';
     // Real counts from /api/courses/user/my-courses; an empty 0 % bar would read as broken, so a
@@ -163,9 +173,17 @@ function renderGreetingResume(course) {
 function renderGreetingStart() {
     const message = document.getElementById('greeting-message');
     const resume = document.getElementById('greeting-resume');
-    if (message) message.textContent = 'Commence ton parcours en informatique avec la séance gratuite.';
     if (!resume) return;
-    resume.innerHTML = '<a class="btn-primary dashboard-course-link greeting-cta" href="/session"><i class="fas fa-play" aria-hidden="true"></i> Séance gratuite</a>';
+    const { lessonHref, lessonTitle } = resume.dataset;
+    const cta = document.createElement('a');
+    cta.className = 'btn-primary dashboard-course-link greeting-cta';
+    cta.href = lessonHref || '/app/courses';
+    cta.textContent = lessonHref ? 'Commencer ma première leçon' : 'Voir les cours de ma classe';
+    if (message) {
+        message.textContent = lessonTitle ? 'Commence par la leçon ' : 'Découvre les cours et les aperçus disponibles pour ta classe.';
+        if (lessonTitle) message.append(Object.assign(document.createElement('bdi'), { textContent: lessonTitle }));
+    }
+    resume.replaceChildren(cta);
     resume.hidden = false;
 }
 
@@ -173,7 +191,7 @@ function renderLockedContinueState(continueSection) {
     const dashboardContainer = document.querySelector('.dashboard-container');
     if (dashboardContainer) dashboardContainer.classList.add('locked-mode');
 
-    // The greeting already holds « Séance gratuite »; this card offers the other first steps.
+    // Keep the free-session directory reachable even when no event is published.
     const card = document.getElementById('continue-section');
     const heading = document.getElementById('continue-heading');
     if (heading) heading.textContent = 'Pour commencer';
@@ -181,8 +199,9 @@ function renderLockedContinueState(continueSection) {
     continueSection.innerHTML = `
         <div class="dashboard-first-steps">
             <div class="dashboard-first-actions">
-                <a href="/app/courses">Explorer les cours et les aperçus</a>
-                <a href="/app/offers">Découvrir les offres</a>
+                <a href="/app/courses"><i aria-hidden="true" class="fas fa-book-open"></i>Explorer les cours et les aperçus</a>
+                <a href="/session"><i aria-hidden="true" class="fas fa-video"></i>Séance gratuite</a>
+                <a href="/app/offers"><i aria-hidden="true" class="fas fa-ticket"></i>Découvrir les offres</a>
             </div>
             <p data-dashboard-recommendation hidden></p>
         </div>
@@ -570,9 +589,12 @@ function renderFreeEventCard(events) {
     if (!card) return;
     clearTimeout(freeEventTimer);
     const now = Date.now();
-    // Nearest actionable session: one that can be joined now first, then the earliest start.
+    // Live first, then the booking that brought the student here, then other reservations.
     const pick = (events || []).map(event => ({ event, state: freeEventState(event, now) })).filter(item => item.state)
-        .sort((a, b) => (b.state === 'joinable') - (a.state === 'joinable') || Date.parse(a.event.scheduled_at) - Date.parse(b.event.scheduled_at))[0];
+        .sort((a, b) => (b.state === 'joinable') - (a.state === 'joinable') ||
+            (String(b.event.id) === dashboardBookingId) - (String(a.event.id) === dashboardBookingId) ||
+            (b.state === 'reserved') - (a.state === 'reserved') ||
+            Date.parse(a.event.scheduled_at) - Date.parse(b.event.scheduled_at))[0];
     card.closest('.dashboard-container')?.classList.toggle('has-free-event', Boolean(pick));
     if (!pick) { card.hidden = true; card.replaceChildren(); return; }
     const { event, state } = pick;

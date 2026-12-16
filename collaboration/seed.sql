@@ -23,4 +23,15 @@ BEGIN
       END LOOP;
     END LOOP;
   END IF;
+  -- One independent synthetic owner per room respects the open-room uniqueness rule.
+  FOR i IN 1..52 LOOP
+    INSERT INTO users(id,email,password_hash,name,role)
+    VALUES (('bbbbbbbb-bbbb-4bbb-8bbb-'||lpad(i::text,12,'0'))::uuid,
+      'fixture-owner-'||i||'@example.invalid','disabled','Fixture owner '||i,'user')
+    ON CONFLICT (id) DO NOTHING;
+    INSERT INTO practice_rooms(id,owner_id,starter)
+    VALUES (('aaaaaaaa-aaaa-4aaa-8aaa-'||lpad(i::text,12,'0'))::uuid,
+      ('bbbbbbbb-bbbb-4bbb-8bbb-'||lpad(i::text,12,'0'))::uuid,'')
+    ON CONFLICT (id) DO NOTHING;
+  END LOOP;
 END $$;

@@ -7,7 +7,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link rel="stylesheet" href="/css/practice.css?v=1">
-    <link rel="stylesheet" href="/admin/learning-studio.css?v=4">
+    <link rel="stylesheet" href="/admin/learning-studio.css?v=5">
 </head>
 <body data-studio-page="bank">
     <header class="page-header">
@@ -16,12 +16,36 @@
             <p>Les modifications restent en brouillon. « Publier » crée une nouvelle version : les élèves déjà notés gardent la version qu'ils ont faite. Une activité publiée s'archive, elle ne se supprime pas.</p>
         </div>
         <div class="toolbar" style="margin:0">
+            <button type="button" class="btn btn-dark" id="open-releases" hidden>Planifier</button>
             <button type="button" class="btn btn-light" id="open-import"><i class="fas fa-file-import" aria-hidden="true"></i> Importer (JSON)</button>
             <a class="btn btn-light" id="export-link" href="/api/admin/learning/export"><i class="fas fa-file-export" aria-hidden="true"></i> Exporter</a>
             <button type="button" class="btn btn-primary" id="activity-new"><i class="fas fa-plus" aria-hidden="true"></i> Nouvelle activité</button>
         </div>
     </header>
     <div id="studio-alert" role="alert"></div>
+    <dialog id="releases" aria-labelledby="release-title">
+        <div class="panel-head"><h2 id="release-title">Planifier les exercices</h2>
+            <button type="button" class="btn btn-light" id="close-releases">Fermer</button>
+        </div>
+        <form id="release-form">
+            <div class="grid">
+                <label class="field">Programme et classe<select name="target" required></select></label>
+                <label class="field">Chapitre ou sélection<select name="chapter" required></select></label>
+                <label class="field">Publication<select name="mode">
+                    <option value="progressive">Progressive</option><option value="date">Date précise</option><option value="immediate">Immédiate</option>
+                </select></label>
+                <label class="field">Début (Tunis)<input name="start" type="datetime-local" required></label>
+                <label class="field">Exercices par jour<input type="number" name="quantity" min="1" max="500" value="1" required></label>
+                <label class="field">Ordre<select name="order"><option value="programme">Ordre du programme</option><option value="difficulty">Du plus facile au plus difficile</option></select></label>
+            </div>
+            <fieldset id="release-days"><legend>Jours de publication</legend></fieldset>
+            <p class="muted">Les chapitres correspondent aux compétences de la banque. Seule la classe choisie recevra les nouveaux exercices. Les exercices déjà accessibles restent disponibles.</p>
+            <div id="release-preview"></div>
+            <button class="btn btn-primary" id="release-submit">Voir l’aperçu</button>
+        </form>
+        <p id="release-message" role="status"></p>
+        <h3>Publications à venir</h3><div id="release-calendar"></div>
+    </dialog>
 
     <section class="panel" id="import-panel" hidden aria-labelledby="import-title">
         <div class="panel-head">
@@ -61,6 +85,7 @@
         </table>
         <div class="toolbar" style="margin-top:.75rem"><button type="button" class="btn btn-light" id="load-more" hidden>Afficher plus</button></div>
         <div class="bulk" id="bulk-bar" hidden>
+            <button type="button" class="btn btn-light" id="bulk-plan" hidden>Planifier la sélection</button>
             <strong id="bulk-count"></strong>
             <select id="bulk-action" aria-label="Action groupée">
                 <option value="publish">Publier</option><option value="archive">Archiver</option><option value="unarchive">Désarchiver</option>
@@ -115,6 +140,7 @@
     </div>
 
     <script src="/js/practice-renderers.js?v=3"></script>
-    <script src="/admin/js/learning-studio.js?v=2"></script>
+    <script src="/admin/js/learning-releases.js?v=1"></script>
+    <script src="/admin/js/learning-studio.js?v=4"></script>
 </body>
 </html>

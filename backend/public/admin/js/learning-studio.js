@@ -410,7 +410,17 @@
         if (activity.access_level === 'premium') audience.appendChild(el('span', { className: 'chip premium' }, 'Premium'));
         row.appendChild(audience);
         var status = el('td');
-        status.appendChild(el('span', { className: 'status status-' + activity.status }, STATUS_LABEL[activity.status] + (activity.published_version ? ' v' + activity.published_version : '')));
+        if (activity.status === 'published' && activity.releases?.length) {
+          activity.releases.forEach(function (release) {
+            var label = release.visible ? 'Accessible' : release.state === 'paused' ? 'En pause' :
+              release.state === 'cancelled' ? 'Annulée' : 'Prévue le ' + new Date(release.release_at).toLocaleString('fr-FR', {
+                timeZone: 'Africa/Tunis', dateStyle: 'short', timeStyle: 'short'
+              });
+            status.appendChild(el('div', { className: 'status status-' + (release.visible ? 'published' : 'draft') }, levelText(release) + ' · ' + label));
+          });
+        } else {
+          status.appendChild(el('span', { className: 'status status-' + activity.status }, STATUS_LABEL[activity.status] + (activity.published_version ? ' v' + activity.published_version : '')));
+        }
         if (activity.has_draft && activity.status !== 'draft') status.appendChild(el('div', { className: 'muted' }, 'brouillon en cours'));
         row.appendChild(status);
         body.appendChild(row);
@@ -475,7 +485,8 @@
       courseField.appendChild(checks('course', meta.courses.map(function (c) { return [c.id, c.title + (c.is_published ? '' : ' (non publié)')]; }), activity ? activity.course_ids : presetCourses || []));
       assoc.appendChild(courseField);
       var progField = el('div', { className: 'field' });
-      progField.appendChild(document.createTextNode('Programmes (et niveau dans le programme)'));
+      progField.appendChild(document.createTextNode('Programmes et ordre des exercices'));
+      progField.appendChild(el('small', { className: 'hint' }, 'Les petits nombres passent en premier. Utilise 10, 20, 30 pour pouvoir insérer un exercice entre deux. À ordre égal, la difficulté puis le titre départagent les exercices.'));
       var links = activity ? activity.programmes : [];
       meta.programmes.forEach(function (programme) {
         var link = links.filter(function (l) { return l.programmeId === programme.id; })[0];
@@ -486,11 +497,24 @@
         label.appendChild(box);
         label.appendChild(document.createTextNode(programme.title + (programme.status === 'published' ? '' : ' (' + STATUS_LABEL[programme.status].toLowerCase() + ')')));
         row.appendChild(label);
+        var order = input('programme-order-' + programme.id, link ? link.sortOrder : 0,
+          { type: 'number', min: '-100000', max: '100000', step: '1', style: 'width:6rem' });
+        order.setAttribute('aria-label', 'Ordre dans ' + programme.title);
+        var orderLabel = field('Ordre', order);
+        row.appendChild(orderLabel);
         if (programme.levels.length) {
           var levelSelect = select('programme-level-' + programme.id, [['', 'Niveau…']].concat(programme.levels.map(function (l) { return [l.id, l.label]; })), link && link.levelId);
           levelSelect.setAttribute('aria-label', 'Niveau dans ' + programme.title);
           row.appendChild(levelSelect);
         }
+        function syncProgramme() {
+          orderLabel.hidden = !box.checked;
+          orderLabel.style.display = box.checked ? '' : 'none';
+          order.disabled = !box.checked;
+          if (levelSelect) levelSelect.hidden = !box.checked;
+        }
+        box.addEventListener('change', syncProgramme);
+        syncProgramme();
         progField.appendChild(row);
       });
       if (!meta.programmes.length) progField.appendChild(el('p', { className: 'muted' }, 'Crée d\'abord un programme (page « Programmes & compétences »).'));
@@ -552,7 +576,8 @@
         competencyIds: checked(form, 'competency'),
         programmes: checked(form, 'programme').map(function (id) {
           var level = form.elements['programme-level-' + id];
-          return { programmeId: id, levelId: level && level.value ? level.value : null };
+          return { programmeId: id, levelId: level && level.value ? level.value : null,
+            sortOrder: Number(form.elements['programme-order-' + id].value) };
         }),
         content: parse('content'), solution: parse('solution'), evaluation: parse('evaluation'),
       };
@@ -777,6 +802,7 @@
 
     loadMeta().then(function () {
       fillFilters();
+      if (!embedded && window.initLearningReleases) window.initLearningReleases({ api, meta, selected, levelText, el, load });
       if (!embedded) return load(false);
       var courseIds = (params.get('courses') || '').split(',').filter(Boolean);
       if (params.get('edit')) openEditor(params.get('edit'));

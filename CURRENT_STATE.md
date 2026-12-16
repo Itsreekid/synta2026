@@ -1,3 +1,15 @@
+### 2026-12-16 — Scheduling migration promoted locally and Entraînement restored
+
+Only database/migrations/202612160001_learning_releases.sql was promoted, byte-for-byte. Its original local-only comment predates approval. Docker runs migrate before startup. Tests now simulate upgrading from the preceding inventory and restarting. Passed 59 migration/learning/catalogue checks, 52 practice/XP checks and 7 hosted-mode collaboration checks locally (overlapping suites). Restored the personalised greeting, class, teal palette and original solved count. Both local QA accounts received the rank panel with XP enabled. Next step is owner release review, including all new untracked files. No production deployment or live environment verification. Enable scheduling only once every reader is upgraded. Hosted Ensemble requires separate relay and runner services and the production social gate.
+
+### 2026-12-16 — Local regression review
+
+Studio refreshes the chapter list before scheduling and clears selections after saving. Both local QA students could open six current activities and were denied direct starts for all five future activities. Free-session admin ignores outdated successful campaign loads. Browser checks now follow the booking confirmation to the dashboard and await initial calendar sync before moving the test session. Daily quiz tests cover the two-question time-budget case. Local runs passed 121 learning/welcome checks, 21 free-session checks and relay crash recovery. Next step is owner review of the pending learning releases migration before release. Keep older application versions away from scheduled material because they lack the visibility gate. No production change.
+
+### 2026-12-16 — Ensemble checkpoint regression resolved locally
+
+The old synthetic room-load-50 produced PostgreSQL 22P02 on the generated UUID column. Local fixtures now use UUID-backed practice_rooms with independent synthetic owners. No changes to application persistence, authorization or migrations. Relay regression passed including offline merge, two forced relay restarts, fresh second-client exact text recovery, stale writers, outage/retry and 10/25/50 rooms. Both Chrome tests passed including four-client convergence and Pyodide. PostgreSQL 18.6 restart preserved revision 12 and the snapshot SHA-256. Next step is separate hosted validation and safeguarding review before activation.
+
 ### 2026-12-11 (later) — Free sessions: accounts created from the campaign link count as « new sign-up » — no database change
 
 - Before: a visitor who clicked « Réserver ma place gratuite » (`/register?next=/session/<slug>?reserver=1`) got a normal account with `signup_source = NULL`, so their booking was recorded as `existing_student` and the « Inscrits via séance gratuite » filter missed them. Booking itself already worked (no quiz needed).
@@ -2256,3 +2268,32 @@ Release packaging verification 2026-11-24: post-promotion focused suite 84 passe
 - Validation: see latest test result below. Synthetic desktop/mobile previews and API/security/concurrency regressions cover safe text, null metadata, occurrence selection, counts, measured/indeterminate progress, publication, retry, uploads and trash restore. Real production UI/provider behavior was not exercised by this task.
 
 Recording UX validation 2026-11-24: final focused suite 86 passed, zero failed/skipped (20.3s), disposable PostgreSQL and mocked Zoom/R2. Synthetic Chrome 360/390/1440 validated occurrence cards, no raw UUID visibility, full-width desktop discovery, safe text, part summaries, selected import counts, progress, compact trash, manual uploads/external links and existing authorization/concurrency. Saved phone/desktop screenshots visually inspected. No production UI/provider testing, push or deployment; no new migration or worker changes. Full project suite not rerun; prior offer-card assertion remains outside this change.
+
+### 2026-12-15 — Free session booking confirmation (local)
+- Updated responsive campaign layout, official horizontal logo and free-event dialog. Account returns with reserver=1 now follow a confirmed reservation to /dashboard. The dashboard matches the exact ID against authenticated upcoming free sessions and consumes the confirmation once. Manual bookings without that flag stay on the campaign.
+- Added booking-status retry, cleared withdrawn dates and removed the join action at session end. No schema or access changes.
+- Chrome with mocked APIs checked 320–1440px, retry, selection among two sessions, reload and unknown ID. Next: run free-session-funnel.test.js with disposable PostgreSQL and Chrome, then verify a new account on staging before deployment.
+
+### 2026-12-16 — Local dashboard greeting
+Restored desktop greeting layout and full name with the blue gradient. Chrome checked at 1280, 1440, 360 and 390 px with a new QA student. Next, compare a returning student with progress before release. No deployment.
+
+### 2026-12-16 — Dashboard language
+Local Darija welcome and greeting with French actions. Nine welcome tests passed. Chrome checked new QA student at 360, 390, 1280 and 1440. Next check returning student copy with progress.
+
+### 2026-12-16 — Returning student verified locally
+French dashboard card, Darija popup retained. Disposable ensemble_qa_save16 student 2 has 8/10 synthetic lessons completed (no video files). Chrome verified 80% and Continuer at 360, 390, 1280 and 1440. Student 1 remains a new learner. Next review locally.
+
+### 2026-12-16 — Responsive greeting
+Dashboard CSS uses a dedicated Bugi column and container queries. Both QA students passed local Chrome geometry checks at 14 widths (320–1920) with normal and long mixed text. Next check on physical phones before release.
+
+### 2026-12-16 — Entraînement local preview
+Updated practice hero, solved ring and mode cards. Existing Studio importer published six Python activities in bac-info-local only on disposable ensemble_qa_save16. QA1 solved one, QA2 opened daily quiz. Chrome checked 320–1440. Four focused suites passed 30/30 on rerun. Watch intermittent XP celebration count (two vs one on first browser run). Next review local student UX. No migration or deployment.
+
+### 2026-12-16 — Programme and achievement verification
+Programme detail now highlights the first open unsolved exercise and progress. Fixed the practice-hub test expectation using daily quiz membership (wrong first answer may be outside the quiz). No XP logic change. Five suites 54/54. A local clone ensemble_qa_awards16 with seeded awards showed one and two successes respectively, all acknowledged once after reload. Temporary 4533 process stopped, main QA stays on 4530. Next review programme layout on a physical phone.
+
+### 2026-12-16 — Connected programme path
+Student path uses existing programme order and competency labels, with nonblocking suggestions and topic filtering. Studio bank now reads and saves per-programme sortOrder. No migration. Both local students opened exercise six out of order and filtered 6→3→6, widths 320–1440. Five regression suites 54/54 on rerun including admin save. Next investigate intermittent daily quiz resume timeout (test assumes at least three items, planner allows two).
+
+### 2026-12-16 — Local release calendar
+Pending 202612160001_learning_releases.sql applied only to disposable local QA and regression databases. Both QA students saw 6 exercises and were denied all 5 future Boucles exercises before and after restart. Four Tableaux drafts remain for testing. 55 focused tests passed including migration replay, separate audiences, concurrent confirmation and time boundary. Local Studio enabled on 4530. Before deployment review pending migration, coordinate gate-aware app rollout, and check shared programme targeting. No production change.

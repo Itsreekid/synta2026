@@ -1,5 +1,27 @@
 # Code Pratique Together
 
+## 16 December 2026 review — read before the historical proposal
+
+This checkout has advanced beyond the November handover. The sections below preserve the design history. The following findings supersede earlier references to pending migrations, an unstarted feature and local-only configuration. Git contains both `database/migrations/202611290001_username_skeleton_unique.sql` and `database/migrations/202611290002_practice_ensemble.sql` in the normal startup manifest. Do not reapply either manually on top of the runner. Production ledger and activation remain unverified.
+
+### Current evidence
+
+- On a fresh loopback PostgreSQL 18.6 cluster, the unchanged student-social and profile-menu-browser suites passed 58/58 with zero skips. The index matches normalized stored ASCII usernames. Collision rollback, repeat application, indexed lookup, concurrent claims and direct SQL rejection passed. Retain the existing index. Before deployment check existing collisions and the actual definition of any same-named index because IF NOT EXISTS alone cannot verify its definition. Plan for a write lock during creation.
+- A separate 390 px Chrome probe reproduced the menu fixture's missing course route (404 and retry state). With the real courses and tracking routers enabled in memory, the same synthetic student's list, detail and progress returned 200 and the correct empty lesson state appeared. All six menu icons had glyphs and loaded Font Awesome faces. No design change is indicated.
+- Avatar delivery remains unverified on real R2. Follow the isolated bucket instructions below and social plan §D.5. The avatar policy requests 3,600 seconds. Validate anonymous denial, signed expiry, replacement, reference protection and failure cleanup with synthetic assets only. [Cloudflare token scope](https://developers.cloudflare.com/r2/api/tokens/)
+
+### What to keep and what still needs proof
+
+The existing collaboration package pins Yjs 13.6.33, y-codemirror.next 0.3.6, CodeMirror view 6.44.2 and Hocuspocus 4.9.0. Preserve the existing split between Solo and Ensemble. The implemented invitation table is `practice_room_invitations` and the notification type is `social_practice_invite`. See `backend/services/practice-ensemble.js` for current owner-to-guest classmate and accepted-connection checks, invite privacy, pilot access and the later-seat exclusion for blocked guests. Verify that no blocked participants exchange edits or presence during seat changes and reconnects. Keep protected lesson imports out of shared rooms until per-participant entitlement is proven.
+
+Hosted configuration exists in `backend/services/practice-ensemble-config.js` with separate relay and runner Dockerfiles. Keep one relay for many rooms. Verify actual proxy upgrades, isolated runner origin, resource limits and graceful drain before rollout. Configured caps are not measured capacity. Keep Solo available independently. Preserve social legal review, safeguarding and pilot gates.
+
+### 2026-12-16 — Ensemble checkpoint regression resolved locally
+
+The old synthetic room-load-50 produced PostgreSQL 22P02 on the generated UUID column. Local fixtures now use UUID-backed practice_rooms with independent synthetic owners. No changes to application persistence, authorization or migrations. Relay regression passed including offline merge, two forced relay restarts, fresh second-client exact text recovery, stale writers, outage/retry and 10/25/50 rooms. Both Chrome tests passed including four-client convergence and Pyodide. PostgreSQL 18.6 restart preserved revision 12 and the snapshot SHA-256. Next step is separate hosted validation and safeguarding review before activation.
+
+**Earlier release review — checkpoint finding superseded above.** CURRENT_STATE records a relay durable acknowledgment failure (`checkpoint_unavailable`). The 58 checks above do not exercise that path. Next, reproduce with the correct disposable relay fixture schema, distinguish storage errors from stale revisions in `collaboration/relay.mjs` and `persistence.mjs`, and prove acknowledged edits survive a forced restart. Require the existing room integration tests, offline merge, revocation and independent Python cancellation checks before piloting. Keep mobile controls at least 44 px, use visualViewport for keyboard sizing and verify Android Back, standalone deep links and downloads. No Android packaging or billing work is needed in this phase.
+
 Architecture proposal for approval · 29 November 2026
 
 ## 1. Verified existing architecture

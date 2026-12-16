@@ -53,7 +53,7 @@ test('session compatibility: historical ledgers, strict shapes, atomic failure a
     // Code challenges, achievements/streaks and the launch XP economy (promoted 2026-12-08/09); all depend on the core above.
     '202612080001_learning_code_challenge.sql', '202612090001_learning_achievements_streaks.sql', '202612100001_xp_economy_launch.sql', '202612100002_live_replay_course_shares.sql',
     // Admin « Notes d'appel » promoted 2026-12-11 (owner approval).
-    '202612110001_student_call_notes.sql'];
+    '202612110001_student_call_notes.sql', '202612160001_learning_releases.sql'];
   const before = new Map([...files].filter(([file]) => ![originalFile, repairFile, customFile, refreshFile, aliasFile, deactivationFile, bugiUsageFile, ...socialFiles, ...accessFiles].includes(file)));
   const withoutAliases = new Map([...files].filter(([file]) => file !== aliasFile));
   const full = new Map([...releaseFiles, ...held]);

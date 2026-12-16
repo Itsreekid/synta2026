@@ -61,7 +61,11 @@ test("practice hub (Phase 3A) through the real routes", { skip: !process.env.BUG
     await db.query(await readFile(new URL("schema_postgres.sql", root), "utf8"));
     const files = new Map();
     for (const file of (await readdir(new URL("migrations/", root))).sort()) if (file.endsWith(".sql")) files.set(file, await readFile(new URL("migrations/" + file, root), "utf8"));
-    assert.equal((await runMigrations(db, files)).code, 0, "the committed inventory (Phase 1 + Phase 2) applies; no new migration");
+    const releaseFile = "202612160001_learning_releases.sql";
+    assert.ok(files.has(releaseFile));
+    const beforeScheduling = new Map(files);
+    beforeScheduling.delete(releaseFile);
+    assert.equal((await runMigrations(db, beforeScheduling)).code, 0, "previous release applies");
 
     Object.assign(process.env, {
       DATABASE_URL: `postgresql://${connection.user}:${connection.password}@127.0.0.1:${connection.port}/${name}`, DB_SSL: "false",
@@ -217,6 +221,9 @@ test("practice hub (Phase 3A) through the real routes", { skip: !process.env.BUG
         const shots = process.env.LEARNING_QA_SCREENSHOTS;
         if (shots) await mkdir(shots, { recursive: true });
         const lina = await user("Lina Gharbi", "3eme", "sciences");
+        // Only exercise 1 will be wrong. The daily subset varies with the student and day.
+        const daily = ok(await api(lina, "GET", "/api/learning/hub")).dailyQuiz;
+        const perfect = !daily.items.some(item => item.activityId === pilot(1));
         await withTimedOfferBrowser(process.env.TIMED_QA_CHROME, origin, async ({ open, evaluate, until, screenshot, errors }) => {
           const shot = async file => { if (shots) { await evaluate("new Promise(r => setTimeout(r, 350))"); await screenshot(shots + file); } };
           for (const width of [1280, 375, 320]) {
@@ -314,9 +321,16 @@ test("practice hub (Phase 3A) through the real routes", { skip: !process.env.BUG
           assert.equal(await evaluate("document.querySelectorAll('.xp-toast--level, .xp-cel--rank').length"), 0, "the summary's level-up is not announced a second time");
           // Launch economy: 115 XP reaches level 5, which unlocks « Apprentissage rapide ». Successes are not deferred by a
           // session (Phase 3D): one card, once, already marked seen on the server.
-          assert.deepEqual(await evaluate("[...document.querySelectorAll('.xp-cel')].map(n => [n.querySelector('.xp-cel__kicker').textContent, n.querySelector('.xp-cel__title').textContent])"),
-            [["Nouveau succès", "Apprentissage rapide"]]);
-          await until(async () => (await db.query("SELECT seen_at IS NOT NULL AS seen FROM user_achievements WHERE user_id = $1 AND achievement_key = 'fast_learner'", [lina])).rows[0]?.seen === true, "success marked seen");
+          const expected = perfect ? ["Apprentissage rapide", "Sans faute"] : ["Apprentissage rapide"];
+          await until(() => evaluate("document.querySelectorAll('.xp-cel__title, .xp-cel__more li').length === " + expected.length), "exact award count");
+          assert.deepEqual(await evaluate("[...document.querySelectorAll('.xp-cel__kicker')].map(n => n.textContent)"),
+            [perfect ? "2 nouveaux succès" : "Nouveau succès"]);
+          assert.deepEqual(await evaluate("[...document.querySelectorAll('.xp-cel__title, .xp-cel__more li span')].map(n => n.textContent).sort()"), expected);
+          await until(async () => {
+            const awards = (await db.query("SELECT achievement_key, seen_at FROM user_achievements WHERE user_id = $1 ORDER BY achievement_key", [lina])).rows;
+            assert.deepEqual(awards.map(row => row.achievement_key), perfect ? ["fast_learner", "top_performer"] : ["fast_learner"]);
+            return awards.every(row => row.seen_at);
+          }, "every displayed success marked seen");
           await evaluate("document.querySelector('.xp-cel__go').click()");
           await until(() => evaluate("document.querySelectorAll('.xp-cel').length === 0"), "success card closed");
           // A session left before its summary keeps the level-up pending on the server: the next page shows it once.
@@ -415,6 +429,85 @@ test("practice hub (Phase 3A) through the real routes", { skip: !process.env.BUG
         });
       });
     }
+    await t.test("scheduled chapters: shared classes, two students, direct attempts, lifecycle and concurrent confirmation", async () => {
+      const path = "/api/admin/learning/releases";
+      assert.equal(ok(await api(adminId,"GET",path)).enabled,false);
+      for (const status of ["applied", "already applied"]) {
+        const run = await runMigrations(db, files);
+        assert.equal(run.code, 0);
+        assert.ok(run.logs.includes(`[migrate] ${status}: ${releaseFile}`));
+      }
+      assert.equal(ok(await api(adminId,"GET",path)).enabled,true);
+      const levels = [{class:"3eme",branch:"sciences"},{class:"2eme",branch:"sciences"}];
+      const pid = ok(await api(adminId,"POST","/api/admin/learning/programmes",{
+        slug:"release-test", title:"Test calendrier",kind:"academic",status:"published",audiences:levels,levels:[]
+      }),201).id;
+      const competencyId = (await db.query("SELECT id FROM learning_competencies ORDER BY id LIMIT 1")).rows[0].id;
+      const exercises = [];
+      for(let i=1;i<=5;i++) exercises.push(ok(await api(adminId,"POST","/api/admin/learning/activities",{
+        type:"true_false",title:"Calendrier "+i,externalId:"release-test-"+i,contentLocale:"fr",programmingLanguage:"python",
+        difficulty:2,estimatedSeconds:45,audience:{type:"academic",levels},access:"free",competencyIds:[competencyId],
+        programmes:[{programmeId:pid,levelId:null,sortOrder:i}],content:{prompt:"La valeur "+i+" est positive."},
+        solution:{answer:true,explanation:"Oui."}
+      }),201).id);
+      const base = {programmeId:pid,...levels[0],mode:"progressive",start:"2090-01-01T18:00",quantity:2,days:[1,2,3,4,5],competencyId};
+      const post = body => api(adminId,"POST",path,body);
+      const confirm = async body => ok(await post({...body,confirm:ok(await post(body)).fingerprint}));
+      const list = async who => ok(await api(who,"GET","/api/learning/programmes/"+pid+"/activities")).activities.map(a=>a.id);
+      const start = who => api(who,"POST","/api/learning/attempts",{programmeId:pid,activityId:exercises[0]});
+      assert.equal((await api(sami,"POST",path,base)).status,403);
+      assert.equal((await post({...base,days:[]})).status,400);
+      assert.equal((await post({...base,start:"2020-01-01T12:00"})).status,400);
+      const proposed=ok(await post(base));
+      assert.deepEqual(proposed.preview.map(a=>a.id),exercises);
+      assert.equal(new Set(proposed.preview.map(a=>a.at)).size,3);
+      assert.ok(proposed.preview.every(a=>a.at.endsWith("17:00:00.000Z") && ![0,6].includes(new Date(a.at).getUTCDay())));
+      const responses = await Promise.all([1,2].map(()=>post({...base,confirm:proposed.fingerprint})));
+      assert.deepEqual(responses.map(r=>r.status).sort(),[200,409],JSON.stringify(responses));
+      const batch=responses.find(r=>r.status===200).body.batch;
+      for(const who of [sami,yasmine,rania]) {
+        assert.deepEqual(await list(who),[]);
+        assert.equal((await start(who)).status,404);
+        const hub=ok(await api(who,"GET","/api/learning/hub"));
+        assert.equal(hub.following.find(p=>p.id===pid).activity_count,0);
+        assert.ok(!JSON.stringify(hub).includes(exercises[0]));
+      }
+      await confirm({...base,...levels[1],mode:"immediate"});
+      assert.deepEqual(await list(rania),exercises);
+      assert.deepEqual(await list(sami),[]);
+      const change = async (action,days) => ok(await api(adminId,"PATCH",path+"/"+batch,{action,days}));
+      await change("pause");
+      await change("shift",7);
+      await change("resume");
+      // Shorten the disposable fixture's wait. No worker or additional write at the boundary.
+      await db.query("UPDATE learning_releases SET release_at=clock_timestamp()+interval '2 seconds' WHERE batch_id=$1 AND activity_id=$2",[batch,exercises[0]]);
+      assert.deepEqual(await list(sami),[]);
+      assert.deepEqual(await list(yasmine),[]);
+      await new Promise(resolve => setTimeout(resolve,2100));
+      for (const who of [sami,yasmine]) {
+        assert.deepEqual(await list(who),exercises.slice(0,1));
+        assert.ok((await start(who)).status<300);
+      }
+      assert.equal((await change("cancel")).count,4);
+      assert.deepEqual(await list(sami),exercises.slice(0,1));
+      const dated=await confirm({...base,mode:"date"});
+      assert.equal(dated.count,4);
+      assert.deepEqual(await list(yasmine),exercises.slice(0,1));
+      assert.deepEqual(await list(rania),exercises);
+      assert.equal((await post({...base,competencyId:null,ids:[pilot(1)],programmeId:programme})).status,409);
+      if (process.env.TIMED_QA_CHROME) {
+        await withTimedOfferBrowser(process.env.TIMED_QA_CHROME,origin,async ({open,evaluate,until,errors})=>{
+          for (const width of [360,390,1440]) {
+            await open("/admin/pages/learning-bank.html",token(adminId,"admin"),width);
+            await until(()=>evaluate("document.getElementById('open-releases')?.hidden === false"),"scheduler ready");
+            await evaluate("document.getElementById('open-releases').click()");
+            assert.equal(await evaluate("document.getElementById('releases').scrollWidth <= document.getElementById('releases').clientWidth+1"),true);
+            assert.equal(await evaluate("document.querySelectorAll('.release-batch').length"),1);
+          }
+          assert.deepEqual(errors,[]);
+        });
+      }
+    });
   } finally {
     await new Promise(resolve => server ? server.close(resolve) : resolve());
     await routePool?.end().catch(() => {});

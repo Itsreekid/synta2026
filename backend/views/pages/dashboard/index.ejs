@@ -3,7 +3,7 @@
 <head>
     <%- include('../../partials/head', { turboReload: true, title: 'Tableau de bord', css: 'dashboard' }) %>
 </head>
-<body>
+<body class="student-home">
     <%- include('../../partials/header') %>
 
     <div class="content-wrapper">
@@ -24,10 +24,10 @@
                         <div class="greeting-content">
                             <div class="greeting-intro">
                                 <span class="greeting-track" id="greeting-track" hidden></span>
-                                <h1 class="greeting-title">Salut <span id="user-name">...</span>&nbsp;!</h1>
+                                <h1 class="greeting-title">Salut <bdi id="user-name"><%= locals.welcome?.firstName || locals.profile?.firstName || "…" %></bdi>&nbsp;!</h1>
                             </div>
-                            <p class="greeting-subtitle" id="greeting-message">Prêt à continuer ton parcours scolaire ? Chaque petit pas compte.</p>
-                            <div class="greeting-resume" id="greeting-resume" hidden></div>
+                            <p class="greeting-subtitle" id="greeting-message">Que veux-tu apprendre aujourd’hui&nbsp;?</p>
+                            <div class="greeting-resume" id="greeting-resume" data-lesson-href="<%= locals.welcome?.lesson?.href || '' %>" data-lesson-title="<%= locals.welcome?.lesson?.lessonTitle || '' %>" hidden></div>
                         </div>
                         <img class="greeting-illustration" src="/source/mini-bugi-dashboard.webp"
                              alt="" width="511" height="480" fetchpriority="high" decoding="async">
@@ -147,16 +147,15 @@
 
     <% if (typeof welcome !== 'undefined' && welcome) { %>
     <%# « Bienvenue »: new student, no lesson opened yet (services/student-welcome.js). Behaviour: /js/welcome-sheet.js. %>
-    <link rel="stylesheet" href="/css/welcome-sheet.css?v=3">
-    <% const ask = welcome.subject ? 'Prêt à progresser ' + welcome.subject + ' ?' : 'Prêt à progresser ?'; %>
+    <link rel="stylesheet" href="/css/welcome-sheet.css?v=4">
     <dialog class="welcome-sheet" id="welcome-sheet" aria-labelledby="welcome-title" aria-describedby="welcome-lead" data-user="<%= profile.id %>">
         <div class="welcome-sheet__bugi" aria-hidden="true"><img src="/source/flying-bugi.webp" alt="" width="1312" height="1199" decoding="async" fetchpriority="high"></div>
-        <button type="button" class="welcome-sheet__close" data-welcome-close aria-label="Fermer"><i class="fas fa-xmark" aria-hidden="true"></i></button>
+        <button type="button" class="welcome-sheet__close" data-welcome-close aria-label="Fermer"><span aria-hidden="true">×</span></button>
         <div class="welcome-sheet__body">
             <% if (welcome.level) { %><p class="welcome-sheet__class"><i class="fas fa-graduation-cap" aria-hidden="true"></i> <%= welcome.level %></p><% } %>
-            <h2 class="welcome-sheet__title" id="welcome-title">Bienvenue<%= welcome.firstName ? ' ' + welcome.firstName : '' %>&nbsp;!</h2>
+            <h2 class="welcome-sheet__title" id="welcome-title" lang="ar-TN" dir="rtl">مرحبا بيك<% if (welcome.firstName) { %> <bdi><%= welcome.firstName %></bdi><% } %>!</h2>
             <% if (welcome.lesson) { %>
-            <p class="welcome-sheet__lead" id="welcome-lead"><%= ask %> Ta première leçon t’attend, et Bugi est là pour t’accompagner&nbsp;!</p>
+            <p class="welcome-sheet__lead" id="welcome-lead" lang="ar-TN" dir="rtl">أوّل درس يستنّى فيك. كان عندك سؤال، <bdi>Bugi</bdi> معاك!</p>
             <%# The card repeats the main button for touch and mouse; keyboard users reach the lesson through the button (one stop). %>
             <a class="welcome-sheet__lesson" href="<%= welcome.lesson.href %>" data-welcome-go tabindex="-1">
                 <span class="welcome-sheet__play" aria-hidden="true"><i class="fas fa-play"></i></span>
@@ -172,7 +171,7 @@
             <a class="welcome-sheet__primary" href="<%= welcome.lesson.href %>" data-welcome-go>Commencer ma première leçon <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
             <% } else if (welcome.freeSession) { %>
             <% const when = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Africa/Tunis', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date(welcome.freeSession.scheduledAt)); %>
-            <p class="welcome-sheet__lead" id="welcome-lead"><%= ask %> Réserve ta place pour une séance live gratuite, Bugi est là pour t’accompagner&nbsp;!</p>
+            <p class="welcome-sheet__lead" id="welcome-lead" lang="ar-TN" dir="rtl">احجز بلاصتك في حصّة <bdi>Live</bdi> مجّانية واطرح أسئلتك مباشرة.</p>
             <a class="welcome-sheet__lesson" href="<%= welcome.freeSession.href %>" data-welcome-go tabindex="-1">
                 <span class="welcome-sheet__play" aria-hidden="true"><i class="fas fa-video"></i></span>
                 <span class="welcome-sheet__lesson-text">
@@ -186,7 +185,7 @@
             </a>
             <a class="welcome-sheet__primary" href="<%= welcome.freeSession.href %>" data-welcome-go>Réserver ma séance gratuite <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
             <% } else { %>
-            <p class="welcome-sheet__lead" id="welcome-lead"><%= ask %> Découvre les cours prévus pour ta classe, Bugi est là pour t’accompagner&nbsp;!</p>
+            <p class="welcome-sheet__lead" id="welcome-lead" lang="ar-TN" dir="rtl">شوف دروس قسمك واختار منين تحبّ تبدأ. كان عندك سؤال، <bdi>Bugi</bdi> معاك!</p>
             <a class="welcome-sheet__primary" href="/app/courses" data-welcome-go>Voir les cours de ma classe <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
             <% } %>
             <nav class="welcome-sheet__more" aria-label="Autres façons de commencer">
@@ -201,12 +200,12 @@
             </nav>
         </div>
     </dialog>
-    <script src="/js/welcome-sheet.js?v=2" defer></script>
+    <script src="/js/welcome-sheet.js?v=3" defer></script>
     <% } %>
 
     <script src="/js/authentication.js?v=2"></script>
     <script src="/js/user.js?v=20261204-logout1"></script>
     <script src="/js/course-image.js"></script>
-    <script src="/js/dashboard.js?v=24"></script>
+    <script src="/js/dashboard.js?v=25"></script>
 </body>
 </html>

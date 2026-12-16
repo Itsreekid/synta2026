@@ -811,7 +811,7 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
         await evaluate("document.querySelector('#booking-actions a.ghost').click()");
         await until(()=>evaluate("!!document.querySelector('#loginForm')"),'login page');
         await evaluate("document.querySelector('#email').value='simple-login@example.invalid';document.querySelector('#password').value='simple-login-password';document.querySelector('#loginForm').requestSubmit()");
-        await until(()=>evaluate("location.pathname==='/session/"+c.slug+"' && document.querySelector('#booking-status').textContent.includes('confirmé')"),'login returns and reserves');
+        await until(()=>evaluate("location.pathname==='/dashboard' && !!document.querySelector('#event-modal[open]') && typeof dashboardBookingId!=='undefined' && dashboardBookingId==='"+session.id+"'"),'login returns and reserves');
         assert.equal(await evaluate('location.search'),'','reserve intent removed from the URL');
         assert.equal((await db.query('SELECT count(*)::int n FROM free_session_reservations WHERE user_id=$1 AND live_session_id=$2',[loginUser.id,session.id])).rows[0].n,1);
         // Eligible member: one click.
@@ -880,6 +880,8 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
         if(process.env.FREE_QA_SCREENSHOTS){await until(()=>evaluate("!document.querySelector('#event-modal').getAnimations({subtree:true}).some(a=>a.playState==='running')"),'popup settled'); await screenshot(process.env.FREE_QA_SCREENSHOTS+'-popup-reserved-1440.png');}
         // Booked, before the window: reserved + hint, no join button. Window open: « Rejoindre la séance ». Ended: existing ended badge.
         await open('/app/calendar',token(calendarStudent),390);await until(()=>evaluate("typeof window.showEventDetails==='function'"),'popup script');
+        // Let the calendar finish syncing the original date before moving the session.
+        await evaluate('window.syntaLiveReminders.upcoming().then(()=>true)');
         const booked={id:session.id,title:c.title,duration_minutes:60,status:'scheduled',access:'free',has_join_link:true};
         await showPopup({...booked,scheduled_at:bookable.scheduled_at,join_opens_at:new Date(Date.parse(bookable.scheduled_at)-300000).toISOString()});
         assert.deepEqual(JSON.parse(await evaluate("JSON.stringify([document.querySelector('#event-modal .free-event-reserved').hidden,document.querySelector('#join-btn').hidden,document.querySelector('#event-modal .free-event-hint').hidden])")),[false,true,false]);

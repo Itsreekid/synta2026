@@ -250,18 +250,15 @@
 
 /* ── Welcome banner: the page's one bold element ── */
 .greeting-card {
-    --greet-pad: clamp(1.25rem, 2.4vw, 1.75rem);
-    --greet-veil: linear-gradient(90deg, #061f34 22%, rgba(6, 31, 52, 0.94) 39%, transparent 61%);
-    display: flex;
+    container-type: inline-size;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) min(37%, 270px);
+    column-gap: 4%;
     align-items: center;
     isolation: isolate;
-    min-height: 352px;
-    padding: var(--greet-pad);
+    padding: clamp(18px, 2.2vw, 28px);
     border: 0;
-    background:
-        radial-gradient(ellipse at 77% 55%, rgba(51, 169, 188, 0.48), transparent 64%),
-        radial-gradient(ellipse at 93% 0%, #153b69, transparent 69%),
-        linear-gradient(137deg, #061f34 24%, #0a334e 59%, #0d5864);
+    background: linear-gradient(120deg, #0148A3 35%, #0876C5 75%, #01A9F3);
     box-shadow: 0 1px 2px rgba(1, 48, 71, 0.12), 0 14px 30px -16px rgba(1, 48, 71, 0.55);
     color: #fff;
 }
@@ -270,7 +267,7 @@
     position: absolute;
     inset: 0;
     z-index: 1;
-    background: var(--greet-veil);
+    background: linear-gradient(95deg, #032544 0%, #032544aa 46%, transparent 76%);
     box-shadow: inset 0 0 0 1px rgba(158, 234, 244, 0.14);
     border-radius: inherit;
     pointer-events: none;
@@ -279,14 +276,15 @@
     position: relative;
     z-index: 2;
     display: flex;
-    width: 53%;
+    overflow-wrap: anywhere;
     flex-direction: column;
     align-items: flex-start;
     min-width: 0;
 }
-.greeting-intro { min-width: 0; }
+.greeting-intro { min-width: 0; overflow-wrap: anywhere; }
 .greeting-track[hidden], .greeting-resume[hidden] { display: none; }
 .greeting-track {
+    max-width: 100%;
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
@@ -310,6 +308,8 @@
 }
 .greeting-subtitle {
     max-width: 48ch;
+    text-wrap: pretty;
+    overflow-wrap: anywhere;
     margin: 0.5rem 0 0;
     color: #bcd2de;
     font-size: clamp(0.98rem, 0.92rem + 0.25vw, 1.08rem);
@@ -349,6 +349,9 @@
     to { transform: scaleX(1); }
 }
 .greeting-cta {
+    max-width: 100%;
+    white-space: normal;
+    border-radius: 50px;
     flex: none;
     min-height: 44px;
     padding: 0.6rem 1.35rem;
@@ -363,51 +366,40 @@
 }
 .greeting-cta i { font-size: 0.72rem; }
 .greeting-illustration {
-    position: absolute;
-    z-index: 0;
-    right: 0;
-    top: 50%;
-    transform: translateY(-46%);
-    width: min(58%, 384px);
-    height: min(calc(100% + 1rem), 362px);
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    height: auto;
+    max-height: 248px;
     object-fit: contain;
-    object-position: right top;
-    filter: drop-shadow(0 16px 24px rgba(3, 20, 40, 0.38));
+    filter: drop-shadow(0 10px 14px rgba(3, 20, 40, 0.25));
     pointer-events: none;
 }
-/* Desktop uses the available height for the artwork and lets long copy grow the card. */
-@media (min-width: 1280px) {
-    .greeting-card {
-        min-height: 220px;
-        padding-block: 0.55rem;
-    }
-    .greeting-content { width: 64%; }
-    .greeting-track { margin-bottom: 0.35rem; }
-    .greeting-subtitle { margin-top: 0.25rem; line-height: 1.4; }
-    .greeting-resume { gap: 0.45rem; margin-top: 0.45rem; }
-    .greeting-meter-top { margin-bottom: 0.2rem; }
-    .greeting-illustration {
-        top: 50%;
-        right: 0.65rem;
-        transform: translateY(-46%);
-        width: min(43%, 282px);
-        height: min(calc(100% - 0.5rem), 250px);
-        object-position: right center;
-    }
-}
 
-/* Keep the course controls together when the sidebar leaves a narrower learning column. */
-@media (min-width: 1280px) and (max-width: 1439px) {
-    .greeting-content { width: 71%; }
-    .greeting-title { font-size: 1.875rem; }
-    .greeting-resume {
-        flex-direction: row;
-        align-items: center;
-        gap: 0.8rem;
-        max-width: 340px;
+/* In narrow cards only the heading shares a row with Bugi. */
+@container (max-width: 490px) {
+    .greeting-content { display: contents; }
+    .greeting-intro, .greeting-subtitle, .greeting-resume { position: relative; z-index: 2; }
+    .greeting-intro { grid-area: 1 / 1; }
+    .greeting-illustration { grid-area: 1 / 2; max-height: 144px; }
+    .greeting-track { margin-bottom: 8px; padding-inline: 9px; color: white; }
+    .greeting-title { font-size: clamp(1.35rem, 7cqi, 1.65rem); font-weight: 800; }
+    .greeting-surname { display: none; }
+    .greeting-subtitle, .greeting-resume { grid-column: 1 / -1; max-width: none; }
+    .greeting-subtitle { color: #e1f1ff; margin-top: 10px; font-size: .95rem; line-height: 1.5; }
+    .greeting-resume { margin-top: 16px; gap: 12px; }
+    .greeting-cta {
+        width: 100%;
+        padding: 12px;
+        font-size: .95rem;
+        background: #F58220;
+        color: #08243a;
+        border-radius: 14px;
+        min-height: 48px;
+        text-align: center;
+        font-weight: 800;
     }
-    .greeting-resume > .greeting-meter { width: auto; }
-    .greeting-illustration { width: min(37%, 235px); }
+    .greeting-cta:hover { background: #ffa04e; }
 }
 
 /* ── Progress totals: numbers first, quiet labels, dividers instead of boxes ── */
@@ -928,40 +920,6 @@ a.mini-cal-day.is-today:hover { background: #024766; }
     .dashboard-container { gap: 0.75rem; }
     .dash-card { padding: 1rem; }
 
-    .greeting-card {
-        --greet-veil:
-            radial-gradient(ellipse 83% 45px at 14% 145px, #082b43 34%, rgba(8, 43, 67, 0.76) 64%, transparent 100%),
-            linear-gradient(180deg, transparent 133px, rgba(8, 42, 62, 0.32) 181px, #082d43 232px),
-            linear-gradient(90deg, #082840 15%, rgba(8, 40, 64, 0.86) 33%, transparent 57%);
-        display: block;
-        min-height: 0;
-        padding: 1.15rem;
-        background:
-            radial-gradient(ellipse at 82% 31%, rgba(66, 174, 188, 0.38), transparent 69%),
-            radial-gradient(ellipse at 96% 0%, #204b76, transparent 74%),
-            linear-gradient(151deg, #082840 15%, #123c59 58%, #0f5362);
-    }
-    .greeting-content { width: 100%; }
-    .greeting-intro { max-width: 52%; min-height: 5.6rem; }
-    .greeting-illustration {
-        top: 0.55rem;
-        right: 0.2rem;
-        transform: none;
-        width: min(58%, 246px);
-        height: auto;
-        mask-image: linear-gradient(#000 61%, rgba(0, 0, 0, 0.55) 74%, transparent 91%);
-    }
-    .greeting-track { margin-bottom: 0.55rem; }
-    .greeting-title { font-size: clamp(1.45rem, 6.6vw, 1.6rem); line-height: 1.12; }
-    .greeting-subtitle { max-width: min(82%, 48ch); margin-top: 0.3rem; text-wrap: pretty; font-size: 1rem; line-height: 1.45; }
-    .greeting-resume {
-        align-items: stretch;
-        gap: 0.7rem;
-        max-width: none;
-        margin-top: 0.85rem;
-    }
-    .greeting-cta { width: 100%; }
-
     .stat-item { padding: 0.1rem 0.65rem; }
     .stat-label { font-size: 0.78rem; }
 
@@ -1114,3 +1072,45 @@ a.mini-cal-day.is-today:hover { background: #024766; }
     .free-event-cta { width: 100%; min-height: 48px; }
 }
 @media (prefers-reduced-motion: reduce) { .free-event-ticket { transform: none; } }
+/* Student home only. Code Pratique shares the base stylesheet. */
+.student-home .dashboard-container {
+    --orange-primary: #F58220;
+    --radius-xl: 20px;
+    --line: #dce7f1;
+    --dash-gap: clamp(14px, 1.5vw, 24px);
+    font-family: Manrope, "Noto Sans Arabic", system-ui, sans-serif;
+}
+.student-home .dash-card { border-radius: var(--radius-xl); }
+.student-home .card-header h3 { font-weight: 800; letter-spacing: -.02em; }
+.student-home .dashboard-first-steps { padding: 0; background: transparent; border: none; }
+.student-home .dashboard-first-actions { display: grid; gap: 9px; }
+.student-home .dashboard-first-actions a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 52px;
+    padding: 10px 14px;
+    color: #133853;
+    background: #f4f8fc;
+    border: 1px solid #e1ebf4;
+    border-radius: 13px;
+    line-height: 1.4;
+    text-decoration: none;
+}
+.student-home .dashboard-first-actions i { width: 20px; text-align: center; color: #0876C5; }
+.student-home .dashboard-first-actions a::after { content: "›"; margin-left: auto; font-size: 1.3rem; color: #0876C5; }
+.student-home .dashboard-first-actions a:is(:hover,:focus-visible) { border-color: #0876C5; background: #ecf6ff; }
+.student-home .quick-btn { min-height: 56px; }
+.student-home .dashboard-container :is(a,button):focus-visible { outline: 3px solid #0876C5; outline-offset: 3px; }
+.student-home .greeting-card a:focus-visible { outline-color: white; }
+@media (min-width:1280px) {
+    .student-home .locked-mode #replay-section { order: 1; }
+}
+@media (max-width:759px) {
+    .student-home .dashboard-container.locked-mode {
+        grid-template-areas: "greeting" "learn" "quick" "session" "stats" "calendar" "replay";
+    }
+    .student-home .dashboard-container.locked-mode.has-free-event {
+        grid-template-areas: "greeting" "event" "learn" "quick" "session" "stats" "calendar" "replay";
+    }
+}

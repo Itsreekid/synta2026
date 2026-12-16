@@ -511,15 +511,20 @@
   }
 
   // ── One programme ──
-  function activityRow(activity) {
+  function activityRow(activity, index, next) {
     var item = el('li', 'px-activity' + (activity.locked ? ' is-locked' : '') + (activity.solved ? ' is-solved' : ''));
     var status = el('span', 'px-activity-status');
     if (activity.locked) status.appendChild(svgIcon('lock'));
     else if (activity.solved) status.appendChild(svgIcon('check'));
+    else status.textContent = index + 1;
     status.setAttribute('aria-label', activity.locked ? 'Verrouillé' : activity.solved ? 'Réussi' : 'À faire');
     status.setAttribute('role', 'img');
     item.appendChild(status);
     var text = el('div', 'px-activity-text');
+    if (activity === next) {
+      item.classList.add('is-next');
+      text.appendChild(el('span', 'px-next-label', 'Suggestion pour toi'));
+    }
     text.appendChild(el('h3', '', activity.title));
     var meta = el('p', 'px-activity-meta');
     meta.appendChild(el('span', '', activity.typeLabel));
@@ -540,6 +545,7 @@
     } else {
       var open = el('button', 'px-activity-open');
       open.type = 'button';
+      open.appendChild(svgIcon('chevron', 'px-mode-go'));
       open.setAttribute('aria-label', (activity.solved ? 'Refaire ' : 'Commencer ') + activity.title);
       open.addEventListener('click', function () {
         state.opener = open;
@@ -549,6 +555,33 @@
       item.appendChild(open);
     }
     return item;
+  }
+
+  // Keep the original numbers when filtering. A suggestion never gates another exercise.
+  function renderPath(programme, activities) {
+    var tools = document.getElementById('practice-path-tools');
+    var select = document.getElementById('practice-topic');
+    var previous = select.dataset.programme === programme.id ? select.value : '';
+    select.dataset.programme = programme.id;
+    var topics = new Set();
+    activities.forEach(function (a) { (a.competencies || []).forEach(function (t) { topics.add(t); }); });
+    select.replaceChildren(new Option('Toutes les notions', ''));
+    topics.forEach(function (topic) { select.add(new Option(topic, topic)); });
+    select.value = topics.has(previous) ? previous : '';
+    select.hidden = topics.size < 2;
+    if (select.hidden) select.value = '';
+    tools.hidden = !activities.length;
+    function draw() {
+      var suggested = null;
+      activitiesList.replaceChildren();
+      activities.forEach(function (a, i) {
+        if (select.value && !(a.competencies || []).includes(select.value)) return;
+        if (!suggested && !a.solved && !a.locked) suggested = a;
+        activitiesList.appendChild(activityRow(a, i, suggested));
+      });
+    }
+    select.onchange = draw;
+    if (activities.length) draw();
   }
 
   /** A programme session: its open activities, not yet solved first (authored order), at most 10. */
@@ -565,19 +598,26 @@
     if (state.programme && state.programme.id === programmeId) return Promise.resolve();
     document.getElementById('practice-programme-title').textContent = 'Chargement…';
     document.getElementById('practice-programme-meta').textContent = '';
+    document.getElementById('practice-programme-actions')?.remove();
+    document.getElementById('practice-path-tools').hidden = true;
     activitiesList.textContent = '';
     return api('GET', '/api/learning/programmes/' + encodeURIComponent(programmeId) + '/activities').then(function (data) {
       state.programme = data.programme;
       state.activities = data.activities;
       document.getElementById('practice-programme-title').textContent = data.programme.title;
       var solved = data.activities.filter(function (activity) { return activity.solved; }).length;
-      document.getElementById('practice-programme-meta').textContent = solved + ' réussi' + (solved > 1 ? 's' : '') + ' sur ' + data.activities.length;
-      var actions = document.getElementById('practice-programme-actions');
-      if (actions) actions.remove();
-      actions = el('div', 'px-programme-actions');
+      var next = data.activities.find(function (a) { return !a.locked && !a.solved; });
+      var meta = document.getElementById('practice-programme-meta');
+      var total = data.activities.length;
+      if (total) {
+        meta.textContent = plural(solved, 'exercice réussi', 'exercices réussis') + ' sur ' + total;
+        meta.appendChild(el('strong', '', Math.round(100 * solved / total) + ' %'));
+        meta.appendChild(progressBar(solved, total, 'Progression du programme'));
+      }
+      var actions = el('div', 'px-programme-actions');
       actions.id = 'practice-programme-actions';
       if (programmePlan().length) {
-        var run = el('button', 'px-primary', solved && solved < data.activities.length ? 'Continuer ce programme' : solved ? 'Réviser ce programme' : 'Commencer ce programme');
+        var run = el('button', 'px-primary', next ? (solved ? 'Continuer' : 'Commencer') : 'Réviser');
         run.type = 'button';
         run.addEventListener('click', function () { startSession('programme:' + data.programme.id); });
         actions.appendChild(run);
@@ -599,7 +639,7 @@
       if (!data.activities.length) {
         activitiesList.appendChild(el('li', 'px-empty', 'Les exercices de ce programme arrivent bientôt.'));
       }
-      data.activities.forEach(function (activity) { activitiesList.appendChild(activityRow(activity)); });
+      renderPath(data.programme, data.activities);
     }).catch(function (error) {
       state.programme = null;
       document.getElementById('practice-programme-title').textContent = 'Programme indisponible';

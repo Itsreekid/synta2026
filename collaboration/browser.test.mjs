@@ -10,7 +10,7 @@ const adjusted = helperSource.replace('EXCLUDE 127.0.0.1', 'EXCLUDE 127.0.0.1, E
 const { withTimedOfferBrowser } = await import('data:text/javascript;base64,' + Buffer.from(adjusted).toString('base64'));
 
 const js = data => JSON.stringify(data);
-async function browser(student, callback, width = 1024, room = 'room-a') {
+async function browser(student, callback, width = 1024, room = 'room-aaaaaaaa-aaaa-4aaa-8aaa-000000000051') {
   return withTimedOfferBrowser(chrome, origin, async b => {
     await b.open('/', '', width);
     await b.evaluate("fetch('/qa-login/" + student + "', {method:'POST'}).then(r=>r.ok)");
@@ -67,7 +67,7 @@ test('four independent Chrome clients, durable convergence, identity, undo and i
       await ready(other);
       assert.ok(!(await content(other)).includes(markers[0]));
       assert.equal(await other.evaluate("document.querySelectorAll('.person').length"), 1);
-    }, 1024, 'room-b');
+    }, 1024, 'room-aaaaaaaa-aaaa-4aaa-8aaa-000000000052');
   }))));
 });
 
@@ -104,7 +104,7 @@ test('Pyodide worker supports interactive input, NumPy and hard stop in Chrome',
       'import js',
 
       'try:',
-      '    await js.fetch("' + origin + '/credential/room-b")',
+      '    await js.fetch("' + origin + '/credential/room-aaaaaaaa-aaaa-4aaa-8aaa-000000000052")',
       '    print("network crossed")',
       'except Exception:',
       '    print("application network denied")',
@@ -117,5 +117,5 @@ test('Pyodide worker supports interactive input, NumPy and hard stop in Chrome',
     await modify(b, 'while True:\n    pass', true);
     await click(b, 'run');
     await consoleContains(b, 'Temps d’exécution dépassé');
-  }, 390, 'room-b');
+  }, 390, 'room-aaaaaaaa-aaaa-4aaa-8aaa-000000000052');
 });

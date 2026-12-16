@@ -54,7 +54,11 @@
                     <button type="button" class="px-back" id="practice-back"><i class="fas fa-arrow-left" aria-hidden="true"></i> Entraînement</button>
                     <div class="px-programme-head">
                         <h2 id="practice-programme-title"></h2>
-                        <p id="practice-programme-meta" class="px-sub"></p>
+                        <div id="practice-programme-meta" class="px-sub"></div>
+                    </div>
+                    <div class="px-path-tools" id="practice-path-tools" hidden>
+                        <div><h3>Mon parcours</h3><p>Choisis un exercice dans l’ordre que tu veux.</p></div>
+                        <select id="practice-topic" aria-label="Filtrer par notion"></select>
                     </div>
                     <ol id="practice-activities" class="px-activities"></ol>
                 </section>
@@ -87,6 +91,6 @@
     <script src="/js/authentication.js"></script>
     <script src="/js/user.js?v=20261204-logout1"></script>
     <script src="/js/practice-renderers.js?v=3"></script>
-    <script src="/js/practice-player.js?v=8"></script>
+    <script src="/js/practice-player.js?v=12"></script>
 </body>
 </html>

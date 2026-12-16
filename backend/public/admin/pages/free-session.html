@@ -452,7 +452,7 @@
             document.getElementById('btnNewQuestion').disabled = !campaign;
             if (!campaign) return;
             await Promise.all([fetchQuestions(), fetchStudents()]);
-            window.loadCampaignFunnel?.(id);
+            if (selectedId === id) await window.loadCampaignFunnel?.(id);
         }
 
         function openCampaignModal(campaign = null) {
@@ -540,7 +540,9 @@
         async function fetchQuestions() {
             if (!selectedId) return;
             try {
-                const data = await api('/api/session/admin/questions?campaignId=' + encodeURIComponent(selectedId));
+                const id = selectedId;
+                const data = await api('/api/session/admin/questions?campaignId=' + encodeURIComponent(id));
+                if (id !== selectedId) return;
                 questions = data.questions || [];
                 renderQuestions();
             } catch (e) {
@@ -695,7 +697,10 @@
         async function fetchStudents() {
             if (!selectedId) return;
             try {
-                studentsData = await api('/api/session/admin/campaigns/' + encodeURIComponent(selectedId) + '/students');
+                const id = selectedId;
+                const data = await api('/api/session/admin/campaigns/' + encodeURIComponent(id) + '/students');
+                if (id !== selectedId) return;
+                studentsData = data;
                 renderStudents();
             } catch (e) {
                 document.getElementById('participants-list').innerHTML = '<tr><td colspan="8">Erreur de chargement.</td></tr>';

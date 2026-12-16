@@ -11,6 +11,12 @@
     const remember = () => { try { localStorage.setItem(key, '1'); } catch {} };
     try { if (localStorage.getItem(key) === '1') { sheet.remove(); return; } } catch {}
 
+    // The reservation dialog is the welcome for this visit. Never stack the two dialogs.
+    if (new URLSearchParams(location.search).get('reservedSession') || document.querySelector('#event-modal[open]')) {
+        sheet.remove();
+        return;
+    }
+
     let pushed = false;
     let pendingHref = null;
     let returnFocus = null;

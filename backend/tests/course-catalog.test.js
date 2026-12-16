@@ -42,6 +42,7 @@ test("course catalogue: migration safety, audience matching, admin « Public cib
     files.delete("202612080001_learning_code_challenge.sql");
     files.delete("202612090001_learning_achievements_streaks.sql");
     files.delete("202612100001_xp_economy_launch.sql");
+    files.delete("202612160001_learning_releases.sql"); // Requires the learning core.
     assert.equal((await runMigrations(db, files)).code, 0);
 
     Object.assign(process.env, {

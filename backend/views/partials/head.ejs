@@ -28,17 +28,17 @@
 <!-- Fonts -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet" data-turbo-track="reload">
+<link href="https://fonts.googleapis.com/css2?<%= typeof css !== "undefined" && css === "dashboard" ? "family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Arabic:wght@400;700&" : "" %>family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet" data-turbo-track="reload">
 <!-- Font Awesome -->
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" data-turbo-track="reload">
 <!-- Favicon -->
 <link rel="icon" href="/source/favicon-64.png" type="image/png" sizes="64x64">
 <!-- App Shell CSS -->
 <link rel="stylesheet" href="/css/user.css?v=20261209-menu-progress" data-turbo-track="reload">
-<link rel="stylesheet" href="/css/popups.css?v=20261208-free-event3" data-turbo-track="reload">
+<link rel="stylesheet" href="/css/popups.css?v=20261215-booking" data-turbo-track="reload">
 <% if (typeof embed === 'undefined' || !embed) { %>
 <%# Embedded tools (Code Pratique inside a lesson) must not show live-session popups a second time. %>
-<script defer src="/js/live-session-popup.js?v=20261208-free-event4"></script>
+<script defer src="/js/live-session-popup.js?v=20261215-booking"></script>
 <% if (typeof profile !== 'undefined' && profile && profile.id && profile.emailVerified === false) { %>
 <link rel="stylesheet" href="/css/email-confirm-banner.css?v=2">
 <script defer src="/js/email-confirm-banner.js?v=2"></script>
@@ -46,7 +46,7 @@
 <% } %>
 <!-- Per-page CSS (loaded when a css variable is passed from the view) -->
 <% if (typeof css !== 'undefined' && css) { %>
-<link rel="stylesheet" href="/css/<%= css %>.css<%= css === 'calendar' ? '?v=20261206-discover' : css === 'course-details' ? '?v=20261210-code-palette' : css === 'dashboard' ? '?v=20261208-free-event2' : css === 'courses' ? '?v=20261204-bugi-size' : css === 'paiement' ? '?v=20261204-recharge1' : css === 'profile' ? '?v=20261204-account2' : css === 'practice' ? '?v=20261209-code-gap' : '' %>" data-turbo-track="reload">
+<link rel="stylesheet" href="/css/<%= css %>.css<%= css === 'calendar' ? '?v=20261206-discover' : css === 'course-details' ? '?v=20261210-code-palette' : css === 'dashboard' ? '?v=20261215-home' : css === 'courses' ? '?v=20261204-bugi-size' : css === 'paiement' ? '?v=20261204-recharge1' : css === 'profile' ? '?v=20261204-account2' : css === 'practice' ? '?v=20261216-practice-path' : '' %>" data-turbo-track="reload">
 <% } %>
 <!-- Extra head content -->
 <%- (typeof extraHead !== 'undefined' && extraHead) ? extraHead : '' %>

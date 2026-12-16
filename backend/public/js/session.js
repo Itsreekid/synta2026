@@ -521,7 +521,11 @@ document.addEventListener('DOMContentLoaded',()=>{
         $('booking').classList.toggle('is-reserved',Boolean(booking?.reserved));
     }
     function showSession(session){
-        if(!session)return;
+        if(!session){
+            $('upcoming-date').textContent='Bientôt annoncée';
+            $('public-session-duration').textContent='—';
+            return;
+        }
         $('upcoming-date').textContent=shortDate(session.scheduled_at);
         $('public-session-duration').textContent=session.duration_minutes+' min';
     }
@@ -530,20 +534,34 @@ document.addEventListener('DOMContentLoaded',()=>{
         notice('booking-error','');
         if(config.preview){bookingView('Aperçu administrateur : les comptes administrateurs ne réservent pas de place.');return;}
         if(!config.member){
-            if(!meta.session)bookingView('La date sera annoncée ici très bientôt.',[action('Créer mon compte gratuit','/register?next='+encodeURIComponent(path),'ghost')]);
+            if(meta.session){
+                const next='?next='+encodeURIComponent(path+'?reserver=1');
+                bookingView('Les places se réservent avec ton compte Synta Academy.',[
+                    action('Réserver ma place gratuite','/register'+next,'primary'),
+                    action('J’ai déjà un compte','/login'+next,'ghost')
+                ],'Inscription gratuite, sans paiement. Ta place apparaît ensuite dans ton calendrier.');
+            }else bookingView('La date sera annoncée ici très bientôt.',[action('Créer mon compte gratuit','/register?next='+encodeURIComponent(path),'ghost')]);
             return;
         }
         if(!booking)return;
         const session=booking.session;
         showSession(session);
         if(booking.reserved&&session){
+            // Return from registration, login or profile completion, including an existing reservation.
+            if(reserveAsked && session.id){
+                location.replace('/dashboard?reservedSession='+encodeURIComponent(session.id));
+                return;
+            }
             const start=Date.parse(session.scheduled_at),end=start+Number(session.duration_minutes||60)*60000,now=Date.now();
             const calendar=action('Voir dans mon calendrier',session.calendar_link||'/app/calendar','ghost');
-            if(now>=start-5*60000&&now<end){
+            if(now>=end){
+                bookingView('Cette séance est terminée.',[calendar,action('Aller à mon espace','/dashboard','ghost')]);
+            }else if(now>=start-5*60000){
+                bookingTimer=setTimeout(renderBooking,end-now+100);
                 bookingView('Ta séance est ouverte. Rejoins le live maintenant.',[action('Rejoindre la séance','/api/live/'+encodeURIComponent(session.id)+'/join','primary'),calendar]);
             }else{
                 bookingView('Ta place est réservée.',[calendar,action('Aller à mon espace','/dashboard','ghost')],'Le bouton Rejoindre s’ouvre ici et dans ton calendrier 5 minutes avant le début.');
-                if(now<start-5*60000)bookingTimer=setTimeout(renderBooking,Math.min(start-5*60000-now+500,60000));
+                if(now<start-5*60000)bookingTimer=setTimeout(renderBooking,Math.min(start-5*60000-now+500,2147483647));
             }
             return;
         }
@@ -562,7 +580,16 @@ document.addEventListener('DOMContentLoaded',()=>{
     async function loadBooking(){
         if(!config.member)return renderBooking();
         try{booking=await request('/member/booking?slug='+encodeURIComponent(slug));}
-        catch(error){notice('booking-error',error.message);return;}
+        catch(error){
+            const retry=document.createElement('button');
+            retry.type='button';
+            retry.className='button primary';
+            retry.textContent='Réessayer';
+            retry.onclick=()=>{retry.disabled=true;void loadBooking();};
+            $('booking-actions').replaceChildren(retry);
+            notice('booking-error',error.message);
+            return;
+        }
         renderBooking();
     }
     async function book(button){
@@ -591,7 +618,7 @@ document.addEventListener('DOMContentLoaded',()=>{
             $('guest-note').textContent='';
             // The optional diagnostic is offered to signed-in students only; visitors book with a normal account.
             $('experience').hidden=!(config.member&&meta.funnel&&meta.count>0);
-            if(meta.session)showSession(meta.session);
+            showSession(meta.session);
             await loadBooking();
             const params=new URLSearchParams(location.hash.slice(1)),proof=params.get('placement');
             if(proof)history.replaceState(null,'',location.pathname+location.search);
