@@ -385,6 +385,25 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
           await until(()=>evaluate("typeof campaigns!=='undefined' && campaigns.length>0 && typeof loadCampaignFunnel==='function'"),'admin campaigns');
           await evaluate("selectCampaign('"+campaign.id+"')");
           await until(()=>evaluate("!document.querySelector('#campaign-funnel-manager').hidden && document.querySelector('#campaign-funnel-manager h2')"),'occurrence manager');
+          assert.equal(await evaluate(`(() => {
+            const rows=Array.from({length:60},(_,i)=>({full_name:'Test '+i,email:'test'+i+'@example.invalid'}));
+            studentsData={participants:rows,pending:rows};
+            renderStudents();
+            const roster=document.querySelector('#student-roster');
+            roster.classList.remove('expanded');
+            document.querySelector('.student-jump').click();
+            return getComputedStyle(document.body).overflowY==='auto' && roster.classList.contains('expanded')
+              && document.querySelector('#participants-count').textContent==='60'
+              && [...roster.querySelectorAll('.admin-table-scroll')].every(box=>{
+                const head=box.querySelector('th');
+                const start=head.getBoundingClientRect().top;
+                box.scrollTop=box.scrollHeight;
+                return box.scrollTop>0 && Math.abs(head.getBoundingClientRect().top-start)<2
+                  && box.querySelector('tbody tr:last-child').getBoundingClientRect().bottom<=box.getBoundingClientRect().bottom+1;
+              });
+          })()`),true,'scrollable roster and sticky headings at '+width);
+          await until(()=>evaluate("window.scrollY>0 && document.querySelector('#student-roster').getBoundingClientRect().top<innerHeight"),'jump to roster');
+          await evaluate('fetchStudents()');
           assert.equal(await evaluate("document.querySelector('#campaign-funnel-manager').scrollWidth>document.querySelector('#campaign-funnel-manager').clientWidth+1"),false);
           await evaluate("document.querySelector('#campaign-funnel-manager').scrollIntoView({block:'start'})");
           if(process.env.FREE_QA_SCREENSHOTS)await screenshot(process.env.FREE_QA_SCREENSHOTS+'-admin-'+width+'.png');

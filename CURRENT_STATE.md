@@ -1,3 +1,7 @@
+### Free-session admin scrolling — local
+
+The free-session admin page overrides the shared fixed-height body. Both lists scroll independently with sticky headings, counts and a roster shortcut. Chrome checks used 60 synthetic rows per list at 360, 390 and 1440px. A guest-login reservation check timed out once, then all 30 checks passed on rerun. Next step is owner review before release. No API or database changes.
+
 ### 2026-12-16 — Free campaign section picker
 
 Local only. Create/edit supports explicit all, one or multiple sections using existing fields in the same transaction. Bac scientifique preselects three editable choices. Existing reservations stay intact. Next step is owner review and saving the desired audience on the existing campaign. No new migration.

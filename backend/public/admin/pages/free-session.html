@@ -53,6 +53,24 @@
     </style>
     <link rel="stylesheet" href="/admin/admin.css">
     <style>
+        body.admin-free-session { display:block; height:auto; overflow:auto; }
+        body.admin-free-session:has(.modal-overlay.active) { overflow:hidden; }
+        .admin-free-session .card-header { flex-wrap:wrap; gap:12px; }
+        .admin-free-session .card-title { overflow-wrap:anywhere; }
+        .admin-free-session .admin-table-scroll {
+            max-height:min(32rem, 60dvh); overflow:auto; scroll-padding-top:52px;
+            border:1px solid #e2e8f0; border-radius:12px;
+        }
+        .admin-free-session .admin-table-scroll:focus-visible { outline:2px solid #ed7200; }
+        .admin-free-session .students-table { border-collapse:separate; border-spacing:0; }
+        .admin-free-session .students-table th { position:sticky; top:0; background:#f4f8fc; z-index:1; }
+        .admin-free-session .students-table [data-view] { min-width:44px; min-height:44px; }
+        .admin-free-session .student-jump { display:inline-flex; align-items:center; min-height:44px; margin-bottom:8px; }
+        #student-roster { scroll-margin-top:12px; }
+        @media(max-width:600px) {
+            .admin-free-session .card { padding:14px; }
+            .admin-free-session .card-header > div { display:flex; align-items:center; max-width:100%; }
+        }
         .campaign-list { display: flex; flex-direction: column; gap: 1rem; }
         .campaign { border: 1px solid #e2e8f0; border-radius: 10px; padding: 1rem 1.25rem; cursor: pointer; transition: border 0.2s, box-shadow 0.2s; }
         .campaign:hover { border-color: #fdba74; }
@@ -109,6 +127,7 @@
         </div>
         <div class="card-body">
             <p class="section-hint">Crée autant de campagnes que nécessaire, même pour une seule classe. Chaque lien garde son quiz, ses dates et ses participants. La campagne « par défaut » est aussi accessible via <span class="campaign-link">/session</span>. Clique sur une campagne pour la gérer et copier son lien.</p>
+            <a class="student-jump" href="#student-roster" onclick="document.getElementById('student-roster').classList.add('expanded')">Voir les étudiants inscrits ↓</a>
             <div id="campaign-list" class="campaign-list"><p>Chargement...</p></div>
         </div>
     </div>
@@ -128,7 +147,7 @@
     </div>
 
     <!-- Students of the selected campaign -->
-    <div class="card expanded">
+    <div class="card expanded" id="student-roster" tabindex="-1">
         <div class="card-header" onclick="this.parentElement.classList.toggle('expanded')">
             <h2 class="card-title"><i class="fas fa-users"></i> Étudiants Inscrits <span id="students-campaign" class="muted"></span></h2>
             <div>
@@ -137,14 +156,14 @@
             </div>
         </div>
         <div class="card-body">
-            <h3 style="font-size:1rem; margin:0 0 0.5rem;">Participants (compte créé ou étudiant existant)</h3>
+            <h3 style="font-size:1rem; margin:0 0 0.5rem;">Participants (compte créé ou étudiant existant) <span class="pill pill-target" id="participants-count"></span></h3>
             <div class="admin-table-scroll" tabindex="0" role="region" aria-label="Participants" style="overflow-x: auto; margin-bottom: 1.5rem;">
                 <table class="students-table">
                     <thead><tr><th>Étudiant</th><th>Contact</th><th>Classe</th><th>Origine</th><th>Score</th><th>Groupe</th><th>Date</th><th></th></tr></thead>
                     <tbody id="participants-list"><tr><td colspan="8">Sélectionne une séance gratuite.</td></tr></tbody>
                 </table>
             </div>
-            <h3 style="font-size:1rem; margin:0 0 0.5rem;">Inscriptions en attente (compte pas encore créé)</h3>
+            <h3 style="font-size:1rem; margin:0 0 0.5rem;">Inscriptions en attente (compte pas encore créé) <span class="pill pill-target" id="pending-count"></span></h3>
             <div class="admin-table-scroll" tabindex="0" role="region" aria-label="Inscriptions en attente" style="overflow-x: auto;">
                 <table class="students-table">
                     <thead><tr><th>Nom</th><th>Contact</th><th>Quiz</th><th>Score</th><th>Date</th><th></th></tr></thead>
@@ -731,13 +750,16 @@
         // --- Students (selected campaign) ---
         async function fetchStudents() {
             if (!selectedId) return;
+            const id = selectedId;
             try {
-                const id = selectedId;
                 const data = await api('/api/session/admin/campaigns/' + encodeURIComponent(id) + '/students');
                 if (id !== selectedId) return;
                 studentsData = data;
                 renderStudents();
             } catch (e) {
+                if (id !== selectedId) return;
+                document.getElementById('participants-count').textContent = '';
+                document.getElementById('pending-count').textContent = '';
                 document.getElementById('participants-list').innerHTML = '<tr><td colspan="8">Erreur de chargement.</td></tr>';
                 document.getElementById('pending-list').innerHTML = '<tr><td colspan="6">Erreur de chargement.</td></tr>';
             }
@@ -760,6 +782,9 @@
         function renderStudents() {
             const participants = studentsData.participants || [];
             const pending = studentsData.pending || [];
+            document.getElementById('participants-count').textContent = participants.length;
+            document.getElementById('pending-count').textContent = pending.length;
+            document.querySelectorAll('#student-roster .admin-table-scroll').forEach(table => table.scrollTo(0,0));
             const pBody = document.getElementById('participants-list');
             pBody.innerHTML = participants.length ? participants.map(s => `
                 <tr>

@@ -1,3 +1,7 @@
+### Free-session admin navigation
+
+Restored page scrolling and added a student shortcut, roster counts and scrollable tables with sticky headings.
+
 ### 2026-12-16 — Free campaign audiences
 
 Added editable section checkboxes and an optional Bac scientifique shortcut in the admin popup. An empty custom selection requires an explicit choice before saving.
