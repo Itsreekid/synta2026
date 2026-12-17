@@ -95,7 +95,20 @@ document.addEventListener('DOMContentLoaded',()=>{
         $('skip-email-confirmation').hidden=!meta.funnel||verified||!attempt?.submitted;
         $('identity-title').textContent=meta.session?'Dernière étape : réserve ta place gratuite !':'Dernière étape : enregistre ton résultat';
         $('identity-description').textContent=meta.session?'Ton défi est terminé. Crée ton compte pour enregistrer ton résultat et rejoindre ta séance gratuite.':'Ton défi est terminé. Crée ton compte pour garder ton résultat. La prochaine séance sera annoncée bientôt.';
-        const c=meta.campaign;
+        const groups=meta.campaign.target_groups;
+        const c=groups ? {title:meta.campaign.title} : meta.campaign;
+        if(groups){
+            const year=$('profile-class'), branch=$('profile-branch');
+            for(const option of year.options) option.disabled=option.hidden=!!option.value&&!groups.some(g=>g.class===option.value);
+            year.onchange=()=>{
+                const group=groups.find(g=>g.class===year.value);
+                branch.disabled=!group;
+                for(const option of branch.options) option.disabled=option.hidden=!!(option.value && group?.branches.length && !group.branches.includes(option.value));
+                if(!group || branch.selectedOptions[0]?.disabled) branch.value='';
+                if(group?.branches.length===1) branch.value=group.branches[0];
+            };
+            year.onchange();
+        }
         const fixed=[];
         for(const [id,value]of [['profile-class',c.target_class],['profile-branch',c.target_branch]]){
             if(value){

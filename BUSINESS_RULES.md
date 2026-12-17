@@ -1,3 +1,7 @@
+## 2026-12-17 — Free campaign class groups
+
+A free campaign can target multiple classes. Students must match a class and one of its selected sections, or that class with all sections allowed. One shared occurrence and quiz serve every eligible group. Existing reservations are retained. Paid access is unchanged.
+
 ### Student profiles — 2026-12-17, implemented locally
 
 Students need a valid Tunisian phone number, class and section. Email registration validates all three. Google users can authenticate before supplying these fields, but must complete them before student access. Existing valid academic fields stay locked during completion. The independent route retains other/other. New approvals for 1ère use other for Tronc commun. Phone format checks do not verify ownership or impose uniqueness. Email confirmation and financial eligibility rules are unchanged.

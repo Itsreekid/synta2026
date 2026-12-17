@@ -132,7 +132,11 @@ export async function completeCampaignProfile(db, userId, campaign, cookies, inp
     const saved = savedLearnerFields(user);
     if (saved.phone && saved.userClass && saved.userBranch) return { success: true, preserved: true };
     const policy=await campaignPublicPolicy(client,campaign.id);
-    if(!saved.userBranch&&policy.target_branches&&!policy.target_branches.includes(input.user_branch))fail(400,'Choisis une section autorisée pour cette séance.');
+    if (policy.target_groups) {
+      if (!campaignAudienceMatches(policy,{class:saved.userClass || input.user_class,branch:saved.userBranch || input.user_branch}))
+        fail(400,'Choisis une classe et une section autorisées pour cette séance.');
+      campaign = {...campaign,target_class:null,target_branch:null};
+    } else if(!saved.userBranch&&policy.target_branches&&!policy.target_branches.includes(input.user_branch))fail(400,'Choisis une section autorisée pour cette séance.');
     await saveLearnerProfile(client, userId, {
       phone: saved.phone || input.phone,
       userClass: saved.userClass || (user.campaign_signup && campaign.target_class) || input.user_class,
@@ -163,6 +167,11 @@ async function reserve(client, userId, campaign, attempt, occurrenceId) {
   if(!current?.is_active)fail(409,'Cette campagne n’est plus disponible.');
   campaign={...campaign,...current};
   const policy=await campaignPublicPolicy(client,campaign.id);
+  if (policy.target_groups) {
+    const student = (await client.query('SELECT role,class,branch FROM users WHERE id=$1',[userId])).rows[0];
+    const problem = audienceProblem(policy,student);
+    if (problem) fail(problem.status,problem.error);
+  }
   if(policy.ready){
     const previous=(await client.query(`SELECT l.id,l.title,l.scheduled_at,l.duration_minutes,l.status
       FROM free_session_reservations r JOIN live_sessions l ON l.id=r.live_session_id
@@ -200,7 +209,7 @@ async function claim(client, userId, campaign, attempt, occurrenceId) {
   // Apply the same audience rules as direct free booking, regardless of signup source.
   if (!user.email_verified && !attempt.user_id) {
     const policy = await campaignPublicPolicy(client, campaign.id);
-    const problem = audienceProblem({ ...campaign, target_branches: policy.target_branches }, user);
+    const problem = audienceProblem({ ...campaign, ...policy }, user);
     if (problem) fail(problem.status, problem.error);
   }
   if(user.campaign_signup&&(!user.phone||!user.class||!user.branch))fail(409,'Complète ton profil avant de réserver ta séance.');
@@ -278,7 +287,7 @@ function audienceProblem(campaign, user) {
 /** Read-only booking state for the campaign page (no quiz involved). */
 export async function bookingStatus(db, userId, campaign) {
   const policy = await campaignPublicPolicy(db, campaign.id);
-  const target = { ...campaign, target_branches: policy.target_branches };
+  const target = { ...campaign, ...policy };
   const user = await bookingStudent(db, userId);
   const problem = audienceProblem(target, user);
   const occurrence = await bookableOccurrence(db, campaign.id);
@@ -302,7 +311,7 @@ export async function bookFreeSession(db, userId, campaign) {
     if (!current?.is_active) fail(409, 'Cette séance gratuite n’est plus disponible.');
     const policy = await campaignPublicPolicy(client, campaign.id);
     const user = await bookingStudent(client, userId, true);
-    const problem = audienceProblem({ ...current, target_branches: policy.target_branches }, user);
+    const problem = audienceProblem({ ...current, ...policy }, user);
     if (problem) throw Object.assign(new Error(problem.error), { status: problem.status, code: problem.code });
     const occurrence = await bookableOccurrence(client, campaign.id);
     if (!occurrence) return { reserved: false, message: 'La prochaine séance sera annoncée bientôt.' };

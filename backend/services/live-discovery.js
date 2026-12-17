@@ -102,7 +102,7 @@ async function freeCampaignSessions(db, userId, profile) {
   if (!hasFreeSessionAccess()) return [];
   const { rows: campaigns } = await db.query(
     `SELECT f.id, f.slug, f.title, f.description, f.is_default, f.target_class, f.target_branch,
-            to_jsonb(f)->'target_branches' AS target_branches
+            to_jsonb(f)->'target_branches' AS target_branches, to_jsonb(f)->'target_groups' AS target_groups
      FROM free_sessions f
      WHERE f.is_active = true
      ORDER BY f.is_default DESC, f.title`);

@@ -1035,3 +1035,7 @@ Pending202611260005_free_campaign_public_occurrence.sql is NOT approved/applied/
 
 ### Exercise scheduling — database/migrations/202612160001_learning_releases.sql (promoted locally)
 One learning_releases row per activity_id, programme_id, class and branch (empty branch for all sections). batch_id UUID groups a schedule, release_at timestamptz stores the instant, state is scheduled/paused/cancelled, mode is immediate/date/progressive. created_by references users. Optional competency_id groups a chapter. No existing activity is backfilled. Any activity with rows is closed except for matching due releases; cancellation retains the fence. Published versions are prepared through Studio in the same transaction. Do not roll back to a build unaware of these gates while managed content is published.
+
+### Free campaign class groups — 202612170001
+
+`free_sessions.target_groups JSONB` is nullable. NULL keeps the existing target_class/target_branch/target_branches policy. Multiple groups are an ordered array of {class, branches}, one per distinct class. Empty branches means all sections of that class. The first group is mirrored in legacy columns for older readers. No registration or reservation backfill.

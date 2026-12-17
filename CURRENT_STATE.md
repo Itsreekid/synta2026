@@ -1,3 +1,7 @@
+## 2026-12-17 — Free campaign class groups
+
+Local multi-class free campaigns use 202612170001_free_campaign_class_groups.sql. Existing campaigns retain NULL groups. Next verify the intended audience in the admin popup before sharing the public link. No deployment.
+
 ## 2026-12-17 — Optional Zoom source cleanup
 
 Local only. Explicit admin publication can move verified MP4 originals to Zoom Trash after commit. Disabled by default. No schema change. 99 tests passed across recording reliability, Zoom, live audiences and security with disposable PostgreSQL and mocked providers. Next verify Zoom Trash retention, OAuth permissions and recovery with a disposable recording before real use. No old recordings processed. See ARCHITECTURE.md.

@@ -10,7 +10,7 @@
 //  - Participants see the campaign's Zoom session through the normal live-session system.
 // =====================================================
 import express from "express";
-import {findActiveCampaign, slugAliasesReady, campaignPublicPolicy, publishedCampaignOccurrence, SLUG_PATTERN, RESERVED_SLUGS, CAMPAIGN_COLUMNS} from "../services/free-campaigns.js";
+import {campaignAudienceMatches, findActiveCampaign, slugAliasesReady, campaignPublicPolicy, publishedCampaignOccurrence, SLUG_PATTERN, RESERVED_SLUGS, CAMPAIGN_COLUMNS} from "../services/free-campaigns.js";
 export {findActiveCampaign, SLUG_PATTERN, RESERVED_SLUGS};
 import { normalizeTunisianPhone, validateLearnerProfile } from "../utils/learnerProfile.js";
 import { passwordProblem } from "../utils/passwordPolicy.js";
@@ -175,7 +175,10 @@ router.post("/register", authRateLimit(10), async (req, res) => {
     const campaign = await findActiveCampaign(pool, slug);
     if (!campaign) return res.status(404).json({ error: "Cette séance gratuite n’est plus disponible." });
     const policy=await campaignPublicPolicy(pool,campaign.id);
-    if(policy.target_branches && !policy.target_branches.includes(req.body.branch))return res.status(400).json({error:'Choisis une section autorisée pour cette séance.'});
+    if(policy.target_groups){
+      if(!campaignAudienceMatches(policy,{class:req.body.track,branch:req.body.branch})) return res.status(400).json({error:'Classe ou section non autorisée.'});
+      campaign.target_class=campaign.target_branch=null;
+    } else if(policy.target_branches && !policy.target_branches.includes(req.body.branch))return res.status(400).json({error:'Choisis une section autorisée pour cette séance.'});
     if(policy.ready && await funnel.funnelReady(pool)){
       try{
         const guest=await funnel.guestStatus(pool,campaign.id,req.cookies);
@@ -302,6 +305,11 @@ router.post("/submit", requirePlacement, async (req, res) => {
     );
     const campaign = registration.rows[0];
     if (!campaign || !campaign.is_active) return res.status(409).json({ error: "Inscription indisponible." });
+    const policy=await campaignPublicPolicy(pool,campaign.free_session_id);
+    if(policy.target_groups){
+      if(!campaignAudienceMatches(policy,{class:track,branch:filier}))return res.status(400).json({error:'Classe ou section non autorisée.'});
+      campaign.target_class=campaign.target_branch=null;
+    }
     // Campaigns with a target class/branch fix them; open campaigns keep the student's choice.
     const finalTrack = campaign.target_class || (typeof track === "string" ? track.slice(0, 40) : null);
     const finalFilier = campaign.target_branch || (typeof filier === "string" ? filier.slice(0, 80) : null);
@@ -362,7 +370,12 @@ async function activateRegistration(req, res) {
       if(String(owned)!==String(req.placementId))throw Object.assign(new Error('Inscription indisponible.'),{status:409});
     }
     const registrationPolicy=await campaignPublicPolicy(client,reg.free_session_id);
-    if(registrationPolicy.target_branches&&!registrationPolicy.target_branches.includes(reg.target_branch||reg.filier)){
+    if(registrationPolicy.target_groups){
+      if(!campaignAudienceMatches(registrationPolicy,{class:reg.track,branch:reg.filier})){
+        await client.query('ROLLBACK');return res.status(409).json({error:'Classe ou section non autorisée.'});
+      }
+      reg.target_class=reg.target_branch=null;
+    } else if(registrationPolicy.target_branches&&!registrationPolicy.target_branches.includes(reg.target_branch||reg.filier)){
       await client.query('ROLLBACK');return res.status(409).json({error:'Les sections de cette campagne ont changé. Contacte Synta Academy avant de terminer ton inscription.'});
     }
     const verification=req.deferredEmail?verificationEmail.generateVerificationToken():null;
@@ -532,7 +545,7 @@ const adminHandler = handler => async (req, res) => {
 /** Validates the full campaign form. Returns { value } or { error }. */
 export function validateCampaign(body) {
   const b = body || {};
-  const allowed = ["slug", "title", "description", "subject", "target_class", "target_branch", "target_branches",
+  const allowed = ["slug", "title", "description", "subject", "target_class", "target_branch", "target_branches", "target_groups",
     "scheduled_at", "duration_minutes", "is_active", "is_default"];
   if (Object.keys(b).some(key => !allowed.includes(key))) return { error: "Champ inconnu." };
   const slug = typeof b.slug === "string" ? b.slug.trim().toLowerCase() : "";
@@ -546,8 +559,15 @@ export function validateCampaign(body) {
   if (description && description.length > 2000) return { error: "Description trop longue (2000 caractères maximum)." };
   const subject = typeof b.subject === "string" && b.subject.trim() ? b.subject.trim() : "Informatique";
   if (subject.length > 100) return { error: "Matière trop longue." };
-  const targetClass = b.target_class || null;
-  const branches = b.target_branches;
+  const groups = b.target_groups;
+  if (groups != null && (!Array.isArray(groups) || groups.length < 2 || groups.length > SCHOOL_YEARS.length
+      || groups.some(g => !SCHOOL_YEARS.includes(g?.class) || !validCampaignSections(g.branches)
+        || new Set(g.branches).size !== g.branches.length || Object.keys(g).some(k => !['class','branches'].includes(k)))
+      || new Set(groups.map(g=>g.class)).size !== groups.length)) {
+    return {error:'Choisis des classes distinctes et des sections valides.'};
+  }
+  const targetClass = groups?.[0].class || b.target_class || null;
+  const branches = groups?.[0].branches ?? b.target_branches;
   if (branches !== undefined && (b.target_branch != null || !validCampaignSections(branches))) {
     return { error: "Sections invalides." };
   }
@@ -571,7 +591,7 @@ export function validateCampaign(body) {
   return {
     value: {
       slug, title, description, subject, target_class: targetClass, target_branch: targetBranch,
-      target_branches: selected,
+      target_branches: selected, target_groups: groups,
       scheduled_at: scheduledAt, duration_minutes: duration,
       is_active: b.is_active !== false, is_default: b.is_default === true,
     },
@@ -688,7 +708,7 @@ export async function syncCampaignZoom(db, campaignId, zoom = { createZoomMeetin
 async function campaignList(db, id = null) {
   const result = await db.query(
     `SELECT f.id, f.slug, f.title, f.description, f.subject, f.target_class, f.target_branch,
-            to_jsonb(f)->'target_branches' AS target_branches,
+            to_jsonb(f)->'target_branches' AS target_branches, to_jsonb(f)->'target_groups' AS target_groups,
             f.scheduled_at, f.duration_minutes, f.is_active, f.is_default, f.created_at, f.updated_at,
             ls.id AS live_session_id, ls.scheduled_at AS live_scheduled_at, ls.duration_minutes AS live_duration_minutes,
             ls.status AS live_status, ls.zoom_meeting_id IS NOT NULL AS has_zoom,
@@ -734,6 +754,13 @@ async function saveCampaign(req, res, id) {
         return res.status(409).json({ error: "Pour changer le lien /session, définis une autre séance comme séance par défaut." });
       }
     }
+    if (id && (await campaignPublicPolicy(client,id)).target_groups) {
+      if (value.target_groups === undefined) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({error:'Actualise la page pour modifier les classes de cette séance.'});
+      }
+      await client.query('UPDATE free_sessions SET target_groups=NULL WHERE id=$1',[id]);
+    }
     if (value.is_default) {
       await client.query("UPDATE free_sessions SET is_default = false, updated_at = NOW() WHERE is_default AND id IS DISTINCT FROM $1", [id || null]);
     }
@@ -760,6 +787,9 @@ async function saveCampaign(req, res, id) {
         await client.query("ROLLBACK");
         return res.status(503).json({error:"La sélection multiple attend sa migration."});
       }
+    }
+    if (value.target_groups) {
+      await client.query('UPDATE free_sessions SET target_groups=$2::jsonb WHERE id=$1',[campaignId,JSON.stringify(value.target_groups)]);
     }
     await client.query("COMMIT");
   } catch (err) {
@@ -945,7 +975,7 @@ router.get('/campaign',async(req,res)=>{
  const questions=await activeQuestions(pool,campaign.id);res.set('Cache-Control','private, no-store');
  const policy=await campaignPublicPolicy(pool,campaign.id);
  const session=await publishedCampaignOccurrence(pool,campaign.id);
- res.json({campaign:{...publicCampaign(campaign),target_branches:policy.target_branches},count:questions.length,minutes:Math.max(2,Math.ceil(questions.length*.75)),
+ res.json({campaign:{...publicCampaign(campaign),target_branches:policy.target_branches,target_groups:policy.target_groups},count:questions.length,minutes:Math.max(2,Math.ceil(questions.length*.75)),
    funnel:await funnel.funnelReady(pool),session,occurrences:session?[session]:[],
    hasPlacement:Boolean(readPlacementToken(req.cookies?.synta_placement,'placement-verified')),
    hasGuestAttempt:Boolean(req.cookies?.['synta_free_'+campaign.id.replaceAll('-','')])});
@@ -997,7 +1027,7 @@ router.put('/admin/campaigns/:id/target-sections',requireAdmin,requireJson,funne
  if(!uuidPattern.test(req.params.id)||!validCampaignSections(sections))return res.status(400).json({error:'Sections invalides.'});
  if(!(await campaignPublicPolicy(pool,req.params.id)).ready)return res.status(503).json({error:'La sélection multiple attend sa migration.'});
  const unique=[...new Set(sections)];
- const result=await pool.query('UPDATE free_sessions SET target_branch=$2,target_branches=$3,updated_at=now() WHERE id=$1 RETURNING id',[req.params.id,unique.length===1?unique[0]:null,unique.length>1?unique:null]);
+ const result=await pool.query('UPDATE free_sessions SET target_branch=$2,target_branches=$3,updated_at=now() WHERE id=$1 AND (to_jsonb(free_sessions)->>\'target_groups\') IS NULL RETURNING id',[req.params.id,unique.length===1?unique[0]:null,unique.length>1?unique:null]);
  if(!result.rowCount)return res.status(404).json({error:'Campagne introuvable.'});
  res.json({success:true});
 }));

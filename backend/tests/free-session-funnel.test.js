@@ -560,9 +560,12 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
       const publicationFile='202611260005_free_campaign_public_occurrence.sql';
       const beforeHistory=(await db.query('SELECT to_jsonb(r) AS row FROM free_session_reservations r ORDER BY live_session_id,user_id')).rows;
       files.set(publicationFile,await readFile(new URL('../../database/migrations/'+publicationFile,import.meta.url),'utf8'));
+      const groupsFile='202612170001_free_campaign_class_groups.sql';
+      files.set(groupsFile,await readFile(new URL('../../database/migrations/'+groupsFile,import.meta.url),'utf8'));
       const runs=await Promise.all([runMigrations(db,files),runMigrations(db,files)]);
       runs.forEach(result=>assert.equal(result.code,0,result.logs.join('\n')));
       assert.equal((await db.query('SELECT count(*)::int n FROM schema_migrations WHERE filename=$1',[publicationFile])).rows[0].n,1);
+      assert.equal((await db.query('SELECT count(*)::int n FROM schema_migrations WHERE filename=$1',[groupsFile])).rows[0].n,1);
       assert.deepEqual((await db.query('SELECT to_jsonb(r) AS row FROM free_session_reservations r ORDER BY live_session_id,user_id')).rows,beforeHistory);
       const response=await call('/api/session/admin/campaigns',adminJar,{slug:'published-flow',title:'Algorithmique — 3ème',subject:'Informatique',target_class:'3eme',target_branch:'informatique',scheduled_at:null,duration_minutes:90,is_active:true,is_default:false});
       assert.equal(response.status,201);const c=(await response.json()).campaign;
@@ -689,6 +692,11 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
           await evaluate("document.querySelector('#c-subject').value='Mathématiques';document.querySelector('#c-sections [value=sciences]').click();document.querySelector('#c-sections [value=technique]').click()");
           assert.equal(await evaluate("Array.from(document.querySelectorAll('#c-sections input:checked'),x=>x.value).join(',')"),'mathematiques');
           assert.equal(await evaluate("document.querySelector('#c-sections').getBoundingClientRect().right<=innerWidth+1"),true);
+          await evaluate("document.querySelector('#add-class').click()");
+          assert.equal(await evaluate("document.querySelectorAll('#extra-classes select').length"),1);
+          assert.equal(await evaluate("document.querySelector('#extra-classes fieldset').getBoundingClientRect().right<=innerWidth+1"),true);
+          await evaluate("document.querySelector('#extra-classes input[value=sciences]').click();document.querySelector('#remove-class').click()");
+          assert.equal(await evaluate("document.querySelector('#c-sections input:checked').value"),'sciences');
           await evaluate("closeCampaignModal()");
           assert.equal(await evaluate("[...document.querySelectorAll('#campaign-funnel-manager button')].some(b=>b.textContent==='Date publiée sur le lien public')"),true);
           assert.equal(await evaluate("document.querySelector('#campaign-funnel-manager').scrollWidth>document.querySelector('#campaign-funnel-manager').clientWidth+1"),false);
@@ -756,6 +764,31 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
         if(science.includes(branch))assert.equal((await result.json()).reserved,true);
       }
       assert.equal((await call(editPath,adminJar,{...form,target_branches:['oops']},'PUT')).status,400);
+      const groups=[{class:'2eme',branches:['informatique']},{class:'3eme',branches:['sciences']}];
+      const multi=await call(editPath,adminJar,{...form,target_groups:groups},'PUT');
+      assert.equal(multi.status,200);
+      assert.deepEqual((await multi.json()).campaign.target_groups,groups);
+      assert.equal((await call(editPath,adminJar,{...form,target_groups:[groups[0],groups[0]]},'PUT')).status,400);
+      assert.equal((await call(editPath,adminJar,form,'PUT')).status,409);
+      for(const [year,branch,allowed] of [['2eme','informatique',true],['3eme','sciences',true],['2eme','sciences',false],['3eme','informatique',false],['bac','sciences',false]]){
+        const pupil=await createUser('pair-'+year+branch+'@example.invalid','user',false);
+        await db.query('UPDATE users SET class=$1,branch=$2 WHERE id=$3',[year,branch,pupil.id]);
+        const discover=await (await call('/api/live/discover',jar(pupil))).json();
+        assert.equal((Array.isArray(discover)?discover:discover.sessions).some(s=>s.id===liveId),allowed,year+branch);
+        const result=await book(jar(pupil),{slug:form.slug});
+        assert.equal(result.status,allowed?200:403,year+branch);
+        if(allowed)assert.equal((await result.json()).session.id,liveId);
+      }
+      const guest=jar();
+      const q=(await db.query(`INSERT INTO session_questions(text,type,options,correct_answer,free_session_id) VALUES('Combien ?','multiple_choice','["a","b"]','"a"',$1) RETURNING id`,[scientific.id])).rows[0].id;
+      await call(startPath,guest,{slug:form.slug});
+      await call(submitPath,guest,{slug:form.slug,answers:{[q]:'a'}});
+      const signupPair={slug:form.slug,full_name:'Pair test',email:'new-pair@example.invalid',phone:'22113344',track:'3eme',branch:'sciences'};
+      assert.equal((await call('/api/session/register',guest,{...signupPair,branch:'informatique'})).status,400);
+      assert.equal((await call('/api/session/register',guest,signupPair)).status,202);
+      assert.equal((await call('/api/session/guest/activate',guest,{slug:form.slug,password:'synthetic-test-pass'})).status,200);
+      assert.deepEqual((await db.query('SELECT class,branch FROM users WHERE email=$1',[signupPair.email])).rows[0],{class:'3eme',branch:'sciences'});
+      assert.equal((await call(editPath,adminJar,{...form,target_groups:null},'PUT')).status,200);
       for(const choices of [['mathematiques'],science,[]]){
         const changed=await call(editPath,adminJar,{...form,subject:'Mathématiques',target_branches:choices,is_active:false},'PUT');
         assert.equal(changed.status,200);

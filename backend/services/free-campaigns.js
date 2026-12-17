@@ -12,6 +12,7 @@ export async function slugAliasesReady(db) {
 export async function campaignPublicPolicy(db, campaignId) {
   const row = (await db.query(`SELECT to_jsonb(f) ? 'published_occurrence_id' AS ready,
     to_jsonb(f)->>'published_occurrence_id' AS published_occurrence_id,
+    to_jsonb(f)->'target_groups' AS target_groups,
     to_jsonb(f)->'target_branches' AS target_branches FROM free_sessions f WHERE id=$1`, [campaignId])).rows[0];
   return row || { ready: false, published_occurrence_id: null, target_branches: null };
 }
@@ -19,6 +20,11 @@ export async function campaignPublicPolicy(db, campaignId) {
 const norm = value => String(value ?? '').trim().toLowerCase();
 /** Audience rule shared by discovery and booking: campaign class, then allowed sections (or the single section). */
 export function campaignAudienceMatches(campaign, profile) {
+  if (campaign.target_groups != null) {
+    return Array.isArray(campaign.target_groups) && campaign.target_groups.some(group =>
+      group?.class && norm(group.class) === norm(profile?.class) && Array.isArray(group.branches)
+      && (!group.branches.length || group.branches.includes(norm(profile?.branch))));
+  }
   if (campaign.target_class && norm(campaign.target_class) !== norm(profile?.class)) return false;
   const branches = Array.isArray(campaign.target_branches) ? campaign.target_branches.map(norm).filter(Boolean) : [];
   if (branches.length) return branches.includes(norm(profile?.branch));

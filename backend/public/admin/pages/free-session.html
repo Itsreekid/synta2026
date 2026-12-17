@@ -9,13 +9,13 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link rel="stylesheet" href="../../css/user.css">
     <style>
-        #c-sections { min-width:0; margin:0 0 16px; padding:10px; border:1px solid #cfddea; border-radius:12px; color:#173d54 }
-        #c-sections legend { font-weight:700; padding:0 5px }
-        #c-sections .choices { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr)); gap:6px }
-        #c-sections label, #c-sections button { box-sizing:border-box; display:flex; align-items:center; gap:8px; margin:0; padding:6px 10px; min-height:44px; background:#f5f8fb; border:1px solid transparent; border-radius:9px; cursor:pointer; font:inherit; font-size:13px; font-weight:600; color:#173d54 }
-        #c-sections label:has(:checked), #c-sections button:hover { background:#fff5ea; border-color:#ff861c }
-        #c-sections input { width:17px; height:17px; flex:none; margin:0; accent-color:#ed7200 }
-        #c-scientific-wrap[hidden] { display:none }
+        .group-sections { min-width:0; margin:0 0 16px; padding:10px; border:1px solid #cfddea; border-radius:12px; color:#173d54 }
+        .group-sections legend { font-weight:700; padding:0 5px }
+        .group-sections .choices { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr)); gap:6px }
+        .group-sections label, .group-sections button { box-sizing:border-box; display:flex; align-items:center; gap:8px; margin:0; padding:6px 10px; min-height:44px; background:#f5f8fb; border:1px solid transparent; border-radius:9px; cursor:pointer; font:inherit; font-size:13px; font-weight:600; color:#173d54 }
+        .group-sections label:has(:checked), .group-sections button:hover { background:#fff5ea; border-color:#ff861c }
+        .group-sections input { width:17px; height:17px; flex:none; margin:0; accent-color:#ed7200 }
+        [id^=c-scientific-wrap][hidden] { display:none }
         body { padding: 2rem; background: #f8fafc; font-family: 'Tajawal', sans-serif; color: #1e293b; }
         .card { background: white; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); padding: 1.5rem; margin-bottom: 2rem; }
         .card-header { display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none; padding-bottom: 0.5rem; border-bottom: 1px solid transparent; transition: border-bottom 0.2s; }
@@ -215,7 +215,7 @@
                     <button type="button" style="min-height:44px" class="btn" id="c-scientific">Bac scientifique</button>
                 </div>
             </div>
-            <fieldset id="c-sections">
+            <fieldset id="c-sections" class="group-sections">
                 <legend>Sections autorisées</legend>
                 <p class="muted">Coche une ou plusieurs sections. Tu peux modifier la sélection à tout moment.</p>
                 <div class="choices">
@@ -229,6 +229,9 @@
                     <label><input type="checkbox" value="other">Autre</label>
                 </div>
             </fieldset>
+            <button type="button" id="remove-class" class="btn" style="min-height:44px;margin-bottom:16px" hidden>Retirer cette classe</button>
+            <div id="extra-classes"></div>
+            <button type="button" class="btn" id="add-class" style="min-height:44px;margin-bottom:16px">+ Ajouter une classe</button>
             <div class="grid-2">
                 <div class="input-group">
                     <label for="c-date">Date &amp; heure (heure de Tunis)</label>
@@ -436,9 +439,8 @@
                             ${c.is_default ? '<span class="pill pill-default">Par défaut · /session</span>' : ''}
                             ${c.is_active ? '<span class="pill pill-on">Active</span>' : '<span class="pill pill-off">Désactivée</span>'}
                             <span class="pill pill-target">${adminText(c.subject)}</span>
-                            ${c.target_class ? `<span class="pill pill-target">${adminText(CLASS_LABELS[c.target_class] || c.target_class)}</span>` : ''}
-                            ${c.target_branch ? `<span class="pill pill-target">${adminText(BRANCH_LABELS[c.target_branch] || c.target_branch)}</span>` : ''}
-                            ${(c.target_branches||[]).map(branch=>`<span class="pill pill-target">${adminText(BRANCH_LABELS[branch]||branch)}</span>`).join('')}
+                            ${(c.target_groups || [{class:c.target_class,branches:c.target_branches || (c.target_branch?[c.target_branch]:[])}]).map(g=>
+                                `<span class="pill pill-target">${adminText(CLASS_LABELS[g.class] || 'Toutes les classes')} · ${adminText(g.branches.map(b=>BRANCH_LABELS[b]||b).join(', ') || 'Toutes les sections')}</span>`).join('')}
                             ${zoomStatus(c)}
                         </div>
                         <div class="campaign-actions">
@@ -489,6 +491,66 @@
         const sectionInputs = [...document.querySelectorAll('#c-sections input[value]')];
         const allSections = document.getElementById('c-all');
         const scientific = document.getElementById('c-scientific');
+        const extraClasses = document.getElementById('extra-classes');
+        const addClass = document.getElementById('add-class');
+        const removeClass = document.getElementById('remove-class');
+        const classField = document.getElementById('c-class');
+        let groupIndex = 0;
+        function refreshClasses() {
+            const fields = [classField, ...extraClasses.querySelectorAll('select')];
+            const used = fields.map(field => field.value);
+            for (const field of fields) {
+                for (const option of field.options) {
+                    option.disabled = option.value ? field.value !== option.value && used.includes(option.value) : fields.length > 1;
+                }
+            }
+            addClass.disabled = !classField.value || fields.length >= classField.options.length - 1;
+            removeClass.hidden = fields.length === 1;
+        }
+        removeClass.onclick = () => {
+            const next = extraClasses.firstElementChild;
+            if (!next) return;
+            classField.value = next.querySelector('select').value;
+            chooseSections([...next.querySelectorAll('input[value]:checked')].map(item=>item.value));
+            allSections.checked = next.querySelector('input:not([value])').checked;
+            next.remove();
+            showScientificShortcut();
+            refreshClasses();
+            classField.focus();
+        };
+        function addGroup(group) {
+            const block = document.createElement('div');
+            const row = classField.closest('.grid-2').cloneNode(true);
+            const choices = document.getElementById('c-sections').cloneNode(true);
+            block.append(row,choices);
+            const suffix = '-' + ++groupIndex;
+            for (const element of block.querySelectorAll('[id]')) element.id += suffix;
+            for (const label of block.querySelectorAll('[for]')) label.htmlFor += suffix;
+            const field = row.querySelector('select');
+            field.value = group?.class || [...classField.options].find(o => o.value && !o.disabled && o.value !== classField.value).value;
+            const shortcut = row.querySelector('button');
+            const all = choices.querySelector('input:not([value])');
+            const items = [...choices.querySelectorAll('input[value]')];
+            const choose = branches => {
+                all.checked = !branches.length;
+                for (const item of items) item.checked = branches.includes(item.value);
+            };
+            shortcut.onclick = () => choose(['mathematiques','sciences','technique']);
+            all.onchange = () => { if (all.checked) choose([]); };
+            for (const item of items) item.onchange = () => { all.checked = false; };
+            field.onchange = () => { shortcut.parentElement.hidden = field.value !== 'bac'; refreshClasses(); };
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.textContent = 'Retirer cette classe';
+            remove.onclick = () => { block.remove(); refreshClasses(); };
+            choices.append(remove);
+            extraClasses.append(block);
+            choose(group?.branches || []);
+            field.onchange();
+            if (!group) { all.checked = false; field.focus(); }
+        }
+        addClass.onclick = () => addGroup();
+        classField.addEventListener('change', refreshClasses);
         function showScientificShortcut() {
             scientific.parentElement.hidden = document.getElementById('c-class').value !== 'bac';
         }
@@ -510,6 +572,9 @@
             document.getElementById('c-subject').value = campaign?.subject || 'Informatique';
             document.getElementById('c-slug').value = campaign?.slug || '';
             document.getElementById('c-class').value = campaign?.target_class || '';
+            extraClasses.replaceChildren();
+            refreshClasses();
+            for (const group of campaign?.target_groups?.slice(1) || []) addGroup(group);
             showScientificShortcut();
             chooseSections(campaign?.target_branches || (campaign?.target_branch ? [campaign.target_branch] : []));
             document.getElementById('c-date').value = toTunisInput(campaign?.scheduled_at);
@@ -536,7 +601,19 @@
                 allSections.focus();
                 return;
             }
+            const groups = [{class:classField.value,branches:sections}];
+            for (const block of extraClasses.children) {
+                const branches = [...block.querySelectorAll('input[value]:checked')].map(item => item.value);
+                if (!branches.length && !block.querySelector('input:not([value])').checked) {
+                    errorBox.textContent = 'Choisis les sections pour chaque classe.';
+                    errorBox.style.display = 'block';
+                    block.querySelector('input').focus();
+                    return;
+                }
+                groups.push({class:block.querySelector('select').value, branches});
+            }
             const payload = {
+                target_groups: groups.length > 1 ? groups : null,
                 title: document.getElementById('c-title').value,
                 description: document.getElementById('c-description').value,
                 subject: document.getElementById('c-subject').value,
@@ -848,6 +925,6 @@
 
         document.addEventListener('DOMContentLoaded', fetchCampaigns);
     </script>
-<script src="/admin/js/free-session-funnel.js?v=3" defer></script>
+<script src="/admin/js/free-session-funnel.js?v=4" defer></script>
 </body>
 </html>

@@ -1,3 +1,7 @@
+## 2026-12-17 — Free campaign class groups
+
+The free-session editor sends target_groups for two or more classes. campaignAudienceMatches checks each class with its own sections for live discovery and booking. Admin updates atomically mirror the first group in the single-class columns. Older application versions see only this first group, so avoid editing multi-class campaigns after downgrade.
+
 ## Zoom source retention after publication (2026-12-17)
 
 The admin publish route commits first. The optional recording worker hook then runs services/zoom-published-trash.js once per publication request. Each selected file must match the bound occurrence, published replay, completed transfer, source start time and byte counts from Zoom, PostgreSQL and R2 HEAD. A short row lock protects the pointer during the file-specific Zoom trash request. Cleanup latency adds to the admin response time. Failures cannot roll back publication. No automatic retries. Check Zoom Trash before manually republishing the same selection after an ambiguous timeout.

@@ -138,6 +138,7 @@ async function renderCampaignPage(req, res, next, slug) {
       }
     }
     const nextOccurrence=campaign?await publishedCampaignOccurrence(pool,campaign.id):null;
+    const audiencePolicy=campaign?await campaignPublicPolicy(pool,campaign.id):null;
     res.set("Cache-Control", "private, no-store");
     if (!campaign) res.status(404);
     return renderPage(res, "pages/session/index", {
@@ -151,7 +152,10 @@ async function renderCampaignPage(req, res, next, slug) {
         date: formatTunisDate(nextOccurrence?.scheduled_at),
         dateRaw: nextOccurrence?.scheduled_at ? new Date(nextOccurrence.scheduled_at).toISOString() : "",
         duration: nextOccurrence?.duration_minutes || null,
-        audience: campaignAudienceLabel(campaign, (await campaignPublicPolicy(pool, campaign.id)).target_branches),
+        audience: audiencePolicy.target_groups
+          ? 'Pour les élèves de ' + audiencePolicy.target_groups.map(g =>
+            [CLASS_LABELS[g.class],g.branches.map(b=>BRANCH_LABELS[b]||b).join(', ')].filter(Boolean).join(' ')).join(' ou ')
+          : campaignAudienceLabel(campaign, audiencePolicy.target_branches),
       },
       viewer: viewer ? { name: viewer.name || "", isStudent: viewer.role !== "admin" } : null,
       hasPlacement: Boolean(req.cookies?.synta_placement),

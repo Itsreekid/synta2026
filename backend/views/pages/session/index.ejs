@@ -166,7 +166,7 @@
 </dialog>
 <script nonce="<%= locals.cspNonce %>">window.__SESSION__=<%- JSON.stringify(campaign ? {slug:campaign.slug,member:Boolean(viewer&&viewer.isStudent),preview:Boolean(viewer&&!viewer.isStudent),hasPlacement:Boolean(locals.hasPlacement)}:null).replace(/</g,'\\u003c') %>;</script>
 <% if(campaign) { %>
-<script src="/js/session.js?v=12" defer></script>
+<script src="/js/session.js?v=13" defer></script>
 <% } %>
 </body>
 </html>

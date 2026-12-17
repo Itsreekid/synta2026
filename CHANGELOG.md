@@ -1,3 +1,7 @@
+## 2026-12-17 — Free campaign class groups
+
+Added independent class and section selections to free campaigns, including the editable Bac scientifique shortcut.
+
 ## 2026-12-17
 
 Added opt-in, file-specific Zoom Trash cleanup after verified R2 publication, with partial failure feedback and no historical sweep.
