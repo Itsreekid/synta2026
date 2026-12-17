@@ -682,3 +682,8 @@ Occurrence UUID bindings preserve existing session associations. Ambiguous occur
 
 ### Studio scheduling (local only, 2026-12-16)
 An academic programme and its existing class/section audience define a release. Select drafts manually or by chapter (bank competency). Preview is a snapshot, later additions are not automatically included. Immediate, fixed time, and progressive by weekday and daily quantity use Africa/Tunis. A staged activity needs an explicit matching released row, without changing the existing audience, premium and programme checks. Ordinary published content cannot be retroactively scheduled. Pausing, cancelling and shifting only affect unreleased rows. A cancelled row stays closed until rescheduled. Resume after a missed date requires shifting forward. Newly released content is eligible on the next request, not guaranteed a spot in the daily quiz.
+
+
+### 2026-12-17 — Free session access before email confirmation
+
+Eligible signed-in students with complete profiles can claim their own guest quiz and reserve and join a free session regardless of signup source. This does not verify email. Paid live joining and offer purchases, upgrades and installment payments still require verified email. No migration required.

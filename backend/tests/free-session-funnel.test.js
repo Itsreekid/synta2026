@@ -114,6 +114,8 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
     routePool = (await import('../config/db.js')).default;
     await (await import('../services/live-features.js')).detectLiveFeatures(db);
     app.use(await loadRoute('auth-api'));
+    app.use((await import('../routes/timed-offers.js')).default);
+    app.use('/api/purchase',(await import('../routes/purchase.js')).default);
     app.use((await import('../routes/admin-api.js')).default);
     app.use('/api/live', (await import('../routes/live.js')).default);
     app.use((await import('../routes/user-api.js')).default);
@@ -820,6 +822,9 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
       assert.deepEqual((await db.query('SELECT to_jsonb(u) row FROM users u WHERE id=$1',[premium.id])).rows,premiumBefore);
       assert.deepEqual((await db.query('SELECT to_jsonb(e) row FROM enrollments e WHERE user_id=$1',[premium.id])).rows,enrollmentsBefore);
       assert.equal((await call('/api/live/'+paidSession+'/join',jar(premium))).status,302,'paid session joining unchanged');
+      await db.query('UPDATE users SET email_verified=false WHERE id=$1',[premium.id]);
+      assert.equal((await call('/api/live/'+paidSession+'/join',jar(premium))).status,403,'even an enrolled student must confirm email for paid lives');
+      await db.query('UPDATE users SET email_verified=true WHERE id=$1',[premium.id]);
       assert.equal((await call('/api/live/'+paidSession+'/join',freeJar)).status,404,'free booking never opens a paid session');
       // Audience: another class is refused and its class is never changed; incomplete profiles are asked to complete it.
       const other=await createUser('simple-3eme@example.invalid');await db.query("UPDATE users SET class='3eme',branch='informatique' WHERE id=$1",[other.id]);
@@ -847,6 +852,13 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
       assert.equal((await call('/api/live/'+session.id+'/join',freeJar)).status,403);
       await db.query("UPDATE live_sessions SET scheduled_at=now()+interval '4 minutes' WHERE id=$1",[session.id]);
       assert.equal((await call('/api/live/'+session.id+'/join',freeJar)).status,302);
+      assert.equal(newUser.email_verified,false);
+      assert.equal((await call('/api/live/'+session.id+'/join',visitorJar)).status,302,'ordinary registration can join the reserved free live without email confirmation');
+      for (const path of ['/api/purchase/offer','/api/purchase/offer-upgrade/confirm','/api/purchase/offer-installments/'+randomUUID()+'/pay']) {
+        const denied=await call(path,visitorJar,{offerId:randomUUID()});
+        assert.equal(denied.status,403);
+        assert.equal((await denied.json()).code,'EMAIL_NOT_VERIFIED');
+      }
       assert.equal((await call('/api/live/'+session.id+'/join',jar(eligible))).status,404,'no reservation, no join');
       assert.equal((await call('/api/live/'+session.id+'/join',jar(other))).status,404);
       await db.query("UPDATE live_sessions SET scheduled_at=now()-interval '61 minutes' WHERE id=$1",[session.id]);
@@ -1100,6 +1112,24 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
       assert.equal((await call('/api/auth/login',jar(),{email:user.email,password:'wrong-password'})).status,401);
       const bcrypt=(await import('bcrypt')).default;
       const regular=await createUser('regular-unverified@example.invalid','user',false);await db.query('UPDATE users SET password_hash=$2 WHERE id=$1',[regular.id,await bcrypt.hash(password,4)]);
+      const quizVisitor=jar();
+      await call(startPath,quizVisitor,{slug:c.slug});
+      await call(submitPath,quizVisitor,{slug:c.slug,answers:{[question]:'a'}});
+      assert.equal((await call('/api/auth/login',quizVisitor,{email:regular.email,password})).status,200);
+      const claimPath='/api/session/guest/claim';
+      assert.equal((await call(claimPath,quizVisitor,{slug:c.slug})).status,403,'wrong class remains blocked');
+      await db.query("UPDATE users SET class='3eme',branch='informatique' WHERE id=$1",[regular.id]);
+      const claimed=await call(claimPath,quizVisitor,{slug:c.slug});
+      assert.equal(claimed.status,200);
+      assert.equal((await claimed.json()).session.id,occurrence.id);
+      await db.query("UPDATE live_sessions SET scheduled_at=now()+interval '3 minutes' WHERE id=$1",[occurrence.id]);
+      for (const cookies of [quizVisitor,visitor]) {
+        const joined=await call('/api/live/'+occurrence.id+'/join',cookies);
+        assert.equal(joined.status,302);
+        assert.match(joined.headers.get('location'),/^https:/);
+        assert.equal((await (await call('/api/auth/verification/status',cookies)).json()).emailVerified,false);
+      }
+      await db.query('UPDATE live_sessions SET scheduled_at=$1 WHERE id=$2',[occurrence.scheduled_at,occurrence.id]);
       assert.equal((await call('/api/auth/login',jar(),{email:regular.email,password})).status,200,'unconfirmed accounts sign in since 2026-12-06 (money actions and paid lives wait for confirmation)');
       googlePayload={sub:'deferred-unverified-google',email:user.email,email_verified:true,name:'Different identity'};
       assert.equal((await call('/api/auth/google',jar(),{credential:'mock-google-token'})).status,409,'Google cannot link an unverified local account');

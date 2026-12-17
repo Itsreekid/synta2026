@@ -194,9 +194,15 @@ async function reserve(client, userId, campaign, attempt, occurrenceId) {
 async function claim(client, userId, campaign, attempt, occurrenceId) {
   if (!attempt?.submitted_at || new Date(attempt.claim_expires_at) <= new Date()) fail(409, 'Le délai pour enregistrer ce résultat a expiré.');
   if (attempt.user_id && String(attempt.user_id) !== String(userId)) fail(403, 'Ce résultat appartient à un autre compte.');
-  const user = (await client.query("SELECT id,email,email_verified,created_at,signup_source,signup_free_session_id,phone,class,branch,created_at >= (SELECT created_at FROM free_session_attempts WHERE id=$2) AS campaign_signup FROM users WHERE id=$1 AND role='user' FOR UPDATE", [userId,attempt.id])).rows[0];
-  const deferredFreeAccount=user?.signup_source==='free_session'&&user?.signup_free_session_id;
-  if (!user || (!user.email_verified&&!deferredFreeAccount)) fail(403, 'Confirme ton adresse e-mail pour enregistrer le résultat.');
+  const user = (await client.query("SELECT id,email,email_verified,created_at,role,phone,class,branch,created_at >= (SELECT created_at FROM free_session_attempts WHERE id=$2) AS campaign_signup FROM users WHERE id=$1 AND role='user' FOR UPDATE", [userId,attempt.id])).rows[0];
+  if (!user) fail(403, 'Réservé aux comptes étudiants.');
+  // A signed-in student can use their own guest result before confirming email.
+  // Apply the same audience rules as direct free booking, regardless of signup source.
+  if (!user.email_verified && !attempt.user_id) {
+    const policy = await campaignPublicPolicy(client, campaign.id);
+    const problem = audienceProblem({ ...campaign, target_branches: policy.target_branches }, user);
+    if (problem) fail(problem.status, problem.error);
+  }
   if(user.campaign_signup&&(!user.phone||!user.class||!user.branch))fail(409,'Complète ton profil avant de réserver ta séance.');
   if (attempt.registration_id) {
     const registration = (await client.query('SELECT email FROM session_registrations WHERE id=$1', [attempt.registration_id])).rows[0];

@@ -2309,3 +2309,8 @@ Student path uses existing programme order and competency labels, with nonblocki
 
 ### 2026-12-16 — Local release calendar
 Pending 202612160001_learning_releases.sql applied only to disposable local QA and regression databases. Both QA students saw 6 exercises and were denied all 5 future Boucles exercises before and after restart. Four Tableaux drafts remain for testing. 55 focused tests passed including migration replay, separate audiences, concurrent confirmation and time boundary. Local Studio enabled on 4530. Before deployment review pending migration, coordinate gate-aware app rollout, and check shared programme targeting. No production change.
+
+
+### 2026-12-17 — Free session access before email confirmation
+
+Eligible signed-in students with complete profiles can claim their own guest quiz and reserve and join a free session regardless of signup source. This does not verify email. Paid live joining and offer purchases, upgrades and installment payments still require verified email. No migration required.

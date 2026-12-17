@@ -1562,3 +1562,8 @@ Fixed older sessions rejecting active annual buyers because their primary offer 
 - 2026-12-16 — Connected exercise path with optional topic filtering and per-programme ordering in Studio.
 
 - 2026-12-16 — Local Learning Studio scheduling with immediate, dated and progressive release previews and server-enforced audience visibility.
+
+
+### 2026-12-17 — Free session access before email confirmation
+
+Eligible signed-in students with complete profiles can claim their own guest quiz and reserve and join a free session regardless of signup source. This does not verify email. Paid live joining and offer purchases, upgrades and installment payments still require verified email. No migration required.
