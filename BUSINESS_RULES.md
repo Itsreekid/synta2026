@@ -543,7 +543,7 @@ Two roles exist: `user` (student) and `admin`.
 | Behavior | Status | Evidence |
 |----------|--------|----------|
 | Zoom cloud recordings are imported automatically after `recording.completed`: the MP4 itself is copied into private R2, never a Zoom link | ✅ code, ⏳ held migration + env flag | `routes/zoom-webhook.js`, `services/zoom-recordings.js` |
-| Each recording segment uses one preferred MP4 view; nothing is merged and Zoom originals are never deleted | ✅ | One `zoom_recording_imports` row per segment |
+| Each segment uses one preferred MP4 view. Zoom originals remain by default. With explicit Zoom Trash opt-in, admin publication or republication can trash only the selected, verified MP4 files after commit. | ✅ | No permanent deletion, meeting-wide removal, historical scan or cleanup at upload time. |
 | Every new segment, including a single matched segment, requires explicit admin publication | ✅ local code; held reliability migration | Worker never changes `replay_url`; legacy published records preserved |
 | Several segments (intro stopped/restarted): « À vérifier »; the admin chooses which segment(s) to publish | ✅ | Several published segments appear to students as « Partie 1 », « Partie 2 »… |
 | An existing replay is never overwritten automatically; recordings that match no session, or two sessions, wait for the admin | ✅ | Review reasons `admin_approval_required`, `multiple_segments`, `no_matching_session`, `ambiguous_session` |

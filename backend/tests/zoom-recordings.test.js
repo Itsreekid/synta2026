@@ -368,7 +368,9 @@ test("live access and Zoom recording imports on disposable PostgreSQL", { skip: 
       st.after(() => appPool.end());
       recordingWorker.kick = () => {};
       await detectLiveFeatures(appPool);
-      assert.deepEqual({ ...liveFeatures }, { extendedAccess: true, recordingsTable: true, multiAudience: true, freeSessions:true });
+      assert.deepEqual({ ...liveFeatures }, { extendedAccess: true, recordingsTable: true, multiAudience: true, freeSessions:true, replayCourseSharing:true });
+      process.env.ZOOM_TRASH_AFTER_PUBLISH_ENABLED = 'false';
+      assert.equal(await recordingWorker.afterPublication(null, null, null, []), undefined);
       const app = express();
       app.use(router);
       const server = app.listen(0, "127.0.0.1");

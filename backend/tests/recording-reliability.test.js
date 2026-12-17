@@ -9,6 +9,7 @@ import { EventEmitter } from 'node:events';
 import { queueRecordingEvent,processNextRecording,createRecordingWorker } from '../services/zoom-recordings.js';
 import { settleRecording,resolveOccurrence,requestRecordingDeletion,restoreRecording,processNextDeletion } from '../services/recording-jobs.js';
 import { createRecordingDiscovery } from '../services/recording-discovery.js';
+import { trashPublishedFiles } from '../services/zoom-published-trash.js';
 import { validatedDestination,isPublicAddress,downloadRecording } from '../utils/recording-download.js';
 import { detectLiveFeatures,recordingDiagnostics,recordingImportsEnabled } from '../services/live-features.js';
 
@@ -42,12 +43,16 @@ test('every redirect is DNS-validated and pinned, and OAuth never reaches storag
 test('Zoom metadata uses exact encoded occurrence UUID and rejects latest-meeting substitution',async()=>{
   const urls=[],uuid='/exact//occurrence==';let returnedUuid=uuid;
   const context=vm.createContext({console,Buffer,AbortSignal,process:{env:{ZOOM_ACCOUNT_ID:'synthetic',ZOOM_CLIENT_ID:'synthetic',ZOOM_CLIENT_SECRET:'synthetic'}},
-    fetch:async url=>{urls.push(url);return{ok:true,json:async()=>url.includes('/oauth/token')?{access_token:'synthetic',expires_in:3600}:{uuid:returnedUuid,id:123,recording_files:[]}};}});
+    fetch:async (url,opts)=>{urls.push(url);return{ok:true,status:opts.method==='DELETE'?204:200,json:async()=>url.includes('/oauth/token')?{access_token:'synthetic',expires_in:3600}:{uuid:returnedUuid,id:123,recording_files:[]}};}});
   const module=new vm.SourceTextModule(await readFile(new URL('../utils/zoomClient.js',import.meta.url),'utf8'),{context});
   await module.link(()=>new vm.SyntheticModule(['downloadRecording'],function(){this.setExport('downloadRecording',async()=>{});},{context}));await module.evaluate();
   await module.namespace.getZoomOccurrenceRecordings(uuid);
   assert.equal(urls.at(-1),'https://api.zoom.us/v2/meetings/'+encodeURIComponent(encodeURIComponent(uuid))+'/recordings');
   await assert.rejects(module.namespace.getZoomOccurrenceRecordings('123456789'),/Invalid occurrence/);
+  await module.namespace.trashZoomRecordingFile(uuid,'test-file');
+  assert.equal(urls.at(-1),'https://api.zoom.us/v2/meetings/'+encodeURIComponent(encodeURIComponent(uuid))+'/recordings/test-file?action=trash');
+  await assert.rejects(module.namespace.trashZoomRecordingFile('123456789','test-file'));
+  await assert.rejects(module.namespace.trashZoomRecordingFile(uuid,'../'));
   returnedUuid='other';await assert.rejects(module.namespace.getZoomOccurrenceRecordings(uuid),/mismatch/);
 });
 test('manual past-instance discovery honors Zoom Retry-After without polling',async()=>{
@@ -139,6 +144,33 @@ test('recording reliability on disposable PostgreSQL',{skip:!process.env.BUGI_QA
       assert.equal((await row('late-first')).live_session_id,first);assert.equal((await row('second')).live_session_id,second);
       while(await processNextRecording(db,deps));
       assert.equal((await db.query('SELECT replay_url FROM live_sessions WHERE id=$1',[first])).rows[0].replay_url,null);
+    });
+    await t.test('only a verified published MP4 can enter Zoom trash',async()=>{
+      const part=await row('first'),sid=part.live_session_id,uuid=part.zoom_meeting_uuid;
+      const source=event('recurring',uuid,'first').object;
+      source.recording_files.push(event('recurring',uuid,'late-first').object.recording_files[0]);
+      const calls=[];
+      const client=await db.connect();
+      const run=(overrides={})=>trashPublishedFiles(client,sid,uuid,[part],{
+        recordings:async()=>source,storage,trash:async(...args)=>calls.push(args),...overrides
+      });
+      try {
+        assert.equal((await run()).moved,0);
+        await db.query("UPDATE zoom_recording_imports SET status='published' WHERE id=$1",[part.id]);
+        assert.equal((await run()).moved,0);
+        await db.query('UPDATE live_sessions SET replay_url=$1 WHERE id=$2',[part.object_key,sid]);
+        for(const overrides of [
+          {storage:{head:async()=>null}}, {storage:{head:async()=>({ContentLength:3})}},
+          {recordings:async()=>({...source,uuid:'occurrence-2'})},
+          {recordings:async()=>({...source,recording_files:source.recording_files.slice(1)})},
+          {trash:async()=>{throw new Error('scope denied');}}
+        ]) assert.equal((await run(overrides)).moved,0);
+        assert.deepEqual(calls,[]);
+        assert.equal((await run()).moved,1);
+        assert.deepEqual(calls,[[uuid,'first']]);
+        assert.equal((await storage.head(part.object_key)).ContentLength,4);
+        assert.equal((await row('first')).status,'published');
+      } finally {client.release();}
     });
     await t.test('ambiguous occurrence requires explicit resolution without changing existing associations',async()=>{
       const first=await session('ambiguous');await session('ambiguous');await queueRecordingEvent(db,event('ambiguous','occ-ambiguous','ambiguous-file'));

@@ -1,3 +1,7 @@
+## 2026-12-17 — Optional Zoom source cleanup
+
+Local only. Explicit admin publication can move verified MP4 originals to Zoom Trash after commit. Disabled by default. No schema change. 99 tests passed across recording reliability, Zoom, live audiences and security with disposable PostgreSQL and mocked providers. Next verify Zoom Trash retention, OAuth permissions and recovery with a disposable recording before real use. No old recordings processed. See ARCHITECTURE.md.
+
 ### 2026-12-17 — Mandatory student profiles, local only
 
 Email registration requires a Tunisian phone, class and section. Incomplete Google and returning students go to /auth/complete-profile, preserving valid fields and safe return paths. Protected student APIs and live joining check the current account. The admin list marks incomplete students. No migration, backfill or production change. Local PostgreSQL and browser coverage includes returning students on mobile and desktop. Google credentials are mocked. Next step is owner review and real Google sign-in validation before release.

@@ -1239,7 +1239,14 @@ router.post("/admin/recordings/publish", requireAdmin, requireRecordingsTable, a
     await client.query("UPDATE live_sessions SET replay_url = $2 WHERE id = $1", [sessionId, chosen[0].object_key]);
     await client.query("COMMIT");
     recordingLog('published',{sessionId,adminId:req.user.id,count:chosen.length});
-    res.json({ success: true, published: chosen.map(row => row.id) });
+    let zoomTrash;
+    try {
+      zoomTrash = await recordingWorker.afterPublication?.(client, sessionId, occurrence, chosen);
+    } catch {
+      recordingLog('zoom_trash_unconfirmed', { sessionId });
+      zoomTrash = { moved: 0, selected: chosen.length };
+    }
+    res.json({ success: true, published: chosen.map(row => row.id), zoomTrash });
   } catch (error) {
     await client.query("ROLLBACK").catch(() => {});
     console.error("Error publishing recording:", error.code ?? error.name);

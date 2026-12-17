@@ -1,3 +1,7 @@
+## 2026-12-17
+
+Added opt-in, file-specific Zoom Trash cleanup after verified R2 publication, with partial failure feedback and no historical sweep.
+
 ### 2026-12-17 — Student profile completion
 
 Require phone, class and section before student access. Show « Profil incomplet » in the admin list and preserve saved academic information during completion. Approved first-year changes use the existing common-core section.

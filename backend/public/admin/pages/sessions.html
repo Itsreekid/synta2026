@@ -706,7 +706,12 @@ async function recordingAction(url, options, success) {
         const res = await fetch(url, { credentials: 'include', ...options });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Action impossible');
-        showToast(success, 'success');
+        const cleanup = data.zoomTrash;
+        if (cleanup && cleanup.moved !== cleanup.selected) {
+            showToast(`Replay publié. Corbeille Zoom : ${cleanup.moved}/${cleanup.selected} confirmé(s). Vérifiez les autres fichiers sur Zoom.`, 'error');
+        } else {
+            showToast(cleanup ? `Replay publié. ${cleanup.moved} fichier(s) dans la corbeille Zoom.` : success, 'success');
+        }
         await loadSessions();
     } catch (error) { showToast(error.message, 'error'); }
 }

@@ -1,3 +1,9 @@
+## Zoom source retention after publication (2026-12-17)
+
+The admin publish route commits first. The optional recording worker hook then runs services/zoom-published-trash.js once per publication request. Each selected file must match the bound occurrence, published replay, completed transfer, source start time and byte counts from Zoom, PostgreSQL and R2 HEAD. A short row lock protects the pointer during the file-specific Zoom trash request. Cleanup latency adds to the admin response time. Failures cannot roll back publication. No automatic retries. Check Zoom Trash before manually republishing the same selection after an ambiguous timeout.
+
+Keep ZOOM_TRASH_AFTER_PUBLISH_ENABLED=false until Zoom Trash retention and host deletion are enabled and the server OAuth app has cloud_recording:delete:recording_file:admin. Keep ZOOM_RECORDING_IMPORT_ENABLED=true. The flag is an operator opt-in, not a runtime check of the Zoom account retention setting. Never disable Zoom Trash while cleanup is enabled. Disable the flag to stop future cleanup. Recovery is through Zoom Trash, separate from the R2 review bin.
+
 ## Student profile completion
 
 The shared learnerProfile validator determines readiness from the existing users fields. Protected pages use attachUserProfile, and protected API requests and live joining use currentAccount. Profile completion and verification remain accessible. Google sign-in and email login signal needsOnboarding. The completion service checks saved values again on update to avoid overwriting concurrent changes. Admin student rows carry a computed profile_incomplete boolean.

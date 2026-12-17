@@ -494,9 +494,21 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
       const first=await request('/api/live/admin/recordings/recover',admin,recovery);assert.equal(first.status,200);assert.equal((await first.json()).queued,2);
       assert.equal((await(await request('/api/live/admin/recordings/recover',admin,recovery)).json()).queued,0);
       const ids=(await db.query('SELECT id FROM zoom_recording_imports WHERE live_session_id=$1 ORDER BY recording_start',[sid])).rows.map(row=>row.id);
+      const worker=dependencies['../services/recording-worker.js'].recordingWorker;
+      const publishedChecks=[];
+      worker.afterPublication=async(client,sessionId,uuid,chosen)=>{
+        const committed=await db.query("SELECT id FROM zoom_recording_imports WHERE live_session_id=$1 AND status='published' ORDER BY recording_start",[sessionId]);
+        publishedChecks.push([chosen.map(part=>part.id),committed.rows.map(part=>part.id)]);
+        throw new Error('Synthetic Zoom failure');
+      };
       assert.equal((await request('/api/live/admin/recordings/publish',admin,{sessionId:sid,importIds:ids})).status,400,'pending uploads cannot publish');
+      assert.equal(publishedChecks.length,0);
       await db.query("UPDATE zoom_recording_imports SET status='needs_review',object_key='live-replays/historical/'||id||'.mp4' WHERE live_session_id=$1",[sid]);
-      assert.equal((await request('/api/live/admin/recordings/publish',admin,{sessionId:sid,importIds:ids})).status,200);
+      const publishedResponse=await request('/api/live/admin/recordings/publish',admin,{sessionId:sid,importIds:ids});
+      delete worker.afterPublication;
+      assert.equal(publishedResponse.status,200);
+      assert.deepEqual((await publishedResponse.json()).zoomTrash,{moved:0,selected:2});
+      assert.deepEqual(publishedChecks,[[ids,ids]]);
       assert.equal((await request('/api/live/admin/recordings/trash?sessionId='+sid,guest)).status,403);
       assert.equal((await request('/api/live/admin/recordings/'+ids[0]+'/restore',guest,{})).status,403);
       assert.equal((await request('/api/live/admin/recordings/publish',admin,{sessionId:sid,importIds:[ids[0]]})).status,200);

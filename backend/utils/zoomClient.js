@@ -141,12 +141,26 @@ export async function deleteZoomMeeting(meetingId) {
 }
 
 // Exact occurrence lookup: never substitute the reusable numeric meeting ID.
-export async function getZoomOccurrenceRecordings(uuid) {
-  checkZoomReadCooldown();
-  if(typeof uuid!=='string'||!uuid||uuid.length>512||/^\d+$/.test(uuid))throw new Error('Invalid occurrence UUID');
+function occurrencePath(uuid) {
+  if(typeof uuid!=='string'||!uuid||uuid.length>512||/^\d+$|^\.{1,2}$/.test(uuid))throw new Error('Invalid occurrence UUID');
   let encoded=encodeURIComponent(uuid);
   if(uuid.startsWith('/')||uuid.includes('//'))encoded=encodeURIComponent(encoded);
-  const response=await fetch('https://api.zoom.us/v2/meetings/'+encoded+'/recordings',{
+  return 'https://api.zoom.us/v2/meetings/'+encoded+'/recordings';
+}
+
+export async function trashZoomRecordingFile(uuid,fileId) {
+  checkZoomReadCooldown();
+  if(typeof fileId!=='string'||! /^[a-zA-Z0-9_-]{1,128}$/.test(fileId))throw new Error('Invalid recording ID');
+  const response=await fetch(occurrencePath(uuid)+'/'+fileId+'?action=trash',{
+    method:'DELETE', redirect:'error', signal:AbortSignal.timeout(8000),
+    headers:{Authorization:'Bearer '+await getZoomAccessToken()}
+  });
+  if(response.status!==204)throw zoomReadError(response);
+}
+
+export async function getZoomOccurrenceRecordings(uuid) {
+  checkZoomReadCooldown();
+  const response=await fetch(occurrencePath(uuid),{
     headers:{Authorization:'Bearer '+await getZoomAccessToken()},signal:AbortSignal.timeout(15000),redirect:'error'});
   if(!response.ok)throw zoomReadError(response);
   const data=await response.json();
