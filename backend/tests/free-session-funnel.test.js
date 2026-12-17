@@ -114,6 +114,7 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
     routePool = (await import('../config/db.js')).default;
     await (await import('../services/live-features.js')).detectLiveFeatures(db);
     app.use(await loadRoute('auth-api'));
+    app.use((await import('../routes/admin-api.js')).default);
     app.use('/api/live', (await import('../routes/live.js')).default);
     app.use((await import('../routes/user-api.js')).default);
     app.use(express.static(fileURLToPath(new URL('../public', import.meta.url))));
@@ -133,6 +134,54 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
       return response;
     }
     const adminJar = jar(admin), existingJar = jar(existing), visitor = jar();
+    await t.test('incomplete students must finish their saved profile before accessing learning',async()=>{
+      const {configureAccountChecks}=await import('../middleware/requireAuth.js');
+      configureAccountChecks(db);
+      try {
+        const student=await createUser('unfinished@example.invalid');
+        const cookies=jar(student);
+        await db.query('UPDATE users SET phone=NULL WHERE id=$1',[student.id]);
+        const badge=async()=> {
+          const response=await call('/api/admin/students?searchTerm=unfinished',adminJar);
+          assert.equal(response.status,200);
+          return (await response.json()).data.find(row=>row.id===student.id).profile_incomplete;
+        };
+        assert.equal(await badge(),true);
+        assert.equal((await call('/app/calendar',cookies)).headers.get('location'),'/auth/complete-profile?next=%2Fapp%2Fcalendar');
+        assert.equal((await call('/api/user/me',cookies)).status,403);
+        assert.match((await call('/api/live/'+randomUUID()+'/join',cookies)).headers.get('location'),/^\/auth\/complete-profile\?next=/);
+        const submit=body=>call('/api/auth/complete-profile',cookies,body);
+        assert.equal((await submit({user_class:'bac',user_branch:'sciences'})).status,400);
+        assert.equal((await submit({phone:'22334455',user_class:'bac',user_branch:'lettres'})).status,400);
+        if(process.env.TIMED_QA_CHROME)await withTimedOfferBrowser(process.env.TIMED_QA_CHROME,origin,async({command,evaluate,until})=>{
+          await command('Network.setCookie',{name:'synta_access',value:token(student),url:origin,httpOnly:true});
+          await command('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+          await command('Page.navigate',{url:origin+'/app/calendar'});
+          await until(()=>evaluate("location.pathname==='/auth/complete-profile' && !!document.querySelector('#userBranch:disabled')"),'profile form');
+          assert.equal(await evaluate("document.querySelector('#userBranch').value"),'sciences');
+          await evaluate("document.querySelector('#phone').value='22334455';document.querySelector('#completeProfileForm').requestSubmit()");
+          await until(()=>evaluate("location.pathname==='/app/calendar'"),'return to calendar');
+        });
+        else assert.equal((await submit({phone:'22334455',user_class:'bac',user_branch:'sciences'})).status,200);
+        assert.equal(await badge(),false);
+        assert.equal((await call('/api/user/me',cookies)).status,200);
+        assert.equal((await call('/auth/complete-profile',cookies)).headers.get('location'),'/dashboard');
+        if(process.env.TIMED_QA_CHROME) {
+          const legacy=await createUser('legacy-profile@example.invalid');
+          const hash=await (await import('bcrypt')).default.hash('local-profile-test',4);
+          await db.query('UPDATE users SET password_hash=$1,class=NULL,branch=NULL WHERE id=$2',[hash,legacy.id]);
+          await withTimedOfferBrowser(process.env.TIMED_QA_CHROME,origin,async({open,evaluate,until})=>{
+            await open('/login','',1440);
+            await evaluate("document.querySelector('#email').value='legacy-profile@example.invalid';document.querySelector('#password').value='local-profile-test';document.querySelector('#loginForm').requestSubmit()");
+            await until(()=>evaluate("location.pathname==='/auth/complete-profile' && document.querySelector('#phone')?.readOnly"),'desktop profile after email login');
+            assert.equal(await evaluate("document.querySelector('#phone').value"),'22123456');
+            await evaluate("document.querySelector('#userClass').value='bac';document.querySelector('#userBranch').value='mathematiques';document.querySelector('#completeProfileForm').requestSubmit()");
+            await until(()=>evaluate("location.pathname==='/dashboard' && document.readyState==='complete'"),'dashboard after completing class and section');
+          });
+          assert.deepEqual((await db.query('SELECT phone,class,branch FROM users WHERE id=$1',[legacy.id])).rows[0],{phone:'22123456',class:'bac',branch:'mathematiques'});
+        }
+      } finally {configureAccountChecks(null);}
+    });
     const independentCampaigns=[];
     const startPath = '/api/session/guest/start', submitPath = '/api/session/guest/submit';
     const firstStart = new Date(Date.now() + 86400000).toISOString(), secondStart = new Date(Date.now() + 172800000).toISOString();
@@ -618,7 +667,7 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
         for(const [name,value]of earlier)if(name.startsWith('synta_free_'))await command('Network.setCookie',{name,value,url:origin,path:'/api/session',httpOnly:true});
         await open('/session/'+c.slug,'',390);await until(()=>evaluate("!document.querySelector('#result-panel').hidden"),'logged-out result');
         await command('Page.navigate',{url:origin+'/login?next='+encodeURIComponent('/session/'+c.slug)});
-        await until(()=>evaluate("!!document.querySelector('#loginForm')"),'normal login');
+        await until(()=>evaluate("document.readyState==='complete' && !!document.querySelector('#loginForm')"),'normal login');
         await evaluate("document.querySelector('#email').value='final-flow@example.invalid';document.querySelector('#password').value='final-test-password';document.querySelector('#loginForm').requestSubmit()");
         await until(()=>evaluate("location.pathname==='/session/published-flow' && document.querySelector('#reservation-confirmation')?.textContent.includes('Ta place est réservée')"),'login claims guest result without registration');
         assert.equal(await evaluate("document.querySelector('#identity-panel').hidden"),true);

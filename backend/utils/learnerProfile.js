@@ -2,10 +2,25 @@ const schoolYears = ["1ere", "2eme", "3eme", "bac", "other"];
 const schoolSections = ["lettres", "mathematiques", "informatique", "sciences", "technique", "economie", "other"];
 
 export function normalizeTunisianPhone(phone) {
-  let digits = typeof phone === "string" ? phone.replace(/\D/g, "") : "";
+  if (typeof phone !== "string" || !/^\+?[0-9\s().-]+$/.test(phone.trim())) return "";
+  let digits = phone.replace(/\D/g, "");
   if (digits.length === 13 && digits.startsWith("00216")) digits = digits.slice(5);
   else if (digits.length === 11 && digits.startsWith("216")) digits = digits.slice(3);
   return digits;
+}
+
+export function savedLearnerFields(row) {
+  return {
+    phone: validateLearnerProfile({ phone: row.phone }, false) ? "" : normalizeTunisianPhone(row.phone),
+    userClass: schoolYears.includes(row.class) ? row.class : "",
+    userBranch: schoolSections.includes(row.branch) ? row.branch : "",
+  };
+}
+
+export function incompleteLearner(row) {
+  return row?.role === "user" && Boolean(validateLearnerProfile({
+    phone: row.phone, userClass: row.class, userBranch: row.branch,
+  }));
 }
 
 export function validateLearnerProfile({ phone, userClass, userBranch }, required = true) {

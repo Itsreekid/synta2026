@@ -121,7 +121,7 @@
                 };
             }
 
-            return { success: true, user: data.user, message: 'تم تسجيل الدخول بنجاح!' };
+            return { success: true, user: data.user, needsOnboarding: data.needsOnboarding, message: 'تم تسجيل الدخول بنجاح!' };
         } catch (error) {
             return { success: false, error: 'NETWORK_ERROR', message: french ? 'Connexion interrompue. Vérifie ton réseau et réessaie.' : 'خطأ في الاتصال بالخادم.' };
         } finally {

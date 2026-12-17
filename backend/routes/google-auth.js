@@ -4,6 +4,7 @@
 // POST /api/auth/google/callback — form POST credential (iOS redirect)
 // =====================================================
 import express from "express";
+import { incompleteLearner } from "../utils/learnerProfile.js";
 import { timingSafeEqual } from "node:crypto";
 import { OAuth2Client } from "google-auth-library";
 import pool from "../config/db.js";
@@ -94,7 +95,7 @@ async function authenticateWithGoogleCredential(credential) {
     throw error;
   }
 
-  const needsOnboarding = !user.phone || !user.class || !user.branch;
+  const needsOnboarding = incompleteLearner(user);
 
   return { user, needsOnboarding, created };
 }

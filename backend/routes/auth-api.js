@@ -6,7 +6,7 @@
 // =====================================================
 import express from "express";
 import { authRateLimit } from "../middleware/authRateLimit.js";
-import { normalizeTunisianPhone, validateLearnerProfile } from "../utils/learnerProfile.js";
+import { normalizeTunisianPhone, validateLearnerProfile, incompleteLearner } from "../utils/learnerProfile.js";
 import { passwordProblem } from "../utils/passwordPolicy.js";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
@@ -42,7 +42,7 @@ router.post("/api/auth/register", authRateLimit(10), async (req, res) => {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || email.length > 254 || name.trim().length > 150) {
       return res.status(400).json({ error: "Vérifie ton nom et ton adresse e-mail." });
     }
-    const profileError = validateLearnerProfile({ phone, userClass, userBranch: branch }, false);
+    const profileError = validateLearnerProfile({ phone, userClass, userBranch: branch });
     if (profileError) return res.status(400).json({ error: profileError });
 
     const existing = await pool.query("SELECT id FROM users WHERE email = $1", [
@@ -112,7 +112,7 @@ router.post("/api/auth/login", authRateLimit(30), async (req, res) => {
     }
 
     const result = await pool.query(
-      `SELECT id, email, name, role, password_hash, email_verified,
+      `SELECT id, email, name, role, password_hash, email_verified, phone, class, branch,
               to_jsonb(users)->>'signup_source' AS signup_source,
               to_jsonb(users)->>'signup_free_session_id' AS signup_free_session_id,
               to_jsonb(users)->>'deactivated_at' AS deactivated_at
@@ -143,6 +143,7 @@ router.post("/api/auth/login", authRateLimit(30), async (req, res) => {
     return res.json({
       success:       true,
       emailVerified: user.email_verified,
+      needsOnboarding: incompleteLearner(user),
       user: { id: user.id, email: user.email, name: user.name, role: user.role },
     });
   } catch (err) {

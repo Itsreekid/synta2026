@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { UUID, fail, transaction } from './timed-offers.js';
 import { saveLearnerProfile } from './learner-onboarding.js';
+import { savedLearnerFields } from '../utils/learnerProfile.js';
 import { liveSessionAccess } from '../utils/offerAccess.js';
 import { campaignAudienceMatches, campaignPublicPolicy, publishedCampaignOccurrence } from './free-campaigns.js';
 
@@ -128,13 +129,14 @@ export async function completeCampaignProfile(db, userId, campaign, cookies, inp
       const registration = (await client.query('SELECT email FROM session_registrations WHERE id=$1', [attempt.registration_id])).rows[0];
       if (!registration || registration.email.toLowerCase() !== user.email.toLowerCase()) fail(403, 'Utilise le compte de cette inscription vérifiée.');
     }
-    if (user.phone && user.class && user.branch) return { success: true, preserved: true };
+    const saved = savedLearnerFields(user);
+    if (saved.phone && saved.userClass && saved.userBranch) return { success: true, preserved: true };
     const policy=await campaignPublicPolicy(client,campaign.id);
-    if(!user.branch&&policy.target_branches&&!policy.target_branches.includes(input.user_branch))fail(400,'Choisis une section autorisée pour cette séance.');
+    if(!saved.userBranch&&policy.target_branches&&!policy.target_branches.includes(input.user_branch))fail(400,'Choisis une section autorisée pour cette séance.');
     await saveLearnerProfile(client, userId, {
-      phone: user.phone || input.phone,
-      userClass: user.class || (user.campaign_signup && campaign.target_class) || input.user_class,
-      userBranch: user.branch || (user.campaign_signup && campaign.target_branch) || input.user_branch
+      phone: saved.phone || input.phone,
+      userClass: saved.userClass || (user.campaign_signup && campaign.target_class) || input.user_class,
+      userBranch: saved.userBranch || (user.campaign_signup && campaign.target_branch) || input.user_branch
     });
     return { success: true };
   });

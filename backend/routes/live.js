@@ -4,7 +4,7 @@
 import express from "express";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import pool from "../config/db.js";
-import { accountAllowed, authApiMiddleware, verifyToken } from "../middleware/requireAuth.js";
+import { currentAccount, authApiMiddleware, verifyToken } from "../middleware/requireAuth.js";
 import { loginUrlFor } from "../utils/returnPath.js";
 import { requireAdmin } from "../middleware/requireAdmin.js";
 import { rescheduleZoomMeeting, createZoomMeeting, deleteZoomMeeting, getZoomOccurrenceRecordings, getZoomPastInstances } from "../utils/zoomClient.js";
@@ -539,10 +539,15 @@ async function requireJoinSession(req, res, next) {
   const payload = accessToken ? verifyToken(accessToken) : null;
   if (payload) {
     try {
-      if (!(await accountAllowed(payload.id))) {
+      const account = await currentAccount(payload.id);
+      if (account && !account.active) {
         res.clearCookie("synta_access", { path: "/" });
         res.clearCookie("synta_refresh", { path: "/" });
         return joinNotice(res, 403, "Ce compte est désactivé. Contacte l’équipe Synta.");
+      }
+      if (account?.needsOnboarding) {
+        const nextPath = uuidPattern.test(req.params.sessionId) ? '/app/calendar?session=' + req.params.sessionId : '/app/calendar';
+        return res.redirect('/auth/complete-profile?next=' + encodeURIComponent(nextPath));
       }
     } catch {
       return joinNotice(res, 503, "Impossible d’ouvrir la séance. Réessayez.");

@@ -22,6 +22,7 @@ import { requireAuth, verifyToken } from "../middleware/requireAuth.js";
 import { safeReturnPath } from "../utils/returnPath.js";
 import { requireAdmin } from "../middleware/requireAdmin.js";
 import { attachUserProfile } from "../middleware/attachUserProfile.js";
+import { incompleteLearner, savedLearnerFields } from "../utils/learnerProfile.js";
 import { enrollmentAccess } from "../utils/offerAccess.js";
 import { academicLabel, academicRequestsReady, getStudentAcademicState } from "../services/academic-requests.js";
 import { isAcademicLearner } from "../services/course-catalog.js";
@@ -129,6 +130,13 @@ async function renderCampaignPage(req, res, next, slug) {
       return res.redirect(302, '/session/' + campaign.slug + query);
     }
     const viewer = verifyToken(req.cookies?.synta_access);
+    if (campaign && viewer?.role === 'user') {
+      const { rows: [student] } = await pool.query('SELECT role, phone, class, branch FROM users WHERE id=$1', [viewer.id]);
+      if (incompleteLearner(student)) {
+        res.set('Cache-Control','private, no-store');
+        return res.redirect('/auth/complete-profile?next=' + encodeURIComponent(safeReturnPath(req.originalUrl) || '/dashboard'));
+      }
+    }
     const nextOccurrence=campaign?await publishedCampaignOccurrence(pool,campaign.id):null;
     res.set("Cache-Control", "private, no-store");
     if (!campaign) res.status(404);
@@ -209,30 +217,31 @@ router.get("/password-reset", (req, res) => {
  * - Redirects to /dashboard if the profile is already complete.
  */
 router.get("/auth/complete-profile", requireAuth, async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
   try {
     const result = await pool.query(
-      "SELECT phone, class, branch, name, email FROM users WHERE id = $1",
+      "SELECT role, phone, class, branch, name, email FROM users WHERE id = $1",
       [req.user.id]
     );
     const u = result.rows[0];
 
     // If the user already completed onboarding, send them to the dashboard
-    if (u && u.phone && u.class && u.branch) {
+    if (!u) return res.sendStatus(401);
+    if (!incompleteLearner(u)) {
       return res.redirect(safeReturnPath(req.query.next) || "/dashboard");
     }
 
     renderPage(res, "pages/auth/complete-profile", {
       nextPath: safeReturnPath(req.query.next),
       user: {
+        ...savedLearnerFields(u),
         name:  u?.name  || req.user.name  || "",
         email: u?.email || req.user.email || "",
       },
     });
   } catch (err) {
     console.error("[complete-profile] Route error:", err.message);
-    renderPage(res, "pages/auth/complete-profile", {
-      user: { name: req.user.name || "", email: req.user.email || "" },
-    });
+    return res.status(503).send("Profil temporairement indisponible. Réessaie dans un instant.");
   }
 });
 

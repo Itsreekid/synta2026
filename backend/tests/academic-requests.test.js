@@ -166,12 +166,12 @@ test("class/branch change requests: student request, admin review, notifications
       assert.equal((await api(adminId, "POST", "/api/admin/academic-requests/not-a-uuid/review", { decision: "approve" }, "admin")).status, 400);
       const decisions = await Promise.all([1, 2].map(() => api(adminId, "POST", `/api/admin/academic-requests/${request.id}/review`, { decision: "approve" }, "admin")));
       assert.deepEqual(decisions.map(d => d.status).sort(), [200, 409], "a request is decided once");
-      assert.deepEqual(await account(maha), { class: "1ere", branch: null });
+      assert.deepEqual(await account(maha), { class: "1ere", branch: "other" });
       const notice = (await db.query("SELECT title, message, link FROM notifications WHERE user_id = $1", [maha])).rows;
       assert.deepEqual(notice, [{ title: "Changement de niveau accepté", message: "Ton profil indique maintenant : 1ère année.", link: "/app/profile" }]);
       const audit = (await db.query("SELECT action, admin_id, target_user_id, metadata FROM admin_audit_log WHERE subject_id = $1", [request.id])).rows;
       assert.deepEqual(audit, [{ action: "academic_request.approve", admin_id: adminId, target_user_id: maha,
-        metadata: { from_class: "bac", from_branch: "informatique", to_class: "1ere", to_branch: null } }]);
+        metadata: { from_class: "bac", from_branch: "informatique", to_class: "1ere", to_branch: "other" } }]);
       const state = (await api(maha, "GET", "/api/user/academic-request")).body;
       assert.deepEqual([state.current.label, state.pending, state.latest.status], ["1ère année", null, "approved"]);
       const history = await api(adminId, "GET", "/api/admin/academic-requests?status=history", null, "admin");

@@ -1,3 +1,7 @@
+## Student profile completion
+
+The shared learnerProfile validator determines readiness from the existing users fields. Protected pages use attachUserProfile, and protected API requests and live joining use currentAccount. Profile completion and verification remain accessible. Google sign-in and email login signal needsOnboarding. The completion service checks saved values again on update to avoid overwriting concurrent changes. Admin student rows carry a computed profile_incomplete boolean.
+
 ## Replay-only course sharing
 
 `live_replay_course_shares` authorizes recording playback in a selected target course through the course live-session API. The server checks the target course is published and the viewer has current access. The original session API, meeting joins, live listings and resource authorization continue to use the source session policy. The shared projection contains title, date, duration and signed media only.

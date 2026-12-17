@@ -7,6 +7,7 @@ import pool from "../config/db.js";
 import { requireAdmin } from "../middleware/requireAdmin.js";
 import bcrypt from "bcrypt";
 import { passwordProblem } from "../utils/passwordPolicy.js";
+import { incompleteLearner } from "../utils/learnerProfile.js";
 import jwt from "jsonwebtoken";
 import { createR2UploadUrl, deleteFromR2, listRecentR2Objects, readR2ObjectMetadata, uploadToR2 } from "../utils/r2Utils.js";
 import { LESSON_THUMBNAIL_MAX_BYTES, LESSON_THUMBNAIL_TYPE, isLessonId, lessonThumbnailExists, lessonThumbnailKey, lessonVideoReadUrl } from "../services/lesson-thumbnails.js";
@@ -325,7 +326,10 @@ router.get("/api/admin/students", requireAdmin, async (req, res) => {
     
     const result = await pool.query(queryStr, params);
     
-    return res.json({ success: true, data: result.rows, count: totalCount, callNotes });
+    const data = result.rows.map(row => ({ ...row, profile_incomplete: incompleteLearner({
+      role: "user", phone: row.number, class: row.class, branch: row.branch
+    }) }));
+    return res.json({ success: true, data, count: totalCount, callNotes });
   } catch (err) {
     console.error("Error fetching students:", err.message);
     return res.status(500).json({ success: false, error: "Internal server error" });
@@ -1598,4 +1602,3 @@ router.get("/api/admin/notifications", requireAdmin, async (req, res) => {
 });
 
 export default router;
-

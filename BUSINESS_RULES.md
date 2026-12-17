@@ -1,3 +1,7 @@
+### Student profiles — 2026-12-17, implemented locally
+
+Students need a valid Tunisian phone number, class and section. Email registration validates all three. Google users can authenticate before supplying these fields, but must complete them before student access. Existing valid academic fields stay locked during completion. The independent route retains other/other. New approvals for 1ère use other for Tronc commun. Phone format checks do not verify ownership or impose uniqueness. Email confirmation and financial eligibility rules are unchanged.
+
 ### BR-39: Launch XP economy — owner decision 2026-12-09, implemented locally, migration HELD (`202612100001_xp_economy_launch.sql`)
 
 Updates BR-36 for the public launch. Everything else in BR-36 and BR-38 is unchanged: normal rewards, rule caps, the 150 XP global cap, no browser-checked code XP, the append-only ledger, and privacy.

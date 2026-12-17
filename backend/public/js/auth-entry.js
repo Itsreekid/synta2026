@@ -10,18 +10,33 @@
         return /^\/(dashboard|app\/|session(?:\/|$))/.test(next) && !next.startsWith('//') ? next : '';
     };
     let campaignOnboardingSlug = null;
+    const saved = form.querySelector('[data-saved-class]')?.dataset;
+    if (saved) {
+        if (saved.savedPhone) {
+            document.getElementById('phone').value = saved.savedPhone;
+            document.getElementById('phone').readOnly = true;
+        }
+        for (const [id,value] of [['userClass',saved.savedClass],['userBranch',saved.savedBranch]]) {
+            if (!value) continue;
+            const input = document.getElementById(id);
+            input.value = value;
+            input.dataset.campaignTarget = 'true';
+            form.querySelector('.profile-choice').hidden = true;
+        }
+    }
     let campaignProfileReady = Promise.resolve();
     if(form.id==='completeProfileForm' && /^\/session(?:\/|$)/.test(form.dataset.next||'')){
         const slug=(form.dataset.next||'').split('?')[0].split('/')[2]||'';
         campaignProfileReady=Promise.all(['/campaign','/guest/status'].map(path=>fetch('/api/session'+path+'?slug='+encodeURIComponent(slug),{credentials:'include',cache:'no-store'}).then(response=>response.ok?response.json():null))).then(([data,guest])=>{
             if(!data?.funnel || !guest?.attempt?.submitted)return;
             campaignOnboardingSlug=data.campaign.slug;
-            if(data.campaign.target_branches?.length){
+            if(!saved?.savedBranch && data.campaign.target_branches?.length){
                 [...document.getElementById('userBranch').options].forEach(option=>{option.hidden=Boolean(option.value&&!data.campaign.target_branches.includes(option.value));option.disabled=option.hidden;});
             }
             const fixed=[];
             for(const [id,value]of [['userClass',data.campaign.target_class],['userBranch',data.campaign.target_branch]]){
                 const field=document.getElementById(id);
+                if(field?.dataset.campaignTarget)continue;
                 if(field&&value){field.value=value;field.dataset.campaignTarget='true';field.disabled=true;field.closest('.form-group').hidden=true;fixed.push(field.selectedOptions[0].textContent);}
             }
             if(fixed.length){
@@ -263,7 +278,9 @@
             if (result.success) {
                 // Sign-up signs the student in right away; the app banner asks to confirm the e-mail later.
                 navigating = true;
-                window.location.assign(window.syntaReturnPath?.() || '/dashboard');
+                const destination = window.syntaReturnPath?.() || '/dashboard';
+                window.location.assign(result.needsOnboarding
+                    ? '/auth/complete-profile?next=' + encodeURIComponent(destination) : destination);
             } else if (result.unverified) showVerification(email, false);
             else message(result.message || 'Impossible de continuer pour le moment. Réessaie dans un instant.');
         } catch {

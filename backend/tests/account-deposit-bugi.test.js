@@ -73,6 +73,7 @@ function studentDb({ balance = "0.00", debt = "0", history = [], fkViolation = f
     if (sql.startsWith("UPDATE users SET deactivated_at")) { state.deactivated_at = new Date(); return { rowCount: 1, rows: [{ id: args[0], deactivated_at: state.deactivated_at }] }; }
     if (sql.startsWith("UPDATE refresh_tokens SET revoked_at")) { state.revoked++; return { rows: [] }; }
     if (sql.includes("deactivated_at IS NULL AS active")) return { rows: [{ active: !state.deactivated_at }] };
+    if (sql.startsWith("SELECT role, email, phone, class, branch")) return { rows: [{ role:"user", phone:"22123456", class:"bac", branch:"sciences", deactivated_at:state.deactivated_at }] };
     throw new Error("Unexpected SQL: " + sql);
   });
   return { pool, state };
@@ -592,6 +593,7 @@ test("real PostgreSQL: migrations, Bugi eligibility, row-lock concurrency, depos
     const auth = await import("../middleware/requireAuth.js?pg");
     auth.configureAccountChecks(db);
     const member = await user("member");
+    await db.query("UPDATE users SET phone='22123456', class='bac', branch='sciences' WHERE id=$1", [member]);
     const token = jwt.sign({ id: member, email: "member@example.invalid", role: "user" }, process.env.JWT_SECRET, { algorithm: "HS256", expiresIn: 3600 });
     const hit = async () => { const res = { cleared: [], status(code) { this.code = code; return this; }, json() { return this; }, clearCookie(name) { this.cleared.push(name); } };
       let passed = false; await auth.authApiMiddleware({ cookies: { synta_access: token } }, res, () => { passed = true; }); return passed ? 200 : res.code; };

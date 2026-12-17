@@ -758,6 +758,7 @@
                             <div class="avatar">${adminText(student.fullname?.charAt(0) || 'S')}</div>
                             <div>
                                 ${adminText(student.fullname || 'Étudiant')}
+                                ${student.profile_incomplete ? '<span class="badge" style="background:#fff0db;color:#913d06;white-space:nowrap"><i class="fas fa-user-edit" aria-hidden="true"></i> Profil incomplet</span>' : ''}
                                 ${offerStatusBadge(student)}
                                 ${freeSessionBadge(student)}
                             </div>

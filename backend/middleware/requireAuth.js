@@ -4,6 +4,7 @@
 // =====================================================
 import jwt from "jsonwebtoken";
 import { loginUrlFor } from "../utils/returnPath.js";
+import { incompleteLearner } from "../utils/learnerProfile.js";
 import { applyRotation, clearSessionCookies, rotateRefreshToken } from "../services/sessions.js";
 import { DEACTIVATED_MESSAGE, isAccountActive } from "../services/account-status.js";
 import { touchStudentActivity } from "../services/activity.js";
@@ -26,9 +27,9 @@ export function configureAccountChecks(db) {
 export async function currentAccount(userId) {
   if (!accountDb) return null;
   const result = await accountDb.query(
-    "SELECT role, email, to_jsonb(users)->>'deactivated_at' AS deactivated_at FROM users WHERE id = $1", [userId]);
+    "SELECT role, email, phone, class, branch, to_jsonb(users)->>'deactivated_at' AS deactivated_at FROM users WHERE id = $1", [userId]);
   const row = result.rows[0];
-  return row ? { role: row.role, email: row.email, active: !row.deactivated_at } : { missing: true };
+  return row ? { role: row.role, email: row.email, active: !row.deactivated_at, needsOnboarding: incompleteLearner(row) } : { missing: true };
 }
 
 /** true = active, false = deactivated. Throws when the database cannot answer. */
@@ -153,9 +154,13 @@ export async function authApiMiddleware(req, res, next) {
   }
 
   try {
-    if (!(await accountAllowed(payload.id))) {
+    const account = await currentAccount(payload.id);
+    if (account && !account.active) {
       clearSessionCookies(res);
       return res.status(403).json({ error: DEACTIVATED_MESSAGE, deactivated: true });
+    }
+    if (account?.needsOnboarding && !/^\/api\/(?:auth\/(?:complete-profile|verification\/[^/]+)|session\/member\/profile)\/?$/i.test(req.originalUrl.split('?')[0])) {
+      return res.status(403).json({ error: "Complète ton profil pour continuer.", needsOnboarding: true });
     }
   } catch (error) {
     console.error("[auth] Account status check failed:", error.code || error.name);

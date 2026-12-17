@@ -1,3 +1,7 @@
+### 2026-12-17 — Mandatory student profiles, local only
+
+Email registration requires a Tunisian phone, class and section. Incomplete Google and returning students go to /auth/complete-profile, preserving valid fields and safe return paths. Protected student APIs and live joining check the current account. The admin list marks incomplete students. No migration, backfill or production change. Local PostgreSQL and browser coverage includes returning students on mobile and desktop. Google credentials are mocked. Next step is owner review and real Google sign-in validation before release.
+
 ### Free-session admin scrolling — local
 
 The free-session admin page overrides the shared fixed-height body. Both lists scroll independently with sticky headings, counts and a roster shortcut. Chrome checks used 60 synthetic rows per list at 360, 390 and 1440px. A guest-login reservation check timed out once, then all 30 checks passed on rerun. Next step is owner review before release. No API or database changes.

@@ -180,9 +180,11 @@ export async function reviewAcademicRequest(pool, adminId, requestId, body) {
     const { rows: [student] } = await client.query("SELECT id, class, branch FROM users WHERE id = $1 FOR UPDATE", [request.user_id]);
     if (!student) fail(404, "Étudiant introuvable.", "NOT_FOUND");
     const approved = decision === "approve";
+    // First-year requests have no specialisation. Store the same common-core value as registration.
+    const targetBranch = approved && request.requested_class === "1ere" ? "other" : request.requested_branch;
     if (approved) {
       await client.query("UPDATE users SET class = $2, branch = $3 WHERE id = $1",
-        [student.id, request.requested_class, request.requested_branch]);
+        [student.id, request.requested_class, targetBranch]);
     }
     const { rows: [row] } = await client.query(
       `UPDATE academic_change_requests SET status = $2, admin_note = $3, reviewed_by = $4, resolved_at = NOW()
@@ -197,7 +199,7 @@ export async function reviewAcademicRequest(pool, adminId, requestId, body) {
     await recordAdminAction(client, {
       adminId, action: approved ? "academic_request.approve" : "academic_request.reject", targetUserId: student.id,
       subjectType: "academic_change_request", subjectId: requestId,
-      metadata: { from_class: student.class, from_branch: student.branch, to_class: request.requested_class, to_branch: request.requested_branch },
+      metadata: { from_class: student.class, from_branch: student.branch, to_class: request.requested_class, to_branch: targetBranch },
     });
     return view(row);
   });

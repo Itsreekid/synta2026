@@ -60,7 +60,7 @@ async function loadRoute(name, doubles, env = {}) {
     "../utils/zoomClient.js": {createZoomMeeting:async()=>({}),deleteZoomMeeting:async()=>{},rescheduleZoomMeeting:async()=>{}},
     "../services/offer-upgrades.js": offerUpgrades,
     "../middleware/requireAdmin.js": { requireAdmin: admin },
-    "../middleware/requireAuth.js": { authApiMiddleware: guard, verifyToken: () => null, accountAllowed: async () => true },
+    "../middleware/requireAuth.js": { authApiMiddleware: guard, verifyToken: () => null, accountAllowed: async () => true, currentAccount: async () => ({active:true}) },
     "../utils/returnPath.js": returnPath,
     "../services/sessions.js": {
       startSession: async (pool, res, user) => res.cookie("synta_access", jwt.sign({ id: user.id }, SECRET)),
@@ -770,10 +770,11 @@ test("admin rows encode harmless HTML-like text and bind original action data as
   assert.deepEqual(passwordArgs, ["student-id", value]);
   // Offer badge, phone link and latest « note d'appel » are encoded too.
   vm.runInContext("callNotesEnabled = true;", context);
-  context.renderStudents([{ id: "student-id", fullname: "x", email: "x", number: value, offer_titles: [value],
+  context.renderStudents([{ id: "student-id", fullname: "x", email: "x", number: value, offer_titles: [value], profile_incomplete:true,
     call_notes_count: 1, last_call_note: { note: value, created_at: "2026-12-10T10:00:00Z" } }]);
   assert.ok(!table.innerHTML.includes(value));
   assert.match(table.innerHTML, /Abonné · &lt;b data-marker=&quot;synthetic&quot;/);
+  assert.match(table.innerHTML, /Profil incomplet/);
   assert.match(table.innerHTML, /href="tel:"/, "the dial link keeps only digits and +");
   assert.equal(typeof bound["[data-student-notes]"], "function");
 
@@ -816,6 +817,7 @@ test("placement records, questions and answers are serialized as text and action
   const row = { querySelector: selector => ({ addEventListener: (_event, fn) => actions.set(selector, fn) }) };
   const ids = {
     "questions-list": { children: [row] },
+    "participants-count": {}, "pending-count": {},
     "participants-list": {querySelectorAll:()=>[{addEventListener:(_event,fn)=>actions.set("[data-view]",fn)}]},
     "pending-list": {querySelectorAll:()=>[]},
     studentModalTitle: {},
@@ -827,6 +829,7 @@ test("placement records, questions and answers are serialized as text and action
     value,
     document: {
       getElementById: id => ids[id],
+      querySelectorAll: () => [],
       createElement: () => ({
         get innerHTML() {
           return this.textContent.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
@@ -1112,7 +1115,7 @@ test("protected pages send students to login with their destination and an expir
 });
 
 test("iPhone Google sign-in returns to the validated page the student came from", async () => {
-  const user = { id: USER, email: "student@example.test", name: "Student", role: "user", phone: "22123456", class: "bac", branch: "info" };
+  const user = { id: USER, email: "student@example.test", name: "Student", role: "user", phone: "22123456", class: "bac", branch: "informatique" };
   const call = await loadRoute("google-auth", {
     "node:crypto": { timingSafeEqual: crypto.timingSafeEqual },
     "google-auth-library": { OAuth2Client: class {
@@ -1130,6 +1133,8 @@ test("iPhone Google sign-in returns to the validated page the student came from"
   assert.ok(returned.cookies.synta_access);
   assert.equal((await callback({ synta_next: "//evil.example" })).headers.Location, "/dashboard");
   assert.equal((await callback({})).headers.Location, "/dashboard");
+  user.phone = null;
+  assert.equal((await callback({ synta_next: "/app/calendar" })).headers.Location, "/auth/complete-profile?next=%2Fapp%2Fcalendar");
 });
 
 const SESSION_USER = { id: USER, email: "student@example.test", name: "Student", role: "user" };
@@ -1423,7 +1428,11 @@ test("unconfirmed e-mail: the student signs in and registers into a session, mon
   const login = await call("post /api/auth/login", { body: { email: user.email, password: "local-only" } });
   assert.equal(login.statusCode, 200);
   assert.equal(login.body.emailVerified, false);
-  const register = await call("post /api/auth/register", { body: { email: "new@example.test", password: "long-enough-pass", name: "New" } });
+  const fields = { email: "new@example.test", password: "long-enough-pass", name: "New", phone: "22123456", class: "bac", branch: "sciences" };
+  for (const field of ["phone", "class", "branch"]) {
+    assert.equal((await call("post /api/auth/register", {body:{...fields,[field]:null}})).statusCode,400);
+  }
+  const register = await call("post /api/auth/register", { body: fields });
   assert.equal(register.statusCode, 201);
   assert.deepEqual(started, [USER, USER], "both sign-in and sign-up start a session");
 

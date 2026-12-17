@@ -91,7 +91,7 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
       assert.equal(await allowed(legacy,guest),false);
       assert.equal(features.liveFeatures.multiAudience,true);
     });
-    const {accountAllowed,authApiMiddleware,isAccessPayload,verifyToken}=await import('../middleware/requireAuth.js');
+    const {accountAllowed,currentAccount,authApiMiddleware,isAccessPayload,verifyToken}=await import('../middleware/requireAuth.js');
     const {requireAdmin}=await import('../middleware/requireAdmin.js');
     const {isLessonId,lessonThumbnailKey,LESSON_THUMBNAIL_TYPE,LESSON_THUMBNAIL_MAX_BYTES,lessonVideoReadUrl}=await import('../services/lesson-thumbnails.js');
     const lessonThumbnails={isLessonId,lessonThumbnailKey,LESSON_THUMBNAIL_TYPE,LESSON_THUMBNAIL_MAX_BYTES,lessonVideoReadUrl};
@@ -106,7 +106,7 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
     const dependencies={
       '../services/recording-discovery.js':{createRecordingDiscovery},'../services/recording-jobs.js':recordingJobs,'../services/zoom-recordings.js':recordingHelpers,
       express:{default:express}, jsonwebtoken:{default:jwt}, '../config/db.js':{default:db}, '../utils/offerAccess.js':access,
-      '../middleware/requireAuth.js':{accountAllowed,authApiMiddleware,isAccessPayload,verifyToken}, '../middleware/requireAdmin.js':{requireAdmin},
+      '../middleware/requireAuth.js':{accountAllowed,currentAccount,authApiMiddleware,isAccessPayload,verifyToken}, '../middleware/requireAdmin.js':{requireAdmin},
       '../utils/returnPath.js':{loginUrlFor},
       './requireAuth.js':{accountAllowed,isAccessPayload},
       '../services/live-features.js':features, '../services/activity.js':{touchStudentActivity:()=>{}}, '../services/recording-worker.js':{recordingStorage:{
