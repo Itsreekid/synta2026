@@ -1,3 +1,7 @@
+## Free replays on the student dashboard
+
+Local implementation. Approved feature migration 202612180001_free_replay_targets.sql is in database/migrations for startup. No deployment. Test a sample replay and attached files with matching and nonmatching profiles before sharing real content. External links remain shareable outside the site.
+
 ## External session replays — YouTube
 
 Admin forms accept public or unlisted YouTube video links alongside Drive. The player recognizes watch, short links, Shorts, Live and embedded links. YouTube must allow embedding. Unlisted URLs can be shared. Local checks use synthetic links, with real playback still to check. The separate archive width test expects a 66rem cap while the page uses 100% width.

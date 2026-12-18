@@ -96,6 +96,28 @@
             ${!liveFeatures.recordings || featuresLoadError ? '' : recordingsLoadError ? '<p class="session-manager-empty">Impossible de charger les segments. Utilisez Actualiser pour réessayer.</p>' : !segments.length ? '<p class="session-manager-empty">Aucun segment importé pour cette séance.</p>' : '<input class="session-manager-search" type="search" aria-label="Rechercher un segment" placeholder="Rechercher un segment…"><div class="zoom-recording-list session-manager-list" id="recordings-'+session.id+'">'+recordingGroups(session,segments)+'</div><p data-no-results hidden>Aucun segment correspondant.</p>'+ (segments.some(recording=>['needs_review','published'].includes(recording.status))?'<div class="zoom-publish-actions"><button type="button" class="btn-primary" data-publish>Publier la sélection</button><small>Visible aux étudiants uniquement après publication.</small></div>':'')}
             ${liveFeatures.recordingDiagnostics?.schema === 'ready' || ['ready','disabled'].includes(liveFeatures.recordingDiagnostics?.status) ? '<details class="zoom-trash" data-trash><summary><i class="fas fa-trash" aria-hidden="true"></i> Corbeille <span data-trash-count>…</span></summary><div data-trash-list class="zoom-trash-list"></div></details>' : ''}`;
         panel.querySelector('[data-upload]').onclick = () => uploadReplay(session.id);
+        if (liveFeatures.freeReplays && session.replay_url && session.status==='completed') {
+            const share=document.createElement('details');
+            share.innerHTML='<summary class="btn-secondary"></summary><p>Les classes choisies auront accès à la vidéo et à toutes les ressources de cette séance, sans offre ni réservation. Le cours reste privé. Remplacer la vidéo retire le partage gratuit.</p><div class="free-replay-picker"></div><button type="button" class="btn-primary">Enregistrer le partage</button><p role="status"></p>';
+            share.querySelector('summary').textContent=session.free_replay_targets?.length
+                ? 'Accès gratuit · Modifier ou retirer' : 'Partager gratuitement';
+            panel.querySelector('.session-manager-actions').after(share);
+            const read=window.freeReplayPicker(share.querySelector('.free-replay-picker'),session.free_replay_targets||[]);
+            const save=share.querySelector('.btn-primary');
+            save.onclick=async()=>{
+                const targets=read();
+                if(!confirm(targets.length?'Partager cette vidéo et ses ressources avec les sections sélectionnées ?':'Retirer l’accès gratuit à ce replay ?'))return;
+                save.disabled=true;
+                try{
+                    const response=await fetch(API+'/api/live/'+session.id+'/free-replay',{method:'PUT',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({targets,version:session.free_replay_version})});
+                    const data=await response.json();
+                    if(!response.ok)throw new Error(data.error);
+                    await loadSessions();
+                    window.sessionManagerNotice(targets.length?'Partage gratuit enregistré.':'Accès gratuit retiré.','success');
+                }catch(error){share.querySelector('[role=status]').textContent=error.message||'Veuillez réessayer.';}
+                finally{save.disabled=false;}
+            };
+        }
         panel.querySelector('[data-external]').onclick = () => {
             if (panel.querySelector('[data-link-form]')) return;
             const form = document.createElement('form');
@@ -353,7 +375,10 @@
         if(new Date(session.scheduled_at).getTime()>Date.now()){input('date').disabled=true;input('duration').disabled=true;}
 
         panel.querySelector('.session-edit-note').textContent=note;
-        if(picker)renderAudiencePicker('session-edit-courses','Cours associés',allCourses,selectedCourses);
+        if(session.free_replay_only){
+            input('courses').hidden=true;
+            panel.querySelector('.session-edit-note').textContent='Modifiez les classes et les sections dans l’onglet Replays.';
+        }else if(picker)renderAudiencePicker('session-edit-courses','Cours associés',allCourses,selectedCourses);
         else {
             input('course').replaceChildren(...allCourses.map(course=>new Option(course.label||course.title,course.id)));
             input('course').value=session.course_id;
@@ -362,7 +387,7 @@
         panel.querySelector('form').onsubmit=async event=>{
             event.preventDefault();const controls=[...panel.querySelectorAll('input,select,textarea,button')];
             if(shareable&&!selectedCourses.size){panel.querySelector('[data-edit-error]').textContent='Choisissez au moins un cours.';return;}
-            const body={title:input('title').value.trim(),startTime:input('date').disabled?session.scheduled_at:input('date').value+':00+01:00',durationMinutes:Number(input('duration').value),...(picker?{courseIds:[...selectedCourses]}:{courseId:input('course').value}),description:input('description').value};
+            const body={title:input('title').value.trim(),startTime:input('date').disabled?session.scheduled_at:input('date').value+':00+01:00',durationMinutes:Number(input('duration').value),...(session.free_replay_only?{}:picker?{courseIds:[...selectedCourses]}:{courseId:input('course').value}),description:input('description').value};
             controls.forEach(control=>control.disabled=true);
             try{
                 const response=await fetch(`${API}/api/live/${encodeURIComponent(session.id)}/details`,{method:'PATCH',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});

@@ -1,3 +1,7 @@
+## Free replays on the student dashboard
+
+Free replay access is checked separately in routes/live.js for the replay list, details, Python resources and view tracking. The existing liveSessionAccess and course policies are unchanged. A standalone replay uses a completed any_selected row with free_replay_only and no links. The deferred trigger permits that exception and rejects links for standalone replays. Source replacement clears targeting. Roll back application code with the migration retained. Do not revert the trigger while standalone rows exist.
+
 ## 2026-12-17 — Free campaign class groups
 
 The free-session editor sends target_groups for two or more classes. campaignAudienceMatches checks each class with its own sections for live discovery and booking. Admin updates atomically mirror the first group in the single-class columns. Older application versions see only this first group, so avoid editing multi-class campaigns after downgrade.

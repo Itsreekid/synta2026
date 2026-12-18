@@ -2,6 +2,8 @@
 <html lang="fr" dir="ltr">
 <head>
     <%- include('../../partials/head', { turboReload: true, title: 'Tableau de bord', css: 'dashboard' }) %>
+    <link rel="stylesheet" href="/css/free-replays.css?v=1">
+    <link rel="stylesheet" href="/css/learning-player.css?v=3">
 </head>
 <body class="student-home">
     <%- include('../../partials/header') %>
@@ -20,6 +22,7 @@
                 <div class="dash-col dash-col-main">
 
                     <!-- ══ GREETING: the course to resume (only place with its % and Continuer) ══ -->
+                    <div class="dashboard-welcome">
                     <div class="dash-card greeting-card" id="greeting-section">
                         <div class="greeting-content">
                             <div class="greeting-intro">
@@ -33,8 +36,15 @@
                              alt="" width="511" height="480" fetchpriority="high" decoding="async">
                     </div>
 
-                    <!-- ══ FREE SESSION EVENT: only while a free session is bookable, reserved or joinable (dashboard.js) ══ -->
                     <section class="dash-card free-event-card" id="free-event-section" aria-labelledby="free-event-title" hidden></section>
+                    <section id="free-replays" class="dash-card" hidden aria-labelledby="free-replays-title">
+                        <div class="card-header flex-between">
+                            <h3 id="free-replays-title"><span class="card-icon ci-orange"><i class="fas fa-gift" aria-hidden="true"></i></span> Replays gratuits</h3>
+                            <button type="button" aria-controls="free-replay-list" aria-expanded="false" hidden>Voir tout</button>
+                        </div>
+                        <div id="free-replay-list"></div>
+                    </section>
+                    </div>
 
                     <!-- ══ CONTINUE LEARNING: the next lessons of the course, with the chapter strip ══ -->
                     <div class="dash-card learn-card" id="learn-section">
@@ -206,6 +216,12 @@
     <script src="/js/authentication.js?v=2"></script>
     <script src="/js/user.js?v=20261204-logout1"></script>
     <script src="/js/course-image.js"></script>
-    <script src="/js/dashboard.js?v=25"></script>
+    <dialog id="free-viewer" aria-labelledby="free-viewer-title">
+        <header><h2 id="free-viewer-title" dir="auto"></h2><button type="button" aria-label="Fermer" autofocus>×</button></header>
+        <div class="free-viewer-body" aria-live="polite"></div>
+    </dialog>
+    <script src="/js/replay-player.js?v=3"></script>
+    <script src="/js/learning-player.js?v=4"></script>
+    <script src="/js/dashboard.js?v=26"></script>
 </body>
 </html>

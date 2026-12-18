@@ -1,3 +1,7 @@
+## Free replays on the student dashboard
+
+Admins can publish a standalone free replay or share a completed course recording with specific class/section pairs. The grant covers the video, published parts and all session attachments including later additions. It requires a matching signed-in student, without purchase, reservation or email verification. No live or paid course entitlement is created. Removing the audience leaves original rights intact. The dashboard marks a replay new until first playback or external embed opening.
+
 ## 2026-12-17 — Free campaign class groups
 
 A free campaign can target multiple classes. Students must match a class and one of its selected sections, or that class with all sections allowed. One shared occurrence and quiz serve every eligible group. Existing reservations are retained. Paid access is unchanged.

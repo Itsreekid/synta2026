@@ -1039,3 +1039,6 @@ One learning_releases row per activity_id, programme_id, class and branch (empty
 ### Free campaign class groups — 202612170001
 
 `free_sessions.target_groups JSONB` is nullable. NULL keeps the existing target_class/target_branch/target_branches policy. Multiple groups are an ordered array of {class, branches}, one per distinct class. Empty branches means all sections of that class. The first group is mirrored in legacy columns for older readers. No registration or reservation backfill.
+### Free replay access — 202612180001
+
+live_sessions.free_replay_targets (nullable text[]) stores exact class:branch pairs. live_sessions.free_replay_only (boolean, default false) identifies a standalone completed replay with no course, invitation or meeting. Only these rows may have an empty any_selected audience. Replacing a published source clears free sharing. Existing records keep their normal rights.

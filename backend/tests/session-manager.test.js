@@ -42,7 +42,12 @@ test('published replay archive groups original and shared links by course and mo
                 assert.equal(await evaluate("document.querySelectorAll('[data-replay-course]').length"), 5);
                 assert.deepEqual(JSON.parse(await evaluate("JSON.stringify([...document.querySelectorAll('.replay-level h2')].map(h=>h.textContent))")), ['2ème','3ème','Bac','Autres formations']);
                 assert.equal(await evaluate("document.querySelectorAll('.replay-level-links a').length"), 4);
-                assert.ok(await evaluate("document.getElementById('sessions-list').getBoundingClientRect().width <= Math.min(window.innerWidth, 66 * parseFloat(getComputedStyle(document.documentElement).fontSize)) + 1"));
+                assert.ok(await evaluate(`(()=>{
+                    const list=document.getElementById('sessions-list').getBoundingClientRect();
+                    const filters=document.getElementById('replay-filters').getBoundingClientRect();
+                    return list.width>0 && list.left>=0 && list.right<=innerWidth+1 &&
+                        Math.abs(list.width-filters.width)<=1 && document.documentElement.scrollWidth<=innerWidth+1;
+                })()`),'full-width archive aligns with filters without horizontal scrolling');
                 assert.equal(await evaluate(`document.querySelectorAll('[data-replay-id="${fixture.singleId}"]').length`), 2);
                 assert.match(await evaluate("document.querySelector('#sessions-list').textContent"), /2ème Info.*2ème Sciences/s);
                 assert.equal(await evaluate("document.querySelectorAll('[data-replay-month]').length"), 6);
@@ -152,6 +157,45 @@ test('recording recovery and accurate feature errors at mobile and desktop width
             assert.equal(fixture.calls.filter(call=>call.path==='/live/admin/recordings/recover').length,3);
             // The deliberately failed readiness fetch is an expected network error.
             assert.deepEqual(errors.filter(error=>!String(error).includes('503')&&!String(error).includes('Failed to load resource')),[]);
+        });
+    }finally{await new Promise(resolve=>fixture.server.close(resolve));}
+});
+
+test('free replay picker combines exact sections and omits paid courses',{skip:!process.env.TIMED_QA_CHROME},async()=>{
+    const fixture=await createSessionManagerFixture({freeReplays:true});
+    Object.assign(fixture.sessions[1],{status:'completed',free_replay_version:'version-1'});
+    try {
+        await withTimedOfferBrowser(process.env.TIMED_QA_CHROME,'http://127.0.0.1:'+fixture.server.address().port,async({open,evaluate,until})=>{
+            for(const width of [360,390,1440]){
+                await open('/admin/pages/sessions.html','synthetic-admin',width);
+                await until(()=>evaluate("allCourses.length===1 && liveFeatures.recordings"),'admin loaded');
+                await evaluate("openHistoricalReplay()");
+                await evaluate(`(()=>{
+                    const field=id=>document.getElementById('history-'+id);
+                    field('kind').value='free';field('kind').onchange();
+                    field('title').value='Démo';field('date').value='2025-01-10T18:00';
+                    field('link').value='https://youtu.be/abcdefghijk';
+                    document.querySelector('[value="2eme:informatique"]').click();
+                    document.querySelector('[value="3eme:sciences"]').click();
+                    document.querySelector('.free-replay-picker button').click();
+                    document.querySelector('.historical-replay form').requestSubmit();
+                })()`);
+                await until(()=>evaluate("!document.querySelector('.historical-replay').open"),'free replay saved');
+                const body=fixture.calls.filter(c=>c.path==='/live/replays').at(-1).body;
+                assert.deepEqual(body.freeReplayTargets,['2eme:informatique','3eme:sciences','bac:mathematiques','bac:sciences','bac:technique']);
+                assert.ok(!body.courseIds&&!body.courseId);
+                await evaluate(`openSessionManager('${fixture.singleId}')`);
+                await until(()=>evaluate("!document.querySelector('[data-refresh]').disabled && !!document.querySelector('#manager-replays .free-replay-picker')"),'share existing replay');
+                await evaluate(`(()=>{
+                    const block=document.querySelector('#manager-replays .free-replay-picker').closest('details');
+                    block.open=true;
+                    block.querySelector('[value="2eme:informatique"]').click();
+                    block.querySelector('.btn-primary').click();
+                })()`);
+                await until(()=>evaluate("document.querySelector('.session-manager-notice').textContent.includes('gratuit')"),'sharing confirmed');
+                assert.equal(fixture.calls.filter(c=>c.path==='/live/replays').length,[360,390,1440].indexOf(width)+1,'sharing does not create another session');
+                assert.equal(fixture.calls.filter(c=>c.path.endsWith('/free-replay')).at(-1).body.version,'version-1');
+            }
         });
     }finally{await new Promise(resolve=>fixture.server.close(resolve));}
 });

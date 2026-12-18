@@ -3,7 +3,7 @@ import {fileURLToPath} from 'node:url';
 import {once} from 'node:events';
 import express from 'express';
 
-export async function createSessionManagerFixture({ extraCourses = [] } = {}) {
+export async function createSessionManagerFixture({ extraCourses = [], freeReplays = false } = {}) {
     const emptyId = randomUUID(), singleId = randomUUID(), multiId = randomUUID();
     const resourceId = randomUUID(), courseId = randomUUID(), offerId = randomUUID();
     const makeSession = (id, title) => ({ id, title, scheduled_at:'2026-01-01T18:00:00Z', duration_minutes:90,
@@ -25,7 +25,7 @@ export async function createSessionManagerFixture({ extraCourses = [] } = {}) {
     let multiAudience=false;
     const app=express();app.use(express.json());
     app.use('/api', (req,res,next)=>{calls.push({method:req.method,path:req.path,body:req.body});next();});
-    app.get('/api/live/admin/features',(req,res)=>failFeatures?res.sendStatus(503):res.json({recordings:true,extendedAccess:true,multiAudience,recordingDiagnostics:{status:importStatus}}));
+    app.get('/api/live/admin/features',(req,res)=>failFeatures?res.sendStatus(503):res.json({recordings:true,extendedAccess:true,multiAudience,freeReplays,recordingDiagnostics:{status:importStatus}}));
     app.post('/api/live/admin/recordings/discover',(req,res)=>{
         if(discoveryMode==='choices'&&!req.body.occurrenceUuid)return res.json({state:'choose_occurrence',message:'Plusieurs occurrences trouvées. Veuillez sélectionner la séance correspondante.',occurrences:[
             {uuid:'old-uuid-technical',sessionName:'Python <b>texte</b>',start:'2026-10-01T18:00:00Z',durationSeconds:null,segmentCount:null,totalSize:null},
@@ -40,6 +40,12 @@ export async function createSessionManagerFixture({ extraCourses = [] } = {}) {
     app.get('/api/live/admin/recordings/trash',(req,res)=>res.json(recordings.filter(row=>row.live_session_id===req.query.sessionId&&row.delete_requested_at).map(row=>({...row,restorable:true,purge_after:new Date(Date.now()+48*3600000).toISOString()}))));
     app.post('/api/live/admin/recordings/:id/restore',(req,res)=>{recordings.find(row=>row.id===req.params.id).delete_requested_at=null;res.json({success:true});});
     app.get('/api/live/admin/sessions',(req,res)=>res.json(sessions));
+    app.put('/api/live/:id/free-replay',(req,res)=>{
+        const session=sessions.find(item=>item.id===req.params.id);
+        if(!session||session.free_replay_version!==req.body.version)return res.sendStatus(409);
+        session.free_replay_targets=req.body.targets;
+        res.json({success:true});
+    });
     app.get('/api/live/admin/recordings',(req,res)=>failRecordings?res.status(503).json({error:'Synthetic outage'}):res.json(recordings.filter(row=>!row.delete_requested_at)));
     app.get('/api/admin/offers',(req,res)=>res.json({data:[{id:offerId,title:'Mensuel',fixed_price:60}]}));
     app.get('/api/admin/courses',(req,res)=>res.json({data:[{id:courseId,title:'Python'},...extraCourses]}));

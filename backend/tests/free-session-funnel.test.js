@@ -1062,8 +1062,31 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
         await dash(noEvent,390);
         assert.deepEqual(JSON.parse(await evaluate("JSON.stringify(["+card+".hidden,"+card+".childElementCount,document.querySelector('.dashboard-container').classList.contains('has-free-event'),getComputedStyle(document.querySelector('.dashboard-container')).gridTemplateAreas.includes('event')])")),[true,0,false,false]);
         await cardShot('none-390');
+        const demoIds=[];
+        await command('Network.setBlockedURLs',{urls:['*youtube-nocookie.com*']});
+        for(let n=1;n<=3;n++){
+          const entry={id:randomUUID(),title:'Révision gratuite '+n,startTime:'2025-10-0'+n+'T18:00:00+01:00',durationMinutes:60,
+            replayUrl:'https://www.youtube.com/watch?v=abcdefghijk',freeReplayTargets:['2eme:lettres']};
+          assert.equal((await call('/api/live/replays',adminJar,entry)).status,201);
+          demoIds.push(entry.id);
+        }
+        await db.query("INSERT INTO learning_resources(live_session_id,title,file_name,object_key,content_type,file_size) VALUES($1,'Test','test.pdf','test.pdf','application/pdf',20)",[demoIds[2]]);
+        for(const width of [360,390,1440]){
+          await dash(noEvent,width);
+          await until(()=>evaluate("document.querySelectorAll('.free-watch').length===2"),'free replays visible');
+          assert.equal(await evaluate("document.querySelector('.free-watch strong').textContent"),'Révision gratuite 3');
+          assert.equal(await evaluate("document.documentElement.scrollWidth<=innerWidth+1"),true);
+          await evaluate("document.querySelector('#free-replays button').click()");
+          assert.equal(await evaluate("document.querySelectorAll('.free-watch').length"),3);
+          await evaluate("document.querySelector('.free-watch').click()");
+          await until(()=>evaluate("!!document.querySelector('#free-viewer[open] iframe')"),'free replay player');
+          assert.equal(await evaluate("document.querySelector('#free-viewer a').textContent.includes('test.pdf')"),true);
+          await evaluate("document.querySelector('#free-viewer header button').click()");
+        }
+        assert.equal((await db.query("SELECT count(*)::int n FROM live_session_activity WHERE live_session_id=$1 AND user_id=$2 AND kind='replay'",[demoIds[2],noEvent.id])).rows[0].n,1);
         // Session for another class: never shown to that student (a session of their own class may be).
         await dash(other,390);
+        assert.equal(await evaluate("document.querySelector('#free-replays').hidden"),true);
         assert.equal(await evaluate(card+".hidden || "+card+".querySelector('.free-event-title').textContent!=="+JSON.stringify(c.title)),true);
         // Eligible free student: « Réserver ma place gratuite » at every width.
         const dashFree=await createUser('simple-dashboard-free@example.invalid');

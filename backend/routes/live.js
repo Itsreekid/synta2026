@@ -47,21 +47,50 @@ async function rejectFreeSession(req, res, next) {
 }
 const signReplay = async url => url && !/^https?:\/\//i.test(url) ? generateSignedUrl(url, 3600) : url;
 
+// Replay-only access must never be used for joining, enrollment or course discovery.
+function freeReplayAccess(user) {
+  if (!liveFeatures.freeReplays) return 'FALSE';
+  return `(ls.status='completed' AND ls.replay_url IS NOT NULL AND ls.scheduled_at<=now()
+    AND ls.free_replay_targets IS NOT NULL AND EXISTS (
+      SELECT 1 FROM users viewer WHERE viewer.id=${user} AND viewer.role='user'
+      AND (viewer.class || ':' || viewer.branch)=ANY(ls.free_replay_targets)))`;
+}
+function validReplayTargets(values) {
+  return Array.isArray(values) && values.length<=35 && new Set(values).size===values.length &&
+    values.every(v=>typeof v==='string' && /^(1ere|2eme|3eme|bac|other):(informatique|mathematiques|sciences|technique|lettres|economie|other)$/.test(v));
+}
+router.put('/:sessionId/free-replay',requireAdmin,async(req,res)=>{
+  const {targets,version}=req.body||{};
+  if(!liveFeatures.freeReplays || !uuidPattern.test(req.params.sessionId) || !validReplayTargets(targets) ||
+      typeof version!=='string') return res.status(400).json({error:'Vérifiez les classes et les sections.'});
+  try {
+    const result=await pool.query(`UPDATE live_sessions SET free_replay_targets=$2
+      WHERE id=$1 AND status='completed' AND free_session_id IS NULL AND scheduled_at<=now()
+        AND md5(replay_url)=$3 RETURNING id`,[req.params.sessionId,targets.length?targets:null,version]);
+    if(!result.rowCount)return res.status(409).json({error:'Replay modifié ou indisponible. Actualisez la séance.'});
+    res.json({success:true});
+  } catch { res.status(500).json({error:'Partage impossible.'}); }
+});
+
 // Historical recordings reuse course enrollment permissions; never schedule Zoom.
 // With the multi-audience schema, `courseIds` links one replay to several courses (OR access).
 router.post('/replays', requireAdmin, async (req, res) => {
   const { id, courseId, courseIds, title, startTime, durationMinutes = 60, replayUrl = null } = req.body || {};
   const multi = courseIds !== undefined;
+  const targets=req.body?.freeReplayTargets;
+  const free=targets!==undefined;
+  if(free && (!liveFeatures.freeReplays || multi || courseId!==undefined || !validReplayTargets(targets) || !targets.length))
+    return res.status(400).json({error:'Choisissez au moins une classe et une section pour le replay gratuit.'});
   const selectedCourses = multi ? uuidList(courseIds) : null;
   if (multi && (!liveFeatures.multiAudience || courseId !== undefined)) {
     return res.status(400).json({ error:'Plusieurs cours ne sont pas encore disponibles pour un replay.' });
   }
   if (!uuidPattern.test(id || '') ||
-      (multi ? !Array.isArray(courseIds) || !selectedCourses?.length || selectedCourses.length > 100 : !uuidPattern.test(courseId || '')) ||
+      (!free && (multi ? !Array.isArray(courseIds) || !selectedCourses?.length || selectedCourses.length > 100 : !uuidPattern.test(courseId || ''))) ||
       typeof title !== 'string' || !title.trim() || title.length > 500 ||
       typeof startTime !== 'string' || !Number.isFinite(Date.parse(startTime)) || Date.parse(startTime) > Date.now() ||
       !Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 1440 ||
-      Date.parse(startTime) + durationMinutes * 60000 > Date.now() ||
+      (!free && Date.parse(startTime) + durationMinutes * 60000 > Date.now()) ||
       (replayUrl !== null && (typeof replayUrl !== 'string' || replayUrl.length > 4096))) {
     return res.status(400).json({ error:'Vérifiez le titre, le cours, la date passée et la durée.' });
   }
@@ -70,6 +99,24 @@ router.post('/replays', requireAdmin, async (req, res) => {
       const url = new URL(replayUrl);
       if (!['http:','https:'].includes(url.protocol) || url.username || url.password) throw new Error();
     } catch { return res.status(400).json({ error:'Lien du replay invalide. Utilisez un lien HTTP ou HTTPS.' }); }
+  }
+  if(free){
+    try {
+      const params=[id,title.trim(),startTime,durationMinutes,replayUrl,targets.sort()];
+      const result=await pool.query(`INSERT INTO live_sessions
+        (id,title,scheduled_at,duration_minutes,status,replay_url,access_policy,free_replay_only,free_replay_targets)
+        VALUES ($1,$2,$3,$4,'completed',$5,'any_selected',true,$6)
+        ON CONFLICT (id) DO NOTHING RETURNING id`,params);
+      if(result.rowCount)return res.status(201).json({success:true,id});
+      const retry=await pool.query(`SELECT id FROM live_sessions WHERE id=$1 AND title=$2 AND scheduled_at=$3
+        AND duration_minutes=$4 AND replay_url IS NOT DISTINCT FROM $5 AND free_replay_only
+        AND free_replay_targets=$6 AND status='completed'`,params);
+      if(retry.rowCount)return res.json({success:true,id});
+      return res.status(409).json({error:'Ce replay existe déjà. Actualisez la liste.'});
+    } catch(error) {
+      console.error('Free replay creation failed',error.code);
+      return res.status(500).json({error:'Création du replay gratuit impossible.'});
+    }
   }
   if (multi) {
     let client;
@@ -252,7 +299,7 @@ router.get('/session/:sessionId', authApiMiddleware, async (req, res) => {
   try {
     const { rows } = await pool.query(`SELECT ls.id,ls.title,ls.description,ls.scheduled_at,ls.duration_minutes,ls.status,ls.replay_url,
       ls.zoom_join_url IS NOT NULL AS has_join_link FROM live_sessions ls
-      WHERE ls.id=$1 AND ${liveSessionAccess('$2')}`, [req.params.sessionId, req.user.id]);
+      WHERE ls.id=$1 AND (${liveSessionAccess('$2')} OR ${freeReplayAccess('$2')})`, [req.params.sessionId, req.user.id]);
     if (!rows.length) return res.status(404).json({ error: 'Séance introuvable.' });
     const { has_join_link, ...session } = rows[0];
     Object.assign(session,sessionTiming(session,has_join_link));
@@ -414,7 +461,7 @@ router.get("/resources/:resourceId/code", authApiMiddleware, async (req, res) =>
        JOIN live_sessions ls ON ls.id = lr.live_session_id
        WHERE lr.id = $1
          AND lower(lr.file_name) LIKE '%.py'
-         AND ${liveSessionAccess("$2")}`,
+         AND (${liveSessionAccess("$2")} OR ${freeReplayAccess("$2")})`,
       [req.params.resourceId, req.user.id]
     );
     if (!result.rowCount) return res.status(404).json({ error: "Python resource not found" });
@@ -498,11 +545,13 @@ router.get("/replays", authApiMiddleware, async (req, res) => {
 
     const result = await pool.query(
       `SELECT DISTINCT ls.id, ls.title, ls.description, ls.scheduled_at,
-              ls.duration_minutes, ls.replay_url, ls.course_id, c.title AS course_title
+              ls.duration_minutes, ls.replay_url, ls.course_id, c.title AS course_title,
+              ${freeReplayAccess('$1')} AS free_replay,
+              ${liveFeatures.freeReplays ? "EXISTS(SELECT 1 FROM live_session_activity a WHERE a.live_session_id=ls.id AND a.user_id=$1 AND a.kind='replay')" : 'FALSE'} AS opened
        FROM live_sessions ls
        LEFT JOIN courses c ON c.id = ls.course_id
        WHERE ls.scheduled_at < NOW()
-         AND ${liveSessionAccess("$1")}
+         AND (${liveSessionAccess("$1")} OR ${freeReplayAccess('$1')})
          AND ls.replay_url IS NOT NULL
        ORDER BY ls.scheduled_at DESC`,
       [userId]
@@ -611,7 +660,7 @@ router.post("/:sessionId/replay-view", authApiMiddleware, async (req, res) => {
   try {
     const { rowCount } = await pool.query(
       `SELECT 1 FROM live_sessions ls WHERE ls.id = $1 AND ls.replay_url IS NOT NULL
-       AND (${liveSessionAccess("$2")} OR ${replayShareAccess(null, "$2")})`,
+       AND (${liveSessionAccess("$2")} OR ${freeReplayAccess('$2')} OR ${replayShareAccess(null, "$2")})`,
       [req.params.sessionId, req.user.id]);
     if (!rowCount) return res.status(404).json({ error: "Replay introuvable." });
     recordLiveActivity(pool, req.user, req.params.sessionId, "replay");
@@ -992,6 +1041,7 @@ router.get("/admin/sessions", requireAdmin, async (req, res) => {
               ${liveFeatures.multiAudience ? "ls.access_policy, ARRAY(SELECT course_id FROM live_session_courses WHERE session_id=ls.id) AS course_ids, ARRAY(SELECT offer_id FROM live_session_offers WHERE session_id=ls.id) AS offer_ids," : ""}
               ${hasExtendedLiveAccess() ? "COALESCE((SELECT json_agg(json_build_object('id',u.id,'name',u.name,'email',u.email)) FROM users u WHERE u.id=ANY(ls.granted_student_ids)), '[]'::json) AS invited_students," : ""}
               ${liveFeatures.recordingsTable ? "EXISTS(SELECT 1 FROM zoom_recording_imports r WHERE r.live_session_id=ls.id AND r.status='published' AND r.object_key=ls.replay_url)" : "false"} AS replay_is_zoom,
+              ${liveFeatures.freeReplays ? 'ls.free_replay_only, ls.free_replay_targets, md5(ls.replay_url) AS free_replay_version,' : ''}
               ${liveFeatures.replayCourseSharing ? `(${privateFinishedReplay()}) AS can_share_replay,
                 md5(ls.replay_url) AS replay_share_version,
                 ARRAY(SELECT course_id FROM live_replay_course_shares WHERE session_id=ls.id ORDER BY course_id) AS replay_share_course_ids,
@@ -1028,6 +1078,7 @@ router.get("/admin/features", requireAdmin, (req, res) => {
   res.json({ extendedAccess: hasExtendedLiveAccess(), recordings: liveFeatures.recordingsTable,
     multiAudience: liveFeatures.multiAudience && process.env.LIVE_MULTI_AUDIENCE_ENABLED === 'true',
     ...(liveFeatures.replayCourseSharing ? { replayCourseSharing: true } : {}),
+    ...(liveFeatures.freeReplays ? { freeReplays: true } : {}),
     recordingDiagnostics: recordingDiagnostics(recordingWorker.isRunning?.() || false) });
 });
 
@@ -1236,7 +1287,8 @@ router.post("/admin/recordings/publish", requireAdmin, requireRecordingsTable, a
        WHERE id = ANY($2::uuid[])`,
       [sessionId, importIds]
     );
-    await client.query("UPDATE live_sessions SET replay_url = $2 WHERE id = $1", [sessionId, chosen[0].object_key]);
+    // Even with the same first file, republication may add new private segments.
+    await client.query("UPDATE live_sessions SET replay_url = $2"+(liveFeatures.freeReplays?", free_replay_targets=NULL":"")+" WHERE id = $1", [sessionId, chosen[0].object_key]);
     await client.query("COMMIT");
     recordingLog('published',{sessionId,adminId:req.user.id,count:chosen.length});
     let zoomTrash;

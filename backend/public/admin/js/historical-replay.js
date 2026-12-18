@@ -8,6 +8,8 @@
         <p style="color:#718096;margin-bottom:1rem">Ajoutez une ancienne séance à son mois d’origine, sans créer de réunion Zoom.</p>
         <fieldset style="border:0;padding:0;margin:0">
         <div class="form-group"><label for="history-title">Titre *</label><input id="history-title" required maxlength="500" data-metadata></div>
+        <div class="form-group" data-kind hidden><label for="history-kind">Type de replay</label><select id="history-kind" data-metadata><option value="course">Replay de cours</option><option value="free">Replay gratuit</option></select></div>
+        <div class="form-group" data-free hidden><strong>Classes et sections *</strong><p>Les élèves sélectionnés pourront regarder la vidéo et télécharger ses ressources sans offre ni réservation.</p><div class="free-replay-picker"></div></div>
         <div class="form-group" data-single-course><label for="history-course">Cours associé *</label><select id="history-course" required data-metadata></select></div>
         <div class="form-group" id="history-courses" hidden></div>
         <div class="form-row"><div class="form-group"><label for="history-date">Date et heure d’origine *</label><input id="history-date" type="datetime-local" required data-metadata></div>
@@ -28,6 +30,15 @@
     let requestId, savedId, busy=false, opener, videoSaved=false, uploadedFiles=new Set();
     // Several courses per replay once the multi-audience schema is active.
     const selectedCourses=new Set();
+    let readTargets;
+    field('kind').onchange=()=>{
+        const free=field('kind').value==='free';
+        dialog.querySelector('[data-free]').hidden=!free;
+        dialog.querySelector('[data-single-course]').hidden=free||multiCourse();
+        field('course').required=!free&&!multiCourse();
+        field('courses').hidden=free||!multiCourse();
+        status.textContent='';
+    };
     const multiCourse=()=>typeof liveFeatures!=='undefined' && Boolean(liveFeatures.multiAudience);
     function close(){if(!busy)dialog.close();}
     dialog.querySelectorAll('[data-close]').forEach(button=>button.onclick=close);
@@ -42,6 +53,9 @@
         if(dialog.open)return;
         opener=trigger;form.reset();savedId=null;videoSaved=false;uploadedFiles=new Set();requestId=crypto.randomUUID();
         fieldset.disabled=false;dialog.querySelectorAll('[data-metadata]').forEach(input=>input.disabled=false);
+        dialog.querySelector('[data-kind]').hidden=!liveFeatures.freeReplays;
+        if(liveFeatures.freeReplays)readTargets=window.freeReplayPicker(dialog.querySelector('.free-replay-picker'));
+        field('kind').onchange();
         status.textContent='';field('source').onchange();
         field('date').max=new Date(Date.now()+3600000).toISOString().slice(0,16);
         dialog.showModal();field('title').focus();
@@ -49,10 +63,9 @@
         field('course').replaceChildren(new Option('Choisir un cours…',''),...allCourses.map(course=>new Option(course.label||course.title,course.id)));
         const multi=multiCourse();
         selectedCourses.clear();
-        dialog.querySelector('[data-single-course]').hidden=multi;field('course').required=!multi;
-        dialog.querySelector('#history-courses').hidden=!multi;
+        field('kind').onchange();
         if(multi)renderAudiencePicker('history-courses','Cours associés * (un ou plusieurs)',allCourses,selectedCourses);
-        status.textContent=allCourses.length?'':'Aucun cours disponible. Créez d’abord le cours associé.';
+        status.textContent=allCourses.length||field('kind').value==='free'?'':'Aucun cours disponible. Créez d’abord le cours associé.';
     };
     form.onsubmit=async event=>{
         event.preventDefault();if(busy)return;
@@ -61,14 +74,17 @@
         if(upload && !videoSaved && (!video || !type || video.size>1024**3)){status.textContent='Choisissez une vidéo MP4, WebM ou MOV de 1 Go maximum.';return;}
         if(files.some(file=>file.size>25*1024**2)){status.textContent='Chaque ressource doit faire 25 Mo maximum.';return;}
         const multi=multiCourse();
-        if(multi && !savedId && !selectedCourses.size){status.textContent='Sélectionnez au moins un cours.';return;}
+        const free=field('kind').value==='free';
+        const targets=free?readTargets():[];
+        if(free&&!targets.length){status.textContent='Sélectionnez une classe et au moins une section.';return;}
+        if(!free && multi && !savedId && !selectedCourses.size){status.textContent='Sélectionnez au moins un cours.';return;}
         busy=true;fieldset.disabled=true;form.querySelector('[type=submit]').disabled=true;
         try {
             if (!upload && !savedId) window.youtubeReplayId(new URL(field('link').value.trim()));
             status.textContent='Enregistrement du replay…';
             if(!savedId){
                 const response=await fetch(`${API}/api/live/replays`,{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-                    id:requestId,...(multi?{courseIds:[...selectedCourses]}:{courseId:field('course').value}),title:field('title').value.trim(),
+                    id:requestId,...(free?{freeReplayTargets:targets}:multi?{courseIds:[...selectedCourses]}:{courseId:field('course').value}),title:field('title').value.trim(),
                     startTime:field('date').value+':00+01:00',durationMinutes:Number(field('duration').value),replayUrl:upload?null:field('link').value.trim(),
                 })});
                 const data=await response.json();if(!response.ok)throw new Error(data.error || 'Enregistrement impossible.');savedId=data.id;
@@ -81,6 +97,6 @@
             await loadSessions();busy=false;dialog.close();showToast('Replay ajouté à sa date d’origine.','success');
         } catch(error){status.textContent=(savedId?'La séance est enregistrée. ':'')+error.message+' Réessayez ici pour reprendre sans créer de doublon.';}
         finally {busy=false;fieldset.disabled=false;form.querySelector('[type=submit]').disabled=false;
-            if(savedId)dialog.querySelectorAll('[data-metadata],#history-courses input').forEach(input=>input.disabled=true);}
+            if(savedId)dialog.querySelectorAll('[data-metadata],#history-courses input,[data-free] input,[data-free] button').forEach(input=>input.disabled=true);}
     };
 })();

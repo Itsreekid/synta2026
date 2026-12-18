@@ -1,0 +1,25 @@
+.dashboard-welcome {grid-area:greeting;min-width:0;display:flex;flex-direction:column;gap:var(--dash-gap)}
+@media(max-width:1279px){.has-free-event .dashboard-welcome{grid-row:greeting-start / event-end}}
+@media(min-width:1280px){.dashboard-welcome{grid-area:auto}}
+#free-replays[hidden],#free-replays [hidden]{display:none}
+#free-replays .card-header{gap:6px;flex-wrap:wrap}
+#free-replays button,#free-viewer header button,#free-viewer .free-viewer-body>button{font:inherit;cursor:pointer;border:0;min-height:44px;color:#173d54}
+#free-replays .card-header button{background:none;color:#0765aa;font-size:.85rem;font-weight:700}
+#free-replay-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:12px}
+#free-replay-list .free-watch{background:#f5f9fd;border:1px solid #dde8f1;border-radius:16px;display:flex;align-items:center;gap:13px;text-align:start;padding:16px;transition:background .18s}
+#free-replay-list .free-watch:hover{background:#fff7ed;border-color:#ffae69}
+.free-watch i{display:grid;place-items:center;flex:0 0 44px;height:44px;background:#173d54;color:white;border-radius:50%}
+.free-watch span{min-width:0;overflow-wrap:anywhere}
+.free-watch strong,.free-watch small,.free-watch b{display:block}
+.free-watch small{margin:5px 0;color:#47647a}
+.free-watch b{font-size:.85rem;color:#b54400}
+.free-watch em{display:inline-block;background:#d6f6ef;color:#006458;font-weight:700;font-size:.7rem;font-style:normal;border-radius:20px;padding:3px 9px;margin-bottom:6px}
+#free-viewer .free-viewer-body>button{margin:6px;border-radius:12px;padding:8px 14px}
+#free-viewer{border:0;border-radius:20px;background:white;color:#173d54;width:min(880px,94vw);max-height:92dvh;padding:0;margin:auto;overscroll-behavior:contain}
+#free-viewer::backdrop{background:#041b30bd}
+body:has(#free-viewer[open]){overflow:hidden}
+#free-viewer header{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 16px}
+#free-viewer h2{font-size:1.1rem;overflow-wrap:anywhere}
+#free-viewer header button{background:#eff5fa;min-width:44px;border-radius:50%;font-size:1.5rem}
+#free-viewer iframe,#free-viewer .free-viewer-body>div>video{display:block;width:100%;aspect-ratio:16/9;border:0;background:#051b2d}
+#free-viewer a,#free-viewer p{display:block;overflow-wrap:anywhere;padding:14px 18px;color:#075e99}

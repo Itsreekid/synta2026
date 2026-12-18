@@ -639,17 +639,96 @@ document.addEventListener('synta:free-session-reserved', async () => {
     if (document.getElementById('free-event-section')) loadEvents();
 });
 
+function showFreeReplay(replay,trigger) {
+    const dialog=document.getElementById('free-viewer');
+    const body=dialog.querySelector('.free-viewer-body');
+    dialog.querySelector('h2').textContent=replay.title;
+    dialog.querySelector('button').onclick=()=>dialog.close();
+    const controller=new AbortController();
+    dialog.onclose=()=>{
+        controller.abort();
+        body.querySelector('video')?.pause();
+        body.replaceChildren();
+        trigger.focus();
+    };
+    body.innerHTML='<p>Chargement du replay…</p>';
+    dialog.showModal();
+    fetch('/api/live/session/'+encodeURIComponent(replay.id),{credentials:'include',cache:'no-store',signal:controller.signal})
+        .then(async response=>{
+            if(!response.ok) throw new Error();
+            const data=await response.json();
+            if(controller.signal.aborted)return;
+            if(!data.replay_url)throw new Error();
+            const stage=document.createElement('div');
+            body.replaceChildren(stage);
+            const opened=()=>{replay.opened=true;trigger.querySelector('em')?.remove();};
+            const play=(url,index)=>{
+                stage.querySelector('video')?.pause();
+                const player=window.createSessionReplayPlayer(url,data.title,data.id);
+                stage.replaceChildren(player);
+                if(player instanceof HTMLVideoElement){
+                    player.addEventListener('playing',opened,{once:true});
+                    window.enhanceLearningPlayer?.(player,{autoplay:true,storageKey:data.id+':'+index});
+                } else opened();
+            };
+            play(data.replay_url,0);
+            (data.replay_parts||[]).forEach((part,index)=>{
+                const button=document.createElement('button');
+                button.type='button';button.textContent=part.label;
+                button.onclick=()=>play(part.url,index);
+                body.append(button);
+            });
+            for(const resource of data.resources||[]){
+                if(!resource.url)continue;
+                const link=document.createElement('a');
+                link.href=resource.url;
+                if(!['https:','http:'].includes(link.protocol))continue;
+                link.target='_blank';link.rel='noopener noreferrer';
+                link.textContent='↓ '+(resource.file_name||resource.title);
+                body.append(link);
+            }
+        }).catch(()=>{if(!controller.signal.aborted)body.innerHTML='<p>Ce replay est indisponible. Actualise la page et réessaie.</p>';});
+}
+
+function renderFreeReplays(items) {
+    const section=document.getElementById('free-replays');
+    if(!section)return;
+    section.hidden=!items.length;
+    const toggle=section.querySelector('button'),list=section.querySelector('#free-replay-list');
+    toggle.hidden=items.length<=2;
+    function render(expanded){
+        toggle.setAttribute('aria-expanded',String(expanded));
+        toggle.textContent=expanded?'Voir moins':'Voir tout ('+items.length+')';
+        list.replaceChildren();
+        for(const replay of expanded?items:items.slice(0,2)){
+            const button=document.createElement('button');
+            button.type='button';button.className='free-watch';
+            const date=new Date(replay.scheduled_at).toLocaleDateString('fr-FR',{timeZone:DASH_TZ,day:'numeric',month:'short',year:'numeric'});
+            button.innerHTML=`<i class="fas fa-play" aria-hidden="true"></i><span>${replay.opened?'':'<em>Nouveau</em>'}<strong dir="auto"></strong><small>${date} · ${Number(replay.duration_minutes)} min</small><b>Regarder →</b></span>`;
+            button.querySelector('strong').textContent=replay.title;
+            button.onclick=()=>showFreeReplay(replay,button);
+            list.append(button);
+        }
+    }
+    toggle.onclick=()=>render(toggle.getAttribute('aria-expanded')!=='true');
+    render(false);
+}
+
 function loadReplays() {
     const list = document.getElementById('replay-list');
     if (!list) return;
     fetchDashboardData('/api/live/replays', replays => {
         dashboardSessions.replays = Array.isArray(replays) ? replays : [];
         renderMiniCalendar();
-        if (!dashboardSessions.replays.length) {
+        const free=dashboardSessions.replays.filter(r=>r.free_replay);
+        const regular=dashboardSessions.replays.filter(r=>!r.free_replay);
+        renderFreeReplays(free);
+        document.getElementById('replay-section').hidden=free.length>0&&!regular.length;
+        if (!regular.length) {
             list.innerHTML = dashEmpty('fas fa-video', '<strong>Pas encore de replay.</strong> Les enregistrements publiés par ton enseignant apparaîtront ici.');
             return;
         }
-        list.innerHTML = dashboardSessions.replays.slice(0, 3).map(replay => {
+        list.innerHTML = regular.slice(0, 3).map(replay => {
             const href = replay.course_id ? '/app/course-details?' + new URLSearchParams({ id: replay.course_id, replay: replay.id })
                 : '/app/calendar?' + new URLSearchParams({ replay: replay.id });
             const date = new Date(replay.scheduled_at).toLocaleDateString('fr-FR', { timeZone: DASH_TZ, day: 'numeric', month: 'short' });
@@ -665,6 +744,8 @@ function loadReplays() {
         }).join('');
     }, () => {
         dashboardSessions.replays = [];
+        renderFreeReplays([]);
+        document.getElementById('replay-section').hidden=false;
         renderMiniCalendar();
         list.innerHTML = dashEmpty('fas fa-wifi', 'Impossible de charger les replays. Vérifie ta connexion puis recharge la page.');
     });
