@@ -237,9 +237,11 @@ test('session management dialog uses existing replay and resource actions on des
                 await open('/admin/pages/sessions.html','synthetic-admin',width);
                 await until(()=>evaluate('allCourses.length===1'),'historical courses loaded');
                 await evaluate('openHistoricalReplay()');
-                await evaluate("document.getElementById('history-title').value='Ancienne séance';document.getElementById('history-date').value='2025-10-12T20:00';document.getElementById('history-course').selectedIndex=1;document.getElementById('history-link').value='https://drive.google.com/file/d/old/view';document.querySelector('.historical-replay form').requestSubmit()");
-                await until(()=>evaluate("!document.querySelector('.historical-replay').open"),'historical Drive saved');
+                const replayLink=width===360?'https://drive.google.com/file/d/old/view':'https://www.youtube.com/live/abcdefghijk?si=test';
+                await evaluate(`document.getElementById('history-title').value='Ancienne séance';document.getElementById('history-date').value='2025-10-12T20:00';document.getElementById('history-course').selectedIndex=1;document.getElementById('history-link').value='${replayLink}';document.querySelector('.historical-replay form').requestSubmit()`);
+                await until(()=>evaluate("!document.querySelector('.historical-replay').open"),'historical external replay saved');
                 const entry=calls.filter(call=>call.path==='/live/replays').at(-1);
+                assert.equal(entry.body.replayUrl,replayLink);
                 assert.equal(entry.body.startTime,'2025-10-12T20:00:00+01:00');
                 await evaluate(`openSessionManager('${entry.body.id}')`);
                 await until(()=>evaluate("document.querySelector('[data-refresh]').disabled===false"),'historical manager loaded');

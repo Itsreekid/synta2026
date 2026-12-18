@@ -1040,8 +1040,12 @@ async function deleteSessionResource(resourceId) {
 
 async function updateReplay(sessionId, providedUrl) {
     const session = allSessions.find(item => item.id === sessionId);
-    const replayUrl = providedUrl === undefined ? prompt('Collez le lien de partage Google Drive ou le lien du replay. Vérifiez que les élèves ont accès au fichier dans Drive. Laissez vide pour retirer le lien.', session?.replay_url || '') : providedUrl;
+    const replayUrl = providedUrl === undefined ? prompt('Collez le lien YouTube ou Google Drive. Laissez vide pour retirer le lien.', session?.replay_url || '') : providedUrl;
     if (replayUrl === null) return;
+    if (replayUrl) {
+        try { window.youtubeReplayId(new URL(replayUrl)); }
+        catch (error) { return showToast(error instanceof TypeError ? 'Lien invalide.' : error.message, 'error'); }
+    }
     if (replayUrl === session?.replay_url) return;
     if (session?.replay_url && !confirm('Remplacer ou retirer le replay actuellement publié ?')) return;
 
@@ -1344,7 +1348,8 @@ function escT(str) {
 }
 </script>
 <script src="/admin/js/recording-ui.js?v=1"></script>
-<script src="/admin/js/session-manager.js?v=11"></script>
-<script src="/admin/js/historical-replay.js?v=2"></script>
+<script src="/js/replay-player.js?v=3"></script>
+<script src="/admin/js/session-manager.js?v=12"></script>
+<script src="/admin/js/historical-replay.js?v=3"></script>
 </body>
 </html>

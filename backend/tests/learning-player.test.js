@@ -91,6 +91,10 @@ test('educational player and lesson quiz flow work on desktop/mobile without ext
                 await evaluate('(async()=>{await playLesson("quiz");document.querySelector("[data-choice=A]").click();document.getElementById("quiz-check-button").click();document.querySelector(".quiz-close-button").click();})()');
                 await new Promise(resolve=>setTimeout(resolve,1400));
                 assert.equal(await evaluate('!!document.querySelector(".quiz-modal")'),false);
+                for (const link of ['youtu.be/abcdefghijk?si=test','www.youtube.com/watch?v=abcdefghijk','youtube.com/live/abcdefghijk','m.youtube.com/shorts/abcdefghijk','www.youtube-nocookie.com/embed/abcdefghijk']) {
+                    assert.equal(await evaluate(`createSessionReplayPlayer("https://${link}","YouTube").src`),'https://www.youtube-nocookie.com/embed/abcdefghijk?autoplay=1');
+                }
+                assert.equal(await evaluate('(()=>{try{createSessionReplayPlayer("https://youtube.com/playlist?list=123");return false;}catch(e){return e.message.includes("vidéo YouTube");}})()'),true);
                 // Drive remains a provider embed rather than fake custom controls.
                 assert.deepEqual(await evaluate('(()=>{const p=createSessionReplayPlayer("https://drive.google.com/file/d/synthetic/preview","Drive");return {tag:p.tagName,src:p.src};})()'),{tag:'IFRAME',src:'https://drive.google.com/file/d/synthetic/preview'});
                 await evaluate('currentLiveSessions=[{id:"replay",title:"Replay",scheduled_at:"2026-10-01T18:00:00Z",replay_url:qaMedia}];openReplayPlayer(qaMedia,"Replay",[],"replay")');

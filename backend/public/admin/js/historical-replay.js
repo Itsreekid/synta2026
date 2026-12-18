@@ -12,8 +12,8 @@
         <div class="form-group" id="history-courses" hidden></div>
         <div class="form-row"><div class="form-group"><label for="history-date">Date et heure d’origine *</label><input id="history-date" type="datetime-local" required data-metadata></div>
         <div class="form-group"><label for="history-duration">Durée (minutes)</label><input id="history-duration" type="number" min="1" max="1440" value="90" required data-metadata></div></div>
-        <div class="form-group"><label for="history-source">Vidéo *</label><select id="history-source" data-metadata><option value="link">Lien externe (Google Drive…)</option><option value="upload">Téléverser une vidéo</option></select></div>
-        <div class="form-group" data-link><label for="history-link">Lien externe *</label><input id="history-link" type="url" required placeholder="https://drive.google.com/file/d/…/view" data-metadata><small>Le fichier Drive doit être accessible à vos élèves.</small></div>
+        <div class="form-group"><label for="history-source">Vidéo *</label><select id="history-source" data-metadata><option value="link">Lien externe (YouTube, Google Drive…)</option><option value="upload">Téléverser une vidéo</option></select></div>
+        <div class="form-group" data-link><label for="history-link">Lien externe *</label><input id="history-link" type="url" required placeholder="https://youtu.be/… ou https://drive.google.com/…" data-metadata><small>YouTube : vidéo publique ou non répertoriée avec intégration autorisée. Sur Drive, donnez accès à vos élèves.</small></div>
         <div class="form-group" data-upload hidden><label for="history-video">Vidéo MP4, WebM ou MOV (1 Go maximum) *</label><input id="history-video" type="file" accept=".mp4,.webm,.mov,video/mp4,video/webm,video/quicktime"></div>
         <div class="form-group"><label for="history-files">Ressources (facultatif)</label><input id="history-files" type="file" multiple><small>PDF, brouillons, exercices Python… 25 Mo maximum par fichier.</small></div>
         </fieldset>
@@ -64,6 +64,7 @@
         if(multi && !savedId && !selectedCourses.size){status.textContent='Sélectionnez au moins un cours.';return;}
         busy=true;fieldset.disabled=true;form.querySelector('[type=submit]').disabled=true;
         try {
+            if (!upload && !savedId) window.youtubeReplayId(new URL(field('link').value.trim()));
             status.textContent='Enregistrement du replay…';
             if(!savedId){
                 const response=await fetch(`${API}/api/live/replays`,{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({

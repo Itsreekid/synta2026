@@ -100,7 +100,7 @@
             if (panel.querySelector('[data-link-form]')) return;
             const form = document.createElement('form');
             form.dataset.linkForm = '';
-            form.innerHTML = '<label for="session-replay-link">Lien externe du replay</label><input id="session-replay-link" class="session-manager-search" type="url" placeholder="https://drive.google.com/…"><p>Vérifiez les autorisations du fichier. Laissez vide pour retirer le replay.</p><div class="session-manager-actions"><button type="submit" class="btn-primary">Enregistrer le lien</button><button type="button" class="btn-secondary">Annuler</button></div>';
+            form.innerHTML = '<label for="session-replay-link">Lien externe du replay</label><input id="session-replay-link" class="session-manager-search" type="url" placeholder="https://youtu.be/… ou https://drive.google.com/…"><p>YouTube : vidéo publique ou non répertoriée avec intégration autorisée. Sur Drive, donnez accès à vos élèves. Laissez vide pour retirer le replay.</p><div class="session-manager-actions"><button type="submit" class="btn-primary">Enregistrer le lien</button><button type="button" class="btn-secondary">Annuler</button></div>';
             const input = form.querySelector('input');
             input.value = session.replay_source === 'external' ? session.replay_url : '';
             form.querySelector('[type=button]').onclick = () => form.remove();

@@ -8,21 +8,31 @@ window.reportReplayView = function (sessionId) {
         .catch(() => reportedReplays.delete(sessionId));
 };
 
+// Reuse the same link validation in both admin forms and student playback.
+window.youtubeReplayId = function (url) {
+    const host = url.hostname;
+    if (!['youtube.com','www.youtube.com','m.youtube.com','youtu.be','www.youtu.be','youtube-nocookie.com','www.youtube-nocookie.com'].includes(host)) return null;
+    const id = host.endsWith('youtu.be') ? url.pathname.match(/^\/([\w-]+)\/?$/)?.[1]
+        : url.pathname === '/watch' ? url.searchParams.get('v')
+        : url.pathname.match(/^\/(?:embed|shorts|live)\/([\w-]+)\/?$/)?.[1];
+    if (!id || !/^[\w-]{11}$/.test(id)) throw new Error('Collez le lien d’une vidéo YouTube, pas celui d’une chaîne ou d’une playlist.');
+    return id;
+};
+
 // Shared embedded media creation for course and standalone session replays.
 // sessionId (optional): reported on first playback (<video>) or on open (embedded Drive/YouTube/Vimeo player).
 window.createSessionReplayPlayer = function (source, title, sessionId) {
     const url = new URL(source, window.location.href);
     if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) throw new Error('Lien du replay invalide.');
     let embed;
+    const youtubeId = window.youtubeReplayId(url);
     if (url.protocol === 'https:' && url.hostname === 'drive.google.com') {
         const id = url.pathname.match(/^\/file\/d\/([\w-]+)(?:\/|$)/)?.[1] || url.searchParams.get('id');
         if (!id || !/^[\w-]+$/.test(id)) throw new Error('Lien Google Drive invalide.');
         embed = new URL(`https://drive.google.com/file/d/${id}/preview`);
         if (url.searchParams.has('resourcekey')) embed.searchParams.set('resourcekey', url.searchParams.get('resourcekey'));
-    } else if (['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be'].includes(url.hostname)) {
-        const id = url.hostname === 'youtu.be' ? url.pathname.slice(1) : url.searchParams.get('v');
-        if (!id || !/^[\w-]+$/.test(id)) throw new Error('Lien YouTube invalide.');
-        embed = new URL(`https://www.youtube-nocookie.com/embed/${id}`);
+    } else if (youtubeId) {
+        embed = new URL(`https://www.youtube-nocookie.com/embed/${youtubeId}`);
         embed.searchParams.set('autoplay', '1');
     } else if (['vimeo.com', 'www.vimeo.com', 'player.vimeo.com'].includes(url.hostname)) {
         const id = url.pathname.split('/').filter(Boolean).pop();
@@ -33,6 +43,7 @@ window.createSessionReplayPlayer = function (source, title, sessionId) {
     const player = document.createElement(embed ? 'iframe' : 'video');
     player.title = title || 'Replay de la séance';
     if (embed) {
+        if (youtubeId) player.referrerPolicy = 'strict-origin-when-cross-origin';
         player.src = embed.href;
         player.allow = 'autoplay; fullscreen; encrypted-media; picture-in-picture';
         player.allowFullscreen = true;

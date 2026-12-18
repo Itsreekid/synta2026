@@ -1,3 +1,7 @@
+## External session replays — YouTube
+
+Admin forms accept public or unlisted YouTube video links alongside Drive. The player recognizes watch, short links, Shorts, Live and embedded links. YouTube must allow embedding. Unlisted URLs can be shared. Local checks use synthetic links, with real playback still to check. The separate archive width test expects a 66rem cap while the page uses 100% width.
+
 ## 2026-12-17 — Free campaign class groups
 
 Local multi-class free campaigns use 202612170001_free_campaign_class_groups.sql. Existing campaigns retain NULL groups. Next verify the intended audience in the admin popup before sharing the public link. No deployment.
