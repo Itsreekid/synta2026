@@ -33,6 +33,7 @@ export async function detectLiveFeatures(pool) {
        to_regclass('live_session_activity') IS NOT NULL AND EXISTS (
          SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema()
          AND table_name='live_sessions' AND column_name='free_replay_targets') AS free_replays,
+       to_regclass('replay_links') IS NOT NULL AS replay_links,
        to_regclass('free_session_reservations') IS NOT NULL AS free_reservations,
        EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='live_sessions' AND column_name='free_reservation_required') AS reservation_column,
        to_regclass('free_session_participants') IS NOT NULL AND EXISTS (SELECT 1 FROM information_schema.columns
@@ -75,6 +76,7 @@ export async function detectLiveFeatures(pool) {
   setMultiLiveAccess(liveFeatures.multiAudience);
   liveFeatures.replayCourseSharing = Boolean(row.replay_course_sharing);
   liveFeatures.freeReplays = Boolean(row.free_replays);
+  liveFeatures.replayLinks = Boolean(row.replay_links);
   setReplayCourseSharing(liveFeatures.replayCourseSharing);
   if(row.reservation_column&&!row.free_reservations)throw new Error('Free-session reservation schema incomplete');
   setFreeReservationAccess(Boolean(row.reservation_column&&row.free_reservations));

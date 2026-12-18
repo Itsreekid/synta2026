@@ -583,6 +583,18 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
       assert.equal((await request('/api/live/session/'+id,other)).status,404);
       const list=async user=>(await (await request('/api/live/replays',user)).json()).filter(r=>r.id===id);
       assert.equal((await list(student))[0].free_replay,true);
+      const slug=(await list(student))[0].replay_slug;
+      assert.equal(slug,'gratuit');
+      const rename=(user,previous,slug)=>request('/api/live/'+id+'/replay-link',user,{slug,previous},'PUT');
+      assert.equal((await rename(student,slug,'abc')).status,403);
+      assert.equal((await rename(admin,slug,'../admin')).status,400);
+      assert.equal((await rename(admin,slug,'revision-bac')).status,200);
+      assert.equal((await rename(admin,slug,'stale')).status,409);
+      for(const link of [slug,'revision-bac']){
+        const resolve=async user=>(await (await request('/api/live/replays?watch='+link,user)).json()).filter(item=>item.requested_replay);
+        assert.deepEqual((await resolve(student)).map(item=>item.id),[id]);
+        assert.equal((await resolve(other)).length,0);
+      }
       assert.equal((await list(other)).length,0);
       const share='/api/live/'+id+'/free-replay';
       const version=(await db.query('SELECT md5(replay_url) v FROM live_sessions WHERE id=$1',[id])).rows[0].v;
@@ -600,6 +612,9 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
       assert.equal((await courseReplays(other)).length,0);
       const dashboard=await (await request('/api/live/replays',student)).json();
       assert.equal(dashboard.find(r=>r.id===original).free_course_id,c2);
+      const duplicate=dashboard.find(r=>r.id===original).replay_slug;
+      assert.match(duplicate,/^gratuit-[a-f0-9]{8}$/);
+      assert.equal((await request('/api/live/'+original+'/replay-link',admin,{slug,previous:duplicate},'PUT')).status,409);
       assert.equal((await request('/api/live/'+original+'/replay',admin,{replayUrl:'https://youtu.be/12345678901'},'PATCH')).status,200);
       assert.equal((await courseReplays(student)).length,0);
       assert.equal((await request('/api/live/session/'+original,student)).status,404);

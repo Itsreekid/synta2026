@@ -1,3 +1,7 @@
+## Short free replay links
+
+Local only. Migration 202612180002_replay_links.sql reserves aliases for existing and future free shares. Admin edits and copies the link under Replays. Students share through the player. Verify clipboard and native sharing on a phone before rollout. No production changes.
+
 ## Free replay navigation
 
 Dashboard cards open the course player for a published, visible linked course. Standalone recordings keep a widescreen dialog. Course previews allow only server-authorized free recordings alongside locked previews. No schema or entitlement changes. Local only. Next check a shared recording on a real phone.

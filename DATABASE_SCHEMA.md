@@ -1,3 +1,7 @@
+## Short replay links
+
+Proposed additive migration 202612180002_replay_links.sql. replay_links(slug text primary key, session_id uuid references live_sessions on delete set null, revision bigint identity unique). Highest revision is canonical. Older rows reserve previous links. No media or user data. A trigger assigns a default on free publication.
+
 ### PROMOTED 2026-12-09 — launch XP economy, 202612100001 — approved, not yet applied in production
 
 Owner-approved promotion after confirming in production: `202612090001` applied, no `202612100001` row in `schema_migrations`, `xp_levels` = 100 rows (1…100), and a fresh backup. Moved unchanged; never edit it now. The next deploy applies it before the app starts.

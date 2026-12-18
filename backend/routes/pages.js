@@ -299,6 +299,12 @@ router.get("/auth/verify-email", async (req, res) => {
 
 const protect = [requireAuth, attachUserProfile];
 
+router.get('/replay/:slug', (req,res) => {
+  const slug=req.params.slug;
+  if(slug.length<2 || slug.length>60 || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return res.sendStatus(404);
+  res.redirect('/dashboard?watch='+slug);
+});
+
 router.get("/dashboard", ...protect, async (req, res) => {
   // « Bienvenue » sheet for new students who have not opened a lesson yet (services/student-welcome.js).
   const welcome = req.user?.role === "user" ? await studentWelcome(pool, req.user.id) : null;

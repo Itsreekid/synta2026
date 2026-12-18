@@ -1084,6 +1084,10 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
           await evaluate("document.querySelector('#free-viewer header button').click()");
         }
         assert.equal((await db.query("SELECT count(*)::int n FROM live_session_activity WHERE live_session_id=$1 AND user_id=$2 AND kind='replay'",[demoIds[2],noEvent.id])).rows[0].n,1);
+        await dash(noEvent,390);
+        await evaluate("location.assign('/replay/revision-gratuite-1')");
+        await until(()=>evaluate("document.querySelector('#free-viewer[open] h2')?.textContent==='Révision gratuite 1'"),'short link opens older replay');
+        assert.equal(await evaluate("document.querySelector('#free-viewer .course-player-switch').textContent.trim()"),'Partager');
         // Session for another class: never shown to that student (a session of their own class may be).
         await dash(other,390);
         assert.equal(await evaluate("document.querySelector('#free-replays').hidden"),true);

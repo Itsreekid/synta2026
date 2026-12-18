@@ -672,6 +672,7 @@ function showFreeReplay(replay,trigger) {
                 } else opened();
             };
             play(data.replay_url,0);
+            if(replay.replay_slug)body.append(window.replayShareButton(replay.replay_slug,data.title));
             (data.replay_parts||[]).forEach((part,index)=>{
                 const button=document.createElement('button');
                 button.type='button';button.textContent=part.label;
@@ -722,12 +723,33 @@ function renderFreeReplays(items) {
 function loadReplays() {
     const list = document.getElementById('replay-list');
     if (!list) return;
-    fetchDashboardData('/api/live/replays', replays => {
+    const watch=new URLSearchParams(location.search).get('watch');
+    fetchDashboardData('/api/live/replays'+(watch?'?watch='+encodeURIComponent(watch):''), replays => {
         dashboardSessions.replays = Array.isArray(replays) ? replays : [];
         renderMiniCalendar();
         const free=dashboardSessions.replays.filter(r=>r.free_replay);
         const regular=dashboardSessions.replays.filter(r=>!r.free_replay);
         renderFreeReplays(free);
+        if(watch && new URLSearchParams(location.search).get('watch')===watch){
+            const index=free.findIndex(item=>item.requested_replay);
+            const section=document.getElementById('free-replays');
+            const url=new URL(location.href);
+            url.searchParams.delete('watch');
+            history.replaceState(history.state,'',url);
+            if(index<0){
+                section.hidden=false;
+                const notice=document.createElement('p');
+                notice.setAttribute('role','alert');
+                notice.textContent='Ce replay est indisponible ou réservé à une autre classe.';
+                section.prepend(notice);
+                section.scrollIntoView({block:'center'});
+            }else{
+                if(index>=2)section.querySelector('button').click();
+                const card=section.querySelectorAll('.free-watch')[index];
+                if(card.href)return location.replace(card.href);
+                card.click();
+            }
+        }
         document.getElementById('replay-section').hidden=free.length>0&&!regular.length;
         if (!regular.length) {
             list.innerHTML = dashEmpty('fas fa-video', '<strong>Pas encore de replay.</strong> Les enregistrements publiés par ton enseignant apparaîtront ici.');

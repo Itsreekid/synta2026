@@ -1,3 +1,7 @@
+## Short replay links
+
+Public /replay/:slug forwards to a local dashboard return path. Authenticated replay listing resolves requested aliases only among accessible sessions. The course player or standalone viewer handles playback.
+
 ## Free replays on the student dashboard
 
 Free replay access is checked separately in routes/live.js for the replay list, details, Python resources and view tracking. The existing liveSessionAccess and course policies are unchanged. A standalone replay uses a completed any_selected row with free_replay_only and no links. The deferred trigger permits that exception and rejects links for standalone replays. Source replacement clears targeting. Roll back application code with the migration retained. Do not revert the trigger while standalone rows exist.

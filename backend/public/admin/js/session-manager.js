@@ -102,6 +102,44 @@
             share.querySelector('summary').textContent=session.free_replay_targets?.length
                 ? 'Accès gratuit · Modifier ou retirer' : 'Partager gratuitement';
             panel.querySelector('.session-manager-actions').after(share);
+            if(session.free_replay_targets?.length && session.replay_slug){
+                const box=document.createElement('div');
+                box.className='session-manager-source';
+                box.innerHTML=`<strong>Lien de partage</strong>
+                    <div class="session-manager-actions"><label style="flex:1;min-width:0;overflow-wrap:anywhere"><span></span>
+                    <input class="session-manager-search" aria-label="Adresse du replay" maxlength="60" autocomplete="off"></label>
+                    <button type="button" class="btn-secondary" data-copy><i class="fas fa-copy"></i> Copier</button>
+                    <button type="button" class="btn-primary" data-save>Enregistrer</button></div>
+                    <small role="status">Les anciens liens restent valides. Accès réservé aux classes sélectionnées.</small>`;
+                share.after(box);
+                const prefix=location.origin+'/replay/';
+                box.querySelector('span').textContent=prefix;
+                const field=box.querySelector('input'),status=box.querySelector('small');
+                const copy=box.querySelector('[data-copy]'),update=box.querySelector('[data-save]');
+                field.value=session.replay_slug;
+                const sync=()=>{update.disabled=field.value===session.replay_slug;copy.disabled=!update.disabled;};
+                field.oninput=sync;
+                sync();
+                copy.onclick=async()=>{
+                    const url=prefix+session.replay_slug;
+                    try{await navigator.clipboard.writeText(url);status.textContent='Lien copié !';}
+                    catch{window.prompt('Copie ce lien :',url);}
+                };
+                update.onclick=async()=>{
+                    field.disabled=update.disabled=true;
+                    try{
+                        const response=await fetch(API+'/api/live/'+session.id+'/replay-link',{
+                            method:'PUT',credentials:'include',headers:{'Content-Type':'application/json'},
+                            body:JSON.stringify({slug:field.value.trim(),previous:session.replay_slug})
+                        });
+                        const data=await response.json();
+                        if(!response.ok)throw new Error(data.error);
+                        field.value=session.replay_slug=data.slug;
+                        status.textContent='Lien enregistré. Les anciens liens restent valides.';
+                    }catch(error){status.textContent=error.message||'Modification impossible.';}
+                    finally{field.disabled=false;sync();}
+                };
+            }
             const read=window.freeReplayPicker(share.querySelector('.free-replay-picker'),session.free_replay_targets||[]);
             const save=share.querySelector('.btn-primary');
             save.onclick=async()=>{

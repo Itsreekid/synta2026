@@ -49,6 +49,36 @@ async function rejectFreeSession(req, res, next) {
 const signReplay = async url => url && !/^https?:\/\//i.test(url) ? generateSignedUrl(url, 3600) : url;
 
 // Replay-only access must never be used for joining, enrollment or course discovery.
+function replaySlugColumn() {
+  return liveFeatures.replayLinks
+    ? '(SELECT slug FROM replay_links WHERE session_id=ls.id ORDER BY revision DESC LIMIT 1) AS replay_slug,'
+    : '';
+}
+
+router.put('/:sessionId/replay-link', requireAdmin, async (req,res) => {
+  const {slug,previous}=req.body || {};
+  if(!liveFeatures.replayLinks || !uuidPattern.test(req.params.sessionId) ||
+     typeof slug!=='string' || slug.length<2 || slug.length>60 || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)
+     || typeof previous!=='string') return res.status(400).json({error:'Utilise 2 à 60 caractères : minuscules, chiffres et tirets.'});
+  const client=await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const id=req.params.sessionId;
+    await client.query('SELECT id FROM live_sessions WHERE id=$1 FOR UPDATE',[id]);
+    const saved=await client.query(`INSERT INTO replay_links(session_id,slug)
+      SELECT id,$2 FROM live_sessions WHERE id=$1 AND status='completed'
+        AND replay_url IS NOT NULL AND free_replay_targets IS NOT NULL
+        AND (SELECT slug FROM replay_links WHERE session_id=$1 ORDER BY revision DESC LIMIT 1)=$3
+      ON CONFLICT(slug) DO UPDATE SET revision=DEFAULT WHERE replay_links.session_id=$1`,[id,slug,previous]);
+    await client.query('COMMIT');
+    if(!saved.rowCount)return res.status(409).json({error:'Lien réservé ou séance modifiée. Actualise puis réessaie.'});
+    res.json({slug});
+  } catch {
+    await client.query('ROLLBACK');
+    res.status(500).json({error:'Impossible de modifier le lien.'});
+  } finally { client.release(); }
+});
+
 function freeReplayAccess(user) {
   if (!liveFeatures.freeReplays) return 'FALSE';
   return `(ls.status='completed' AND ls.replay_url IS NOT NULL AND ls.scheduled_at<=now()
@@ -417,6 +447,7 @@ router.get("/course/:courseId", authApiMiddleware, async (req, res) => {
       `SELECT ls.id, ls.title, ls.description, ls.scheduled_at,
               ls.duration_minutes, ls.status, ls.zoom_join_url IS NOT NULL AS has_join_link, ls.replay_url,
               ${freeReplayAccess('$2')} AS free_replay,
+              ${replaySlugColumn()}
               md5(jsonb_build_array(ls.title,ls.description,ls.scheduled_at,ls.duration_minutes,ls.replay_url)::text) AS revision
        FROM live_sessions ls
        WHERE ${sessionCourseMatch('$1')}
@@ -544,11 +575,14 @@ router.get("/discover", authApiMiddleware, async (req, res) => {
 router.get("/replays", authApiMiddleware, async (req, res) => {
   try {
     const userId = req.user.id;
+    const watch=liveFeatures.replayLinks && typeof req.query.watch==='string' && req.query.watch.length<=60 && req.query.watch;
 
     const result = await pool.query(
       `SELECT DISTINCT ls.id, ls.title, ls.description, ls.scheduled_at,
               ls.duration_minutes, ls.replay_url, ls.course_id, c.title AS course_title,
               ${freeReplayAccess('$1')} AS free_replay,
+              ${replaySlugColumn()}
+              ${watch ? 'EXISTS(SELECT 1 FROM replay_links WHERE session_id=ls.id AND slug=$2) AS requested_replay,' : ''}
               CASE WHEN ${freeReplayAccess('$1')} THEN (
                 SELECT fc.id FROM courses fc JOIN users viewer ON viewer.id=$1
                 WHERE fc.is_published AND ${sessionCourseMatch('fc.id')}
@@ -562,7 +596,7 @@ router.get("/replays", authApiMiddleware, async (req, res) => {
          AND (${liveSessionAccess("$1")} OR ${freeReplayAccess('$1')})
          AND ls.replay_url IS NOT NULL
        ORDER BY ls.scheduled_at DESC`,
-      [userId]
+      watch ? [userId,watch] : [userId]
     );
 
     const replays = await Promise.all(result.rows.map(async ({ course_title, ...s }) => ({
@@ -1050,6 +1084,7 @@ router.get("/admin/sessions", requireAdmin, async (req, res) => {
               ${hasExtendedLiveAccess() ? "COALESCE((SELECT json_agg(json_build_object('id',u.id,'name',u.name,'email',u.email)) FROM users u WHERE u.id=ANY(ls.granted_student_ids)), '[]'::json) AS invited_students," : ""}
               ${liveFeatures.recordingsTable ? "EXISTS(SELECT 1 FROM zoom_recording_imports r WHERE r.live_session_id=ls.id AND r.status='published' AND r.object_key=ls.replay_url)" : "false"} AS replay_is_zoom,
               ${liveFeatures.freeReplays ? 'ls.free_replay_only, ls.free_replay_targets, md5(ls.replay_url) AS free_replay_version,' : ''}
+              ${replaySlugColumn()}
               ${liveFeatures.replayCourseSharing ? `(${privateFinishedReplay()}) AS can_share_replay,
                 md5(ls.replay_url) AS replay_share_version,
                 ARRAY(SELECT course_id FROM live_replay_course_shares WHERE session_id=ls.id ORDER BY course_id) AS replay_share_course_ids,

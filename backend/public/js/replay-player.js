@@ -1,3 +1,22 @@
+window.replayShareButton = function(slug, title) {
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='course-player-switch';
+    button.innerHTML='<i class="fas fa-share-alt" aria-hidden="true"></i> Partager';
+    button.onclick=async()=>{
+        const url=new URL('/replay/'+encodeURIComponent(slug),location.origin).href;
+        try {
+            if(navigator.share) return await navigator.share({title,url});
+            await navigator.clipboard.writeText(url);
+            button.textContent='Lien copié !';
+            setTimeout(()=>{button.textContent='Partager';},2000);
+        } catch(error) {
+            if(error.name!=='AbortError') window.prompt('Copie ce lien :',url);
+        }
+    };
+    return button;
+};
+
 // Tells the server once per page that the student started this replay (admin « Activité de l'étudiant »).
 // Global functions only: this classic script can be evaluated again on Turbo visits.
 window.reportReplayView = function (sessionId) {

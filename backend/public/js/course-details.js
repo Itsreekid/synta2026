@@ -824,6 +824,9 @@ function openReplayPlayer(replayUrl, title, resources = [], sessionId = '', { pa
     const replayLink = item => item && { title: item.title, open: () => openReplayPlayer(item.replay_url, item.title, item.resources || [], item.id) };
     // Replays have no Aperçu tab (the date is in the header); the part buttons sit at the top of Ressources.
     const overviewNodes = [];
+    if(session?.free_replay && session.replay_slug) {
+        overviewNodes.push(window.replayShareButton(session.replay_slug,title));
+    }
     if (replayParts.length > 1) {
         const partsNav = document.createElement('div');
         partsNav.className = 'course-player-actions course-replay-parts';

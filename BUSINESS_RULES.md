@@ -1,3 +1,7 @@
+## Short replay links
+
+A replay link is a locator only. Students must sign in and match the current free audience. Aliases stay reserved across renames and deletion. No paid access is granted.
+
 ## Free replays on the student dashboard
 
 Admins can publish a standalone free replay or share a completed course recording with specific class/section pairs. The grant covers the video, published parts and all session attachments including later additions. It requires a matching signed-in student, without purchase, reservation or email verification. No live or paid course entitlement is created. Removing the audience leaves original rights intact. The dashboard marks a replay new until first playback or external embed opening.
