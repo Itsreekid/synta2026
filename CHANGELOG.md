@@ -1,3 +1,7 @@
+## Free replay navigation
+
+Dashboard cards open the course player for a published, visible linked course. Standalone recordings keep a widescreen dialog. Course previews allow only server-authorized free recordings alongside locked previews. No schema or entitlement changes.
+
 ## Free replays on the student dashboard
 
 Added free replay targeting and sharing, a responsive dashboard library with recent recordings and Nouveau badges, and an in-page player with resources.

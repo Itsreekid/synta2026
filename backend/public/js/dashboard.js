@@ -701,12 +701,17 @@ function renderFreeReplays(items) {
         toggle.textContent=expanded?'Voir moins':'Voir tout ('+items.length+')';
         list.replaceChildren();
         for(const replay of expanded?items:items.slice(0,2)){
-            const button=document.createElement('button');
-            button.type='button';button.className='free-watch';
+            const button=document.createElement(replay.free_course_id?'a':'button');
+            button.className='free-watch';
+            if(replay.free_course_id){
+                button.href='/app/course-details?'+new URLSearchParams({id:replay.free_course_id,replay:replay.id});
+            } else {
+                button.type='button';
+                button.onclick=()=>showFreeReplay(replay,button);
+            }
             const date=new Date(replay.scheduled_at).toLocaleDateString('fr-FR',{timeZone:DASH_TZ,day:'numeric',month:'short',year:'numeric'});
-            button.innerHTML=`<i class="fas fa-play" aria-hidden="true"></i><span>${replay.opened?'':'<em>Nouveau</em>'}<strong dir="auto"></strong><small>${date} · ${Number(replay.duration_minutes)} min</small><b>Regarder →</b></span>`;
+            button.innerHTML=`<i class="fas fa-play" aria-hidden="true"></i><span>${replay.opened?'':'<em>Nouveau</em>'}<strong dir="auto"></strong><small><i class="far fa-calendar" aria-hidden="true"></i> ${date} &nbsp; <i class="far fa-clock" aria-hidden="true"></i> ${Number(replay.duration_minutes)} min</small></span><b>Regarder <i class="fas fa-chevron-right" aria-hidden="true"></i></b>`;
             button.querySelector('strong').textContent=replay.title;
-            button.onclick=()=>showFreeReplay(replay,button);
             list.append(button);
         }
     }

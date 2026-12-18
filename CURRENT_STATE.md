@@ -1,3 +1,7 @@
+## Free replay navigation
+
+Dashboard cards open the course player for a published, visible linked course. Standalone recordings keep a widescreen dialog. Course previews allow only server-authorized free recordings alongside locked previews. No schema or entitlement changes. Local only. Next check a shared recording on a real phone.
+
 ## Free replays on the student dashboard
 
 Local implementation. Approved feature migration 202612180001_free_replay_targets.sql is in database/migrations for startup. No deployment. Test a sample replay and attached files with matching and nonmatching profiles before sharing real content. External links remain shareable outside the site.

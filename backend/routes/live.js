@@ -11,6 +11,7 @@ import { rescheduleZoomMeeting, createZoomMeeting, deleteZoomMeeting, getZoomOcc
 import { createR2UploadUrl, generateSignedUrl } from "../utils/r2Utils.js";
 import { r2Client, R2_BUCKET } from "../config/r2.js";
 import { recordAdminAction } from "../services/audit-log.js";
+import { catalogVisibility, courseCatalogReady } from "../services/course-catalog.js";
 import { liveSessionAccess, offerEntitlement, enrollmentAccess, hasExtendedLiveAccess, sessionCourseMatch,
   privateFinishedReplay, replayShareViewer, replayShareAccess } from "../utils/offerAccess.js";
 import { liveFeatures, recordingImportsEnabled, recordingDiagnostics, recordingSchemaState } from "../services/live-features.js";
@@ -415,10 +416,11 @@ router.get("/course/:courseId", authApiMiddleware, async (req, res) => {
     const result = await pool.query(
       `SELECT ls.id, ls.title, ls.description, ls.scheduled_at,
               ls.duration_minutes, ls.status, ls.zoom_join_url IS NOT NULL AS has_join_link, ls.replay_url,
+              ${freeReplayAccess('$2')} AS free_replay,
               md5(jsonb_build_array(ls.title,ls.description,ls.scheduled_at,ls.duration_minutes,ls.replay_url)::text) AS revision
        FROM live_sessions ls
        WHERE ${sessionCourseMatch('$1')}
-         AND ${liveSessionAccess("$2")}
+         AND (${liveSessionAccess("$2")} OR ${freeReplayAccess('$2')})
        ORDER BY ls.scheduled_at DESC`,
       [courseId, userId]
     );
@@ -547,6 +549,12 @@ router.get("/replays", authApiMiddleware, async (req, res) => {
       `SELECT DISTINCT ls.id, ls.title, ls.description, ls.scheduled_at,
               ls.duration_minutes, ls.replay_url, ls.course_id, c.title AS course_title,
               ${freeReplayAccess('$1')} AS free_replay,
+              CASE WHEN ${freeReplayAccess('$1')} THEN (
+                SELECT fc.id FROM courses fc JOIN users viewer ON viewer.id=$1
+                WHERE fc.is_published AND ${sessionCourseMatch('fc.id')}
+                  AND ${catalogVisibility(await courseCatalogReady(pool), 'fc', '$1')}
+                ORDER BY (fc.id=ls.course_id) DESC, fc.id LIMIT 1
+              ) END AS free_course_id,
               ${liveFeatures.freeReplays ? "EXISTS(SELECT 1 FROM live_session_activity a WHERE a.live_session_id=ls.id AND a.user_id=$1 AND a.kind='replay')" : 'FALSE'} AS opened
        FROM live_sessions ls
        LEFT JOIN courses c ON c.id = ls.course_id

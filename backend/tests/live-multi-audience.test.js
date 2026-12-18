@@ -595,7 +595,13 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
       assert.equal((await request('/api/live/'+original+'/free-replay',admin,{targets:body.freeReplayTargets,version},'PUT')).status,200);
       assert.equal((await request('/api/live/session/'+original,student)).status,200);
       assert.equal(await allowed(original,student),false);
+      const courseReplays=async user=>(await (await request('/api/live/course/'+c2,user)).json()).filter(r=>r.id===original);
+      assert.equal((await courseReplays(student))[0].free_replay,true);
+      assert.equal((await courseReplays(other)).length,0);
+      const dashboard=await (await request('/api/live/replays',student)).json();
+      assert.equal(dashboard.find(r=>r.id===original).free_course_id,c2);
       assert.equal((await request('/api/live/'+original+'/replay',admin,{replayUrl:'https://youtu.be/12345678901'},'PATCH')).status,200);
+      assert.equal((await courseReplays(student)).length,0);
       assert.equal((await request('/api/live/session/'+original,student)).status,404);
       assert.equal((await request('/api/live/session/'+original,enrolled)).status,200);
     });

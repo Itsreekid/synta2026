@@ -468,7 +468,14 @@ async function loadCourseDetails(courseId) {
         let resourceTypes = null;
         let courseProgress = null;
         if (!hasAccess) {
-            liveSessions = (course.replay_previews || []).map(session => ({ ...session, locked: true }));
+            try {
+                const response = await fetch('/api/live/course/' + encodeURIComponent(courseId), { credentials: 'include', cache: 'no-store' });
+                if (response.ok) currentLiveSessions = (await response.json()).filter(item => item.free_replay && item.replay_url);
+            } catch { /* Keep catalogue previews available. */ }
+            const available = new Set(currentLiveSessions.map(item => item.id));
+            liveSessions = (course.replay_previews || []).filter(item => !available.has(item.id))
+                .map(session => ({ ...session, locked: true })).concat(currentLiveSessions)
+                .sort((a,b) => new Date(b.scheduled_at) - new Date(a.scheduled_at));
             liveSessionsLoaded = true;
         }
         if (hasAccess) {
@@ -704,11 +711,12 @@ function renderCourseLiveSessions(sessions, hasAccess, loaded) {
         const monthContent = monthSessions.map(session => {
         const start = new Date(session.scheduled_at);
         const dateLabel = start.toLocaleString('fr-FR', { dateStyle: 'full', timeStyle: 'short' });
-        const action = !hasAccess
+        const playable = hasAccess || (session.free_replay && session.replay_url);
+        const action = !playable
             ? '<a class="course-replay-button" href="/app/offers"><i class="fas fa-lock" aria-hidden="true"></i> Voir les offres pour accéder</a>'
             : `<button type="button" class="course-replay-button" data-session-id="${escapeHtml(session.id)}" data-replay-url="${escapeHtml(session.replay_url)}" data-replay-title="${escapeHtml(session.title)}" data-replay-resources="${escapeHtml(JSON.stringify(session.resources || []))}"><i class="fas fa-play-circle" aria-hidden="true"></i> Regarder le replay</button>`;
         return `<article class="course-live-session">
-            <div class="course-live-session-main"><span class="course-live-status has-replay">${hasAccess ? 'Replay disponible' : 'Accès réservé'}</span><strong>${escapeHtml(session.title)}</strong><div class="course-live-session-date"><i class="far fa-clock" aria-hidden="true"></i> ${escapeHtml(dateLabel)}</div>${session.description ? `<p>${escapeHtml(session.description)}</p>` : ''}</div>
+            <div class="course-live-session-main"><span class="course-live-status has-replay">${playable ? 'Replay disponible' : 'Accès réservé'}</span><strong>${escapeHtml(session.title)}</strong><div class="course-live-session-date"><i class="far fa-clock" aria-hidden="true"></i> ${escapeHtml(dateLabel)}</div>${session.description ? `<p>${escapeHtml(session.description)}</p>` : ''}</div>
             <div class="course-live-session-action">${action}</div>
         </article>`;
         }).join('');
