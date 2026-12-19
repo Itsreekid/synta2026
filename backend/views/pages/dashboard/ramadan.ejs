@@ -1,0 +1,49 @@
+<div class="medina" aria-hidden="true">
+    <svg width="0" height="0" focusable="false" style="position:absolute">
+        <defs>
+            <linearGradient id="brass">
+                <stop stop-color="#bd6a28"/><stop offset=".35" stop-color="#ffecac"/>
+                <stop offset=".7" stop-color="#ffc259"/><stop offset="1" stop-color="#ae541b"/>
+            </linearGradient>
+            <radialGradient id="amber">
+                <stop stop-color="#fffde2"/><stop offset=".5" stop-color="#ffdc77"/><stop offset="1" stop-color="#f88b25"/>
+            </radialGradient>
+            <radialGradient id="aura">
+                <stop stop-color="#ffbd4b" stop-opacity=".36"/><stop offset="1" stop-color="#ffbf54" stop-opacity="0"/>
+            </radialGradient>
+            <g id="fanous" stroke="url(#brass)" stroke-width="1.5" stroke-linejoin="round" fill="#382c47">
+                <circle cx="30" cy="42" r="43" fill="url(#aura)" stroke="none"/>
+                <circle cx="30" cy="4" r="3" fill="none" stroke="#ffda82"/>
+                <path d="M10 28Q12 21 19 18T30 7Q34 15 41 18T50 28Z"/>
+                <path d="M20 27Q21 21 30 11Q39 21 40 27M30 13V28" fill="none"/>
+                <path d="M11 29H49L44 61H16Z" fill="#5a3335"/>
+                <path fill="url(#amber)" d="M22 59V39Q22 35 30 30Q38 35 38 39V59ZM14 35L19 31V58ZM46 35L41 31V58Z"/>
+                <path d="M30 36 35 45 30 54 25 45Z" stroke="#bb6628" stroke-width="1" fill="#fff8cf"/>
+                <path d="M8 26H52L49 30H11ZM13 60H47L44 64H16ZM17 65Q25 72 30 72T43 65Z" fill="url(#brass)"/>
+                <path d="M30 71V80" stroke="#ffd166"/>
+                <path d="M30 77 33 82 30 87 27 82Z" fill="#ffd166"/>
+            </g>
+        </defs>
+    </svg>
+    <svg class="medina-roofs" viewBox="0 0 600 100" preserveAspectRatio="none" focusable="false">
+        <path fill="#4967b2" opacity=".52" d="M0 100V91H38V78H65V67H73V47H78V67H86V78H109V64H154V82H174V55H195Q200 34 224 24Q248 34 253 55H272V69H311V57H340V76H384V50H407V38Q428 9 449 38V49H490V68H532V46H554V71H600V100Z"/>
+        <path fill="#102651" d="M0 100V96H68V90H100V78H119Q122 58 144 50Q166 58 169 78H186V82H218V62H236V28H233V23H238V12L242 6L246 12V23H251V28H248V65H273V76H308V86H355V74H382V84H411V69H448V80H473V57H487Q489 38 513 28Q537 38 539 57H554V75H565V32H562V26H566V15L572 7L578 15V26H582V32H579V61H600V100Z"/>
+        <path fill="#ffcd74" opacity=".72" d="M240 46V37Q242 32 244 37V46ZM140 87V81Q144 73 148 81V87ZM264 79V72H268V79ZM421 85V79Q424 73 427 79V85ZM570 46V38Q572 33 574 38V46Z"/>
+        <path id="medina-arch" fill="#385397" d="M486 89V76Q486 68 492 65Q498 68 498 76V89Z"/>
+        <use href="#medina-arch" x="20"/><use href="#medina-arch" x="40"/>
+    </svg>
+    <svg class="medina-moon" viewBox="0 0 100 100" focusable="false">
+        <circle cx="50" cy="50" r="50" fill="url(#aura)"/>
+        <path d="M56 16A34 34 0 1 0 82 62C42 71 29 32 56 16Z" fill="url(#amber)" stroke="#ffe9aa"/>
+        <path d="M68 31Q69 41 78 42Q69 43 68 53Q67 43 58 42Q67 41 68 31" fill="#fff4c2"/>
+    </svg>
+    <% for (const length of [52,22,36]) { %>
+        <svg class="medina-lamp" viewBox="0 0 60 <%= length+90 %>" focusable="false">
+            <path d="M30 0V<%= length %>" stroke="#fbd387" stroke-width="1.5" stroke-dasharray="3 1"/>
+            <use href="#fanous" y="<%= length %>"/>
+        </svg>
+    <% } %>
+    <% for (const [x,y,size] of [[34,8,5],[63,36,7],[89,8,4],[97,40,5],[71,5,3],[54,28,3],[60,7,3],[26,14,3],[39,21,3],[57,49,5],[91,69,6],[68,79,3],[52,74,3],[41,87,5],[19,5,2],[96,59,3]]) { %>
+        <i style="left:<%= x %>%;top:<%= y %>%;width:<%= size %>px"></i>
+    <% } %>
+</div>

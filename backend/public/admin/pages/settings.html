@@ -1,78 +1,78 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="fr">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Configuration - Admin</title>
     <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/admin/admin.css">
     <style>
-        body {
-            font-family: 'Tajawal', sans-serif;
-            background: #f8fafc;
-            padding: 2rem;
-            color: #1E3448;
-        }
-
-        .card {
-            background: white;
-            padding: 3rem;
-            border-radius: 16px;
-            text-align: center;
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-        }
-
-        .admin-settings .card { max-width: 680px; margin: auto; text-align: left; }
-        .admin-settings h1 { font-size: 1.4rem; margin: 0 0 20px; }
-        .admin-settings label { border-top: 1px solid #deeaf3; padding-top: 20px; display:flex; gap:16px; align-items:center; justify-content:space-between; cursor:pointer; }
-        .admin-settings strong { display:block; margin-bottom:4px; }
-        .admin-settings [role=status] { min-height:1.5em; color:#176450; }
+        body.admin-settings { font-family:Tajawal,sans-serif; background:#f8fafc; padding:clamp(10px,3vw,32px); color:#173d54; }
+        .admin-settings .card { max-width:610px; margin:auto; background:white; border:1px solid #deebf5; border-radius:18px; box-shadow:0 6px 22px #102a5609; }
+        .admin-settings h1 { font-size:1.4rem; margin:0; }
+        .admin-settings p { margin:6px 0 18px; color:#526b80; }
+        #themes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:0 0 20px; border:0; padding:0; min-width:0; }
+        #themes label { position:relative; cursor:pointer; text-align:center; font-size:clamp(13px,3.5vw,16px); }
+        #themes input { position:absolute; opacity:0; width:1px; height:1px; }
+        #themes span { display:grid; justify-items:center; gap:8px; padding:16px 0 12px; border:1px solid #cedce9; border-radius:14px; font-weight:700; }
+        #themes svg { width:35px; height:35px; border-radius:12px; padding:6px; box-sizing:border-box; }
+        #themes :checked + span { background:#fff7ed; border-color:#eb7510; box-shadow:inset 0 0 0 1px #eb7510; }
+        #themes :focus-visible + span { outline:3px solid #1378b6; outline-offset:2px; }
+        #apply { min-height:44px; padding:10px 20px; background:#b54a04; color:white; font:inherit; font-weight:700; border:0; border-radius:10px; cursor:pointer; }
+        #apply:disabled { opacity:.6; cursor:default; }
+        .admin-settings [role=status] { margin:12px 0 0; min-height:1.5em; color:#176450; }
         .admin-settings [role=status].error { color:#aa3022; }
-        @media(max-width:540px){body.admin-settings{padding:12px}}
     </style>
-    <link rel="stylesheet" href="/admin/admin.css?v=winter1">
 </head>
-
 <body class="admin-page admin-settings">
-    <div class="card">
-        <h1>Configuration système</h1>
-        <label>
-            <span><strong>Thème hivernal</strong>Activez l’ambiance hivernale sur l’espace élève.</span>
-            <input type="checkbox" class="offer-status-switch" role="switch" id="winter-theme" disabled>
-        </label>
+    <main class="card">
+        <h1 id="heading">Thème de la plateforme</h1>
+        <p>Personnalisez l’apparence de l’espace élève selon la saison.</p>
+        <fieldset id="themes" aria-labelledby="heading" disabled>
+            <label><input type="radio" name="theme" value="default"><span>
+                <svg aria-hidden="true" viewBox="0 0 24 24" style="background:#123e59"><path fill="#ff982e" d="M1 9 12 3 23 9 12 15Z"/><path fill="white" d="M5 13 12 17 19 13V18Q12 24 5 18Z"/></svg>Original</span></label>
+            <label><input type="radio" name="theme" value="winter"><span>
+                <svg aria-hidden="true" viewBox="0 0 24 24" style="background:#1176ae" stroke="white" fill="none" stroke-width="1.6" stroke-linecap="round"><path d="M12 1V23M9 4L12 7 15 4M9 20L12 17 15 20M2 6 22 18M2 18 22 6M3 10 7 9 6 5M18 19 17 15 21 14M3 14 7 15 6 19M18 5 17 9 21 10"/></svg>Hiver</span></label>
+            <label><input type="radio" name="theme" value="ramadan"><span>
+                <svg aria-hidden="true" viewBox="0 0 24 24" style="background:#182b59"><path fill="#ffd166" d="M14 2A10 10 0 1 0 22 15A9 9 0 0 1 14 2M19 3 20 6 23 7 20 8 19 11 18 8 15 7 18 6Z"/></svg>Ramadan</span></label>
+        </fieldset>
+        <button id="apply" disabled>Appliquer le thème</button>
         <p role="status">Chargement…</p>
-    </div>
+    </main>
     <script>
-        const toggle = document.getElementById('winter-theme');
+        const picker = document.getElementById('themes');
+        const apply = document.getElementById('apply');
         const feedback = document.querySelector('[role=status]');
+        const selected = () => picker.querySelector(':checked')?.value;
         let saved;
+        picker.onchange = () => { apply.disabled = selected() === saved; feedback.textContent = ''; };
         async function syncTheme(write) {
-            toggle.disabled = true;
+            picker.disabled = apply.disabled = true;
             feedback.classList.remove('error');
             if (write) feedback.textContent = 'Enregistrement…';
             try {
-                const response = await fetch('/api/admin/settings/winter-theme', write ? {
+                const response = await fetch('/api/admin/settings/theme', write ? {
                     method: 'PUT',
                     headers: {'Content-Type':'application/json', 'X-Requested-With':'XMLHttpRequest'},
-                    body: JSON.stringify({winter_theme_enabled:toggle.checked})
+                    body: JSON.stringify({active_theme:selected()})
                 } : {cache:'no-store'});
                 if (!response.ok) throw new Error();
                 const data = await response.json();
-                if (typeof data.winter_theme_enabled !== 'boolean') throw new Error();
-                saved = data.winter_theme_enabled;
-                feedback.textContent = write ? (saved ? 'Thème hivernal activé.' : 'Thème hivernal désactivé.') : '';
+                const choice = [...picker.elements].find(input => input.value === data.active_theme);
+                if (!choice) throw new Error();
+                choice.checked = true;
+                saved = choice.value;
+                feedback.textContent = write ? 'Thème appliqué.' : '';
             } catch {
                 feedback.classList.add('error');
                 feedback.textContent = write ? 'Enregistrement non confirmé. Actualisez la page.' : 'Configuration indisponible. Actualisez la page.';
             } finally {
-                toggle.checked = saved === true;
-                toggle.disabled = saved === undefined;
+                picker.disabled = !saved;
+                apply.disabled = !saved || selected() === saved;
             }
         }
-        toggle.onchange = () => syncTheme(true);
+        apply.onclick = () => syncTheme(true);
         syncTheme(false);
     </script>
 </body>
-
 </html>

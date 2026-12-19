@@ -1,4 +1,4 @@
-import { winterThemeEnabled } from "../services/dashboard-theme.js";
+import { dashboardTheme, dashboardThemes } from "../services/dashboard-theme.js";
 import { saveUpgradePolicy, customInstallmentPlans } from "../services/offer-upgrades.js";
 import { offerTerms, UUID } from "../services/timed-offers.js";
 import { randomUUID } from "node:crypto";
@@ -24,26 +24,26 @@ import { COURSE_IMAGE_PREFIX, courseImagePath, decodeCourseImage, decodeReceiptD
 
 const router = express.Router();
 
-router.get('/api/admin/settings/winter-theme', requireAdmin, async (req, res) => {
+router.get('/api/admin/settings/theme', requireAdmin, async (req, res) => {
   try {
-    res.set('Cache-Control', 'no-store').json({ winter_theme_enabled: await winterThemeEnabled(pool) });
+    res.set('Cache-Control', 'no-store').json({ active_theme: await dashboardTheme(pool) });
   } catch {
     res.status(503).json({ error: 'Configuration indisponible.' });
   }
 });
 
-router.put('/api/admin/settings/winter-theme', requireAdmin, async (req, res) => {
+router.put('/api/admin/settings/theme', requireAdmin, async (req, res) => {
   const site = req.get('Sec-Fetch-Site');
   if ((site && site !== 'same-origin') || req.get('X-Requested-With') !== 'XMLHttpRequest') {
     return res.sendStatus(403);
   }
-  const enabled = req.body?.winter_theme_enabled;
-  if (!req.is('application/json') || typeof enabled !== 'boolean' || Object.keys(req.body).length !== 1) {
+  const theme = req.body?.active_theme;
+  if (!req.is('application/json') || !dashboardThemes.includes(theme) || Object.keys(req.body).length !== 1) {
     return res.status(400).json({ error: 'Valeur de thème incorrecte.' });
   }
   try {
     const { rows } = await pool.query(
-      'UPDATE platform_settings SET winter_theme_enabled=$1 WHERE singleton RETURNING winter_theme_enabled', [enabled]);
+      "UPDATE platform_settings SET active_theme=$1, winter_theme_enabled=($1='winter') WHERE singleton RETURNING active_theme", [theme]);
     if (!rows.length) return res.sendStatus(503);
     res.json(rows[0]);
   } catch {

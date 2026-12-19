@@ -1,0 +1,41 @@
+.theme-ramadan .main-section { background:#f6f8ff; }
+.theme-ramadan .greeting-card {
+    background: radial-gradient(ellipse 27% 64% at 81% 52%, #397bd1, transparent),
+                radial-gradient(ellipse 58% 50% at 75% 100%, #645da7, transparent),
+                linear-gradient(115deg, #0b1d3a 10%, #102a56 48%, #174b91 85%, #293f78);
+}
+.theme-ramadan .greeting-card::after { background:linear-gradient(90deg,#0b1d3a44,transparent 55%); }
+.theme-ramadan .medina { position:absolute; inset:0; overflow:hidden; z-index:0; pointer-events:none; }
+.theme-ramadan .medina > * { position:absolute; }
+.theme-ramadan .medina-roofs { right:0; bottom:-1px; width:66%; height:min(26%,80px); }
+.theme-ramadan .medina-moon { width:min(12%,96px); left:56%; top:4%; }
+.theme-ramadan .medina-lamp {
+    transform-origin:50% 0;
+    overflow:visible;
+    top:0;
+    left:45%;
+    width:min(4.7%,38px);
+    animation:medina-sway 8s ease-in-out infinite alternate;
+}
+.theme-ramadan .medina-lamp:nth-of-type(5) { left:51%; width:min(4%,34px); animation-duration:6.6s; animation-delay:-4s; }
+.theme-ramadan .medina-lamp:nth-of-type(6) { left:auto; right:1%; width:min(5%,42px); animation-duration:9s; animation-delay:-7s; }
+.theme-ramadan .medina i { aspect-ratio:1; background:#fff8e7; border-radius:50%; opacity:.62; }
+.theme-ramadan .medina i:nth-of-type(3n+1), .theme-ramadan .medina i:nth-of-type(2) {
+    background:#ffd579; opacity:.95; border-radius:0;
+    clip-path:polygon(50% 0,62% 36%,100% 50%,62% 64%,50% 100%,38% 64%,0 50%,38% 36%);
+    animation:medina-star 5s ease-in-out infinite alternate;
+}
+.theme-ramadan .medina i:nth-of-type(odd) { animation-duration:7s; animation-delay:-3s; }
+.theme-ramadan .medina i:nth-of-type(4n) { animation-duration:6s; animation-delay:-2s; }
+@keyframes medina-star { to { opacity:.34; } }
+@keyframes medina-sway { from { transform:rotate(-1.6deg); } to { transform:rotate(1.6deg); } }
+@container (max-width:490px) {
+    .theme-ramadan .medina-lamp { left:43%; width:7%; }
+    .theme-ramadan .medina-lamp:nth-of-type(5), .theme-ramadan .medina i:nth-of-type(n+8) { display:none; }
+    .theme-ramadan .medina-lamp:nth-of-type(6) { width:6%; }
+    .theme-ramadan .medina-moon { left:51%; width:15%; top:1%; }
+    .theme-ramadan .medina-roofs { height:18px; width:78%; }
+}
+@media (prefers-reduced-motion:reduce) {
+    .theme-ramadan .medina > * { animation:none !important; }
+}

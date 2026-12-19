@@ -1,5 +1,7 @@
 ## Dashboard appearance
 
+202612190001_dashboard_theme.sql adds platform_settings.active_theme (default, winter, ramadan). The previous winter flag initializes the choice and is mirrored for rollback.
+
 202612180003_winter_theme.sql adds a singleton platform_settings row (singleton boolean primary key constrained true, winter_theme_enabled boolean NOT NULL DEFAULT false). No student rows change.
 
 ## Short replay links

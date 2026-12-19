@@ -54,7 +54,23 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
     const databaseUrl = `postgresql://${connection.user}:${connection.password}@127.0.0.1:${connection.port}/${name}`;
     // Rehearse upgrading the pre-promotion database before testing the new release.
     const files=new Map();for(const file of await readdir(new URL('../../database/migrations/',import.meta.url)))if(file.endsWith('.sql')&&!['202611250004_free_session_funnel.sql','202611260005_free_campaign_public_occurrence.sql'].includes(file))files.set(file,await readFile(new URL('../../database/migrations/'+file,import.meta.url),'utf8'));
+    const themeFile='202612190001_dashboard_theme.sql';
+    const beforeTheme=new Map([...files].filter(([file])=>file<themeFile));
+    assert.equal((await runMigrations(db,beforeTheme)).code,0);
+    const probe=await db.connect();
+    try {
+      await probe.query('BEGIN');
+      await probe.query(files.get(themeFile));
+      assert.equal((await probe.query('SELECT active_theme FROM platform_settings')).rows[0].active_theme,'default');
+      await assert.rejects(probe.query("UPDATE platform_settings SET active_theme='invalid'"),{code:'23514'});
+    } finally {
+      await probe.query('ROLLBACK');
+      probe.release();
+    }
+    await db.query('UPDATE platform_settings SET winter_theme_enabled=true');
     assert.equal((await runMigrations(db,files)).code,0);
+    assert.equal((await db.query('SELECT active_theme FROM platform_settings')).rows[0].active_theme,'winter');
+    await db.query("UPDATE platform_settings SET active_theme='default',winter_theme_enabled=false");
     const oldUser=(await db.query("INSERT INTO users(email,name,password_hash,email_verified,balance) VALUES('old-free@example.invalid','Historical','old-hash',true,123.45) RETURNING id")).rows[0].id;
     const oldCampaign=(await db.query('SELECT id FROM free_sessions WHERE is_default')).rows[0].id;
     const oldSession=(await db.query("INSERT INTO live_sessions(free_session_id,title,scheduled_at,status) VALUES($1,'Old session',now()-interval '10 days','completed') RETURNING id",[oldCampaign])).rows[0].id;
@@ -137,26 +153,26 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
       return response;
     }
     const adminJar = jar(admin), existingJar = jar(existing), visitor = jar();
-    await t.test('winter setting: persistent, admin-only, strict boolean and same-origin writes',async()=>{
-      const path='/api/admin/settings/winter-theme';
+    await t.test('dashboard theme: persistent, admin-only, strict selection and same-origin writes',async()=>{
+      const path='/api/admin/settings/theme';
       const write=(user,value)=>fetch(origin+path,{method:'PUT',headers:{
         Cookie:'synta_access='+token(user),'Content-Type':'application/json',
-        'X-Requested-With':'XMLHttpRequest'},body:JSON.stringify({winter_theme_enabled:value})});
-      const read=async()=> (await (await call(path,adminJar)).json()).winter_theme_enabled;
-      assert.equal(await read(),false);
+        'X-Requested-With':'XMLHttpRequest'},body:JSON.stringify({active_theme:value})});
+      const read=async()=> (await (await call(path,adminJar)).json()).active_theme;
+      assert.equal(await read(),'default');
       assert.equal((await call(path,visitor,{},'PUT')).status,401);
-      assert.equal((await write(existing,true)).status,403);
-      assert.equal((await call(path,adminJar,{winter_theme_enabled:true},'PUT')).status,403);
-      assert.equal((await write(admin,'true')).status,400);
-      assert.equal((await write(admin,true)).status,200);
-      assert.equal(await read(),true);
+      assert.equal((await write(existing,'ramadan')).status,403);
+      assert.equal((await call(path,adminJar,{active_theme:'winter'},'PUT')).status,403);
+      assert.equal((await write(admin,'invalid')).status,400);
+      assert.equal((await write(admin,'ramadan')).status,200);
+      assert.equal(await read(),'ramadan');
       // A new process reads the same value with an empty module cache.
       await promisify(execFile)(process.execPath,['--input-type=module','-e',
-        "import db from './config/db.js'; import {winterThemeEnabled} from './services/dashboard-theme.js'; if(!await winterThemeEnabled(db))process.exitCode=1; await db.end()"],
+        "import db from './config/db.js'; import {dashboardTheme} from './services/dashboard-theme.js'; if(await dashboardTheme(db)!=='ramadan')process.exitCode=1; await db.end()"],
         {cwd:fileURLToPath(new URL('../',import.meta.url)),env:{...process.env,DATABASE_URL:databaseUrl,DB_SSL:'false'}});
-      assert.equal((await db.query('SELECT winter_theme_enabled FROM platform_settings')).rows[0].winter_theme_enabled,true);
-      assert.equal((await write(admin,false)).status,200);
-      assert.equal(await read(),false);
+      assert.equal((await db.query('SELECT winter_theme_enabled FROM platform_settings')).rows[0].winter_theme_enabled,false);
+      assert.equal((await write(admin,'default')).status,200);
+      assert.equal(await read(),'default');
     });
     await t.test('incomplete students must finish their saved profile before accessing learning',async()=>{
       const {configureAccountChecks}=await import('../middleware/requireAuth.js');
@@ -945,7 +961,7 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
       assert.equal((await(await call('/api/session/campaign?slug=form-date')).json()).session.id,otherId);
     });
 
-    if(process.env.TIMED_QA_CHROME)await t.test('winter dashboard: switch, dimensions, density and reduced motion',async()=>{
+    if(process.env.TIMED_QA_CHROME)await t.test('seasonal dashboard: selector, dimensions, density and reduced motion',async()=>{
       const student=await createUser('winter@example.invalid');
       await db.query("UPDATE users SET class='2eme',branch='lettres' WHERE id=$1",[student.id]);
       await withTimedOfferBrowser(process.env.TIMED_QA_CHROME,origin,async({open,evaluate,until,command,errors,screenshot})=>{
@@ -954,17 +970,20 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
           await until(()=>evaluate("!document.querySelector('#events-list .loading-state')"),'dashboard sessions');
           await evaluate("document.querySelector('#welcome-sheet[open] [data-welcome-close]')?.click()");
         };
-        const toggle=async enabled=>{
+        let previous='default';
+        const choose=async theme=>{
           await open('/admin/pages/settings.html',token(admin),390);
-          await until(()=>evaluate("!!document.querySelector('#winter-theme:enabled')"),'saved setting');
-          assert.equal(await evaluate("document.querySelector('#winter-theme').checked"),!enabled);
-          await evaluate("document.querySelector('#winter-theme').click()");
-          await until(()=>evaluate("!!document.querySelector('#winter-theme:enabled')"),'theme updated');
-          assert.equal(await evaluate("document.querySelector('#winter-theme').checked"),enabled);
+          await until(()=>evaluate("!!document.querySelector('#themes input:checked')"),'saved setting');
+          assert.equal(await evaluate("document.querySelector('#themes input:checked').value"),previous);
+          await evaluate("document.querySelector('#themes input[value="+theme+"]').click();document.querySelector('#apply').click()");
+          await until(()=>evaluate("document.querySelector('[role=status]').textContent==='Thème appliqué.'"),'theme saved');
+          previous=theme;
+          if(process.env.THEME_SHOTS && theme==='ramadan')await screenshot(process.env.THEME_SHOTS+'-admin.png');
         };
         const sizes=new Map();
-        for(const on of [false,true]){
-          if(on)await toggle(true);
+        for(const theme of ['default','winter','ramadan']){
+          if(theme!=='default')await choose(theme);
+          const on=theme==='winter';
           for(const width of [360,390,430,768,1366,1920]){
             await dash(width);
             await until(()=>evaluate("document.querySelector('.greeting-cta') && document.querySelector('.greeting-illustration').naturalWidth>0 && document.fonts.status==='loaded'"),'hero loaded');
@@ -974,20 +993,22 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
             assert.equal(await evaluate("document.querySelectorAll('link[href*=dashboard-winter]').length"),Number(on));
             assert.equal(await evaluate("document.documentElement.scrollWidth<=innerWidth+1"),true);
             const size=await evaluate("JSON.stringify(['.greeting-card','.greeting-illustration'].map(s=>document.querySelector(s).getBoundingClientRect().toJSON()))");
-            if(!on)sizes.set(width,size);
+            if(theme==='default')sizes.set(width,size);
             else {
               assert.equal(size,sizes.get(width));
-              assert.equal(await evaluate("document.getAnimations().filter(a=>a.animationName==='synta-snow').length"),width<500?4:10);
+              if(on)assert.equal(await evaluate("document.getAnimations().filter(a=>a.animationName==='synta-snow').length"),width<500?4:10);
+              else assert.equal(await evaluate("document.getAnimations().filter(a=>a.animationName==='medina-sway').length"),width<500?2:3);
             }
-            if(process.env.WINTER_SHOTS)await screenshot(process.env.WINTER_SHOTS+'-'+width+'-'+on+'.png');
+            assert.equal(await evaluate("document.querySelectorAll('.medina').length"),Number(theme==='ramadan'));
+            if(process.env.THEME_SHOTS)await screenshot(process.env.THEME_SHOTS+'-'+width+'-'+theme+'.png');
           }
+          await command('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+          assert.equal(await evaluate("document.querySelector('#greeting-section').getAnimations({subtree:true}).filter(a=>/^(synta-snow|medina-)/.test(a.animationName)).length"),0);
+          await command('Emulation.setEmulatedMedia',{features:[]});
         }
-        await command('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
-        assert.equal(await evaluate("getComputedStyle(document.querySelector('.winter-sky i')).animationName"),'none');
-        await command('Emulation.setEmulatedMedia',{features:[]});
-        await toggle(false);
+        await choose('default');
         await dash(390);
-        assert.equal(await evaluate("document.querySelector('.winter-sky')===null"),true);
+        assert.equal(await evaluate("document.querySelector('.winter-sky,.medina')===null"),true);
         assert.deepEqual(errors,[]);
       });
     });
