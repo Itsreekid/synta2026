@@ -23,21 +23,56 @@
             box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
         }
 
-        i {
-            color: #ff7b1a;
-            font-size: 3rem;
-            margin-bottom: 1rem;
-        }
+        .admin-settings .card { max-width: 680px; margin: auto; text-align: left; }
+        .admin-settings h1 { font-size: 1.4rem; margin: 0 0 20px; }
+        .admin-settings label { border-top: 1px solid #deeaf3; padding-top: 20px; display:flex; gap:16px; align-items:center; justify-content:space-between; cursor:pointer; }
+        .admin-settings strong { display:block; margin-bottom:4px; }
+        .admin-settings [role=status] { min-height:1.5em; color:#176450; }
+        .admin-settings [role=status].error { color:#aa3022; }
+        @media(max-width:540px){body.admin-settings{padding:12px}}
     </style>
-    <link rel="stylesheet" href="/admin/admin.css">
+    <link rel="stylesheet" href="/admin/admin.css?v=winter1">
 </head>
 
 <body class="admin-page admin-settings">
     <div class="card">
-        <i class="fas fa-tools"></i>
         <h1>Configuration système</h1>
-        <p>Cette section sera bientôt disponible pour configurer les paramètres de l'académie.</p>
+        <label>
+            <span><strong>Thème hivernal</strong>Activez l’ambiance hivernale sur l’espace élève.</span>
+            <input type="checkbox" class="offer-status-switch" role="switch" id="winter-theme" disabled>
+        </label>
+        <p role="status">Chargement…</p>
     </div>
+    <script>
+        const toggle = document.getElementById('winter-theme');
+        const feedback = document.querySelector('[role=status]');
+        let saved;
+        async function syncTheme(write) {
+            toggle.disabled = true;
+            feedback.classList.remove('error');
+            if (write) feedback.textContent = 'Enregistrement…';
+            try {
+                const response = await fetch('/api/admin/settings/winter-theme', write ? {
+                    method: 'PUT',
+                    headers: {'Content-Type':'application/json', 'X-Requested-With':'XMLHttpRequest'},
+                    body: JSON.stringify({winter_theme_enabled:toggle.checked})
+                } : {cache:'no-store'});
+                if (!response.ok) throw new Error();
+                const data = await response.json();
+                if (typeof data.winter_theme_enabled !== 'boolean') throw new Error();
+                saved = data.winter_theme_enabled;
+                feedback.textContent = write ? (saved ? 'Thème hivernal activé.' : 'Thème hivernal désactivé.') : '';
+            } catch {
+                feedback.classList.add('error');
+                feedback.textContent = write ? 'Enregistrement non confirmé. Actualisez la page.' : 'Configuration indisponible. Actualisez la page.';
+            } finally {
+                toggle.checked = saved === true;
+                toggle.disabled = saved === undefined;
+            }
+        }
+        toggle.onchange = () => syncTheme(true);
+        syncTheme(false);
+    </script>
 </body>
 
 </html>

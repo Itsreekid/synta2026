@@ -1,0 +1,58 @@
+.theme-winter .main-section { background: #f4faff; }
+.theme-winter .greeting-card {
+    background:
+        radial-gradient(ellipse 28% 85% at 82% 56%, #a8edff99, transparent 88%),
+        linear-gradient(117deg, #032544 12%, #054886 55%, #007ac0 78%, #58c6ef);
+}
+.theme-winter .greeting-card::after {
+    background: linear-gradient(90deg, #03254466, transparent 62%);
+}
+.theme-winter .winter-sky {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 0;
+}
+.theme-winter .winter-drift {
+    position: absolute;
+    bottom: -1px;
+    right: 0;
+    width: 100%;
+    height: min(16%, 48px);
+}
+.theme-winter .winter-sky i {
+    position: absolute;
+    left: var(--x);
+    top: 0;
+    height: 100%;
+    width: var(--dot);
+    animation: synta-snow var(--fall) linear var(--start) infinite;
+}
+.theme-winter .winter-sky i::before {
+    content: "";
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    background: white;
+    border-radius: 50%;
+}
+@keyframes synta-snow {
+    0% { transform: translate(0,0); opacity: 0; }
+    24% { transform: translate(8px,24%); opacity: .52; }
+    62% { transform: translate(-6px,62%); opacity: .36; }
+    100% { transform: translate(5px,100%); opacity: 0; }
+}
+@container (max-width: 490px) {
+    .theme-winter .winter-sky { background: linear-gradient(0deg,#04365e99 38%,transparent 68%); }
+    .theme-winter .winter-crystals { height: 48%; opacity: .75; }
+    .theme-winter .winter-crystals > g:nth-of-type(even),
+    .theme-winter .winter-crystals > g:nth-of-type(5),
+    .theme-winter .winter-sky i:nth-of-type(n+5) { display:none; }
+    .theme-winter .winter-crystals > g > svg > use { scale: .7; }
+    .theme-winter .winter-sky i { height: 48%; width: 2px; }
+    .theme-winter .winter-drift { height: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .theme-winter .winter-sky i { animation: none; display: none; }
+}

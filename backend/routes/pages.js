@@ -1,3 +1,4 @@
+import { winterThemeEnabled } from "../services/dashboard-theme.js";
 import {campaignPublicPolicy,publishedCampaignOccurrence} from '../services/free-campaigns.js';
 // =====================================================
 // PAGE ROUTES
@@ -307,12 +308,20 @@ router.get('/replay/:slug', (req,res) => {
 
 router.get("/dashboard", ...protect, async (req, res) => {
   // « Bienvenue » sheet for new students who have not opened a lesson yet (services/student-welcome.js).
-  const welcome = req.user?.role === "user" ? await studentWelcome(pool, req.user.id) : null;
+  const [welcome, winterTheme] = req.user?.role === "user" ? await Promise.all([
+    studentWelcome(pool, req.user.id),
+    winterThemeEnabled(pool).catch(error => {
+      console.warn('[dashboard] Winter setting unavailable', error.code);
+      return false;
+    }),
+  ]) : [null, false];
+  res.set('Cache-Control', 'private, no-store');
   const { user_class: userClass, user_branch: userBranch } = req.userProfile;
   const level = welcome && isAcademicLearner(userClass)
     ? academicLabel(String(userClass).trim().toLowerCase(), String(userBranch || "").trim().toLowerCase())
     : "";
   renderPage(res, "pages/dashboard/index", {
+    winterTheme,
     user: req.user, profile: req.userProfile,
     welcome: welcome && {
       ...welcome, level, ...welcomeTrack(level ? userClass : "", userBranch), firstName: displayFirstName(req.userProfile.firstName),

@@ -1,3 +1,7 @@
+## Dashboard appearance
+
+202612180003_winter_theme.sql adds a singleton platform_settings row (singleton boolean primary key constrained true, winter_theme_enabled boolean NOT NULL DEFAULT false). No student rows change.
+
 ## Short replay links
 
 Proposed additive migration 202612180002_replay_links.sql. replay_links(slug text primary key, session_id uuid references live_sessions on delete set null, revision bigint identity unique). Highest revision is canonical. Older rows reserve previous links. No media or user data. A trigger assigns a default on free publication.

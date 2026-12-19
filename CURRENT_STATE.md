@@ -1,3 +1,7 @@
+## Optional winter dashboard
+
+Admin → Configuration controls the student dashboard only. The default is off. Migration 202612180003_winter_theme.sql creates the singleton setting. CSS snowfall respects reduced motion. Local only. Check the hosted Turbo runtime and CDN fonts before rollout.
+
 ## Short free replay links
 
 Local only. Migration 202612180002_replay_links.sql reserves aliases for existing and future free shares. Admin edits and copies the link under Replays. Students share through the player. Verify clipboard and native sharing on a phone before rollout. No production changes.

@@ -1,3 +1,4 @@
+import { winterThemeEnabled } from "../services/dashboard-theme.js";
 import { saveUpgradePolicy, customInstallmentPlans } from "../services/offer-upgrades.js";
 import { offerTerms, UUID } from "../services/timed-offers.js";
 import { randomUUID } from "node:crypto";
@@ -22,6 +23,33 @@ import { callNotesReady } from "../services/student-call-notes.js";
 import { COURSE_IMAGE_PREFIX, courseImagePath, decodeCourseImage, decodeReceiptDataUrl, isCourseImageKey } from "../utils/courseImages.js";
 
 const router = express.Router();
+
+router.get('/api/admin/settings/winter-theme', requireAdmin, async (req, res) => {
+  try {
+    res.set('Cache-Control', 'no-store').json({ winter_theme_enabled: await winterThemeEnabled(pool) });
+  } catch {
+    res.status(503).json({ error: 'Configuration indisponible.' });
+  }
+});
+
+router.put('/api/admin/settings/winter-theme', requireAdmin, async (req, res) => {
+  const site = req.get('Sec-Fetch-Site');
+  if ((site && site !== 'same-origin') || req.get('X-Requested-With') !== 'XMLHttpRequest') {
+    return res.sendStatus(403);
+  }
+  const enabled = req.body?.winter_theme_enabled;
+  if (!req.is('application/json') || typeof enabled !== 'boolean' || Object.keys(req.body).length !== 1) {
+    return res.status(400).json({ error: 'Valeur de thème incorrecte.' });
+  }
+  try {
+    const { rows } = await pool.query(
+      'UPDATE platform_settings SET winter_theme_enabled=$1 WHERE singleton RETURNING winter_theme_enabled', [enabled]);
+    if (!rows.length) return res.sendStatus(503);
+    res.json(rows[0]);
+  } catch {
+    res.status(503).json({ error: 'Enregistrement impossible.' });
+  }
+});
 const SALT_ROUNDS = 12;
 
 router.get("/api/admin/overview-planning", requireAdmin, async (req, res) => {

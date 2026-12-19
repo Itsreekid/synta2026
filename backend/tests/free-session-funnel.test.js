@@ -117,6 +117,7 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
     app.use((await import('../routes/timed-offers.js')).default);
     app.use('/api/purchase',(await import('../routes/purchase.js')).default);
     app.use((await import('../routes/admin-api.js')).default);
+    app.use('/api/courses',(await import('../routes/courses.js')).default);
     app.use('/api/live', (await import('../routes/live.js')).default);
     app.use((await import('../routes/user-api.js')).default);
     app.use(express.static(fileURLToPath(new URL('../public', import.meta.url))));
@@ -136,6 +137,27 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
       return response;
     }
     const adminJar = jar(admin), existingJar = jar(existing), visitor = jar();
+    await t.test('winter setting: persistent, admin-only, strict boolean and same-origin writes',async()=>{
+      const path='/api/admin/settings/winter-theme';
+      const write=(user,value)=>fetch(origin+path,{method:'PUT',headers:{
+        Cookie:'synta_access='+token(user),'Content-Type':'application/json',
+        'X-Requested-With':'XMLHttpRequest'},body:JSON.stringify({winter_theme_enabled:value})});
+      const read=async()=> (await (await call(path,adminJar)).json()).winter_theme_enabled;
+      assert.equal(await read(),false);
+      assert.equal((await call(path,visitor,{},'PUT')).status,401);
+      assert.equal((await write(existing,true)).status,403);
+      assert.equal((await call(path,adminJar,{winter_theme_enabled:true},'PUT')).status,403);
+      assert.equal((await write(admin,'true')).status,400);
+      assert.equal((await write(admin,true)).status,200);
+      assert.equal(await read(),true);
+      // A new process reads the same value with an empty module cache.
+      await promisify(execFile)(process.execPath,['--input-type=module','-e',
+        "import db from './config/db.js'; import {winterThemeEnabled} from './services/dashboard-theme.js'; if(!await winterThemeEnabled(db))process.exitCode=1; await db.end()"],
+        {cwd:fileURLToPath(new URL('../',import.meta.url)),env:{...process.env,DATABASE_URL:databaseUrl,DB_SSL:'false'}});
+      assert.equal((await db.query('SELECT winter_theme_enabled FROM platform_settings')).rows[0].winter_theme_enabled,true);
+      assert.equal((await write(admin,false)).status,200);
+      assert.equal(await read(),false);
+    });
     await t.test('incomplete students must finish their saved profile before accessing learning',async()=>{
       const {configureAccountChecks}=await import('../middleware/requireAuth.js');
       configureAccountChecks(db);
@@ -923,6 +945,53 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
       assert.equal((await(await call('/api/session/campaign?slug=form-date')).json()).session.id,otherId);
     });
 
+    if(process.env.TIMED_QA_CHROME)await t.test('winter dashboard: switch, dimensions, density and reduced motion',async()=>{
+      const student=await createUser('winter@example.invalid');
+      await db.query("UPDATE users SET class='2eme',branch='lettres' WHERE id=$1",[student.id]);
+      await withTimedOfferBrowser(process.env.TIMED_QA_CHROME,origin,async({open,evaluate,until,command,errors,screenshot})=>{
+        const dash=async width=>{
+          await open('/dashboard',token(student),width);
+          await until(()=>evaluate("!document.querySelector('#events-list .loading-state')"),'dashboard sessions');
+          await evaluate("document.querySelector('#welcome-sheet[open] [data-welcome-close]')?.click()");
+        };
+        const toggle=async enabled=>{
+          await open('/admin/pages/settings.html',token(admin),390);
+          await until(()=>evaluate("!!document.querySelector('#winter-theme:enabled')"),'saved setting');
+          assert.equal(await evaluate("document.querySelector('#winter-theme').checked"),!enabled);
+          await evaluate("document.querySelector('#winter-theme').click()");
+          await until(()=>evaluate("!!document.querySelector('#winter-theme:enabled')"),'theme updated');
+          assert.equal(await evaluate("document.querySelector('#winter-theme').checked"),enabled);
+        };
+        const sizes=new Map();
+        for(const on of [false,true]){
+          if(on)await toggle(true);
+          for(const width of [360,390,430,768,1366,1920]){
+            await dash(width);
+            await until(()=>evaluate("document.querySelector('.greeting-cta') && document.querySelector('.greeting-illustration').naturalWidth>0 && document.fonts.status==='loaded'"),'hero loaded');
+            assert.equal(await evaluate("document.querySelectorAll('.winter-sky').length"),Number(on));
+            assert.equal(await evaluate("document.querySelector('meta[name=turbo-cache-control]').content"),'no-cache');
+            assert.equal(await evaluate("document.querySelector('meta[name=turbo-visit-control]').content"),'reload');
+            assert.equal(await evaluate("document.querySelectorAll('link[href*=dashboard-winter]').length"),Number(on));
+            assert.equal(await evaluate("document.documentElement.scrollWidth<=innerWidth+1"),true);
+            const size=await evaluate("JSON.stringify(['.greeting-card','.greeting-illustration'].map(s=>document.querySelector(s).getBoundingClientRect().toJSON()))");
+            if(!on)sizes.set(width,size);
+            else {
+              assert.equal(size,sizes.get(width));
+              assert.equal(await evaluate("document.getAnimations().filter(a=>a.animationName==='synta-snow').length"),width<500?4:10);
+            }
+            if(process.env.WINTER_SHOTS)await screenshot(process.env.WINTER_SHOTS+'-'+width+'-'+on+'.png');
+          }
+        }
+        await command('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+        assert.equal(await evaluate("getComputedStyle(document.querySelector('.winter-sky i')).animationName"),'none');
+        await command('Emulation.setEmulatedMedia',{features:[]});
+        await toggle(false);
+        await dash(390);
+        assert.equal(await evaluate("document.querySelector('.winter-sky')===null"),true);
+        assert.deepEqual(errors,[]);
+      });
+    });
+
     if(process.env.TIMED_QA_CHROME)await t.test('simple booking pages: visitor, one-click member, reserved, audience and calendar popup at mobile and desktop widths',async()=>{
       const {campaign:c,session,free,eligible,other}=simple;
       await withTimedOfferBrowser(process.env.TIMED_QA_CHROME,origin,async({open,evaluate,until,command,errors,screenshot})=>{
@@ -982,6 +1051,8 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
         assert.equal(await evaluate("document.querySelector('#booking-actions button')"),null);
         // Calendar popup: « Gratuite » card books in place without the session page.
         const calendarStudent=await createUser('simple-calendar@example.invalid');
+        // Open the fixture's week even when today is Saturday or Sunday.
+        await evaluate("sessionStorage.setItem('calendarDate',new Date(Date.now()+2*86400000).toISOString())");
         await open('/app/calendar',token(calendarStudent),390);
         await until(()=>evaluate("document.querySelector('.calendar-event.is-free-offer, .calendar-agenda-row.is-free-offer')!==null"),'free offer in calendar');
         assert.match(await evaluate("document.querySelector('.is-free-offer').textContent"),/Gratuite/);
@@ -1120,7 +1191,7 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
         await cardShot('reserved-390');
         // Eligible premium student: same compact card, course continuation still in place.
         const dashPremium=await createUser('simple-dashboard-premium@example.invalid');
-        const premiumCourse=(await db.query("INSERT INTO courses(title) VALUES('Cours Premium') RETURNING id")).rows[0].id;
+        const premiumCourse=(await db.query("INSERT INTO courses(title,is_published) VALUES('Cours Premium',true) RETURNING id")).rows[0].id;
         await db.query('INSERT INTO enrollments(user_id,course_id) VALUES($1,$2)',[dashPremium.id,premiumCourse]);
         await dash(dashPremium,1440,900);
         await until(()=>evaluate(card+".classList.contains('is-available')"),'premium card');

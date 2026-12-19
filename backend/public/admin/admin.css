@@ -185,7 +185,7 @@
 .admin-login :focus-visible { outline: 2px solid #087b9a; outline-offset: 3px; }
 .admin-page.admin-sessions .modal { max-height: calc(100dvh - 30px); }
 
-.admin-offers .offer-status-switch {
+:is(.admin-offers,.admin-settings) .offer-status-switch {
     appearance: none;
     position: relative;
     width: 44px;
@@ -197,7 +197,7 @@
     background: #d4e0e7;
     cursor: pointer;
 }
-.admin-offers .offer-status-switch::before {
+:is(.admin-offers,.admin-settings) .offer-status-switch::before {
     content: "";
     position: absolute;
     inset: 3px auto 3px 3px;
@@ -206,9 +206,9 @@
     background: #fff;
     box-shadow: 0 1px 3px #012b4066;
 }
-.admin-offers .offer-status-switch:checked { background: #186a53; border-color: #186a53; }
-.admin-offers .offer-status-switch:checked::before { inset-inline-start: 23px; }
-.admin-offers .offer-status-switch:disabled { opacity: .65; cursor: wait; }
+:is(.admin-offers,.admin-settings) .offer-status-switch:checked { background: #186a53; border-color: #186a53; }
+:is(.admin-offers,.admin-settings) .offer-status-switch:checked::before { inset-inline-start: 23px; }
+:is(.admin-offers,.admin-settings) .offer-status-switch:disabled { opacity: .65; cursor: wait; }
 
 .admin-courses .course-image-controls, .admin-courses .course-image-buttons {
     display: flex;
