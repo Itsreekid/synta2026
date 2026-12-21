@@ -15,7 +15,7 @@ function fakeDb({ state, first, fail = false, profile = null, locked = [], offer
     async query(sql, params = []) {
       calls.push({ sql, params });
       if (fail) throw Object.assign(new Error("boom"), { code: "XX000" });
-      if (sql.includes("SELECT class, branch, role FROM users")) return { rows: profile ? [profile] : [] };
+      if (sql.includes("SELECT class, branch, role, faculty_program_code FROM users")) return { rows: profile ? [profile] : [] };
       if (sql.includes("WITH viewer_courses")) return { rows: locked };
       if (sql.includes("FROM offers WHERE id = ANY")) return { rows: offers };
       if (sql.includes("AS any")) return { rows: [{ any: joinable }] };
@@ -84,7 +84,7 @@ test("welcome sheet: discovery failing keeps the sheet (no lives link) instead o
   const db = fakeDb({ state: { recent: true, started: false }, first: null });
   const query = db.query;
   db.query = async (sql, params) => {
-    if (sql.includes("SELECT class, branch, role FROM users") || sql.includes("AS any")) throw new Error("lives down");
+    if (sql.includes("SELECT class, branch, role, faculty_program_code FROM users") || sql.includes("AS any")) throw new Error("lives down");
     return query(sql, params);
   };
   assert.deepEqual(await studentWelcome(db, 7), { lesson: null, freeSession: null, hasLives: false });

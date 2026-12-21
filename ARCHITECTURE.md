@@ -1,3 +1,7 @@
+## Faculty courses
+
+Courses and offers share public/admin/js/faculty-picker.js and the authenticated admin offer catalog. The course editor submits raw faculty_program_codes. services/course-catalog.js validates these and replaces course_faculty_programs inside the course save transaction. The same SQL membership rule serves course discovery, details, and standalone enrolment. Session access still uses existing entitlements.
+
 ## Licence catalog
 
 The registration and profile completion page handlers render active faculty_programs via the shared auth-profile-fields partial. Email signup and authenticated onboarding validate codes using utils/learnerProfile.js and store the reference with the profile write. Public access needs no new API. Existing lycée targeting continues to read class and branch.

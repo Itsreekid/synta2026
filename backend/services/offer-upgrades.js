@@ -11,6 +11,8 @@ const digest = value => createHash("sha256").update(JSON.stringify(value)).diges
 export function customInstallmentPlans(value,price,minimum,maximum){
  if(value==null)return null;
  if(typeof value!=='object'||Array.isArray(value))fail(400,'Montants personnalisés invalides.');
+ // No custom plan: the price is not checked here (non-timed offers send it as a number, which amount() rejects).
+ if(!Object.keys(value).length)return null;
  const total=cents(price),floor=minimum?cents(minimum):0,result={};
  for(const [key,rows]of Object.entries(value)){
   if(!['2','3'].includes(key)||Number(key)>maximum||!Array.isArray(rows)||rows.length!==Number(key))fail(400,'Plan de paiements invalide.');

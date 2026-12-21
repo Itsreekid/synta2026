@@ -694,6 +694,9 @@ router.get("/api/admin/courses", requireAdmin, async (req, res) => {
     // « Public cible » (migration 202612030001): audience_type NULL = to classify (flagged in the admin list).
     const audience = ready ? `,
               c.audience_type,
+              ARRAY(SELECT fp.program_code FROM course_faculty_programs fp WHERE fp.course_id=c.id ORDER BY fp.program_code) AS faculty_program_codes,
+              ARRAY(SELECT concat_ws(' — ',p.degree,NULLIF(p.track,'')) FROM course_faculty_programs fp
+                JOIN faculty_programs p ON p.code=fp.program_code WHERE fp.course_id=c.id ORDER BY fp.program_code) AS faculty_labels,
               COALESCE((SELECT json_agg(json_build_object('class', ca.class, 'branch', ca.branch) ORDER BY ca.class, ca.branch NULLS FIRST)
                         FROM course_audiences ca WHERE ca.course_id = c.id), '[]'::json) AS audiences,
               (SELECT l.category_id FROM course_category_links l WHERE l.course_id = c.id AND l.kind = 'subject' LIMIT 1) AS subject_id,

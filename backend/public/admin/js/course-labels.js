@@ -15,6 +15,7 @@ window.CourseLabels = (() => {
      *   kind 'course' with an empty classText = not classified and no class found in its offers.
      */
     function describe(course, offers) {
+        if (course.audience_type === 'faculty') return { kind: 'course', classText: 'Faculté · ' + course.faculty_labels.join(', '), rank: CLASS_ORDER.length };
         if (course.audience_type === 'general') return { kind: 'formation', classText: '', rank: CLASS_ORDER.length + 1 };
         if (course.audience_type === 'academic') {
             const levels = [...(course.audiences || [])].sort((a, b) => rank(a.class) - rank(b.class));

@@ -1,8 +1,8 @@
 // =====================================================
 // PERSONALIZED COURSE CATALOGUE (« Public cible »)
 // A course is either unclassified (audience_type NULL, today's offer-targeting visibility), an academic course for
-// one or more school levels (course_audiences + one subject), or a general training open to every learner
-// (one or more training categories). Tables come from the HELD migration 202612030001_course_catalog_audiences.sql;
+// one or more school levels, a faculty course for specific Licence codes, or general training.
+// The initial catalogue migration is 202612030001_course_catalog_audiences.sql;
 // until it is applied every course behaves as unclassified and the admin « Public cible » block stays hidden.
 // Visibility is decided here, in SQL, for both the catalogue list and the course page. A student always keeps the
 // courses they can open (paid access is never hidden by an audience change).
@@ -79,11 +79,23 @@ export function audienceMatch(course) {
     AND (ca.branch IS NULL OR ca.branch = lower(btrim(viewer.branch))))`;
 }
 
+function facultyMatch(course) {
+  return `EXISTS (SELECT 1 FROM course_faculty_programs fp WHERE fp.course_id = ${course}.id
+    AND fp.program_code = viewer.faculty_program_code)`;
+}
+
+// Direct enrolment/purchase must not bypass a faculty course's discovery restriction.
+export function facultyEnrollmentGuard() {
+  return `(courses.audience_type IS DISTINCT FROM 'faculty' OR EXISTS (
+    SELECT 1 FROM users viewer WHERE viewer.id=$2 AND ${facultyMatch("courses")}))`;
+}
+
 /** WHERE condition (besides is_published) for a course the viewer may discover or open. */
 export function catalogVisibility(ready, course, user) {
   if (!ready) return `(${legacyOfferVisibility(course)} OR ${ownedCourse(course, user)})`;
   return `(${ownedCourse(course, user)}
     OR (${course}.audience_type IS NULL AND ${legacyOfferVisibility(course)})
+    OR (${course}.audience_type = 'faculty' AND ${offerAvailable(course)} AND ${facultyMatch(course)})
     OR (${course}.audience_type = 'general' AND ${offerAvailable(course)})
     OR (${course}.audience_type = 'academic' AND ${offerAvailable(course)} AND ${audienceMatch(course)}))`;
 }
@@ -151,6 +163,13 @@ export function parseCourseAudience(body) {
   if (!body || !Object.hasOwn(body, "audience_type")) return null;
   const type = body.audience_type === "" || body.audience_type == null ? null : body.audience_type;
   if (type === null) return { type: null, audiences: [], subjectId: null, trainingIds: [] };
+  if (type === "faculty") {
+    const codes = body.faculty_program_codes;
+    if (!Array.isArray(codes) || !codes.length || codes.some(code => typeof code !== 'string' || !/^[a-z0-9-]{1,64}$/.test(code))) {
+      fail("Choisissez au moins une licence valide.");
+    }
+    return { type, programs: [...new Set(codes)], audiences: [], subjectId: null, trainingIds: [] };
+  }
   if (type === "academic") {
     const audiences = parseLevels(body.audiences);
     if (!audiences.length) fail("Choisissez au moins un niveau scolaire.");
@@ -186,6 +205,17 @@ export async function saveCourseAudience(client, courseId, audience) {
     if (missing.length) {
       fail(`« ${subjectLevels[0].label} » n’est pas enseignée en ${missing.map(levelLabel).join(", ")}. Ajoutez ce niveau à la matière (page Matières) ou choisissez une autre matière.`);
     }
+  }
+  if (audience.type === 'faculty') {
+    const valid = await client.query(`SELECT p.code FROM faculty_programs p
+      WHERE p.code=ANY($1::text[]) AND (p.active OR EXISTS (
+        SELECT 1 FROM course_faculty_programs fp WHERE fp.course_id=$2 AND fp.program_code=p.code))
+      FOR SHARE`, [audience.programs, courseId]);
+    if (valid.rowCount !== audience.programs.length) fail("Licence indisponible. Actualisez la liste.");
+  }
+  await client.query("DELETE FROM course_faculty_programs WHERE course_id=$1", [courseId]);
+  if (audience.type === 'faculty') {
+    await client.query("INSERT INTO course_faculty_programs(course_id,program_code) SELECT $1, unnest($2::text[])", [courseId,audience.programs]);
   }
   await client.query("UPDATE courses SET audience_type = $2 WHERE id = $1", [courseId, audience.type]);
   await client.query("DELETE FROM course_audiences WHERE course_id = $1", [courseId]);

@@ -1,3 +1,7 @@
+## Faculty course targeting — local
+
+The course editor supports Faculté on creation, editing and duplication, sharing the offer picker. Migration 202612210002_faculty_course_audiences.sql is in database/migrations, tested on disposable PostgreSQL only. It adds course_faculty_programs and expands the course audience check. No backfill. Active enrollments remain visible. Course catalog, free funnel, security, live discovery, welcome and timed offer tests passed (120/120), including Chrome checks at 360, 390 and 1440px. Use matching offers when selling a targeted course because offer grants remain separate. Next review before release. No push or deployment.
+
 ## Faculty offer targeting — local
 
 Admin offers can target one or multiple exact Licence entries, independent of lycée targeting. Uses the existing faculty registration migration 202612210001 and offer arrays, with no new migration. The same matcher covers student offers, admin student eligibility, live suggestions, wallet purchases and timed sales. Unclassified course visibility and renewal forecasts mirror it in SQL. Existing audience rules on explicitly classified courses remain authoritative.
@@ -10,6 +14,10 @@ Local checks covered 110 tests across free-session-funnel, security, course-cata
 ## Per-date free session pause
 
 Admin → Séances gratuites → Dates et réservations can pause each scheduled or live occurrence independently. Pause suppresses student discovery, booking, calendar, reminders and new joins. The campaign link, scheduled time, reservations, Zoom meeting and completed replays stay intact. Local only. Migration 202612200001_free_session_pause.sql defaults to visible. Check a reserved student after refresh.
+
+## 2026-12-20 — Fix: « Montant invalide. » when saving a non-timed offer
+
+Editing an offer with « Conditions existantes » (no access mode) failed whenever the « Tranches et surclassements » panel had loaded. The page sends that offer's price as a number and an empty custom-plan object `{}`. `customInstallmentPlans` (`services/offer-upgrades.js`) parsed the price before looking at the plan, and `amount()` only accepts strings. It now returns `null` for an empty plan before reading the price. Annual offers with real custom amounts are validated exactly as before. Regression tests in `timed-offers.test.js` cover the unit case and the HTTP route with the page's request body; they fail without the fix. 18/18 pass on a throwaway PostgreSQL. No schema change. Not browser-checked.
 
 ## Optional winter dashboard
 

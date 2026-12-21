@@ -1139,6 +1139,7 @@ function offerLabel(o) {
 // Class/branch of a course: its own « Public cible » when classified (« Bac Info + 3ème Sciences », or « Formation »
 // for general training); otherwise inherited from the offers that include it.
 function courseAudience(c) {
+    if (c.audience_type === 'faculty') return 'Faculté · ' + c.faculty_labels.join(', ');
     if (c.audience_type === 'general') return 'Formation';
     const pairs = (c.audiences || []).map(a => [CLASS_LABELS[a.class] || a.class, a.branch ? (BRANCH_LABELS[a.branch] || a.branch) : ''].filter(Boolean).join(' '));
     return [...new Set(pairs)].join(' + ');

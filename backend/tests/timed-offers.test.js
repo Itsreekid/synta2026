@@ -135,6 +135,8 @@ test('custom amounts validate exact totals, minimums and independent payment cou
  assert.deepEqual(customInstallmentPlans(plans,'390.00','100.00',3),plans);
  for(const plan of [['100','100','180'],['0','100','290'],['-1','100','291'],['90','100','200']])assert.throws(()=>customInstallmentPlans({'3':plan},'390','100',3),{status:400});
  assert.throws(()=>customInstallmentPlans({'4':['390']},'390',null,3),{status:400});
+ // Editing a non-timed offer sends its price as a number and an empty plan: must not fail with « Montant invalide ».
+ assert.equal(customInstallmentPlans({},120.5,null,1),null);
  assert.throws(()=>customInstallmentPlans(plans,'390',null,2),{status:400});
  assert.deepEqual(installmentBreakdown('390',3,'100','0',plans['3']).schedule.map(r=>r.amount),plans['3']);
  assert.deepEqual(installmentBreakdown('390',3,'100','180',plans['3']).schedule.map(r=>r.remaining),['0.00','20.00','190.00']);
@@ -422,6 +424,15 @@ test("timed offers on disposable PostgreSQL", { skip: !process.env.BUGI_QA_POSTG
           await db.query("UPDATE offer_access_grants SET starts_at=NOW()-interval '2 days', expires_at=NOW()-interval '1 day' WHERE id=$1", [replacement.grantId]);
           assert.equal((await call(path, { id: viewer })).status, 403);
           assert.equal((await call(path, { id: second })).status, 200);
+        });
+        await httpTest.test('price change on a non-timed offer saves with the payment rules panel open',async()=>{
+          const plain=await makeOffer(null);
+          // Same body the admin page sends for « Conditions existantes »: numeric price, empty custom plan.
+          const policy={maximum:1,enabled:false,offsets:[],deadlineMode:'automatic',customAmounts:{},rules:[]};
+          const response=await call('/api/admin/offers',{id:admin,role:'admin',body:{id:plain,title:'Plain price change',fixed_price:45.5,
+            is_active:true,access_mode:null,academic_year_start:null,access_cutoff_date:null,minimum_initial_payment:null,payment_policy:policy}});
+          assert.equal(response.status,200,await response.text());
+          assert.equal((await db.query('SELECT fixed_price FROM offers WHERE id=$1',[plain])).rows[0].fixed_price,'45.50');
         });
         await httpTest.test('custom policy saves atomically, rejects invalid totals and snapshots confirmed schedules',async()=>{
           const target=await makeOffer('academic_year');await extendOffer(target);

@@ -1,6 +1,7 @@
 // =====================================================
 // PURCHASE API ROUTES
 // =====================================================
+import { facultyEnrollmentGuard } from "../services/course-catalog.js";
 import express from "express";
 import pool from "../config/db.js";
 import { authApiMiddleware } from "../middleware/requireAuth.js";
@@ -28,8 +29,8 @@ router.post("/course", authApiMiddleware, activeAccount, verifiedEmail, async (r
     await client.query("BEGIN");
 
     const courseResult = await client.query(
-      `SELECT price, title, is_free FROM courses WHERE id = $1 AND is_published = true`,
-      [courseId]
+      `SELECT price, title, is_free FROM courses WHERE id = $1 AND is_published = true AND ${facultyEnrollmentGuard()}`,
+      [courseId,userId]
     );
     if (courseResult.rowCount === 0) {
       await client.query("ROLLBACK");

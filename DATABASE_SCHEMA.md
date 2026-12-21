@@ -1,3 +1,7 @@
+## Faculty course targeting
+
+202612210002_faculty_course_audiences.sql widens courses_audience_type_check to include faculty. course_faculty_programs(course_id UUID REFERENCES courses ON DELETE CASCADE, program_code TEXT REFERENCES faculty_programs(code)) has a composite primary key. The admin editor saves one or more exact choices for a faculty course in the existing transaction. No backfill. Depends on 202612030001 and 202612210001.
+
 ## Faculty offer targeting
 
 No DDL. For faculty offers, offers.target_classes contains only "faculty" and offers.target_branches stores one or more "licence:<faculty_programs.code>" keys. Codes must remain stable. Retire a choice using active=false. The marker also prevents a legacy lycée matcher from interpreting this audience as unrestricted.

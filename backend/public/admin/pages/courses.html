@@ -430,7 +430,7 @@
         /* ── « Public cible » ── */
         .audience-block { border: 1px solid var(--border); border-radius: 12px; padding: .85rem .9rem .75rem; }
         .audience-block legend { padding: 0 .35rem; font-weight: 700; font-size: .9rem; }
-        .audience-types { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+        .audience-types { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
         .audience-type { display: flex !important; gap: .5rem; align-items: flex-start; padding: .6rem .65rem; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; }
         .audience-type:has(input:checked) { background: #fff7ed; border-color: #fdba74; }
         .audience-type input { width: 16px !important; height: 16px; margin-top: .15rem; flex: none; }
@@ -511,7 +511,9 @@
     <link rel="stylesheet" href="/admin/admin.css">
 <link rel="stylesheet" href="/admin/css/catalog-filters.css?v=1">
 <link rel="stylesheet" href="/admin/css/lesson-tools.css?v=5">
-<script src="/admin/js/catalog-filters.js?v=4"></script>
+<script src="/admin/js/catalog-filters.js?v=5"></script>
+<link rel="stylesheet" href="/admin/css/faculty-picker.css?v=1">
+<script src="/admin/js/faculty-picker.js?v=1"></script>
 </head>
 
 <body class="admin-page admin-courses">
@@ -620,6 +622,7 @@
                     <legend>Public cible</legend>
                     <div class="audience-types" role="radiogroup" aria-label="Public cible">
                         <label class="audience-type"><input type="radio" name="audience_type" value="academic"> <span><strong>Cours scolaire</strong><small>Pour un ou plusieurs niveaux scolaires</small></span></label>
+                        <label class="audience-type"><input type="radio" name="audience_type" value="faculty"> <span><strong>Faculté</strong><small>Pour une ou plusieurs licences</small></span></label>
                         <label class="audience-type"><input type="radio" name="audience_type" value="general"> <span><strong>Formation libre</strong><small>Ouverte à tous les apprenants</small></span></label>
                         <label class="audience-type"><input type="radio" name="audience_type" value=""> <span><strong>À classer</strong><small>Visibilité actuelle (offres associées)</small></span></label>
                     </div>
@@ -630,6 +633,13 @@
                         <div class="audience-subhead"><label for="audienceSubject">Matière</label><button type="button" class="offer-picker-clear" data-manage-kind="subject">Gérer les matières</button></div>
                         <select id="audienceSubject" class="audience-select"></select>
                         <small id="audienceSubjectHint" class="offer-picker-hint" role="status"></small>
+                    </div>
+                    <div id="audienceFaculty" class="faculty-picker" hidden>
+                        <label class="audience-subhead" for="faculty-search">Licences et parcours</label>
+                        <input type="search" id="faculty-search" placeholder="Rechercher une licence ou un parcours…">
+                        <small>Choisissez les parcours qui verront le cours. Le tronc commun se sélectionne séparément. Les étudiants déjà inscrits gardent leur accès.</small>
+                        <div id="faculty-list"></div>
+                        <small role="status" id="faculty-count"></small>
                     </div>
                     <div id="audienceGeneral" hidden>
                         <div class="audience-subhead"><span>Catégories de formation</span><button type="button" class="offer-picker-clear" data-manage-kind="training">Gérer les catégories</button></div>
@@ -751,7 +761,7 @@
     <script src="../js/admin-auth.js"></script>
     <script src="../js/admin-render.js"></script>
     <script src="/js/offers-config.js"></script>
-    <script src="../js/course-audience.js?v=3"></script>
+    <script src="../js/course-audience.js?v=4"></script>
     <script src="/admin/js/lesson-tools.js?v=5"></script>
     <script>
         let allCourses = [];
@@ -837,6 +847,7 @@
                 const data = await resp.json();
                 if (data.success) {
                     allOffers = data.data || [];
+                    CourseAudience.setPrograms(data.facultyPrograms || []);
                 }
             } catch (err) {
                 console.error('Error loading offers:', err);
@@ -877,7 +888,7 @@
             const group = (label, items) => items.length
                 ? `<optgroup label="${escHtml(label)}">${items.map(item => `<option value="cat:${escHtml(item.id)}">${escHtml(item.label)}</option>`).join('')}</optgroup>` : '';
             select.innerHTML = '<option value="">Tout public cible</option>'
-                + '<option value="aud:academic">Cours scolaires</option><option value="aud:general">Formations libres</option>'
+                + '<option value="aud:academic">Cours scolaires</option><option value="aud:faculty">Faculté</option><option value="aud:general">Formations libres</option>'
                 + `<option value="aud:none">À classer (${allCourses.filter(c => !c.audience_type).length})</option>`
                 + group('Matières', CourseAudience.categories('subject')) + group('Catégories de formation', CourseAudience.categories('training'));
             select.value = [...select.options].some(option => option.value === previous) ? previous : '';
@@ -1358,6 +1369,7 @@
                 // before it the old fixed category list is kept.
                 const matchCat = !cat
                     || (cat === 'aud:academic' && c.audience_type === 'academic')
+                    || (cat === 'aud:faculty' && c.audience_type === 'faculty')
                     || (cat === 'aud:general' && c.audience_type === 'general')
                     || (cat === 'aud:none' && !c.audience_type)
                     || (cat.startsWith('cat:') && (c.subject_id === cat.slice(4) || (c.training_category_ids || []).includes(cat.slice(4))))

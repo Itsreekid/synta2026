@@ -63,6 +63,7 @@
                     if (offerId && offerId !== '__unlinked' && !ids.includes(offerId)) return false;
                     if (!year && !branch) return true;
                     // Classified courses (« Public cible »): their own levels decide; formations are open to every class.
+                    if (item.audience_type === 'faculty') return year === 'faculty' && !branch;
                     if (item.audience_type === 'general') return true;
                     if (item.audience_type === 'academic') return (item.audiences || []).some(level =>
                         (!year || level.class === year) && (!branch || !level.branch || level.branch === branch));

@@ -1339,7 +1339,7 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
           assert.equal(await evaluate("facultyList.scrollWidth<=facultyList.clientWidth+1 && facultyList.clientWidth>0"),true);
           await evaluate("facultySearch.value='marketing';filterPrograms()");
           assert.equal(await evaluate("selectedPrograms().length"),2);
-          assert.equal(await evaluate("facultyList.querySelector('input[value=\"licence:ig\"]').closest('label').hidden"),true);
+          assert.equal(await evaluate("facultyList.querySelector('input[value=\"ig\"]').closest('label').hidden"),true);
           await evaluate("closeModal();openModal()");
           assert.equal(await evaluate("selectedPrograms().length"),0);
         }

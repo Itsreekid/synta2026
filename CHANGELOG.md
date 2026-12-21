@@ -1,3 +1,7 @@
+## Faculty courses
+
+Added Faculté under Public cible, a shared searchable Licence picker, course filtering and labels in admin tools. Migration 202612210002 adds course-to-program links without reclassifying courses.
+
 ## Faculty offers
 
 Admins can search and select several Licence programmes on a new, copied or existing offer. The offer list, checkout, linked unclassified courses and locked session suggestions use the saved student programme.
@@ -9,6 +13,10 @@ Added searchable Licence choices to signup and Google profile completion. Studen
 ## Per-date free session pause
 
 Admin → Séances gratuites → Dates et réservations can pause each scheduled or live occurrence independently. Pause suppresses student discovery, booking, calendar, reminders and new joins. The campaign link, scheduled time, reservations, Zoom meeting and completed replays stay intact. The campaign link has its own activation control.
+
+## Fix offer save « Montant invalide. »
+
+Saving an offer with « Conditions existantes » no longer fails with « Montant invalide. » when the payment rules panel is open. An empty custom installment plan no longer validates the price. No schema change.
 
 ## Optional winter dashboard
 

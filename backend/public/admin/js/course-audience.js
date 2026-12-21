@@ -12,6 +12,8 @@
     const KIND = { subject: { many: 'matières', add: 'Nouvelle matière (ex. Anglais)' }, training: { many: 'catégories de formation', add: 'Nouvelle catégorie (ex. Marketing)' } };
     let state = { ready: false, categories: [] };
     let managing = null;
+    let programs = [];
+    let picker;
     const $ = id => document.getElementById(id);
     const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const byKind = kind => state.categories.filter(item => item.kind === kind);
@@ -67,6 +69,7 @@
     /** One line for the admin course table. */
     function summary(course) {
         if (!state.ready) return null;
+        if (course.audience_type === 'faculty') return { kind: 'faculty', text: 'Faculté · ' + course.faculty_labels.join(', ') };
         if (course.audience_type === 'academic') {
             const subject = state.categories.find(item => item.id === course.subject_id);
             return { kind: 'academic', text: 'Scolaire' + (subject ? ' – ' + subject.label : '') + ' : ' + (course.audiences || []).map(levelLabel).join(', ') };
@@ -103,6 +106,7 @@
     }
 
     function showType(type) {
+        $('audienceFaculty').hidden = type !== 'faculty';
         $('audienceAcademic').hidden = type !== 'academic';
         $('audienceGeneral').hidden = type !== 'general';
         $('audienceUnclassifiedHint').hidden = type !== '';
@@ -118,6 +122,8 @@
         if (legacyCategory) legacyCategory.hidden = state.ready;
         $('audienceBlock').hidden = !state.ready;
         if (!state.ready) return;
+        picker ??= window.createFacultyPicker();
+        picker.fill(programs, course?.faculty_program_codes || []);
         const type = course?.audience_type || '';
         document.querySelectorAll('input[name="audience_type"]').forEach(input => { input.checked = input.value === type; });
         renderLevelPicker($('audienceLevels'), course?.audiences || []);
@@ -131,6 +137,7 @@
     function collect() {
         if (!state.ready) return {};
         const type = currentType();
+        if (type === 'faculty') return { audience_type: type, faculty_program_codes: picker.selectedPrograms() };
         if (type === 'academic') {
             return { audience_type: 'academic', audiences: readLevels($('audienceLevels')), subject_id: $('audienceSubject').value || null };
         }
@@ -143,6 +150,7 @@
     /** Client-side check with the same rules as the server, so the admin sees the problem before saving. */
     function validate() {
         const payload = collect();
+        if (payload.audience_type === 'faculty' && !payload.faculty_program_codes.length) return 'Choisissez au moins une licence.';
         if (payload.audience_type === 'academic') {
             if (!payload.audiences.length) return 'Choisissez au moins un niveau scolaire.';
             if (!payload.subject_id) return 'Choisissez la matière du cours scolaire.';
@@ -253,6 +261,7 @@
     }
 
     window.CourseAudience = {
+        setPrograms(rows) { programs = rows; },
         setCatalog(catalog) { state = { ready: Boolean(catalog?.ready), categories: catalog?.categories || [] }; },
         isReady: () => state.ready,
         categories: kind => byKind(kind),

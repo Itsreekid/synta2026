@@ -1,0 +1,7 @@
+#faculty-list { max-height:min(330px,45vh); overflow:auto; border:1px solid #d7e4f0; border-radius:10px; }
+#faculty-list h4 { margin:0; background:#eef5fa; color:#173d54; padding:9px 12px; font-size:13px; }
+#faculty-list label { display:flex; align-items:center; gap:10px; min-height:44px; padding:6px 12px; margin:0; cursor:pointer; font-weight:500; }
+#faculty-list label:has(:checked) { background:#fff4e9; color:#943800; }
+#faculty-list input { flex:none; width:18px; height:18px; margin:0; accent-color:#fa7917; }
+.faculty-picker small { display:block; margin:8px 0; color:#45617a; }
+#faculty-list [hidden], .faculty-picker[hidden] { display:none!important; }

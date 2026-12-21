@@ -5,6 +5,8 @@ import express from "express";
 import pool from "../config/db.js";
 import { authApiMiddleware } from "../middleware/requireAuth.js";
 
+import { facultyEnrollmentGuard } from "../services/course-catalog.js";
+
 const router = express.Router();
 
 /**
@@ -22,8 +24,8 @@ router.post("/enroll", authApiMiddleware, async (req, res) => {
     await client.query("BEGIN");
 
     const courseResult = await client.query(
-      `SELECT id, title, price, is_free FROM courses WHERE id = $1 AND is_published = true`,
-      [courseId]
+      `SELECT id, title, price, is_free FROM courses WHERE id = $1 AND is_published = true AND ${facultyEnrollmentGuard()}`,
+      [courseId,userId]
     );
     if (courseResult.rowCount === 0) {
       await client.query("ROLLBACK");
@@ -81,8 +83,8 @@ router.post("/free-enroll/:courseId", authApiMiddleware, async (req, res) => {
     const userId = req.user.id;
 
     const courseResult = await pool.query(
-      `SELECT id, title FROM courses WHERE id = $1 AND is_free = true AND is_published = true`,
-      [courseId]
+      `SELECT id, title FROM courses WHERE id = $1 AND is_free = true AND is_published = true AND ${facultyEnrollmentGuard()}`,
+      [courseId,userId]
     );
     if (courseResult.rowCount === 0) {
       return res.status(404).json({ error: "Free course not found" });

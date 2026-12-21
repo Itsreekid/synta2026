@@ -34,6 +34,9 @@ test("course catalogue: migration safety, audience matching, admin « Public cib
     assert.ok(files.has(PENDING), "catalogue migration is promoted to database/migrations/");
     const pendingSql = files.get(PENDING);
     files.delete(PENDING);
+    const facultyFile = "202612210002_faculty_course_audiences.sql";
+    const facultySql = files.get(facultyFile);
+    files.delete(facultyFile);
     // The learning engine migration (promoted 2026-12-07) references course_categories, so a database that predates
     // the catalogue cannot have it either. Deploys apply files in sorted order: catalogue first, learning later.
     files.delete("202612060003_learning_core.sql");
@@ -128,6 +131,8 @@ test("course catalogue: migration safety, audience matching, admin « Public cib
     app.set("view engine", "ejs");
     app.set("views", fileURLToPath(new URL("../views", import.meta.url)));
     app.use((await import("../routes/user-api.js")).default);
+    app.use("/api/enrollment", (await import("../routes/enrollment.js")).default);
+    app.use("/api/purchase", (await import("../routes/purchase.js")).default);
     app.use("/api/courses", (await import("../routes/courses.js")).default);
     app.use((await import("../routes/admin-course-categories.js")).createAdminCourseCategoryRouter(db));
     app.use((await import("../routes/admin-api.js")).default);
@@ -168,7 +173,7 @@ test("course catalogue: migration safety, audience matching, admin « Public cib
 
     await t.test("migration: additive, existing rows preserved, everything left unclassified, idempotent", async () => {
       assert.doesNotMatch(pendingSql.replace(/--[^\n]*/g, ""), /\bDROP\s+(TABLE|COLUMN)|\bTRUNCATE\b|\bDELETE\s+FROM\b|\bUPDATE\s+\w+\s+SET\b|\bINSERT\s+INTO\b/i, "no destructive or classifying statement");
-      const promoted = new Map([...files, [PENDING, pendingSql]]);
+      const promoted = new Map([...files, [PENDING, pendingSql], [facultyFile,facultySql]]);
       assert.equal((await runMigrations(db, promoted)).code, 0);
       assert.equal((await runMigrations(db, promoted)).code, 0, "re-run is a no-op");
       await db.query(pendingSql); // IF NOT EXISTS / guarded constraint: replaying the SQL itself is harmless too
@@ -512,6 +517,60 @@ test("course catalogue: migration safety, audience matching, admin « Public cib
         });
       });
     }
+    await t.test("faculty discovery, direct enrolment, audience changes and mobile picker", async () => {
+      const ig = await user("fac-ig","other","other");
+      const marketing = await user("fac-market","other","other");
+      const common = await user("fac-common","other","other");
+      for (const [id,code] of [[ig,'ig'],[marketing,'sg-1'],[common,'sg']]) {
+        await db.query("UPDATE users SET faculty_program_code=$1 WHERE id=$2",[code,id]);
+      }
+      const form = { title:"Algorithmique en C", audience_type:"faculty", is_free:true, price:0, faculty_program_codes:["ig","sg-1"] };
+      const created = await save(form);
+      assert.equal(created.status,200,JSON.stringify(created.body));
+      const id = created.body.id;
+      for (const codes of [[],["unknown"],["ig",null]]) {
+        assert.equal((await save({...form,id,title:"Invalid",faculty_program_codes:codes})).status,400);
+      }
+      for (const who of [ig,marketing,common,bacInfo,independent,null]) {
+        const allowed = who===ig || who===marketing;
+        assert.equal(Boolean((await visible(who))[id]),allowed);
+        assert.equal((await api(who,"GET","/api/courses/"+id)).status,allowed?200:404);
+      }
+      for (const path of ["/api/enrollment/free-enroll/"+id,"/api/enrollment/enroll","/api/purchase/course"]) {
+        assert.equal((await api(common,"POST",path,{courseId:id})).status,404);
+      }
+      if(process.env.TIMED_QA_CHROME) await withTimedOfferBrowser(process.env.TIMED_QA_CHROME,origin,async({open,evaluate,until})=>{
+        for (const width of [360,390,1440]) {
+          await open("/app/courses",token(ig),width);
+          await until(()=>evaluate("document.body.textContent.includes('Algorithmique en C')"),"eligible student course");
+          await open("/app/courses",token(common),width);
+          await until(()=>evaluate("document.querySelector('[data-catalog-section]') !== null"),"other student catalogue");
+          assert.equal(await evaluate("document.body.textContent.includes('Algorithmique en C')"),false);
+          await open("/admin/pages/courses.html",token(adminId,"admin"),width);
+          await until(()=>evaluate("document.querySelector('#coursesBody').textContent.includes('Algorithmique en C')"),"faculty list");
+          await evaluate("editCourse('"+id+"')");
+          assert.deepEqual(await evaluate("CourseAudience.collect().faculty_program_codes.sort()"),["ig","sg-1"]);
+          assert.equal(await evaluate("(()=>{const list=document.querySelector('#faculty-list');return list.clientWidth>0 && list.scrollWidth<=list.clientWidth+1})()"),true);
+          await evaluate("duplicateCourse('"+id+"')");
+          assert.equal(await evaluate("CourseAudience.collect().faculty_program_codes.length"),2);
+          await evaluate("closeModal();openModal();document.querySelector('[name=audience_type][value=faculty]').click()");
+          assert.ok(await evaluate("CourseAudience.validate()"));
+          await evaluate("document.querySelector('#faculty-list input[value=ig]').click();const search=document.querySelector('#faculty-search');search.value='marketing';search.dispatchEvent(new Event('input'))");
+          assert.deepEqual(await evaluate("CourseAudience.collect().faculty_program_codes"),["ig"]);
+          if(width===390) {
+            await evaluate("document.querySelector('#title').value='Faculté mobile QA';document.querySelector('#courseForm').requestSubmit()");
+            await until(async()=> (await db.query("SELECT 1 FROM courses c JOIN course_faculty_programs fp ON fp.course_id=c.id WHERE c.title='Faculté mobile QA' AND fp.program_code='ig'")).rowCount===1,"mobile course saved");
+          }
+        }
+      });
+      assert.equal((await api(ig,"POST","/api/enrollment/free-enroll/"+id,{})).status,200);
+      assert.equal((await save({...form,id,faculty_program_codes:["sg"]})).status,200);
+      assert.ok((await visible(ig))[id],"existing enrolment remains visible");
+      assert.ok(!(await visible(marketing))[id]);
+      assert.ok((await visible(common))[id]);
+      assert.equal((await save({...form,id,audience_type:null})).status,200);
+      assert.equal((await db.query("SELECT 1 FROM course_faculty_programs WHERE course_id=$1",[id])).rowCount,0);
+    });
   } finally {
     await new Promise(resolve => server ? server.close(resolve) : resolve());
     await routePool?.end().catch(() => {});
