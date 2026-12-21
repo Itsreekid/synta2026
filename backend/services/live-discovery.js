@@ -133,7 +133,7 @@ async function freeCampaignSessions(db, userId, profile) {
 
 /** Sessions a student can discover but not join yet (locked premium + free to book), soonest first. Students only. */
 export async function discoverLiveSessions(db, userId) {
-  const { rows: [profile] } = await db.query("SELECT class, branch, role FROM users WHERE id = $1", [userId]);
+  const { rows: [profile] } = await db.query("SELECT class, branch, role, faculty_program_code FROM users WHERE id = $1", [userId]);
   if (!profile || profile.role !== "user") return [];
   const [locked, free] = await Promise.all([lockedSessions(db, userId, profile), freeCampaignSessions(db, userId, profile)]);
   return [...free, ...locked].sort((a, b) => new Date(a.scheduled_at) - new Date(b.scheduled_at));

@@ -18,10 +18,12 @@ export async function adminPlanning(db, month) {
        WHERE o.access_mode='monthly' AND o.is_active AND u.role='user' AND to_jsonb(u)->>'deactivated_at' IS NULL
          AND (o.valid_from IS NULL OR o.valid_from<=l.expires_at)
          AND (o.valid_until IS NULL OR o.valid_until>l.expires_at)
-         AND (COALESCE(cardinality(o.target_classes),0)=0 OR EXISTS (
+         AND CASE WHEN 'faculty'=ANY(o.target_classes) THEN
+           cardinality(o.target_classes)=1 AND ('licence:' || u.faculty_program_code)=ANY(o.target_branches)
+         ELSE (COALESCE(cardinality(o.target_classes),0)=0 OR EXISTS (
             SELECT 1 FROM unnest(o.target_classes) target WHERE lower(btrim(target))=lower(btrim(u.class))))
          AND (COALESCE(cardinality(o.target_branches),0)=0 OR EXISTS (
-            SELECT 1 FROM unnest(o.target_branches) target WHERE lower(btrim(target))=lower(btrim(u.branch))))
+            SELECT 1 FROM unnest(o.target_branches) target WHERE lower(btrim(target))=lower(btrim(u.branch)))) END
          AND EXISTS (SELECT 1 FROM offer_courses oc WHERE oc.offer_id=o.id)
      ), installments AS (
        SELECT s.due_date AS due, s.remaining AS amount

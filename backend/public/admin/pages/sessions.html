@@ -1112,7 +1112,7 @@ async function uploadReplay(sessionId) {
 
 // ── Load Offers & Courses for form dropdowns ──────────────────────────
 // ── Offer / course labels: show which classes each one targets ─────────
-const CLASS_LABELS = { bac: 'Bac', '3eme': '3ème', '2eme': '2ème', '1ere': '1ère', other: 'Autre' };
+const CLASS_LABELS = { bac: 'Bac', '3eme': '3ème', '2eme': '2ème', '1ere': '1ère', other: 'Autre', faculty: 'Faculté' };
 const CLASS_ORDER = ['bac', '3eme', '2eme', '1ere', 'other'];
 const BRANCH_LABELS = { informatique: 'Info', mathematiques: 'Math', sciences: 'Sciences', technique: 'Technique', economie: 'Éco', lettres: 'Lettres', other: 'Autre' };
 const ACCESS_LABELS = { monthly: 'Mensuel', academic_year: 'Annuel' };
@@ -1130,7 +1130,7 @@ function audienceText(classes, branches) {
 }
 
 function offerLabel(o) {
-    const audience = audienceText(normalizeTargets(o.target_classes), normalizeTargets(o.target_branches));
+    const audience = audienceText(normalizeTargets(o.target_classes), o.faculty_labels || normalizeTargets(o.target_branches));
     const details = [ACCESS_LABELS[o.access_mode], `${o.fixed_price || o.price || 0} DT`, o.is_active === false ? 'désactivée' : '']
         .filter(Boolean).join(' · ');
     return `[${audience}] ${isolate(o.title)} — ${details}`;
@@ -1151,7 +1151,7 @@ function courseLabel(c) {
     const anyClass = offers.some(o => !normalizeTargets(o.target_classes).length);
     const classes = anyClass ? [] : [...new Set(offers.flatMap(o => normalizeTargets(o.target_classes)))];
     const branches = offers.some(o => !normalizeTargets(o.target_branches).length)
-        ? [] : [...new Set(offers.flatMap(o => normalizeTargets(o.target_branches)))];
+        ? [] : [...new Set(offers.flatMap(o => o.faculty_labels || normalizeTargets(o.target_branches)))];
     return `${isolate(c.title)} — ${audienceText(classes, branches)} · ${offers.length} offre${offers.length > 1 ? 's' : ''}`;
 }
 

@@ -2,7 +2,7 @@
 // its own « Public cible » when classified (« Bac Info + 3ème Sciences » or a formation);
 // otherwise the classes targeted by the offers that include it.
 window.CourseLabels = (() => {
-    const CLASS_LABELS = { bac: 'Bac', '3eme': '3ème', '2eme': '2ème', '1ere': '1ère', other: 'Autre' };
+    const CLASS_LABELS = { bac: 'Bac', '3eme': '3ème', '2eme': '2ème', '1ere': '1ère', other: 'Autre', faculty: 'Faculté' };
     const CLASS_ORDER = ['bac', '3eme', '2eme', '1ere', 'other'];
     const BRANCH_LABELS = { informatique: 'Info', mathematiques: 'Math', sciences: 'Sciences', technique: 'Technique', economie: 'Éco', lettres: 'Lettres', other: 'Autre' };
     const normalize = values => [...new Set((values || []).map(value => String(value).trim().toLowerCase()).filter(Boolean))];
@@ -27,7 +27,7 @@ window.CourseLabels = (() => {
         const classes = anyClass ? [] : [...new Set(linked.flatMap(offer => normalize(offer.target_classes)))].sort((a, b) => rank(a) - rank(b));
         if (!classes.length) return { kind: 'formation', classText: '', rank: CLASS_ORDER.length + 1, unclassified: true };
         const branches = linked.some(offer => !normalize(offer.target_branches).length)
-            ? [] : [...new Set(linked.flatMap(offer => normalize(offer.target_branches)))];
+            ? [] : [...new Set(linked.flatMap(offer => offer.faculty_labels || normalize(offer.target_branches)))];
         const classText = classes.map(value => CLASS_LABELS[value] || value).join(' + ');
         const branchText = branches.map(value => BRANCH_LABELS[value] || value).join(' + ');
         return { kind: 'course', classText: branchText ? classText + ' · ' + branchText : classText, rank: rank(classes[0]) };

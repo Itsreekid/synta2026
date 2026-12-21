@@ -65,7 +65,7 @@ export async function transaction(db, work) {
   }
 }
 export async function student(db, id) {
-  const { rows: [account] } = await db.query("SELECT id,balance,class,branch,role FROM users WHERE id=$1 FOR UPDATE", [id]);
+  const { rows: [account] } = await db.query("SELECT id,balance,class,branch,role,faculty_program_code FROM users WHERE id=$1 FOR UPDATE", [id]);
   if (!account) fail(404, "Compte étudiant introuvable. Reconnectez-vous avec le compte qui a acheté l’offre.");
   if (account.role !== "user") fail(403, "Connectez-vous avec un compte étudiant pour utiliser ce paiement. Depuis un compte administrateur, ouvrez le dossier de l’étudiant.");
   return account;

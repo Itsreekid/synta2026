@@ -20,11 +20,12 @@ const AdminDashboard = {
         }
     },
 
-    async loadOffers() {
+    async loadOffers(onPrograms) {
         try {
             const response = await fetch('/api/admin/offers');
             if (!response.ok) throw new Error('Failed to fetch offers');
             const data = await response.json();
+            if (typeof onPrograms === 'function') onPrograms(data.facultyPrograms || []);
             return data.data;
         } catch (error) {
             console.error('Error loading offers:', error);

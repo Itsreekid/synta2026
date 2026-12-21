@@ -1,3 +1,8 @@
+## Faculty offer targeting — local
+
+Admin offers can target one or multiple exact Licence entries, independent of lycée targeting. Uses the existing faculty registration migration 202612210001 and offer arrays, with no new migration. The same matcher covers student offers, admin student eligibility, live suggestions, wallet purchases and timed sales. Unclassified course visibility and renewal forecasts mirror it in SQL. Existing audience rules on explicitly classified courses remain authoritative.
+Local checks covered 110 tests across free-session-funnel, security, course-catalog, live-discovery and timed-offers, including Chrome. The timed checkout suite passed separately after updating its outdated finance dashboard selector. Local unrelated non-timed offer edits remain in this working tree. No deployment. Next check actual institutional syllabi before including less technical tracks in programming offers.
+
 ## Faculté registration — local
 
 202612210001_faculty_programs.sql is in database/migrations and has only run on disposable PostgreSQL. Signup and Google profile completion support 32 catalog choices, including Licence appliquée en informatique de gestion. No existing profile backfill. Profile and admin student list show the Licence. Targeted regression run passed 92 tests including Chrome signup and mobile layout checks. The calendar popup test waits for entrance animation before measuring touch targets. Next review catalog labels against the intended institutions before release. This is a curated set of pathways, not a nationwide curriculum certification. No deployment.

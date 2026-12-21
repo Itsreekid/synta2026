@@ -1,3 +1,7 @@
+## Faculty offer targeting
+
+No DDL. For faculty offers, offers.target_classes contains only "faculty" and offers.target_branches stores one or more "licence:<faculty_programs.code>" keys. Codes must remain stable. Retire a choice using active=false. The marker also prevents a legacy lycée matcher from interpreting this audience as unrestricted.
+
 ## Faculté registration
 
 202612210001_faculty_programs.sql adds faculty_programs(code text PK, category text, degree text, track text DEFAULT '', active boolean DEFAULT true). Degree and track jointly identify a choice. users.faculty_program_code is a nullable text FK to code. NULL preserves all previous profiles. Faculty accounts use other/other for legacy class and branch. Retire catalog entries with active=false to preserve history.

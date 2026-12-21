@@ -53,14 +53,16 @@ function legacyOfferVisibility(course) {
     OR EXISTS (
       SELECT 1 FROM offer_courses oc JOIN offers o ON o.id = oc.offer_id
       WHERE oc.course_id = ${course}.id AND ${offerWindow("o")}
-        AND (cardinality(COALESCE(o.target_classes, ARRAY[]::TEXT[])) = 0 OR (
+        AND CASE WHEN 'faculty'=ANY(o.target_classes) THEN
+          cardinality(o.target_classes)=1 AND ('licence:' || viewer.faculty_program_code)=ANY(o.target_branches)
+        ELSE (cardinality(COALESCE(o.target_classes, ARRAY[]::TEXT[])) = 0 OR (
           viewer.class IS NOT NULL AND EXISTS (
             SELECT 1 FROM unnest(o.target_classes) AS target_class(value)
             WHERE lower(trim(target_class.value)) = lower(trim(viewer.class)))))
         AND (cardinality(COALESCE(o.target_branches, ARRAY[]::TEXT[])) = 0 OR (
           viewer.branch IS NOT NULL AND EXISTS (
             SELECT 1 FROM unnest(o.target_branches) AS target_branch(value)
-            WHERE lower(trim(target_branch.value)) = lower(trim(viewer.branch)))))))`;
+            WHERE lower(trim(target_branch.value)) = lower(trim(viewer.branch))))) END))`;
 }
 
 /** Classified courses: the course audience replaces offer targeting for discovery; retired-only offers still hide it. */

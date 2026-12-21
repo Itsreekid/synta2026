@@ -232,11 +232,18 @@
         #discount_enabled:checked { background:#b45309; border-color:#b45309; }
         #discount_enabled:checked::before { transform:translateX(1.05rem); }
         #discount_enabled:focus-visible { outline:2px solid #08758b; outline-offset:3px; }
+        #offer-school[hidden], #offer-faculty [hidden], #offer-faculty[hidden] { display:none!important; }
+        #faculty-list { max-height:min(330px,45vh); overflow:auto; border:1px solid #d7e4f0; border-radius:10px; }
+        #faculty-list h4 { margin:0; background:#eef5fa; color:#173d54; padding:9px 12px; font-size:13px; }
+        #faculty-list label { display:flex; align-items:center; gap:10px; min-height:44px; padding:6px 12px; margin:0; cursor:pointer; font-weight:500; }
+        #faculty-list label:has(:checked) { background:#fff4e9; color:#943800; }
+        #faculty-list input { flex:none; width:18px; height:18px; margin:0; accent-color:#fa7917; }
+        #offer-faculty small { display:block; margin:8px 0; color:#45617a; }
         #discount_amount_field[hidden] { display:none; }
     </style>
     <link rel="stylesheet" href="/admin/admin.css">
 <link rel="stylesheet" href="/admin/css/catalog-filters.css?v=1">
-<script src="/admin/js/catalog-filters.js?v=3"></script>
+<script src="/admin/js/catalog-filters.js?v=4"></script>
 </head>
 
 <body class="admin-page admin-offers">
@@ -422,7 +429,21 @@
                             premiumCheckbox.addEventListener('change', updatePremiumUI);
                         </script>
                     </div>
-                    <div class="admin-form-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <div class="form-group">
+                        <label for="offer-audience">Public de l’offre</label>
+                        <select id="offer-audience">
+                            <option value="school">Tous les profils ou ciblage lycée</option>
+                            <option value="faculty">Faculté · par licence</option>
+                        </select>
+                    </div>
+                    <div id="offer-faculty" class="form-group" hidden>
+                        <label for="faculty-search">Licences et parcours</label>
+                        <input type="search" id="faculty-search" placeholder="Rechercher une licence ou un parcours…">
+                        <small>Seuls les étudiants des parcours cochés verront cette offre. Le tronc commun se sélectionne séparément.</small>
+                        <div id="faculty-list"></div>
+                        <small role="status" id="faculty-count"></small>
+                    </div>
+                    <div id="offer-school" class="admin-form-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
                         <div class="form-group">
                             <label>Classes Cibles</label>
                             <div class="checkbox-group" id="target_classes_group">
@@ -456,9 +477,69 @@
     <!-- Supabase Client Library -->
     <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
     <script src="/js/authentication.js"></script>
-    <script src="../js/admin-dashboard.js"></script>
+    <script src="../js/admin-dashboard.js?v=faculty1"></script>
     <script>
         let allOffers = [];
+        let facultyPrograms = [];
+        const audience = document.getElementById('offer-audience');
+        const facultyList = document.getElementById('faculty-list');
+        const facultySearch = document.getElementById('faculty-search');
+        const selectedPrograms = () => [...facultyList.querySelectorAll('input:checked')].map(box => box.value);
+        function syncAudience() {
+            document.getElementById('offer-school').hidden = audience.value === 'faculty';
+            document.getElementById('offer-faculty').hidden = audience.value !== 'faculty';
+        }
+        function filterPrograms() {
+            const normalize = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+            const words = normalize(facultySearch.value.trim()).split(/\s+/);
+            let visible = 0;
+            for (const section of facultyList.children) {
+                let matches = 0;
+                for (const label of section.querySelectorAll('label')) {
+                    label.hidden = !words.every(word => normalize(label.textContent).includes(word));
+                    if (!label.hidden) matches++;
+                }
+                section.hidden = matches === 0;
+                visible += matches;
+            }
+            document.getElementById('faculty-count').textContent = !facultyList.children.length
+                ? 'Catalogue indisponible. Actualisez la page.'
+                : (visible ? '' : 'Aucun résultat. ') + 'Sélection : ' + selectedPrograms().length;
+        }
+        function resetAudience(offer) {
+            const faculty = offer?.target_classes?.includes('faculty');
+            audience.value = faculty ? 'faculty' : 'school';
+            facultySearch.value = '';
+            facultyList.replaceChildren();
+            const groups = new Map();
+            for (const program of facultyPrograms) {
+                const value = 'licence:' + program.code;
+                const selected = faculty && offer.target_branches.includes(value);
+                if (!program.active && !selected) continue;
+                if (!groups.has(program.category)) {
+                    const group = document.createElement('section');
+                    const heading = document.createElement('h4');
+                    heading.textContent = program.category;
+                    group.append(heading);
+                    facultyList.append(group);
+                    groups.set(program.category, group);
+                }
+                const label = document.createElement('label');
+                const box = document.createElement('input');
+                box.type = 'checkbox';
+                box.value = value;
+                box.checked = Boolean(selected);
+                const common = facultyPrograms.some(p => p.degree === program.degree && p.track);
+                label.append(box, [program.degree, program.track || (common ? 'Tronc commun' : ''), program.active ? '' : 'Archivée'].filter(Boolean).join(' — '));
+                groups.get(program.category).append(label);
+            }
+            filterPrograms();
+            syncAudience();
+        }
+        audience.addEventListener('change', syncAudience);
+        facultySearch.addEventListener('input', filterPrograms);
+        facultySearch.addEventListener('keydown', event => { if (event.key === 'Enter') event.preventDefault(); });
+        facultyList.addEventListener('change', filterPrograms);
         let offerCatalogFilter;
         function applyOfferFilters() { const visible = offerCatalogFilter.filter(allOffers); offerCatalogFilter.summary(visible.length,allOffers.length); renderOffers(visible); }
         document.addEventListener('DOMContentLoaded', initOffers);
@@ -480,7 +561,7 @@
                 }
 
                 if (window.AdminDashboard) {
-                    allOffers = await window.AdminDashboard.loadOffers();
+                    allOffers = await window.AdminDashboard.loadOffers(programs => { facultyPrograms = programs; });
                     console.log('Loaded offers:', allOffers);
                     if (!offerCatalogFilter) offerCatalogFilter = AdminCatalogFilters.create({ root: document.getElementById('catalogFilters'), kind: 'offers', offers: () => allOffers, onChange: applyOfferFilters });
                     applyOfferFilters();
@@ -617,6 +698,7 @@
             try {
                 document.getElementById('modalTitle').textContent = 'Nouvelle Offre';
                 document.getElementById('offerForm').reset();
+                resetAudience();
                 syncOfferDiscount();
                 loadOfferAccessFields();
                 document.getElementById('offerId').value = '';
@@ -688,6 +770,7 @@
                 if(typeof updateSwitchUI === 'function') updateSwitchUI();
                 if(typeof updatePremiumUI === 'function') updatePremiumUI();
                 
+                resetAudience(offer);
                 // Set checkboxes
                 const offerClasses = (offer.target_classes || []).map(c => c.toLowerCase().trim());
                 const offerBranches = (offer.target_branches || []).map(b => b.toLowerCase().trim());
@@ -1072,12 +1155,18 @@
                         ? document.getElementById('discount_percentage').value : null,
                     is_active: document.getElementById('is_active').checked,
                     is_best_seller: document.getElementById('is_best_seller').checked,
-                    target_classes: Array.from(document.querySelectorAll('#target_classes_group input[type="checkbox"]:checked')).map(cb => cb.value.toLowerCase()),
-                    target_branches: Array.from(document.querySelectorAll('#target_branches_group input[type="checkbox"]:checked')).map(cb => cb.value.toLowerCase()),
+                    audience: audience.value,
+                    target_classes: audience.value === 'faculty' ? ['faculty'] : Array.from(document.querySelectorAll('#target_classes_group input[type="checkbox"]:checked')).map(cb => cb.value.toLowerCase()),
+                    target_branches: audience.value === 'faculty' ? selectedPrograms() : Array.from(document.querySelectorAll('#target_branches_group input[type="checkbox"]:checked')).map(cb => cb.value.toLowerCase()),
                     features: getFeaturesData(),
                     image_url: document.getElementById('offerImageUrl').value
                 };
 
+                if (data.audience === 'faculty' && !data.target_branches.length) {
+                    showSaveError('Sélectionnez au moins une licence.');
+                    facultySearch.focus();
+                    return;
+                }
                 if(data.id && !document.getElementById('upgrade-policy').hidden){data.payment_policy=window.readOfferPaymentPolicy();}
                 const result = await window.AdminDashboard.manageOffer(data);
                 if (result.success) {

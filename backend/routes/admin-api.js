@@ -115,7 +115,15 @@ router.get("/api/admin/overview-stats", requireAdmin, async (req, res) => {
 router.get("/api/admin/offers", requireAdmin, async (req, res) => {
   try {
     const result = await pool.query(`SELECT *, access_cutoff_date::text AS access_cutoff_date FROM offers ORDER BY created_at DESC`);
-    return res.json({ success: true, data: result.rows });
+    const { rows: programs } = await pool.query(
+      "SELECT code,category,degree,track,active FROM faculty_programs ORDER BY category,degree,track");
+    const labels = new Map(programs.map(p => ['licence:' + p.code, [p.degree,p.track].filter(Boolean).join(' — ')]));
+    for (const offer of result.rows) {
+      if (offer.target_classes?.includes('faculty')) {
+        offer.faculty_labels = (offer.target_branches || []).map(code => labels.get(code) || 'Licence indisponible');
+      }
+    }
+    return res.json({ success: true, data: result.rows, facultyPrograms: programs });
   } catch (err) {
     console.error("Error fetching offers:", err.message);
     return res.status(500).json({ success: false, error: "Internal server error" });
@@ -179,6 +187,21 @@ router.post("/api/admin/offers", requireAdmin, async (req, res) => {
     const classesArray = Array.isArray(target_classes) ? target_classes : [];
     const branchesArray = Array.isArray(target_branches) ? target_branches : [];
 
+    const faculty = classesArray.includes('faculty');
+    if (faculty || req.body.audience === 'faculty') {
+      const invalid = () => res.status(400).json({success:false,error:'Sélectionnez au moins une licence disponible.'});
+      if (!faculty || classesArray.length !== 1 || !branchesArray.length ||
+          branchesArray.some(key => typeof key !== 'string' || !/^licence:[a-z0-9-]{1,64}$/.test(key))) return invalid();
+      const choices = await pool.query(
+        `SELECT code FROM faculty_programs WHERE code=ANY($1::text[]) AND (active OR EXISTS (
+          SELECT 1 FROM offers WHERE id=$2 AND 'faculty'=ANY(target_classes)
+            AND ('licence:' || code)=ANY(target_branches)))`,
+        [branchesArray.map(key=>key.slice(8)), id || null]);
+      if (choices.rowCount !== branchesArray.length) return invalid();
+    } else if (branchesArray.some(key => String(key).startsWith('licence:'))) {
+      return res.status(400).json({success:false,error:'Choisissez le public Faculté.'});
+    }
+
     const policy = req.body.payment_policy;
     let policySql = '', policyValues = [];
     if (policy !== undefined) {
@@ -197,14 +220,16 @@ router.post("/api/admin/offers", requireAdmin, async (req, res) => {
     }
     if (id) {
       // Price and payment policy are updated together so constraints never see an intermediate plan.
-      await (client||pool).query(
+      const updated = await (client||pool).query(
         `UPDATE offers SET title=$1, description=$2, fixed_price=$3, discount_percentage=$4, is_active=$5, target_classes=$6, target_branches=$7, valid_from=$8, valid_until=$9, features=$10, is_best_seller=$11, image_url=$12,
            access_mode=CASE WHEN $18 THEN $14 ELSE access_mode END,
            academic_year_start=CASE WHEN $18 THEN $15 ELSE academic_year_start END,
            access_cutoff_date=CASE WHEN $18 THEN $16 ELSE access_cutoff_date END,
-           minimum_initial_payment=CASE WHEN $18 THEN $17 ELSE minimum_initial_payment END${policySql} WHERE id=$13`,
+           minimum_initial_payment=CASE WHEN $18 THEN $17 ELSE minimum_initial_payment END${policySql} WHERE id=$13
+          ${faculty || req.body.audience === "school" ? "" : "AND NOT COALESCE('faculty'=ANY(target_classes),false)"}`,
         [title, description, fixed_price, parsedDiscount, is_active, classesArray, branchesArray, parsedValidFrom, parsedValidUntil, JSON.stringify(features || []), !!is_best_seller, image_url || null, id, ...terms, hasTerms, ...policyValues]
       );
+      if (!updated.rowCount) throw Object.assign(new Error('Actualisez la page et vérifiez le public de l’offre.'),{status:400});
     } else {
       // Insert
       await pool.query(
@@ -409,7 +434,7 @@ async function ensureUsersSchema() {
 router.get("/api/admin/student/:id", requireAdmin, async (req, res) => {
   try {
     await ensureUsersSchema();
-    const studentRes = await pool.query(`SELECT id, name, email, phone, class, branch, balance, debt, created_at,
+    const studentRes = await pool.query(`SELECT id, name, email, phone, class, branch, faculty_program_code, balance, debt, created_at,
       to_jsonb(users)->>'deactivated_at' AS deactivated_at FROM users WHERE id = $1 AND role = 'user'`, [req.params.id]);
     if (studentRes.rowCount === 0) return res.status(404).json({ success: false, error: "Student not found" });
 
@@ -519,7 +544,7 @@ router.post("/api/admin/student/:id/enroll-partial", requireAdmin, async (req, r
 
     await client.query("BEGIN");
 
-    const userResult = await client.query(`SELECT balance,class,branch FROM users WHERE id = $1 FOR UPDATE`, [userId]);
+    const userResult = await client.query(`SELECT balance,class,branch,faculty_program_code FROM users WHERE id = $1 FOR UPDATE`, [userId]);
     if (!userResult.rowCount) {
       await client.query("ROLLBACK");
       return res.status(404).json({ success: false, error: "Student not found" });

@@ -117,7 +117,7 @@ router.post("/offer", authApiMiddleware, activeAccount, verifiedEmail, async (re
     client = await pool.connect();
     await client.query("BEGIN");
     const userResult = await client.query(
-      "SELECT balance, class, branch FROM users WHERE id = $1 FOR UPDATE", [userId]
+      "SELECT balance, class, branch, faculty_program_code FROM users WHERE id = $1 FOR UPDATE", [userId]
     );
     const user = userResult.rows[0];
     if (!user) {

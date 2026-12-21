@@ -1303,6 +1303,67 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
         await until(async()=> (await read('qa-fac@example.invalid'))?.faculty_program_code==='emd','saved licence');
       });
     });
+    await t.test('Faculté offers select exact programmes across discovery, editing and checkout', async () => {
+      const fac = await createUser('faculty-offer@example.invalid');
+      const excluded = await createUser('faculty-excluded@example.invalid');
+      const second = await createUser('faculty-second@example.invalid');
+      for (const [user,code] of [[fac,'ig'],[excluded,'sg'],[second,'sg-1']]) {
+        await db.query("UPDATE users SET class='other',branch='other',faculty_program_code=$1 WHERE id=$2",[code,user.id]);
+      }
+      const path = '/api/admin/offers';
+      const form = {title:'Faculté QA',fixed_price:45,is_active:true,audience:'faculty',target_classes:['faculty'],target_branches:['licence:ig','licence:sg-1']};
+      for (const target_branches of [[],['licence:unknown'],['licence:inactive'],['informatique']]) {
+        assert.equal((await call(path,adminJar,{...form,target_branches})).status,400);
+      }
+      const created = await call(path,adminJar,form);
+      assert.ok(created.ok,await created.text());
+      const {data} = await (await call(path,adminJar)).json();
+      const {id,faculty_labels} = data.find(row=>row.title===form.title);
+      assert.equal(faculty_labels.length,2);
+      const course = (await db.query("INSERT INTO courses(title,is_published) VALUES('Cours faculté',true) RETURNING id")).rows[0].id;
+      await db.query('INSERT INTO offer_courses(offer_id,course_id) VALUES($1,$2)',[id,course]);
+      const visible = async user => (await (await call('/api/offers',jar(user))).json()).offers.some(o=>o.id===id);
+      for (const user of [fac,second,excluded,existing,null]) {
+        const expected = user===fac || user===second;
+        assert.equal(await visible(user),expected);
+        const courses = await (await call('/api/courses',jar(user))).json();
+        assert.equal(courses.some(c=>c.id===course),expected);
+      }
+      assert.equal((await call('/api/purchase/offer',jar(excluded),{offerId:id})).status,404);
+      if (process.env.TIMED_QA_CHROME) await withTimedOfferBrowser(process.env.TIMED_QA_CHROME,origin,async({open,evaluate,until})=>{
+        for(const width of [360,390,1440]){
+          await open('/admin/pages/offers.html',token(admin),width);
+          await until(()=>evaluate("document.querySelector('#offersList').textContent.includes('Faculté QA')"),'faculty offer');
+          await evaluate("editOffer('"+id+"')");
+          assert.equal(await evaluate("selectedPrograms().length"),2);
+          assert.equal(await evaluate("facultyList.scrollWidth<=facultyList.clientWidth+1 && facultyList.clientWidth>0"),true);
+          await evaluate("facultySearch.value='marketing';filterPrograms()");
+          assert.equal(await evaluate("selectedPrograms().length"),2);
+          assert.equal(await evaluate("facultyList.querySelector('input[value=\"licence:ig\"]').closest('label').hidden"),true);
+          await evaluate("closeModal();openModal()");
+          assert.equal(await evaluate("selectedPrograms().length"),0);
+        }
+      });
+      const edited = await call(path,adminJar,{...form,id,target_branches:['licence:ig']});
+      assert.ok(edited.ok,await edited.text());
+      assert.equal(await visible(second),false);
+      assert.equal(await visible(fac),true);
+      const timed = (await db.query("INSERT INTO offers(title,fixed_price,access_mode,target_classes,target_branches) VALUES('Licence mensuelle',40,'monthly',ARRAY['faculty'],ARRAY['licence:ig']) RETURNING id")).rows[0].id;
+      await db.query('INSERT INTO offer_courses(offer_id,course_id) VALUES($1,$2)',[timed,course]);
+      const previous = process.env.TIMED_OFFER_SALES_ENABLED;
+      process.env.TIMED_OFFER_SALES_ENABLED='true';
+      try {
+        const quote = user => call('/api/purchase/offer/quote',jar(user),{offerId:timed});
+        assert.equal((await quote(excluded)).status,403);
+        assert.equal((await quote(fac)).status,200);
+        await (await import('../services/admin-planning.js')).adminPlanning(db,null);
+      } finally {
+        if(previous===undefined) delete process.env.TIMED_OFFER_SALES_ENABLED;
+        else process.env.TIMED_OFFER_SALES_ENABLED=previous;
+      }
+      const bought = await call('/api/purchase/offer',jar(fac),{offerId:id});
+      assert.ok(bought.ok,await bought.text());
+    });
     await t.test('optional email confirmation retains unverified status, safe login and later verification without account takeover',async()=>{
       const response=await call('/api/session/admin/campaigns',adminJar,{slug:'deferred-email',title:'Séance découverte',subject:'Informatique',target_class:'3eme',target_branch:'informatique',scheduled_at:null,duration_minutes:90,is_active:true,is_default:false});
       assert.equal(response.status,201);const c=(await response.json()).campaign;

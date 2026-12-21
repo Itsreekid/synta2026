@@ -1,7 +1,7 @@
 /* Admin-only organization; never grants or changes student access. */
 (function () {
     const normalize = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-    const classes = [['1ere','1ère'],['2eme','2ème'],['3eme','3ème'],['bac','Bac'],['other','Autre']];
+    const classes = [['1ere','1ère'],['2eme','2ème'],['3eme','3ème'],['bac','Bac'],['other','Autre'],['faculty','Faculté']];
     const branches = [['informatique','Informatique'],['sciences','Sciences'],['mathematiques','Mathématiques'],['technique','Technique'],['economie','Économie'],['lettres','Lettres'],['other','Autre']];
     const targets = (offer, field) => Array.isArray(offer[field]) ? offer[field].map(normalize) : [];
     const matches = (offer, year, branch) => (!year || !targets(offer,'target_classes').length || targets(offer,'target_classes').includes(year)) && (!branch || !targets(offer,'target_branches').length || targets(offer,'target_branches').includes(branch));
@@ -83,12 +83,14 @@
         const linked = offers.filter(o=>ids.includes(String(o.id)));
         if (!linked.length) return 'Offre associée';
         return linked.map(o=>{
+            if (o.faculty_labels) return audienceBadges(o).join(' · ');
             const years = targets(o,'target_classes').map(v=>classes.find(([id])=>id===v)?.[1] || v);
             const sections = targets(o,'target_branches').map(v=>branches.find(([id])=>id===v)?.[1] || v);
             return (years.join(', ') || 'Toutes les classes') + ' · ' + (sections.join(', ') || 'Toutes les branches');
         }).filter((v,i,a)=>a.indexOf(v)===i).join(' / ');
     }
     function audienceBadges(offer) {
+        if (offer.faculty_labels) return ['Faculté', offer.faculty_labels.join(', ')];
         const years = targets(offer,'target_classes').map(v=>classes.find(([id])=>id===v)?.[1] || v);
         const sections = targets(offer,'target_branches').map(v=>branches.find(([id])=>id===v)?.[1] || v);
         return [years.join(', ') || 'Toutes les classes', sections.join(', ') || 'Toutes les branches'];

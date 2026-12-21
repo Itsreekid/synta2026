@@ -173,6 +173,10 @@ function legacyLiveSessionAccess(user) {
 }
 
 export function matchesOfferTarget(offer, profile) {
+  if (offer.target_classes?.includes("faculty")) {
+    return offer.target_classes.length === 1 && Boolean(profile?.faculty_program_code &&
+      offer.target_branches?.includes("licence:" + profile.faculty_program_code));
+  }
   const matches = (targets, value) => !targets?.length || Boolean(
     value && targets.some(target => String(target).trim().toLowerCase() === value.trim().toLowerCase())
   );

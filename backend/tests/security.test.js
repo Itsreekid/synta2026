@@ -691,6 +691,7 @@ test("admin offer status affects the active KPI and checkout without revoking a 
       offers.set(id, active);
       return { rows: [{ is_active: active }] };
     }
+    if (sql.includes("FROM faculty_programs ORDER BY")) return { rows: [] };
     if (sql.startsWith("SELECT *, access_cutoff_date::text")) return {
       rows: [...offers].map(([id, is_active]) => ({ id, is_active }))
     };

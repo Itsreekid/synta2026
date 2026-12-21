@@ -173,7 +173,7 @@ test("timed offers on disposable PostgreSQL", { skip: !process.env.BUGI_QA_POSTG
     // migration runner existed (202611100002 re-adds it with IF NOT EXISTS). The base schema file lacks it.
     await db.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT false");
     const user = async (label, role = "user") => (await db.query(
-      "INSERT INTO users(email,password_hash,name,role,balance,email_verified) VALUES($1,'synthetic',$2,$3,300,true) RETURNING id",
+      "INSERT INTO users(email,password_hash,name,role,balance,email_verified,phone,class,branch) VALUES($1,'synthetic',$2,$3,300,true,'22334455','bac','sciences') RETURNING id",
       [label + "@example.invalid", label, role])).rows[0].id;
     const learner = await user("student");
     const second = await user("second");
@@ -651,8 +651,12 @@ test("timed offers on disposable PostgreSQL", { skip: !process.env.BUGI_QA_POSTG
                 assert.equal(await evaluate("[...document.querySelectorAll('[data-notification-title]')].filter(e=>e.textContent.includes('Browser annual')).length"), 1);
                 for (const width of [1280, 390]) {
                   await open("/admin/pages/overview.html", token(admin, "admin"), width);
-                  const amounts = await until(() => evaluate("document.querySelector('#finance-breakdown')?.textContent"), "admin finance");
-                  assert.match(amounts, /Recharges : 7.50 DT.*Tranches à encaisser/);
+                  // The planning dashboard now shows monthly forecasts. Wallet funding remains in overview-stats.
+                  await until(() => evaluate("document.querySelectorAll('#planning-months .planning-month').length === 2"), "admin finance");
+                  assert.match(await evaluate("document.querySelector('#planning-months').textContent"), /Renouvellements estimés/);
+                  const stats = await evaluate("fetch('/api/admin/overview-stats').then(r=>r.json())");
+                  assert.equal(stats.wallet_funding, '7.50');
+                  assert.match(stats.installment_outstanding, /^\d+\.\d{2}$/);
                 }
                 await open("/admin/pages/students.html", token(admin, "admin"), 390);
                 await evaluate(`void openStudentDetailsModal(${JSON.stringify(testStudent)})`);

@@ -19,7 +19,7 @@ router.get("/", authMiddleware, async (req, res) => {
 
     if (userId) {
       const profileResult = await pool.query(
-        `SELECT class, branch, balance FROM users WHERE id = $1`,
+        `SELECT class, branch, balance, faculty_program_code FROM users WHERE id = $1`,
         [userId]
       );
       userProfile = profileResult.rows[0] || null;

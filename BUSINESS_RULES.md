@@ -1,3 +1,7 @@
+## Faculty offers
+
+Only an authenticated student whose saved faculty_program_code matches one of the checked entries is targeted. Common cores and tracks are separate choices. A faculty offer cannot have an empty selection or lycée targets. Existing untargeted offers remain available to all profiles. Targeting controls discovery and new purchases, without granting access or revoking existing entitlements.
+
 ## Faculté
 
 New students choosing À la faculté must choose an active Licence entry and supply the usual Tunisian phone. This context does not confer lycée targeting, course enrollment or payment privileges. The optional track distinguishes spécialités from common-core choices. A later approved change to a lycée pathway clears the faculty selection.

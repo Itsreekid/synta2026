@@ -22,7 +22,9 @@ const row = (overrides = {}) => ({
   zoom_join_url: "https://zoom.us/j/123?pwd=secret", zoom_start_url: "https://zoom.us/s/123", replay_url: "https://r2/x.mp4",
   ...overrides,
 });
+const facultyId = "00000000-0000-4000-8000-0000000000f1";
 const OFFERS = [
+  { id: facultyId, title: "Faculté", target_classes: ["faculty"], target_branches: ["licence:ig"] },
   { id: OFFER_BAC, title: "Pack Bac", target_classes: ["bac"], target_branches: [] },
   { id: OFFER_3EME, title: "Pack 3ème", target_classes: ["3eme"], target_branches: [] },
   { id: OFFER_INFO, title: "Pack Info", target_classes: [], target_branches: ["informatique"] },
@@ -35,7 +37,7 @@ function fakeDb({ profile = { class: "bac", branch: "informatique", role: "user"
     calls,
     async query(sql, params = []) {
       calls.push({ sql, params });
-      if (sql.includes("SELECT class, branch, role FROM users")) return { rows: profile ? [profile] : [] };
+      if (sql.includes("SELECT class, branch, role, faculty_program_code FROM users")) return { rows: profile ? [profile] : [] };
       if (sql.includes("to_regclass('course_categories')")) return { rows: [{ ready: true }] };
       // Order matters: the access rule embedded in the first two queries mentions free_session_participants too.
       if (sql.includes("AS any")) return { rows: [{ any }] };
@@ -121,6 +123,15 @@ test("discovery: a locked card carries title, course, time, public description a
     "an offer targeted at another class is never suggested; several matching offers are all listed");
   assert.equal(session.offers[0].href, `/app/offers?offer=${OFFER_BAC}`, "the CTA only opens the existing offers page");
   assert.doesNotMatch(JSON.stringify(session), LEAKS);
+});
+
+test("discovery: faculty offers require an exact stored programme", async () => {
+  flags();
+  for (const code of ["ig", "sg", null]) {
+    const profile = { class: "other", branch: "other", role: "user", faculty_program_code: code };
+    const sessions = await discoverLiveSessions(fakeDb({ profile, locked: [row({offer_ids:[facultyId]})] }), 7);
+    assert.equal(sessions.length, code === "ig" ? 1 : 0);
+  }
 });
 
 test("discovery: a premium session with no offer the student can buy is hidden", async () => {

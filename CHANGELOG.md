@@ -1,3 +1,7 @@
+## Faculty offers
+
+Admins can search and select several Licence programmes on a new, copied or existing offer. The offer list, checkout, linked unclassified courses and locked session suggestions use the saved student programme.
+
 ## Faculté registration
 
 Added searchable Licence choices to signup and Google profile completion. Student profiles and the admin student list identify the chosen program. The catalog includes informatique de gestion, digital commerce and marketing.
