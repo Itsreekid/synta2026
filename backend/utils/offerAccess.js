@@ -116,6 +116,7 @@ function freeSessionParticipantAccess(user) {
   return `(ls.status <> 'cancelled' AND ls.free_session_id IS NOT NULL AND EXISTS (
     SELECT 1 FROM free_session_participants fp
     WHERE fp.free_session_id = ls.free_session_id AND fp.user_id = ${user}
+      AND (NOT ls.free_session_paused OR ls.status='completed')
       ${freeReservationAccess ? `AND (NOT ls.free_reservation_required OR EXISTS (SELECT 1 FROM free_session_reservations fr WHERE fr.live_session_id=ls.id AND fr.user_id=${user} AND fr.status='reserved'))` : ""}
   ))`;
 }

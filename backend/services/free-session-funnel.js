@@ -17,7 +17,7 @@ export async function funnelReady(db) {
 
 export async function campaignOccurrences(db, campaignId) {
   return (await db.query(`SELECT id,title,scheduled_at,duration_minutes,status FROM live_sessions
-    WHERE free_session_id=$1 AND status IN ('scheduled','live')
+    WHERE free_session_id=$1 AND NOT free_session_paused AND status IN ('scheduled','live')
       AND scheduled_at+make_interval(mins=>duration_minutes)>now() ORDER BY scheduled_at,id`, [campaignId])).rows;
 }
 
@@ -29,7 +29,7 @@ export async function publishOccurrence(db, campaignId, occurrenceId) {
     if(!(await campaignPublicPolicy(client,campaignId)).ready)fail(503,'La publication sera disponible après activation de sa migration.');
     if(occurrenceId){
       const live=(await client.query(`SELECT id FROM live_sessions WHERE id=$1 AND free_session_id=$2
-        AND status='scheduled' AND scheduled_at>now() FOR SHARE`,[occurrenceId,campaignId])).rows[0];
+        AND NOT free_session_paused AND status='scheduled' AND scheduled_at>now() FOR SHARE`,[occurrenceId,campaignId])).rows[0];
       if(!live)fail(409,'Choisis une séance à venir de cette campagne.');
     }
     await client.query('UPDATE free_sessions SET published_occurrence_id=$2,updated_at=now() WHERE id=$1',[campaignId,occurrenceId]);
@@ -173,10 +173,11 @@ async function reserve(client, userId, campaign, attempt, occurrenceId) {
     if (problem) fail(problem.status,problem.error);
   }
   if(policy.ready){
-    const previous=(await client.query(`SELECT l.id,l.title,l.scheduled_at,l.duration_minutes,l.status
+    const previous=(await client.query(`SELECT l.id,l.title,l.scheduled_at,l.duration_minutes,l.status,l.free_session_paused
       FROM free_session_reservations r JOIN live_sessions l ON l.id=r.live_session_id
       WHERE r.user_id=$1 AND r.attempt_id=$2 AND r.status='reserved' AND l.status IN ('scheduled','live')
         AND l.scheduled_at+make_interval(mins=>l.duration_minutes)>now() ORDER BY r.reserved_at LIMIT 1`,[userId,attempt.id])).rows[0];
+    if(previous?.free_session_paused)return {reserved:false,message:'Cette séance est en pause. Ta réservation est conservée.'};
     if(previous)return {reserved:true,session:previous};
   }
   // Retain legacy API compatibility until the approved pending migration is applied.
@@ -186,7 +187,7 @@ async function reserve(client, userId, campaign, attempt, occurrenceId) {
   if (!selected) return { reserved: false, message: 'Ton résultat est enregistré. La prochaine séance sera annoncée ici.' };
   await client.query('SELECT id FROM live_sessions WHERE id=$1 FOR SHARE', [selected.id]);
   const { rows: [live] } = await client.query(`SELECT id FROM live_sessions WHERE id=$1 AND free_session_id=$2
-    AND status IN ('scheduled','live') AND scheduled_at+make_interval(mins=>duration_minutes)>now()
+    AND NOT free_session_paused AND status IN ('scheduled','live') AND scheduled_at+make_interval(mins=>duration_minutes)>now()
     AND ($3=false OR (status='scheduled' AND scheduled_at>now()))`, [selected.id, campaign.id,policy.ready]);
   if (!live) fail(409, 'Cette séance a changé. Actualise les dates.');
   if (!campaign.allow_result_reuse) {
@@ -270,7 +271,7 @@ async function bookableOccurrence(db, campaignId) {
   const policy = await campaignPublicPolicy(db, campaignId);
   if (policy.ready) return publishedCampaignOccurrence(db, campaignId);
   return (await db.query(`SELECT id,title,scheduled_at,duration_minutes,status FROM live_sessions
-    WHERE free_session_id=$1 AND status='scheduled' AND scheduled_at>now() ORDER BY scheduled_at,id LIMIT 1`, [campaignId])).rows[0] || null;
+    WHERE free_session_id=$1 AND NOT free_session_paused AND status='scheduled' AND scheduled_at>now() ORDER BY scheduled_at,id LIMIT 1`, [campaignId])).rows[0] || null;
 }
 
 async function bookingStudent(db, userId, lock = false) {
@@ -317,7 +318,7 @@ export async function bookFreeSession(db, userId, campaign) {
     if (!occurrence) return { reserved: false, message: 'La prochaine séance sera annoncée bientôt.' };
     const live = (await client.query(`SELECT id,title,scheduled_at,duration_minutes,status,
         COALESCE(to_jsonb(live_sessions)->>'free_reservation_required','false')::boolean AS required
-      FROM live_sessions WHERE id=$1 AND free_session_id=$2 AND status='scheduled' AND scheduled_at>now() FOR SHARE`,
+      FROM live_sessions WHERE id=$1 AND free_session_id=$2 AND NOT free_session_paused AND status='scheduled' AND scheduled_at>now() FOR SHARE`,
     [occurrence.id, campaign.id])).rows[0];
     if (!live) fail(409, 'Cette séance a changé. Actualise la page.');
     await client.query(`INSERT INTO free_session_participants(free_session_id,user_id,source)

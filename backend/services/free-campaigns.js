@@ -35,7 +35,7 @@ export async function publishedCampaignOccurrence(db, campaignId) {
   const policy = await campaignPublicPolicy(db, campaignId);
   if (!policy.published_occurrence_id) return null;
   return (await db.query(`SELECT id,title,scheduled_at,duration_minutes,status FROM live_sessions
-    WHERE id=$1 AND free_session_id=$2 AND status='scheduled' AND scheduled_at>now()`,
+    WHERE id=$1 AND free_session_id=$2 AND NOT free_session_paused AND status='scheduled' AND scheduled_at>now()`,
   [policy.published_occurrence_id, campaignId])).rows[0] || null;
 }
 

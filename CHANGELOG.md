@@ -1,3 +1,7 @@
+## Per-date free session pause
+
+Admin → Séances gratuites → Dates et réservations can pause each scheduled or live occurrence independently. Pause suppresses student discovery, booking, calendar, reminders and new joins. The campaign link, scheduled time, reservations, Zoom meeting and completed replays stay intact. The campaign link has its own activation control.
+
 ## Optional winter dashboard
 
 Admin → Configuration controls the student dashboard only. The default is off. Migration 202612180003_winter_theme.sql creates the singleton setting. CSS snowfall respects reduced motion. No mascot assets changed.

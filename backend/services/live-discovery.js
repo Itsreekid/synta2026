@@ -113,7 +113,7 @@ async function freeCampaignSessions(db, userId, profile) {
       ? await publishedCampaignOccurrence(db, campaign.id)
       : (await db.query(
         `SELECT id, title, scheduled_at, duration_minutes, status FROM live_sessions
-         WHERE free_session_id = $1 AND status = 'scheduled' AND scheduled_at > NOW()
+         WHERE free_session_id = $1 AND NOT free_session_paused AND status = 'scheduled' AND scheduled_at > NOW()
            AND scheduled_at < NOW() + make_interval(days => $2)
          ORDER BY scheduled_at LIMIT 1`, [campaign.id, HORIZON_DAYS])).rows[0];
     if (!occurrence) continue;

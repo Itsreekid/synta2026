@@ -32,6 +32,41 @@
     }
     ).format(new Date(value));
     const local=value=>new Date(Date.parse(value)+3600000).toISOString().slice(0,16);
+    window.sessionVisibilitySwitch=(campaignId,sessionId,start,paused)=>{
+        const label=document.createElement('label');
+        label.className='session-visibility';
+        label.title='Afficher cette séance dans le calendrier des élèves · '+date(start);
+        label.onclick=event=>event.stopPropagation();
+        const input=document.createElement('input'),text=document.createElement('span');
+        input.type='checkbox';
+        input.setAttribute('role','switch');
+        input.setAttribute('aria-label',label.title);
+        input.dataset.visibility=sessionId;
+        input.checked=!paused;
+        text.textContent=paused?'Séance en pause':'Séance active';
+        label.append(input,text);
+        input.onchange=async()=>{
+            const visible=input.checked;
+            const controls=()=>document.querySelectorAll('[data-visibility="'+sessionId+'"]');
+            controls().forEach(control=>control.disabled=true);
+            try{
+                await api(endpoint(campaignId)+'/occurrences/'+sessionId+'/visibility','PUT',{visible});
+                const campaign=campaigns.find(c=>c.live_session_id===sessionId);
+                if(campaign)campaign.free_session_paused=!visible;
+                controls().forEach(control=>{
+                    control.checked=visible;
+                    control.nextElementSibling.textContent=visible?'Séance active':'Séance en pause';
+                });
+                const publish=panel.querySelector('[data-publish="'+sessionId+'"]');
+                if(publish)publish.hidden=!visible;
+                showToast(visible?'Séance réactivée.':'Séance masquée. Réservations conservées.');
+            }catch(error){
+                input.checked=!visible;
+                showToast(error.message,true);
+            }finally{controls().forEach(control=>control.disabled=false);}
+        };
+        return label;
+    };
     window.loadCampaignFunnel=async id=>{
         selected=id;
         const version=++generation;
@@ -66,7 +101,7 @@
                 sections.onsubmit=async event=>{event.preventDefault();save.disabled=true;try{await api(endpoint(id)+'/target-sections','PUT',{sections:[...sections.querySelectorAll('input:checked')].map(input=>input.value)});await fetchCampaigns();}catch(error){status.textContent=error.message;}finally{save.disabled=false;}};
                 if (!data.policy.target_groups) panel.append(sections);
                 const unpublish=document.createElement('button');unpublish.type='button';unpublish.className='btn';unpublish.textContent='Ne publier aucune date';unpublish.disabled=!data.policy.published_occurrence_id;
-                unpublish.onclick=async()=>{unpublish.disabled=true;try{await api(endpoint(id)+'/public-occurrence','PUT',{occurrenceId:null});await window.loadCampaignFunnel(id);}catch(error){status.textContent=error.message;unpublish.disabled=false;}};panel.append(unpublish);
+                unpublish.onclick=async()=>{unpublish.disabled=true;try{await api(endpoint(id)+'/public-occurrence','PUT',{occurrenceId:null});await fetchCampaigns();}catch(error){status.textContent=error.message;unpublish.disabled=false;}};panel.append(unpublish);
             }
             const policy=document.createElement('form');
             policy.style.cssText='display:flex;gap:14px;align-items:end;flex-wrap:wrap;margin:18px 0';
@@ -109,7 +144,7 @@
                     }
                     );
                     requestId=crypto.randomUUID();
-                    await window.loadCampaignFunnel(id);
+                    await fetchCampaigns();
                 }
                 catch(error){
                     status.textContent=error.message;
@@ -145,9 +180,14 @@
                 const participants=data.participants.filter(row=>row.live_session_id===occurrence.id);
                 detail.textContent=(statusLabel[occurrence.status]||occurrence.status)+' · '+participants.length+' réservations'+(occurrence.free_reservation_required?'':' · accès historique conservé');
                 card.append(title,detail);
+                if(['scheduled','live'].includes(occurrence.status)){
+                    card.append(window.sessionVisibilitySwitch(id,occurrence.id,occurrence.scheduled_at,occurrence.free_session_paused));
+                }
                 if(data.policy.ready&&occurrence.status==='scheduled'&&Date.parse(occurrence.scheduled_at)>Date.now()){
                     const publish=document.createElement('button');publish.type='button';publish.className='btn';publish.disabled=data.policy.published_occurrence_id===occurrence.id;publish.textContent=publish.disabled?'Date publiée sur le lien public':'Publier cette date';
-                    publish.onclick=async()=>{if(!confirm('Publier cette date pour les nouveaux participants ? Les réservations existantes restent inchangées.'))return;publish.disabled=true;try{await api(endpoint(id)+'/public-occurrence','PUT',{occurrenceId:occurrence.id});await window.loadCampaignFunnel(id);}catch(error){status.textContent=error.message;publish.disabled=false;}};card.append(publish);
+                    publish.dataset.publish=occurrence.id;
+                    publish.hidden=occurrence.free_session_paused;
+                    publish.onclick=async()=>{if(!confirm('Publier cette date pour les nouveaux participants ? Les réservations existantes restent inchangées.'))return;publish.disabled=true;try{await api(endpoint(id)+'/public-occurrence','PUT',{occurrenceId:occurrence.id});await fetchCampaigns();}catch(error){status.textContent=error.message;publish.disabled=false;}};card.append(publish);
                 }
                 if(participants.length){
                     const names=document.createElement('details'),summary=document.createElement('summary');
@@ -184,7 +224,7 @@
                                     action,expectedStartTime:occurrence.scheduled_at,startTime:new Date(input.value+':00+01:00').toISOString()
                                 }
                                 );
-                                await window.loadCampaignFunnel(id);
+                                await fetchCampaigns();
                             }
                             catch(error){
                                 status.textContent=error.message;

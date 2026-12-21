@@ -86,6 +86,13 @@
         .campaign-meta { color: #64748b; font-size: 0.85rem; display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 0.5rem; }
         .campaign-link { font-family: monospace; font-size: 0.85rem; color: #0f172a; background: #f8fafc; padding: 2px 6px; border-radius: 4px; }
         .campaign-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+        .admin-free-session .session-visibility { display:inline-flex; align-items:center; gap:9px; min-height:44px; margin:0 10px 0 0; cursor:pointer; font-weight:700; font-size:.9rem; color:#176450; }
+        .session-visibility input[role=switch] { appearance:none; flex:none; width:44px; height:24px; border:0; margin:0; padding:3px; border-radius:20px; background:#63778b; cursor:pointer; }
+        .session-visibility input::before { content:""; display:block; background:white; height:18px; width:18px; border-radius:50%; }
+        .session-visibility input:checked { background:#168262; }
+        .session-visibility input:checked::before { transform:translateX(20px); }
+        .session-visibility input:not(:checked) + span { color:#536577; }
+        .session-visibility input:disabled { opacity:.6; }
         .campaign-actions .btn, .campaign-actions a.btn { padding: 0.4rem 0.7rem; font-size: 0.85rem; text-decoration: none; }
         .zoom-error { color: #b91c1c; font-size: 0.85rem; margin-top: 0.5rem; }
         .slug-field { display: flex; align-items: center; border: 1px solid #cbd5e1; border-radius: 8px; overflow: hidden; }
@@ -437,7 +444,7 @@
                         <div>
                             <h3>${adminText(c.title)}</h3>
                             ${c.is_default ? '<span class="pill pill-default">Par défaut · /session</span>' : ''}
-                            ${c.is_active ? '<span class="pill pill-on">Active</span>' : '<span class="pill pill-off">Désactivée</span>'}
+                            ${c.is_active ? '<span class="pill pill-on">Lien actif</span>' : '<span class="pill pill-off">Lien désactivé</span>'}
                             <span class="pill pill-target">${adminText(c.subject)}</span>
                             ${(c.target_groups || [{class:c.target_class,branches:c.target_branches || (c.target_branch?[c.target_branch]:[])}]).map(g=>
                                 `<span class="pill pill-target">${adminText(CLASS_LABELS[g.class] || 'Toutes les classes')} · ${adminText(g.branches.map(b=>BRANCH_LABELS[b]||b).join(', ') || 'Toutes les sections')}</span>`).join('')}
@@ -452,7 +459,7 @@
                     </div>
                     <div class="campaign-meta">
                         <span class="campaign-link">${adminText(c.path)}</span>
-                        <span><i class="far fa-calendar"></i> ${adminText(formatTunis(c.scheduled_at))} · ${adminText(c.duration_minutes)} min</span>
+                        <span><i class="far fa-calendar"></i> ${adminText(formatTunis(c.live_scheduled_at || c.scheduled_at))} · ${adminText(c.live_duration_minutes || c.duration_minutes)} min</span>
                         <span><i class="fas fa-list-check"></i> ${adminText(c.question_count)} questions</span>
                         <span><i class="fas fa-user-check"></i> ${adminText(c.participant_count)} participants</span>
                         <span><i class="far fa-clock"></i> ${adminText(c.pending_count)} en attente</span>
@@ -461,6 +468,10 @@
                 </div>`).join('');
             [...list.querySelectorAll('.campaign')].forEach(card => {
                 const campaign = campaigns.find(c => c.id === card.dataset.id);
+                if (campaign.live_session_id) {
+                    card.querySelector('.campaign-actions').prepend(window.sessionVisibilitySwitch(
+                        campaign.id, campaign.live_session_id, campaign.live_scheduled_at, campaign.free_session_paused));
+                }
                 card.addEventListener('click', () => selectCampaign(campaign.id));
                 card.querySelector('[data-copy]').addEventListener('click', event => { event.stopPropagation(); copyLink(campaign); });
                 card.querySelector('[data-edit]').addEventListener('click', event => { event.stopPropagation(); openCampaignModal(campaign); });
@@ -925,6 +936,6 @@
 
         document.addEventListener('DOMContentLoaded', fetchCampaigns);
     </script>
-<script src="/admin/js/free-session-funnel.js?v=4" defer></script>
+<script src="/admin/js/free-session-funnel.js?v=5" defer></script>
 </body>
 </html>

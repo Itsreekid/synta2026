@@ -142,7 +142,7 @@ async function activeQuestions(db, campaignId, withAnswers = false) {
 async function upcomingCampaignSession(db, campaignId) {
   const result = await db.query(
     `SELECT id, title, scheduled_at, duration_minutes FROM live_sessions
-     WHERE free_session_id = $1 AND status IN ('scheduled', 'live')
+     WHERE free_session_id = $1 AND NOT free_session_paused AND status IN ('scheduled', 'live')
        AND scheduled_at + make_interval(mins => COALESCE(duration_minutes, 60)) > NOW()
      ORDER BY scheduled_at LIMIT 1`,
     [campaignId]
@@ -711,7 +711,7 @@ async function campaignList(db, id = null) {
             to_jsonb(f)->'target_branches' AS target_branches, to_jsonb(f)->'target_groups' AS target_groups,
             f.scheduled_at, f.duration_minutes, f.is_active, f.is_default, f.created_at, f.updated_at,
             ls.id AS live_session_id, ls.scheduled_at AS live_scheduled_at, ls.duration_minutes AS live_duration_minutes,
-            ls.status AS live_status, ls.zoom_meeting_id IS NOT NULL AS has_zoom,
+            ls.status AS live_status, ls.free_session_paused, ls.zoom_meeting_id IS NOT NULL AS has_zoom,
             (SELECT COUNT(*)::int FROM session_registrations r WHERE r.free_session_id = f.id AND NOT r.account_activated) AS pending_count,
             (SELECT COUNT(*)::int FROM free_session_participants p WHERE p.free_session_id = f.id) AS participant_count,
             (SELECT COUNT(*)::int FROM session_questions q WHERE q.free_session_id = f.id AND q.is_active) AS question_count
@@ -1009,11 +1009,22 @@ router.post('/member/reserve',authApiMiddleware,authRateLimit(30,900000,req=>req
 }));
 router.get('/admin/campaigns/:id/occurrences',requireAdmin,funnelHandler(async(req,res)=>{
  if(!uuidPattern.test(req.params.id))return res.status(400).json({error:'Campagne invalide.'});
- const occurrences=(await pool.query('SELECT id,title,scheduled_at,duration_minutes,status,free_reservation_required,zoom_meeting_id IS NOT NULL AS has_zoom FROM live_sessions WHERE free_session_id=$1 ORDER BY scheduled_at DESC',[req.params.id])).rows;
+ const occurrences=(await pool.query('SELECT id,title,scheduled_at,duration_minutes,status,free_session_paused,free_reservation_required,zoom_meeting_id IS NOT NULL AS has_zoom FROM live_sessions WHERE free_session_id=$1 ORDER BY scheduled_at DESC',[req.params.id])).rows;
  const policy=(await pool.query('SELECT allow_result_reuse,diagnostic_rules,target_class,target_branch FROM free_sessions WHERE id=$1',[req.params.id])).rows[0];
  const participants=(await pool.query('SELECT r.live_session_id,r.user_id,r.reserved_at,r.status,u.name,a.score,a.total,a.level FROM free_session_reservations r LEFT JOIN free_session_attempts a ON a.id=r.attempt_id JOIN users u ON u.id=r.user_id JOIN live_sessions ls ON ls.id=r.live_session_id WHERE ls.free_session_id=$1 ORDER BY r.reserved_at DESC',[req.params.id])).rows;
  const attempts=(await pool.query('SELECT a.id,a.user_id,a.score,a.total,a.level,a.created_at,a.submitted_at,u.name FROM free_session_attempts a LEFT JOIN users u ON u.id=a.user_id WHERE a.campaign_id=$1 ORDER BY a.created_at DESC LIMIT 100',[req.params.id])).rows;
  res.json({occurrences,policy:{...policy,...await campaignPublicPolicy(pool,req.params.id)},participants,attempts});
+}));
+router.put('/admin/campaigns/:id/occurrences/:sessionId/visibility',requireAdmin,requireJson,funnelHandler(async(req,res)=>{
+  const {id,sessionId}=req.params;
+  const visible=req.body?.visible;
+  if(!uuidPattern.test(id)||!uuidPattern.test(sessionId)||typeof visible!=='boolean')
+    return res.status(400).json({error:'Séance ou visibilité invalide.'});
+  const result=await pool.query(`UPDATE live_sessions SET free_session_paused=NOT $3::boolean
+    WHERE id=$1 AND free_session_id=$2 AND status IN ('scheduled','live')
+    RETURNING NOT free_session_paused AS visible`,[sessionId,id,visible]);
+  if(!result.rowCount)return res.status(404).json({error:'Séance indisponible. Actualise la liste.'});
+  res.json(result.rows[0]);
 }));
 router.put('/admin/campaigns/:id/public-occurrence',requireAdmin,requireJson,funnelHandler(async(req,res)=>{
  if(!uuidPattern.test(req.params.id))return res.status(400).json({error:'Campagne invalide.'});

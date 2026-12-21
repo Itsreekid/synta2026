@@ -1,3 +1,7 @@
+## Free session visibility
+
+202612200001_free_session_pause.sql adds live_sessions.free_session_paused boolean NOT NULL DEFAULT false. Only campaign occurrences can be paused. The publication pointer, Zoom details and reservations remain intact.
+
 ## Dashboard appearance
 
 202612190001_dashboard_theme.sql adds platform_settings.active_theme (default, winter, ramadan). The previous winter flag initializes the choice and is mirrored for rollback.

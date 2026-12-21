@@ -922,6 +922,22 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
       // Join timing: closed before the 5-minute window, open inside it, unbooked students refused, closed after the end.
       assert.equal((await call('/api/live/'+session.id+'/join',freeJar)).status,403);
       await db.query("UPDATE live_sessions SET scheduled_at=now()+interval '4 minutes' WHERE id=$1",[session.id]);
+      const visibility='/api/session/admin/campaigns/'+c.id+'/occurrences/'+session.id+'/visibility';
+      const visibilitySnapshot=async()=> (await db.query(`SELECT l.scheduled_at,l.zoom_meeting_id,to_jsonb(r) AS reservation
+        FROM live_sessions l JOIN free_session_reservations r ON r.live_session_id=l.id WHERE l.id=$1 ORDER BY r.user_id`,[session.id])).rows;
+      const preserved=await visibilitySnapshot();
+      assert.equal((await call(visibility,freeJar,{visible:false},'PUT')).status,403);
+      assert.equal((await call(visibility,adminJar,{visible:'false'},'PUT')).status,400);
+      assert.equal((await call(visibility.replace(c.id,randomUUID()),adminJar,{visible:false},'PUT')).status,404);
+      assert.equal((await call(visibility,adminJar,{visible:false},'PUT')).status,200);
+      assert.equal((await call('/api/live/'+session.id+'/join',freeJar)).status,404);
+      assert.ok(!(await(await call('/api/live/upcoming',freeJar)).json()).some(item=>item.id===session.id));
+      const pausedDiscover=await(await call('/api/live/discover',jar(eligible))).json();
+      assert.ok(!(pausedDiscover.sessions||pausedDiscover).some(item=>item.id===session.id));
+      assert.equal((await(await call('/api/session/campaign?slug='+c.slug)).json()).session,null);
+      assert.equal((await(await book(jar(eligible))).json()).reserved,false);
+      assert.equal((await call(visibility,adminJar,{visible:true},'PUT')).status,200);
+      assert.deepEqual(await visibilitySnapshot(),preserved);
       assert.equal((await call('/api/live/'+session.id+'/join',freeJar)).status,302);
       assert.equal(newUser.email_verified,false);
       assert.equal((await call('/api/live/'+session.id+'/join',visitorJar)).status,302,'ordinary registration can join the reserved free live without email confirmation');
@@ -1016,6 +1032,15 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
     if(process.env.TIMED_QA_CHROME)await t.test('simple booking pages: visitor, one-click member, reserved, audience and calendar popup at mobile and desktop widths',async()=>{
       const {campaign:c,session,free,eligible,other}=simple;
       await withTimedOfferBrowser(process.env.TIMED_QA_CHROME,origin,async({open,evaluate,until,command,errors,screenshot})=>{
+        const selector=JSON.stringify('[data-visibility="'+session.id+'"]');
+        for(const width of [390,1440]){
+          await open('/admin/pages/free-session.html',token(admin),width);
+          await until(()=>evaluate("!!document.querySelector("+selector+")"),'individual free session switch');
+          assert.equal(await evaluate("document.querySelector("+selector+").checked"),width===390);
+          await evaluate("document.querySelector("+selector+").click()");
+          await until(()=>evaluate("!document.querySelector("+selector+").disabled"),'visibility saved');
+          assert.equal(await evaluate("document.querySelector("+selector+").checked"),width===1440);
+        }
         for(const width of [320,375,390,430,768,1440]){
           await open('/session/'+c.slug,'',width);
           await until(()=>evaluate("document.querySelector('#booking-actions a.primary')!==null"),'visitor CTA');

@@ -1,3 +1,7 @@
+## Per-date free session pause
+
+Admin → Séances gratuites → Dates et réservations can pause each scheduled or live occurrence independently. Pause suppresses student discovery, booking, calendar, reminders and new joins. The campaign link, scheduled time, reservations, Zoom meeting and completed replays stay intact. The campaign link has its own activation control.
+
 ## Short replay links
 
 A replay link is a locator only. Students must sign in and match the current free audience. Aliases stay reserved across renames and deletion. No paid access is granted.
