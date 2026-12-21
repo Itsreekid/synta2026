@@ -284,7 +284,8 @@ router.get("/api/admin/students", requireAdmin, async (req, res) => {
       (SELECT json_build_object('note', left(n.note, 200), 'created_at', n.created_at) FROM student_call_notes n
         WHERE n.student_id = u.id ORDER BY n.created_at DESC, n.id DESC LIMIT 1) AS last_call_note` : "";
 
-    let queryStr = `SELECT u.id, u.name as fullname, u.email, u.phone as number, u.class, u.branch, u.balance, u.created_at,
+    let queryStr = `SELECT u.id, u.name as fullname, u.email, u.phone as number, u.class, u.branch,
+      (SELECT concat_ws(' — ', degree, NULLIF(track,'')) FROM faculty_programs WHERE code=u.faculty_program_code) AS licence, u.balance, u.created_at,
       u.email_verified, to_jsonb(u)->>'deactivated_at' AS deactivated_at, ${lastActive} AS last_active_at,
       COALESCE((SELECT json_agg(o.title ORDER BY o.title) FROM offers o
                 WHERE ${offerEntitlement("u.id", "o.id")}), '[]'::json) AS offer_titles${noteColumns}${freeColumns}

@@ -1,3 +1,7 @@
+## Faculté registration — local
+
+202612210001_faculty_programs.sql is in database/migrations and has only run on disposable PostgreSQL. Signup and Google profile completion support 32 catalog choices, including Licence appliquée en informatique de gestion. No existing profile backfill. Profile and admin student list show the Licence. Targeted regression run passed 92 tests including Chrome signup and mobile layout checks. The calendar popup test waits for entrance animation before measuring touch targets. Next review catalog labels against the intended institutions before release. This is a curated set of pathways, not a nationwide curriculum certification. No deployment.
+
 ## Per-date free session pause
 
 Admin → Séances gratuites → Dates et réservations can pause each scheduled or live occurrence independently. Pause suppresses student discovery, booking, calendar, reminders and new joins. The campaign link, scheduled time, reservations, Zoom meeting and completed replays stay intact. Local only. Migration 202612200001_free_session_pause.sql defaults to visible. Check a reserved student after refresh.

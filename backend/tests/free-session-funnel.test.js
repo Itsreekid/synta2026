@@ -1124,6 +1124,8 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
           assert.equal(await evaluate(primary+".textContent"),'Réserver ma place gratuite');
           assert.equal(await evaluate("[...document.querySelectorAll('#event-modal button')].some(b=>b.textContent.trim()==='Fermer')"),false,'no big Fermer');
           assert.equal(await evaluate("document.querySelector('#event-modal .free-event-later').textContent"),'Plus tard');
+          // Measure final touch targets after the entrance scale animation.
+          await until(()=>evaluate("!document.querySelector('#event-modal').getAnimations({subtree:true}).some(a=>a.playState==='running' && a.effect.getTiming().iterations!==Infinity)"),'popup settled');
           const fit=JSON.parse(await evaluate("JSON.stringify((()=>{const m=document.querySelector('#event-modal'),r=m.getBoundingClientRect(),cta=("+primary+").getBoundingClientRect();return{cta:cta.bottom<=Math.min(innerHeight,r.bottom)&&cta.top>=r.top,modalX:m.scrollWidth<=m.clientWidth,page:document.documentElement.scrollWidth<=innerWidth+1,inside:r.left>=0&&r.right<=innerWidth,targets:[...m.querySelectorAll('button:not([hidden]),a')].every(b=>b.getBoundingClientRect().height>=44),scroll:m.scrollTop}})())"));
           assert.deepEqual(fit,{cta:true,modalX:true,page:true,inside:true,targets:true,scroll:0},'popup fits at '+width+'x'+height+': '+await evaluate("JSON.stringify([...document.querySelectorAll('#event-modal button:not([hidden]),#event-modal a')].map(b=>b.className+'|'+b.textContent.trim().slice(0,20)+'|'+Math.round(b.getBoundingClientRect().height)))"));
           assert.equal(await evaluate("document.activeElement?.classList.contains('close')"),true,'focus starts on the close button');
@@ -1264,6 +1266,43 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
       });
     });
 
+    await t.test('faculty registration, Google completion and mobile Licence search', async () => {
+      const input = {email:'fac@example.invalid',password:'faculty-test-password',name:'Fac Test',phone:'22334455',
+        class:'other',branch:'other',learnerType:'faculty',facultyProgram:'ig'};
+      for (const change of [{facultyProgram:null},{facultyProgram:'unknown'},{class:'bac'},{learnerType:'school'}]) {
+        assert.equal((await call('/api/auth/register',jar(),{...input,...change})).status,400);
+      }
+      await db.query("INSERT INTO faculty_programs(code,category,degree,active) VALUES('inactive','QA','QA',false)");
+      assert.equal((await call('/api/auth/register',jar(),{...input,facultyProgram:'inactive'})).status,400);
+      const result = await call('/api/auth/register',jar(),input);
+      assert.ok(result.ok,await result.text());
+      const read = async email => (await db.query('SELECT class,branch,faculty_program_code FROM users WHERE email=$1',[email])).rows[0];
+      assert.deepEqual(await read(input.email),{class:'other',branch:'other',faculty_program_code:'ig'});
+      const list = await (await call('/api/admin/students?searchTerm=fac@example.invalid',adminJar)).json();
+      assert.match(list.data.find(row=>row.email===input.email).licence,/informatique de gestion/);
+      const google = await createUser('fac-google@example.invalid');
+      await db.query('UPDATE users SET class=NULL,branch=NULL,phone=NULL WHERE id=$1',[google.id]);
+      const complete = facultyProgram => call('/api/auth/complete-profile',jar(google),{
+        user_class:'other',user_branch:'other',phone:input.phone,learnerType:'faculty',facultyProgram});
+      assert.equal((await complete('unknown')).status,400);
+      assert.equal((await complete('emd')).status,200);
+      assert.equal((await complete('ig')).status,400);
+      assert.equal((await read('fac-google@example.invalid')).faculty_program_code,'emd');
+      if(process.env.TIMED_QA_CHROME) await withTimedOfferBrowser(process.env.TIMED_QA_CHROME,origin,async({command,evaluate,until})=>{
+        await command('Page.navigate',{url:origin+'/register'});
+        await until(()=>evaluate("document.readyState==='complete' && !!document.querySelector('#facultyProgram')"),'faculty fields');
+        await evaluate("fullName.value='QA Fac'; document.querySelector('#email').value='qa-fac@example.invalid'; password.value=confirmPassword.value='faculty-test-password'; nextStep.click(); document.querySelector('[value=faculty]').click()");
+        await until(()=>evaluate("!document.querySelector('#facultyProgram').disabled && !profileStep.hidden"),'licence picker');
+        await evaluate("facultySearch.value='marketing';facultySearch.dispatchEvent(new Event('input'));facultyProgram.value='emd';facultyProgram.dispatchEvent(new Event('change'))");
+        assert.equal(await evaluate("facultyProgram.value"),'emd');
+        for(const width of [360,390,1440]){
+          await command('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width<500});
+          assert.equal(await evaluate("document.documentElement.scrollWidth<=innerWidth && schoolFields.hidden && facultyProgram.offsetWidth>0"),true);
+        }
+        await evaluate("phone.value='22334455';registerSubmitBtn.click()");
+        await until(async()=> (await read('qa-fac@example.invalid'))?.faculty_program_code==='emd','saved licence');
+      });
+    });
     await t.test('optional email confirmation retains unverified status, safe login and later verification without account takeover',async()=>{
       const response=await call('/api/session/admin/campaigns',adminJar,{slug:'deferred-email',title:'Séance découverte',subject:'Informatique',target_class:'3eme',target_branch:'informatique',scheduled_at:null,duration_minutes:90,is_active:true,is_default:false});
       assert.equal(response.status,201);const c=(await response.json()).campaign;

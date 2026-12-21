@@ -2,9 +2,32 @@
     <legend>Tu apprends dans quel cadre ?</legend>
     <div class="choice-grid">
         <label class="choice-card"><input type="radio" name="learnerType" value="school" checked><span><strong>Au lycée</strong><small>Un parcours selon mon niveau</small></span></label>
+        <label class="choice-card"><input type="radio" name="learnerType" value="faculty"><span><strong>À la faculté</strong><small>Licence et spécialité</small></span></label>
         <label class="choice-card"><input type="radio" name="learnerType" value="independent"><span><strong>Autre parcours</strong><small>Études, projets ou curiosité</small></span></label>
     </div>
 </fieldset>
+<div id="facultyFields" hidden>
+    <div class="form-group">
+        <label for="facultySearch">Rechercher une licence</label>
+        <input type="search" id="facultySearch" placeholder="Informatique, marketing, gestion…" autocomplete="off" disabled>
+    </div>
+    <div class="form-group">
+        <label for="facultyProgram">Licence et parcours</label>
+        <select id="facultyProgram" name="facultyProgram" required disabled aria-describedby="facultyProgram-error facultyHint">
+            <option value="">Choisir ma licence</option>
+            <% const programs = typeof facultyPrograms === 'undefined' ? [] : facultyPrograms;
+               for (const category of new Set(programs.map(row => row.category))) { %>
+                <optgroup label="<%= category %>">
+                    <% for (const row of programs.filter(item => item.category === category)) { %>
+                        <option value="<%= row.code %>"><%= row.track ? row.degree + ' — ' + row.track : row.degree %></option>
+                    <% } %>
+                </optgroup>
+            <% } %>
+        </select>
+        <span id="facultyHint" class="field-hint" aria-live="polite"></span>
+        <span id="facultyProgram-error" class="field-error"></span>
+    </div>
+</div>
 <div id="schoolFields" class="field-row">
     <div class="form-group">
         <label for="userClass">Année scolaire</label>

@@ -8,7 +8,7 @@
         <main class="auth-main" id="auth-content">
             <header class="auth-topbar"><a class="mobile-brand brand" href="/"><img class="brand-logo" src="/source/logo.webp" alt="Synta Academy" width="94" height="87"></a><a class="back-home" href="/">↖ Retour à l’accueil</a><span class="topbar-note">Bienvenue sur Synta</span></header>
             <div class="auth-card">
-                <div class="form-intro"><span class="eyebrow">Dernière étape</span><h1>Complète ton profil</h1><p>Ton numéro, ta classe et ta section sont nécessaires pour accéder à ton espace.</p></div>
+                <div class="form-intro"><span class="eyebrow">Dernière étape</span><h1>Complète ton profil</h1><p>Indique ton parcours et ton numéro de téléphone pour accéder à ton espace.</p></div>
                 <p class="account-badge"><span class="status-dot"></span><%= user.email %></p>
                 <div id="authMessageMount" aria-live="polite" aria-atomic="true"></div>
                 <form id="completeProfileForm" data-next="<%= typeof nextPath !== 'undefined' ? nextPath || '' : '' %>" method="post" novalidate>
@@ -23,6 +23,6 @@
             <footer class="auth-footer"><span>Un peu de curiosité. Beaucoup de possibilités.</span><a href="mailto:contact@syntaacademy.tn">Besoin d’aide ?</a></footer>
         </main>
     </div>
-    <script src="/js/auth-entry.js?v=5" defer></script>
+    <script src="/js/auth-entry.js?v=6" defer></script>
 </body>
 </html>

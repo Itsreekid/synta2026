@@ -196,6 +196,16 @@ router.get("/login", redirectIfLoggedIn, (req, res) => {
   renderPage(res, "pages/auth/login", { googleClientId, nextPath, sessionNotice });
 });
 
+async function facultyCatalog() {
+  try {
+    const { rows } = await pool.query('SELECT code, category, degree, track FROM faculty_programs WHERE active ORDER BY category, degree, track');
+    return rows;
+  } catch (error) {
+    console.warn('[registration] Catalogue indisponible', error.code || error.name);
+    return [];
+  }
+}
+
 router.get("/register", redirectIfLoggedIn, async (req, res) => {
   const nextPath = safeReturnPath(req.query.next);
   // Coming from « Réserver ma place gratuite »: compact form so name, e-mail and passwords fit on a phone screen.
@@ -205,7 +215,7 @@ router.get("/register", redirectIfLoggedIn, async (req, res) => {
     try { bookingTitle = (await findActiveCampaign(pool, fromSession[1] || null))?.title || "Séance gratuite"; }
     catch { bookingTitle = "Séance gratuite"; }
   }
-  renderPage(res, "pages/auth/register", { googleClientId, nextPath, bookingTitle });
+  renderPage(res, "pages/auth/register", { googleClientId, nextPath, bookingTitle, facultyPrograms: await facultyCatalog() });
 });
 
 router.get("/password-reset", (req, res) => {
@@ -237,6 +247,7 @@ router.get("/auth/complete-profile", requireAuth, async (req, res) => {
     }
 
     renderPage(res, "pages/auth/complete-profile", {
+      facultyPrograms: await facultyCatalog(),
       nextPath: safeReturnPath(req.query.next),
       user: {
         ...savedLearnerFields(u),
@@ -359,10 +370,10 @@ router.get("/app/profile", ...protect, async (req, res) => {
   let profileStats = null;
   try {
     const { rows: [row] } = await pool.query(
-      `SELECT u.created_at,
+      `SELECT u.created_at, (SELECT concat_ws(' — ', degree, NULLIF(track,'')) FROM faculty_programs WHERE code=u.faculty_program_code) AS licence,
               (SELECT COUNT(*)::int FROM enrollments e WHERE e.user_id = u.id AND ${enrollmentAccess("e")}) AS courses
        FROM users u WHERE u.id = $1`, [req.user.id]);
-    if (row) profileStats = { memberSince: row.created_at, courses: row.courses };
+    if (row) profileStats = { licence: row.licence, memberSince: row.created_at, courses: row.courses };
   } catch (error) {
     console.warn("[profile] Stats unavailable:", error.code || error.name);
   }

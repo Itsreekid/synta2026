@@ -64,6 +64,8 @@
                     phone: userData.phone,
                     class: userData.userClass,
                     branch: userData.userBranch,
+                    learnerType: userData.learnerType,
+                    facultyProgram: userData.facultyProgram,
                     // Free-session page the student came from (server re-validates it; statistics only).
                     next: window.syntaReturnPath?.() || undefined
                 })

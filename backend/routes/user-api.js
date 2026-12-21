@@ -195,7 +195,8 @@ router.post("/api/auth/complete-profile", authApiMiddleware, async (req, res) =>
     const userId = req.user.id;
     const { phone, user_class, user_branch } = req.body || {};
 
-    await saveLearnerProfile(pool, userId, { phone, userClass: user_class, userBranch: user_branch });
+    await saveLearnerProfile(pool, userId, { phone, userClass: user_class, userBranch: user_branch,
+      learnerType: req.body?.learnerType, facultyProgram: req.body?.facultyProgram });
 
     console.log("[complete-profile] Profile completed for user:", userId);
     return res.json({ success: true });

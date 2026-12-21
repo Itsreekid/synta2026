@@ -16,6 +16,8 @@
   var hint = root.querySelector('[data-academic-hint]');
   var buttons = {};
   root.querySelectorAll('[data-academic-action]').forEach(function (button) { buttons[button.dataset.academicAction] = button; });
+  var schoolFields = [classSelect.closest('.sa-field'), branchSelect.closest('.sa-field')];
+  var faculty = schoolFields.every(function (field) { return field && field.hidden; });
   var original = { userClass: classSelect.value, branch: branchSelect.value };
   var busy = false;
 
@@ -46,6 +48,7 @@
     form.hidden = false;
     showError('');
     setOptionsForRequest(true);
+    if (faculty) schoolFields.forEach(function (field) { field.hidden = false; });
     classSelect.disabled = false;
     if (ALLOWED_CLASSES.indexOf(classSelect.value) === -1) classSelect.value = '';
     syncBranch();
@@ -62,6 +65,7 @@
     setOptionsForRequest(false);
     classSelect.value = original.userClass;
     branchSelect.value = original.branch;
+    if (faculty) schoolFields.forEach(function (field) { field.hidden = true; });
     classSelect.disabled = true;
     branchSelect.disabled = true;
     hint.textContent = 'Ton niveau et ta branche sont vérifiés par l’équipe Synta avant d’être modifiés.';

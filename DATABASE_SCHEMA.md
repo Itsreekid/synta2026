@@ -1,3 +1,7 @@
+## Faculté registration
+
+202612210001_faculty_programs.sql adds faculty_programs(code text PK, category text, degree text, track text DEFAULT '', active boolean DEFAULT true). Degree and track jointly identify a choice. users.faculty_program_code is a nullable text FK to code. NULL preserves all previous profiles. Faculty accounts use other/other for legacy class and branch. Retire catalog entries with active=false to preserve history.
+
 ## Free session visibility
 
 202612200001_free_session_pause.sql adds live_sessions.free_session_paused boolean NOT NULL DEFAULT false. Only campaign occurrences can be paused. The publication pointer, Zoom details and reservations remain intact.

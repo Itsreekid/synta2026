@@ -766,8 +766,8 @@
                     </td>
                     <td>${adminText(student.email)}${student.email_verified === false ? '<div style="margin-top:0.25rem;"><span title="L’étudiant n’a pas cliqué sur le lien de confirmation reçu par e-mail" style="background:#fee2e2;color:#b42318;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:700;white-space:nowrap;">E-mail non confirmé</span></div>' : ''}</td>
                     <td>${phoneCell(student.number)}${lastCallNoteHint(student)}</td>
-                    <td><span class="badge badge-class">${adminText(student.class || '-')}</span></td>
-                    <td><span class="badge badge-branch">${adminText(student.branch || '-')}</span></td>
+                    <td><span class="badge badge-class">${adminText(student.licence ? 'Faculté' : student.class || '-')}</span></td>
+                    <td><span class="badge badge-branch">${adminText(student.licence || student.branch || '-')}</span></td>
                     <td>${adminText(new Date(student.created_at).toLocaleDateString('fr-FR'))}</td>
                     <td>${lastActivityCell(student.last_active_at)}</td>
                     <td><strong>${adminText(student.balance || '0.00')} DT</strong></td>

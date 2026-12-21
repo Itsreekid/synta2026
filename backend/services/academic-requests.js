@@ -183,7 +183,7 @@ export async function reviewAcademicRequest(pool, adminId, requestId, body) {
     // First-year requests have no specialisation. Store the same common-core value as registration.
     const targetBranch = approved && request.requested_class === "1ere" ? "other" : request.requested_branch;
     if (approved) {
-      await client.query("UPDATE users SET class = $2, branch = $3 WHERE id = $1",
+      await client.query("UPDATE users SET class = $2, branch = $3, faculty_program_code = NULL WHERE id = $1",
         [student.id, request.requested_class, targetBranch]);
     }
     const { rows: [row] } = await client.query(

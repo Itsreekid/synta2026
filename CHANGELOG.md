@@ -1,3 +1,7 @@
+## Faculté registration
+
+Added searchable Licence choices to signup and Google profile completion. Student profiles and the admin student list identify the chosen program. The catalog includes informatique de gestion, digital commerce and marketing.
+
 ## Per-date free session pause
 
 Admin → Séances gratuites → Dates et réservations can pause each scheduled or live occurrence independently. Pause suppresses student discovery, booking, calendar, reminders and new joins. The campaign link, scheduled time, reservations, Zoom meeting and completed replays stay intact. The campaign link has its own activation control.

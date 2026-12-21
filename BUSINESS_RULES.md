@@ -1,3 +1,7 @@
+## Faculté
+
+New students choosing À la faculté must choose an active Licence entry and supply the usual Tunisian phone. This context does not confer lycée targeting, course enrollment or payment privileges. The optional track distinguishes spécialités from common-core choices. A later approved change to a lycée pathway clears the faculty selection.
+
 ## Per-date free session pause
 
 Admin → Séances gratuites → Dates et réservations can pause each scheduled or live occurrence independently. Pause suppresses student discovery, booking, calendar, reminders and new joins. The campaign link, scheduled time, reservations, Zoom meeting and completed replays stay intact. The campaign link has its own activation control.

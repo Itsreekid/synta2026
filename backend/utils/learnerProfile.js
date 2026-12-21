@@ -1,3 +1,11 @@
+// Faculty is a separate catalog. Never turn a Licence into a lycée audience.
+export async function validFacultyChoice(db, type, code, year, section) {
+  if (type !== 'faculty') return code == null;
+  if (year !== 'other' || section !== 'other' || typeof code !== 'string' || !/^[a-z0-9-]{1,64}$/.test(code)) return false;
+  const result = await db.query('SELECT 1 FROM faculty_programs WHERE code=$1 AND active', [code]);
+  return result.rowCount === 1;
+}
+
 const schoolYears = ["1ere", "2eme", "3eme", "bac", "other"];
 const schoolSections = ["lettres", "mathematiques", "informatique", "sciences", "technique", "economie", "other"];
 

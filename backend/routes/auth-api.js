@@ -6,7 +6,7 @@
 // =====================================================
 import express from "express";
 import { authRateLimit } from "../middleware/authRateLimit.js";
-import { normalizeTunisianPhone, validateLearnerProfile, incompleteLearner } from "../utils/learnerProfile.js";
+import { normalizeTunisianPhone, validateLearnerProfile, incompleteLearner, validFacultyChoice } from "../utils/learnerProfile.js";
 import { passwordProblem } from "../utils/passwordPolicy.js";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
@@ -32,7 +32,7 @@ const SALT_ROUNDS = 12;
  */
 router.post("/api/auth/register", authRateLimit(10), async (req, res) => {
   try {
-    const { email, password, name, phone, class: userClass, branch } = req.body || {};
+    const { email, password, name, phone, class: userClass, branch, learnerType, facultyProgram } = req.body || {};
 
     if (![email, password, name].every(value => typeof value === "string" && value.trim())) {
       return res.status(400).json({ error: "email, password, and name are required" });
@@ -44,6 +44,10 @@ router.post("/api/auth/register", authRateLimit(10), async (req, res) => {
     }
     const profileError = validateLearnerProfile({ phone, userClass, userBranch: branch });
     if (profileError) return res.status(400).json({ error: profileError });
+
+    if (!await validFacultyChoice(pool, learnerType, facultyProgram, userClass, branch)) {
+      return res.status(400).json({ error: 'Choisis une licence disponible.' });
+    }
 
     const existing = await pool.query("SELECT id FROM users WHERE email = $1", [
       email.toLowerCase().trim(),
@@ -61,8 +65,8 @@ router.post("/api/auth/register", authRateLimit(10), async (req, res) => {
     const result = await pool.query(
       `INSERT INTO users
          (email, password_hash, name, phone, class, branch, role,
-          email_verified, verification_token, token_expires_at)
-       VALUES ($1, $2, $3, $4, $5, $6, 'user', false, $7, $8)
+          email_verified, verification_token, token_expires_at, faculty_program_code)
+       VALUES ($1, $2, $3, $4, $5, $6, 'user', false, $7, $8, $9)
        RETURNING id, email, name, role`,
       [
         email.toLowerCase().trim(),
@@ -73,6 +77,7 @@ router.post("/api/auth/register", authRateLimit(10), async (req, res) => {
         branch || null,
         verificationToken,
         tokenExpiresAt,
+        facultyProgram ?? null,
       ]
     );
 

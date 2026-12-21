@@ -125,7 +125,7 @@
     }
     document.querySelectorAll('[data-auth-link]').forEach(link => link.addEventListener('click', rememberEmail));
 
-    form.querySelectorAll('input:not([type="radio"]), select').forEach(input => {
+    form.querySelectorAll('input:not([type="radio"]):not([type="search"]), select').forEach(input => {
         input.addEventListener('blur', () => { if (input.value) validate(input); });
         input.addEventListener('input', () => {
             if (input.getAttribute('aria-invalid') === 'true') fieldError(input, '');
@@ -144,7 +144,11 @@
     });
 
     function syncProfile() {
-        const independent = form.querySelector('[name="learnerType"]:checked')?.value === 'independent';
+        const type = form.querySelector('[name="learnerType"]:checked')?.value;
+        const independent = type !== 'school';
+        byId('facultyFields').hidden = type !== 'faculty';
+        byId('facultyProgram').disabled = byId('facultySearch').disabled = type !== 'faculty';
+        byId('section-hint').hidden = type === 'faculty';
         byId('schoolFields').hidden = independent;
         byId('userClass').disabled = independent || byId('userClass').dataset.campaignTarget === 'true';
         byId('userBranch').disabled = independent || byId('userBranch').dataset.campaignTarget === 'true';
@@ -163,6 +167,32 @@
             else if (digits.length === 11 && digits.startsWith('216')) digits = digits.slice(3);
             event.target.value = digits.slice(0, 8);
         });
+        const select = byId('facultyProgram');
+        const groups = [...select.querySelectorAll('optgroup')];
+        const normalize = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        function showChoice() {
+            byId('facultyHint').textContent = !groups.length ? 'Catalogue indisponible. Actualise la page.'
+                : select.value ? select.selectedOptions[0].textContent
+                : select.options.length === 1 ? 'Aucune licence trouvée. Essaie un autre mot.'
+                : 'Si tu es en tronc commun, choisis ta licence sans spécialité.';
+        }
+        byId('facultySearch').addEventListener('input', event => {
+            const terms = normalize(event.target.value.trim()).split(/\s+/);
+            const previous = select.value;
+            select.replaceChildren(select.options[0]);
+            for (const group of groups) {
+                const filtered = group.cloneNode(true);
+                for (const option of [...filtered.children]) {
+                    if (!terms.every(term => normalize(option.textContent).includes(term))) option.remove();
+                }
+                if (filtered.children.length) select.append(filtered);
+            }
+            select.value = previous;
+            if (select.selectedIndex < 0) select.value = '';
+            showChoice();
+        });
+        select.addEventListener('change', showChoice);
+        showChoice();
         syncProfile();
     }
 
@@ -246,15 +276,18 @@
             return;
         }
         if (register && !validateFields(accountFields)) { setStep(1, false); return; }
-        const fields = register || profileOnly ? ['userClass', 'userBranch', 'phone'] : ['email', 'password'];
+        const fields = register || profileOnly ? ['userClass', 'userBranch', 'facultyProgram', 'phone'] : ['email', 'password'];
         if (!validateFields(fields)) return;
         message('');
         setBusy(true);
         let navigating = false;
         try {
             const email = byId('email')?.value.trim();
-            const independent = form.querySelector('[name="learnerType"]:checked')?.value === 'independent';
+            const learnerType = form.querySelector('[name="learnerType"]:checked')?.value;
+            const independent = learnerType !== 'school';
             const profile = register || profileOnly ? {
+                learnerType,
+                facultyProgram: learnerType === 'faculty' ? byId('facultyProgram').value : undefined,
                 phone: byId('phone').value,
                 userClass: independent ? 'other' : byId('userClass').value,
                 userBranch: independent ? 'other' : byId('userBranch').value,
@@ -263,7 +296,7 @@
             if (profileOnly) {
                 const response = await fetch(campaignOnboardingSlug ? '/api/session/member/profile' : '/api/auth/complete-profile', {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ phone: profile.phone, user_class: profile.userClass, user_branch: profile.userBranch, ...(campaignOnboardingSlug && {slug:campaignOnboardingSlug}) }),
+                    body: JSON.stringify({ phone: profile.phone, learnerType, facultyProgram: profile.facultyProgram, user_class: profile.userClass, user_branch: profile.userBranch, ...(campaignOnboardingSlug && {slug:campaignOnboardingSlug}) }),
                 });
                 const data = await response.json().catch(()=>({}));
                 result = { success: response.ok, message: data.error };

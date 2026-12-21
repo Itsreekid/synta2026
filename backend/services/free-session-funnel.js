@@ -139,6 +139,7 @@ export async function completeCampaignProfile(db, userId, campaign, cookies, inp
     } else if(!saved.userBranch&&policy.target_branches&&!policy.target_branches.includes(input.user_branch))fail(400,'Choisis une section autorisée pour cette séance.');
     await saveLearnerProfile(client, userId, {
       phone: saved.phone || input.phone,
+      learnerType: input.learnerType, facultyProgram: input.facultyProgram,
       userClass: saved.userClass || (user.campaign_signup && campaign.target_class) || input.user_class,
       userBranch: saved.userBranch || (user.campaign_signup && campaign.target_branch) || input.user_branch
     });

@@ -1,3 +1,7 @@
+## Licence catalog
+
+The registration and profile completion page handlers render active faculty_programs via the shared auth-profile-fields partial. Email signup and authenticated onboarding validate codes using utils/learnerProfile.js and store the reference with the profile write. Public access needs no new API. Existing lycée targeting continues to read class and branch.
+
 ## Short replay links
 
 Public /replay/:slug forwards to a local dashboard return path. Authenticated replay listing resolves requested aliases only among accessible sessions. The course player or standalone viewer handles playback.
