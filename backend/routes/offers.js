@@ -71,6 +71,7 @@ router.get("/", authMiddleware, async (req, res) => {
       };
     });
 
+    res.set("Cache-Control", "private, no-store");
     res.json({ offers: formattedOffers, userBalance });
   } catch (error) {
     console.error("Error fetching offers:", error);

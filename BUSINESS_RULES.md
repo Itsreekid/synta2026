@@ -446,7 +446,7 @@ Two roles exist: `user` (student) and `admin`.
 | Enrollment can be linked to an offer (`offer_id`) | ✅ | Schema supports it |
 | Admin can manually enroll student in an offer | ✅ | `POST /api/admin/student/:id/enroll-partial` |
 | Enrolling in an offer enrolls in all associated courses | ✅ | `admin-api.js` and `purchase.js` |
-| When a new course is added to an offer, existing offer students are auto-enrolled | ✅ | `admin-api.js` retroactive enrollment. Since 2026-11-30 also for monthly/annual (timed) offers: every non-revoked, not-yet-expired grant of the offer gets the course until that grant's own expiry. Additive only — removing a course from an offer never revokes it. Re-saving a course in admin re-applies the rule (idempotent). |
+| When a new course is added to an offer, existing offer students are auto-enrolled | ✅ | `admin-api.js` retroactive enrollment. Since 2026-11-30 also for monthly/annual (timed) offers: every non-revoked, not-yet-expired grant of the offer gets the course until that grant's own expiry. Course access requires a current offer_courses link, including for earlier purchases. Removing a link suspends access through that offer without deleting purchase, grant or progress history. Re-saving a course in admin re-applies the rule (idempotent). |
 
 ### BR-10: Course Access Control
 | Behavior | Status | Evidence |
@@ -714,3 +714,6 @@ An academic programme and its existing class/section audience define a release. 
 ### 2026-12-17 — Free session access before email confirmation
 
 Eligible signed-in students with complete profiles can claim their own guest quiz and reserve and join a free session regardless of signup source. This does not verify email. Paid live joining and offer purchases, upgrades and installment payments still require verified email. No migration required.
+
+### Course offer review
+The admin course editor requires review of linked offers outside or broader than the selected audience. Unlinking also ends course access from that offer for existing buyers. Independent enrollment or another eligible linked purchase still works. Changing the audience alone preserves existing access. Offer targeting stays independent of course discovery.

@@ -86,6 +86,7 @@
         return !error;
     }
 
+    let licencePicker;
     function validateFields(ids) {
         let firstInvalid = null;
         for (const id of ids) {
@@ -93,7 +94,8 @@
             if (input && !validate(input) && !firstInvalid) firstInvalid = input;
         }
         if (firstInvalid) {
-            firstInvalid.focus();
+            if (firstInvalid.id === 'facultyProgram' && licencePicker) licencePicker.focus();
+            else firstInvalid.focus();
             firstInvalid.scrollIntoView({ block: 'nearest', behavior: reducedMotion.matches ? 'auto' : 'smooth' });
         }
         return !firstInvalid;
@@ -190,7 +192,9 @@
             select.value = previous;
             if (select.selectedIndex < 0) select.value = '';
             showChoice();
+            licencePicker?.refresh();
         });
+        licencePicker = window.createLicencePicker?.(select, byId('facultySearch'));
         select.addEventListener('change', showChoice);
         showChoice();
         syncProfile();

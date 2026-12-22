@@ -283,7 +283,7 @@ router.get("/:courseId/progress", authMiddleware, async (req, res) => {
 
     const result = await pool.query(
       `SELECT progress, completed_lessons, enrolled_at, last_accessed
-       FROM enrollments WHERE user_id = $1 AND course_id = $2`,
+       FROM enrollments e WHERE user_id = $1 AND course_id = $2 AND ${enrollmentAccess("e")}`,
       [userId, courseId]
     );
 

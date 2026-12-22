@@ -3,7 +3,7 @@
 // =====================================================
 import express from "express";
 import { randomUUID } from "node:crypto";
-import { liveSessionAccess } from "../utils/offerAccess.js";
+import { enrollmentAccess, liveSessionAccess } from "../utils/offerAccess.js";
 import { normalizeTunisianPhone, validateLearnerProfile } from "../utils/learnerProfile.js";
 import pool from "../config/db.js";
 import { accountAllowed, authApiMiddleware, verifyToken } from "../middleware/requireAuth.js";
@@ -230,7 +230,7 @@ router.get("/api/user/stats", authApiMiddleware, async (req, res) => {
                  JOIN course_modules cm2 ON l2.module_id = cm2.module_id
                  WHERE cm2.course_id = e.course_id AND l2.type IS DISTINCT FROM 'quiz'), 0
               ) as total_lessons
-       FROM enrollments e WHERE user_id = $1`,
+       FROM enrollments e WHERE user_id = $1 AND ${enrollmentAccess("e")}`,
       [userId]
     );
 

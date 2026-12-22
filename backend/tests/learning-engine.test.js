@@ -447,6 +447,8 @@ test("learning engine phase 1: migration, studio, import/export, practice, secur
       await db.query("INSERT INTO offer_access_grant_courses(grant_id,course_id) VALUES($1,$2)", [grant, premiumCourse]);
       // Timed purchases create timed-only enrollments: the enrollment alone never opens anything.
       await db.query("INSERT INTO enrollments(user_id,course_id,amount_paid,timed_access_only) VALUES($1,$2,0,true)", [third, premiumCourse]);
+      assert.equal((await api(third, "POST", "/api/learning/attempts", { activityId: premiumActivity, programmeId: bacProgramme })).status, 403, "a historical grant without the offer link stays locked");
+      await db.query("INSERT INTO offer_courses(offer_id,course_id) VALUES($1,$2)", [offer,premiumCourse]);
       const start = await api(third, "POST", "/api/learning/attempts", { activityId: premiumActivity, programmeId: bacProgramme });
       assert.equal(start.status, 200, "an active grant on a linked course opens the premium activity");
       await db.query("UPDATE offer_access_grants SET revoked_at = NOW() WHERE id = $1", [grant]);

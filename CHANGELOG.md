@@ -1,3 +1,15 @@
+## Course access follows current offer links
+
+Supersedes prior additive-only course access. Legacy and timed offer purchases now require a current link. An independent enrollment or another valid linked purchase preserves access. No history deleted. Before rollout review historical missing links, which will also stop granting access. Previously issued signed URLs can remain usable until expiry. No migration.
+
+## Course audience and offer edits
+
+Course editor flags selected offers outside or broader than the audience. Remove or explicitly retain them. Save audience, links and existing grant updates atomically. No migration. Catalogue suite passed 14/14 locally. Next review existing associations in the editor. No automatic retroactive cleanup.
+
+## Shared mobile licence picker
+
+Registration and Google profile completion now reuse the profile picker at widths up to 768px. Desktop search and native select preserved. No schema changes. All 40 local profile and funnel tests passed. Next check keyboard behaviour on a physical phone.
+
 ## Mobile profile licence picker
 
 Searchable inline choices with wrapped tracks on phones. Desktop and review rules unchanged. Local Chrome and PostgreSQL checks passed (14 tests). Next check the keyboard on a real phone.

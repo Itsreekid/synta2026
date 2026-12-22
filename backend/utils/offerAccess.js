@@ -28,7 +28,7 @@ export function timedCourseGrant(user, course, offer = null) {
     WHERE g.user_id = ${user} AND g.revoked_at IS NULL
       AND g.starts_at <= NOW() AND g.expires_at > NOW()
       ${offer ? `AND g.offer_id = ${offer}` : ""}
-      ${course ? `AND gc.course_id = ${course}` : ""}
+      ${course ? `AND gc.course_id = ${course} AND EXISTS (SELECT 1 FROM offer_courses current_link WHERE current_link.course_id=gc.course_id AND current_link.offer_id=g.offer_id)` : ""}
   )`;
 }
 
@@ -36,10 +36,26 @@ export function offerEntitlement(user, offer, course) {
   return `(${legacyOfferEntitlement(user, offer, course)} OR ${timedCourseGrant(user, course, offer)})`;
 }
 
+// One enrollment row can represent several purchases. A detached offer is
+// historical evidence only. Independent enrollments have no offer_id.
+export function permanentCourseAccess(alias) {
+  return `(NOT ${alias}.timed_access_only AND
+    (${alias}.expires_at IS NULL OR ${alias}.expires_at > NOW()) AND (
+      ${alias}.offer_id IS NULL OR EXISTS (
+        SELECT 1 FROM offer_courses current_link
+        WHERE current_link.course_id = ${alias}.course_id
+          AND (current_link.offer_id = ${alias}.offer_id OR EXISTS (
+            SELECT 1 FROM payments other_purchase
+            WHERE other_purchase.user_id = ${alias}.user_id
+              AND other_purchase.offer_id = current_link.offer_id
+              AND other_purchase.status IN ('wallet_completed','admin_authorized')
+          ))
+      )
+    ))`;
+}
+
 export function enrollmentAccess(alias) {
-  return `((NOT ${alias}.timed_access_only AND
-    (${alias}.expires_at IS NULL OR ${alias}.expires_at > NOW()))
-    OR ${timedCourseGrant(alias + ".user_id", alias + ".course_id")})`;
+  return `(${permanentCourseAccess(alias)} OR ${timedCourseGrant(alias + ".user_id", alias + ".course_id")})`;
 }
 
 let replayCourseSharing = false;

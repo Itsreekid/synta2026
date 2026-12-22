@@ -704,9 +704,16 @@
                             <span class="offer-picker-count" id="offers-selected-count" aria-live="polite">0 offre sélectionnée</span>
                             <button class="offer-picker-clear" type="button" id="offers-clear">Tout décocher</button>
                         </div>
+                        <div id="outside-offers" hidden style="padding:12px;background:#fff6eb;color:#803b0b;overflow-wrap:anywhere">
+                            <strong>Offres hors cible ou plus larges</strong>
+                            <p id="outside-names"></p>
+                            <p>Ces offres peuvent donner accès au cours en dehors du public choisi. Retirer une offre coupe aussi l’accès qu’elle donne aux anciens acheteurs.</p>
+                            <button type="button" class="offer-picker-clear" id="outside-remove">Retirer ces offres du cours</button>
+                            <label style="display:flex;align-items:center;gap:8px;min-height:44px"><input type="checkbox" id="outside-keep"> Conserver ces liens volontairement</label>
+                        </div>
                         <div class="offer-options" id="offers-list" role="group" aria-label="Sélection des offres"></div>
                     </div>
-                    <small class="offer-picker-hint">Cours à classer : les offres associées définissent les classes et sections qui peuvent découvrir ce cours (sans offre associée, il est visible par tous). Cours classé : c’est le public cible qui décide qui le découvre ; une offre inactive ou expirée le masque toujours. Les élèves déjà inscrits gardent leurs accès existants.</small>
+                    <small class="offer-picker-hint">Cours à classer : les offres associées définissent les classes et sections qui peuvent découvrir ce cours (sans offre associée, il est visible par tous). Cours classé : c’est le public cible qui décide qui le découvre ; une offre inactive ou expirée le masque toujours. Retirer une offre coupe aussi l’accès des anciens acheteurs, sauf s’ils disposent d’un autre accès valide.</small>
                 </div>
 
                 <div style="display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 1.1rem;">
@@ -767,6 +774,7 @@
     <script>
         let allCourses = [];
         let allOffers = [];
+        let offersLoaded = false;
         let activeChapterCourseId = null;
         let activeCourseChapters = [];
         let chapterLibrary = [];
@@ -848,6 +856,7 @@
                 const data = await resp.json();
                 if (data.success) {
                     allOffers = data.data || [];
+                    offersLoaded = Array.isArray(data.data);
                     CourseAudience.setPrograms(data.facultyPrograms || []);
                 }
             } catch (err) {
@@ -1629,7 +1638,26 @@
                 const total = list.querySelectorAll('input[name="offers_ids"]:checked').length;
                 count.textContent = `${total} offre${total > 1 ? 's' : ''} sélectionnée${total > 1 ? 's' : ''}`;
             };
+            const warning = document.getElementById('outside-offers');
+            const keep = document.getElementById('outside-keep');
+            keep.checked = false;
+            let previousOutside = '';
             const { normalize, matches } = AdminCatalogFilters;
+            // An offer can overlap the selected levels but also sell this course to other students.
+            function extendsAudience(offer, audience) {
+                const branches = (offer.target_branches || []).map(normalize);
+                if (audience.audience_type === 'faculty') {
+                    return audience.faculty_program_codes.length && branches.some(code =>
+                        !audience.faculty_program_codes.some(program => code === 'licence:' + program));
+                }
+                if (audience.audience_type !== 'academic' || !audience.audiences.length) return false;
+                const years = (offer.target_classes || []).map(normalize);
+                return !years.length || years.some(year => {
+                    const levels = audience.audiences.filter(level => level.class === year);
+                    if (levels.some(level => !level.branch)) return false;
+                    return !branches.length || branches.some(branch => !levels.some(level => level.branch === branch));
+                });
+            }
             const filter = () => {
                 const audience = CourseAudience.collect();
                 const terms = normalize(search.value).split(/\s+/);
@@ -1646,14 +1674,24 @@
                         eligible = faculty && (!audience.faculty_program_codes.length ||
                             audience.faculty_program_codes.some(code => matches(offer, 'faculty', 'licence:' + code)));
                     }
-                    if (!eligible && option.querySelector('input').checked) outside.push(offer.title);
+                    const input = option.querySelector('input');
+                    if (input.checked && (!eligible || extendsAudience(offer, audience))) outside.push({offer, input});
                     const text = normalize(option.textContent);
                     const match = eligible && terms.every(term => text.includes(term));
                     option.hidden = !match;
                     if (match) visible += 1;
                 });
                 updateCount();
-                if (outside.length) count.textContent += ' · Hors cible : ' + outside.join(', ');
+                const key = JSON.stringify([audience.audiences, audience.faculty_program_codes, outside.map(item => item.offer.id)]);
+                if (previousOutside !== key) keep.checked = false;
+                previousOutside = key;
+                warning.hidden = !outside.length;
+                document.getElementById('outside-names').textContent = outside.map(({offer}) =>
+                    [offer.title, ...AdminCatalogFilters.audienceBadges(offer)].join(' · ')).join(' / ');
+                document.getElementById('outside-remove').onclick = () => {
+                    outside.forEach(({input}) => { input.checked = false; });
+                    filter();
+                };
                 list.scrollTop = 0;
                 let empty = list.querySelector('.offer-picker-empty');
                 if (!allOffers.length) return;
@@ -1692,6 +1730,17 @@
         document.getElementById('courseForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             if (courseImageUploading) return;
+            if (!offersLoaded) {
+                showToast('Offres indisponibles. Actualisez la page avant de modifier le cours.', 'error');
+                return;
+            }
+            const warning = document.getElementById('outside-offers');
+            if (!warning.hidden && !document.getElementById('outside-keep').checked) {
+                warning.scrollIntoView({block:'center'});
+                document.getElementById('outside-remove').focus();
+                showToast('Retirez ou confirmez les offres hors cible avant d’enregistrer.', 'error');
+                return;
+            }
             const audienceError = CourseAudience.validate();
             if (audienceError) { showToast(audienceError, 'error'); return; }
             showLoader(true);
@@ -1710,6 +1759,19 @@
                 offers_ids: Array.from(document.querySelectorAll('#offers-list input[name="offers_ids"]:checked')).map(input => input.value)
             };
 
+            const previous = allCourses.find(course => String(course.id) === payload.id);
+            const removed = (previous?.offers_ids || []).filter(id => !payload.offers_ids.includes(String(id)));
+            if (removed.length) {
+                const names = removed.map(id => {
+                    const offer = allOffers.find(item => String(item.id) === String(id));
+                    return offer ? [offer.title, ...AdminCatalogFilters.audienceBadges(offer)].join(' · ') : 'Offre indisponible';
+                });
+                if (!window.confirm('Retirer ce cours des offres suivantes ?\n\n' + names.join('\n') +
+                    '\n\nLes anciens acheteurs perdront aussi cet accès, sauf s’ils ont un autre accès valide. Leur progression sera conservée.')) {
+                    showLoader(false);
+                    return;
+                }
+            }
             try {
                 const resp = await fetch('/api/admin/courses', {
                     method: 'POST',

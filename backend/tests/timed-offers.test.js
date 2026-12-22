@@ -182,6 +182,7 @@ test("timed offers on disposable PostgreSQL", { skip: !process.env.BUGI_QA_POSTG
     const admin = await user("admin", "admin");
     const course = (await db.query("INSERT INTO courses(title) VALUES('Synthetic') RETURNING id")).rows[0].id;
     const legacy = (await db.query("INSERT INTO offers(title,fixed_price) VALUES('Legacy',10) RETURNING id")).rows[0].id;
+    await db.query("INSERT INTO offer_courses(offer_id,course_id) VALUES($1,$2)", [legacy,course]);
     await db.query("INSERT INTO enrollments(user_id,course_id,offer_id,progress) VALUES($1,$2,$3,42)", [second, course, legacy]);
     await db.query("INSERT INTO payments(user_id,amount,status) VALUES($1,10,'pending')", [second]);
     const databaseUrl = `postgresql://${connection.user}:${connection.password}@127.0.0.1:${connection.port}/${name}`;
@@ -423,6 +424,10 @@ test("timed offers on disposable PostgreSQL", { skip: !process.env.BUGI_QA_POSTG
           assert.equal((await call(path, { id: viewer })).status, 200);
           await db.query("UPDATE offer_access_grants SET starts_at=NOW()-interval '2 days', expires_at=NOW()-interval '1 day' WHERE id=$1", [replacement.grantId]);
           assert.equal((await call(path, { id: viewer })).status, 403);
+          assert.equal((await call(path, { id: second })).status, 200);
+          await db.query("DELETE FROM offer_courses WHERE offer_id=$1 AND course_id=$2",[legacy,course]);
+          assert.equal((await call(path, { id: second })).status, 403, "past buyer cannot obtain another playback URL after unlink");
+          await db.query("INSERT INTO offer_courses(offer_id,course_id) VALUES($1,$2)",[legacy,course]);
           assert.equal((await call(path, { id: second })).status, 200);
         });
         await httpTest.test('price change on a non-timed offer saves with the payment rules panel open',async()=>{

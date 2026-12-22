@@ -3,6 +3,8 @@
 <head>
     <%- include('../../partials/auth-head', { title: 'Créer mon compte' }) %>
     <% if (googleClientId) { %><script src="https://accounts.google.com/gsi/client?hl=fr" async></script><% } %>
+    <link rel="stylesheet" href="/css/licence-picker.css?v=1">
+    <script src="/js/licence-picker.js?v=1" defer></script>
 </head>
 <% const booking = typeof bookingTitle !== 'undefined' && bookingTitle; %>
 <body class="auth-entry<%= booking ? ' auth-entry--booking' : '' %>">
@@ -50,7 +52,7 @@
         </main>
     </div>
     <script src="/js/authentication.js?v=6" defer></script>
-    <script src="/js/auth-entry.js?v=6" defer></script>
+    <script src="/js/auth-entry.js?v=7" defer></script>
     <script src="/js/google-auth.js?v=8" defer></script>
 </body>
 </html>

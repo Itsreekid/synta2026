@@ -1314,7 +1314,15 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
         assert.equal(await evaluate("facultyProgram.value"),'emd');
         for(const width of [360,390,1440]){
           await command('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width<500});
-          assert.equal(await evaluate("document.documentElement.scrollWidth<=innerWidth && schoolFields.hidden && facultyProgram.offsetWidth>0"),true);
+          if (width < 500) {
+            await until(()=>evaluate("!!document.querySelector('#pf-choice')?.offsetWidth"), 'mobile licence picker');
+            await evaluate("document.querySelector('#pf-choice').click()");
+            assert.equal(await evaluate("document.querySelector('.pf-results').scrollWidth<=document.querySelector('.pf-results').clientWidth && facultySearch.offsetWidth===0"), true);
+            await evaluate("(()=>{const q=document.querySelector('.pf-picker input'); q.value='gestion'; q.dispatchEvent(new Event('input')); document.querySelector('.pf-results button[value=sg]:not([hidden])').click()})()");
+            assert.equal(await evaluate("facultyProgram.value"), 'sg');
+            await evaluate("document.querySelector('#pf-choice').click();document.querySelector('.pf-results button[value=emd]').click()");
+          } else await until(()=>evaluate('facultyProgram.offsetWidth>0'), 'desktop licence selector');
+          assert.equal(await evaluate("document.documentElement.scrollWidth<=innerWidth && schoolFields.hidden && facultyProgram.value==='emd'"),true);
         }
         await evaluate("phone.value='22334455';registerSubmitBtn.click()");
         await until(async()=> (await read('qa-fac@example.invalid'))?.faculty_program_code==='emd','saved licence');

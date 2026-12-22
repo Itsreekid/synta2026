@@ -133,6 +133,7 @@ test("course catalogue: migration safety, audience matching, admin « Public cib
     app.use((await import("../routes/user-api.js")).default);
     app.use("/api/enrollment", (await import("../routes/enrollment.js")).default);
     app.use("/api/purchase", (await import("../routes/purchase.js")).default);
+    app.use("/api/offers", (await import("../routes/offers.js")).default);
     app.use("/api/courses", (await import("../routes/courses.js")).default);
     app.use((await import("../routes/admin-course-categories.js")).createAdminCourseCategoryRouter(db));
     app.use((await import("../routes/admin-api.js")).default);
@@ -561,9 +562,18 @@ test("course catalogue: migration safety, audience matching, admin « Public cib
             document.querySelector('[name=audience_type][value=academic]').click();
             for(const year of ['3eme','bac'])document.querySelector('[data-level-class="'+year+'"][data-level-branch=informatique]').click();
             result.push(visible(),query('bac info'));
+            query('');
+            for (const id of ['2','3']) document.querySelector('.offer-option input[value="'+id+'"]').click();
+            document.querySelector('[data-level-class="3eme"][data-level-branch=informatique]').click();
+            result.push(document.querySelector('#outside-offers').hidden);
+            document.querySelector('#outside-remove').click();
+            result.push([...document.querySelectorAll('.offer-option input:checked')].map(el=>el.value));
+            allOffers[2].target_classes.push('3eme');
+            query('');
+            result.push(visible(),document.querySelector('#outside-offers').hidden);
             closeModal();allOffers=original;
             return result;
-          })()`),[['1','2'],['2','3'],['2']]);
+          })()`),[['1','2'],['2','3'],['2'],false,['2'],['2'],false]);
           await evaluate("editCourse('"+id+"')");
           assert.deepEqual(await evaluate("CourseAudience.collect().faculty_program_codes.sort()"),["ig","sg-1"]);
           assert.equal(await evaluate("(()=>{const list=document.querySelector('#faculty-list');return list.clientWidth>0 && list.scrollWidth<=list.clientWidth+1})()"),true);
@@ -586,6 +596,49 @@ test("course catalogue: migration safety, audience matching, admin « Public cib
       assert.ok((await visible(common))[id]);
       assert.equal((await save({...form,id,audience_type:null})).status,200);
       assert.equal((await db.query("SELECT 1 FROM course_faculty_programs WHERE course_id=$1",[id])).rowCount,0);
+    });
+    await t.test("remove 3ème Info and its offer, preserve Bac Info and existing access", async () => {
+      const enrolled = await user("existing-third","3eme","informatique");
+      const buyer = await user("buyer-third","3eme","informatique");
+      const both = await user("buyer-both","3eme","informatique");
+      const timed = await user("buyer-timed","3eme","informatique");
+      const pack = await offer("Pack troisième",{classes:["3eme"]});
+      const id = await course("Cours partagé");
+      await db.query("INSERT INTO payments(user_id,offer_id,amount,status) VALUES($1,$3,60,'wallet_completed'),($2,$3,60,'wallet_completed'),($2,$4,60,'wallet_completed')",[buyer,both,pack,bacOffer]);
+      const payment=(await db.query("INSERT INTO payments(user_id,offer_id,amount,status) VALUES($1,$2,60,'timed_wallet_completed') RETURNING id",[timed,pack])).rows[0].id;
+      await db.query("INSERT INTO offer_access_grants(user_id,offer_id,payment_id,request_id,request_fingerprint,access_mode,monthly_anchor_day,starts_at,expires_at) VALUES($1,$2,$3,$4,repeat('a',64),'monthly',20,NOW()-interval '1 day',NOW()+interval '1 day')",[timed,pack,payment,randomUUID()]);
+      const has = async who => (await api(who,'GET','/api/courses/'+id+'/enrollment')).body.enrolled;
+      const base = {id,title:"Cours partagé",audience_type:"academic",subject_id:ids.Algorithmique};
+      const change = (years, offers_ids) => save({...base,offers_ids,audiences:years.map(year=>({class:year,branch:"informatique"}))});
+      const linked = async (who, oid) => {
+        const result = await api(who,"GET","/api/offers");
+        assert.equal(result.status,200);
+        const item = result.body.offers.find(o=>o.id===oid);
+        assert.ok(item);
+        return item.courses.some(c=>c.id===id);
+      };
+      assert.equal((await change(["bac","3eme"],[pack,bacOffer])).status,200);
+      for(const who of [buyer,both,timed]) assert.equal(await has(who),true);
+      await db.query("UPDATE enrollments SET progress=80 WHERE user_id=$1 AND course_id=$2",[buyer,id]);
+      assert.ok((await visible(third))[id] && await linked(third,pack));
+      await db.query("INSERT INTO enrollments(user_id,course_id,amount_paid) VALUES($1,$2,30)",[enrolled,id]);
+      assert.equal((await change(["bac"],[randomUUID()])).status,500);
+      assert.ok((await visible(third))[id] && await linked(third,pack));
+      assert.equal((await change(["bac"],[bacOffer])).status,200);
+      assert.ok(!(await visible(third))[id]);
+      assert.equal((await api(third,"GET","/api/courses/"+id)).status,404);
+      assert.equal(await linked(third,pack),false);
+      assert.ok((await visible(bacInfo))[id] && await linked(bacInfo,bacOffer));
+      assert.ok((await visible(enrolled))[id]);
+      for(const who of [buyer,timed]) {
+        assert.equal(await has(who),false);
+        assert.ok(!(await visible(who))[id]);
+        assert.equal((await api(who,"GET","/api/enrollment/my-enrollments")).body.some(row=>row.course_id===id),false);
+      }
+      for(const who of [both,enrolled]) assert.equal(await has(who),true);
+      assert.equal((await change(["bac","3eme"],[pack,bacOffer])).status,200);
+      for(const who of [buyer,timed]) assert.equal(await has(who),true);
+      assert.equal(Number((await db.query("SELECT progress FROM enrollments WHERE user_id=$1 AND course_id=$2",[buyer,id])).rows[0].progress),80);
     });
   } finally {
     await new Promise(resolve => server ? server.close(resolve) : resolve());
