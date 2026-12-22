@@ -14,6 +14,8 @@
   var message = document.getElementById('academic-message');
   var error = root.querySelector('[data-academic-error]');
   var hint = root.querySelector('[data-academic-hint]');
+  var originalHint = hint.textContent;
+  var licence = document.getElementById('academic-licence');
   var buttons = {};
   root.querySelectorAll('[data-academic-action]').forEach(function (button) { buttons[button.dataset.academicAction] = button; });
   var schoolFields = [classSelect.closest('.sa-field'), branchSelect.closest('.sa-field')];
@@ -44,6 +46,12 @@
     });
   }
 
+  if (licence) licence.onchange = function () {
+    schoolFields.forEach(function (field) { field.hidden = licence.value !== '_school'; });
+    classSelect.disabled = licence.value !== '_school';
+    syncBranch();
+    if (classSelect.disabled) branchSelect.disabled = true;
+  };
   function open() {
     form.hidden = false;
     showError('');
@@ -56,7 +64,12 @@
     buttons.open.hidden = true;
     buttons.close.hidden = false;
     buttons.send.hidden = false;
-    classSelect.focus();
+    if (licence) {
+      licence.value = '';
+      licence.onchange();
+      hint.textContent = originalHint;
+      licence.focus();
+    } else classSelect.focus();
   }
   function close() {
     form.hidden = true;
@@ -68,7 +81,7 @@
     if (faculty) schoolFields.forEach(function (field) { field.hidden = true; });
     classSelect.disabled = true;
     branchSelect.disabled = true;
-    hint.textContent = 'Ton niveau et ta branche sont vérifiés par l’équipe Synta avant d’être modifiés.';
+    hint.textContent = originalHint;
     buttons.close.hidden = true;
     buttons.send.hidden = true;
   }
@@ -133,18 +146,26 @@
   classSelect.addEventListener('change', syncBranch);
   buttons.send.addEventListener('click', function () {
     showError('');
+    if (licence && licence.value !== '_school') {
+      if (!licence.value) { showError('Choisis une licence.'); licence.focus(); return; }
+      send({ requestedLicence: licence.value, message: message.value });
+      return;
+    }
     if (!classSelect.value) { showError('Choisis ton niveau scolaire.'); classSelect.focus(); return; }
     if (classSelect.value !== '1ere' && !branchSelect.value) { showError('Choisis ta branche.'); branchSelect.focus(); return; }
     if (classSelect.value === original.userClass && (classSelect.value === '1ere' || branchSelect.value === original.branch)) {
       showError('C’est déjà ton niveau et ta branche actuels.'); return;
     }
+    send({ requestedClass: classSelect.value, requestedBranch: branchSelect.value || null, message: message.value });
+  });
+  function send(payload) {
     run(buttons.send, async function () {
-      var data = await call('POST', { requestedClass: classSelect.value, requestedBranch: branchSelect.value || null, message: message.value });
+      var data = await call('POST', payload);
       render(data.state);
       toast('Demande envoyée. Tu seras prévenu dès qu’elle sera traitée.');
       buttons.withdraw.focus();
     });
-  });
+  }
   buttons.withdraw.addEventListener('click', function () {
     run(buttons.withdraw, async function () {
       var data = await call('DELETE');

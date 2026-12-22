@@ -638,6 +638,7 @@ Two roles exist: `user` (student) and `admin`.
 ### BR-33: Class / branch change requests (« Demander un changement ») — 2026-11-30
 | Behavior | Status | Evidence |
 |----------|--------|----------|
+| Faculty students request an active licence through the same queue. Approval checks the original licence and active target. No enrollment or balance updates. | Promoted 202612220001 | `services/academic-requests.js` |
 | A student cannot change class/branch directly; they send a request from the profile | ✅ | `POST /api/user/academic-request` |
 | Allowed values: 1ère année (no branch), 2ème, 3ème, Bac + one of Lettres, Mathématiques, Informatique, Sciences, Technique, Économie; « Autre » is not requestable; optional message ≤ 500 chars | ✅ | DB CHECKs + `services/academic-requests.js` |
 | One pending request per student; the student can withdraw it; at most 5 requests per 30 days | ✅ | Partial unique index + service checks |

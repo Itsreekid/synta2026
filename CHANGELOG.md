@@ -1,3 +1,7 @@
+## Faculté profile
+
+Hide lycée fields on university profiles and support reviewed licence changes with migration 202612220001.
+
 ## Student checkout and welcome
 
 Green subscription buttons open manual wallet recharge when funds are missing. The checkout uses the wallet’s payment details and receipt workflow. Added locally hosted Cairo for Darja guidance in the checkout and welcome dialogs.

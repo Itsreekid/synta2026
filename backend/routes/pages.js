@@ -377,10 +377,10 @@ router.get("/app/profile", ...protect, async (req, res) => {
   let profileStats = null;
   try {
     const { rows: [row] } = await pool.query(
-      `SELECT u.created_at, (SELECT concat_ws(' — ', degree, NULLIF(track,'')) FROM faculty_programs WHERE code=u.faculty_program_code) AS licence,
+      `SELECT u.created_at, u.faculty_program_code, (SELECT concat_ws(' — ', degree, NULLIF(track,'')) FROM faculty_programs WHERE code=u.faculty_program_code) AS licence,
               (SELECT COUNT(*)::int FROM enrollments e WHERE e.user_id = u.id AND ${enrollmentAccess("e")}) AS courses
        FROM users u WHERE u.id = $1`, [req.user.id]);
-    if (row) profileStats = { licence: row.licence, memberSince: row.created_at, courses: row.courses };
+    if (row) profileStats = { programCode: row.faculty_program_code, licence: row.licence, memberSince: row.created_at, courses: row.courses };
   } catch (error) {
     console.warn("[profile] Stats unavailable:", error.code || error.name);
   }
@@ -393,7 +393,12 @@ router.get("/app/profile", ...protect, async (req, res) => {
       console.warn("[profile] Academic request state unavailable:", error.code || error.name);
     }
   }
-  renderPage(res, "pages/profile/index", { user: req.user, profile: req.userProfile, profileStats, academicRequest });
+  let licences = [];
+  if (profileStats?.licence && academicRequest) {
+    const schema = await pool.query("SELECT 1 FROM pg_attribute WHERE attrelid='academic_change_requests'::regclass AND attname='requested_faculty_program_code' AND NOT attisdropped");
+    if (schema.rowCount) licences = (await facultyCatalog()).filter(p => p.code !== profileStats.programCode);
+  }
+  renderPage(res, "pages/profile/index", { licences, user: req.user, profile: req.userProfile, profileStats, academicRequest });
 });
 
 router.get("/app/paiement", ...protect, (req, res) => {

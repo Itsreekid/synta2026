@@ -148,7 +148,8 @@ Both in `database/migrations/`, applied automatically at the next deploy. Additi
 | `id` | UUID PK | `gen_random_uuid()` |
 | `user_id` | UUID NOT NULL | → `users(id)` ON DELETE CASCADE |
 | `current_class` / `current_branch` | TEXT | Snapshot of the account when the request was sent |
-| `requested_class` | TEXT NOT NULL | CHECK in `1ere`, `2eme`, `3eme`, `bac` |
+| `requested_class` | TEXT | Required for lycée. Promoted 202612220001 allows NULL only for licence requests with no requested branch. |
+| `current_faculty_program_code` / `requested_faculty_program_code` | TEXT | Promoted 202612220001, FK faculty_programs(code). Both required and distinct for licence changes, both NULL for lycée requests. |
 | `requested_branch` | TEXT | CHECK in `lettres`, `mathematiques`, `informatique`, `sciences`, `technique`, `economie`; NULL exactly when `requested_class = '1ere'` |
 | `message` | TEXT | ≤ 500 chars (student's optional message) |
 | `status` | TEXT NOT NULL | `pending` (default), `approved`, `rejected`, `cancelled` |

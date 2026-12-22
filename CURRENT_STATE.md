@@ -1,3 +1,7 @@
+## Faculté profile requests — local only
+
+Promoted 202612220001_faculty_change_requests.sql (requires 202611300002 and 202612210001) enables licence selection in the existing approval queue. No production change. Existing lycée controls hidden for faculty except explicit switch to lycée. 14/14 academic-request tests passed on disposable PostgreSQL with Chrome. Next review before promotion. Avoid old review handlers once licence requests exist.
+
 ## Course editor offer filtering — local
 
 Offres associées respects selected class/section pairs and faculty licences. Search now hides excluded rows even under flex styling. Existing links outside the selected audience are retained and flagged. Local catalog tests passed. No schema or student access changes.

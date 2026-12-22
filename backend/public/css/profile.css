@@ -122,6 +122,7 @@
 /* « Demander un changement » */
 .pf-page .pf-academic { display: flex; flex-direction: column; gap: 12px; margin: 0 0 20px; }
 .pf-page .pf-academic .pf-lock { margin: 0; }
+.pf-page .sa-field[hidden],
 .pf-page .pf-academic[hidden], .pf-page .pf-academic [hidden] { display: none !important; }
 .pf-page .pf-academic__form { display: flex; flex-direction: column; gap: 6px; }
 .pf-page .pf-academic__message { min-height: 84px; resize: vertical; font-family: inherit; line-height: 1.5; padding: 10px 12px; }

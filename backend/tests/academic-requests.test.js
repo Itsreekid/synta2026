@@ -31,7 +31,7 @@ test("class/branch change requests: student request, admin review, notifications
     const ACTIVITY = "202611300003_user_last_active.sql";
     const BACKFILL = "202611300004_backfill_last_active.sql";
     assert.ok(files.has(REQUESTS) && files.has(ACTIVITY) && files.has(BACKFILL), "migrations promoted");
-    const withoutNew = new Map([...files].filter(([file]) => ![REQUESTS, ACTIVITY, BACKFILL].includes(file)));
+    const withoutNew = new Map([...files].filter(([file]) => ![REQUESTS, ACTIVITY, BACKFILL, "202612220001_faculty_change_requests.sql"].includes(file)));
     assert.equal((await runMigrations(db, withoutNew)).code, 0);
 
     Object.assign(process.env, {
@@ -365,6 +365,38 @@ test("class/branch change requests: student request, admin review, notifications
         assert.equal(await evaluate("document.querySelector('.pf-chip').textContent.trim()"), "2ème Informatique");
         assert.deepEqual(errors.slice(baseline).filter(text => /academic|profile|acr/i.test(String(text))), []);
       });
+    });
+    await t.test("licence change requires review and preserves school placeholders", async () => {
+      const migration = "202612220001_faculty_change_requests.sql";
+      assert.ok(files.has(migration));
+      assert.equal((await runMigrations(db, files)).code,0);
+      const id = await user("licence","user","other","other");
+      const set = code => db.query("UPDATE users SET faculty_program_code=$1 WHERE id=$2",[code,id]);
+      await set("ig");
+      const path = "/api/user/academic-request";
+      for(const requestedLicence of ["unknown","ig"]) assert.equal((await api(id,"POST",path,{requestedLicence})).status,400);
+      assert.equal((await api(maha,"POST",path,{requestedLicence:"sg"})).status,400);
+      if(process.env.TIMED_QA_CHROME) await withTimedOfferBrowser(process.env.TIMED_QA_CHROME,origin,async({open,evaluate,until})=>{
+        for (const width of [360,1280]) {
+          await open("/app/profile",token(id),width);
+          await evaluate("document.querySelector('[data-academic-action=open]').click()");
+          assert.equal(await evaluate("['user-class','user-branch'].every(id=>!document.getElementById(id).getClientRects().length) && document.querySelector('#academic-licence').clientWidth>0 && document.documentElement.scrollWidth<=innerWidth"),true);
+        }
+        await evaluate("document.querySelector('#academic-licence').value='sg';document.querySelector('[data-academic-action=send]').click()");
+        await until(()=>evaluate("!document.querySelector('[data-academic-action=withdraw]').hidden"),"licence pending");
+      });
+      else assert.equal((await api(id,"POST",path,{requestedLicence:"sg"})).status,201);
+      const pending=(await api(id,"GET",path)).body.pending;
+      assert.match(pending.requestedLabel,/gestion/i);
+      const review=()=>api(adminId,"POST","/api/admin/academic-requests/"+pending.id+"/review",{decision:"approve"},"admin");
+      const current=async()=> (await db.query("SELECT faculty_program_code FROM users WHERE id=$1",[id])).rows[0].faculty_program_code;
+      assert.equal(await current(),"ig");
+      await set("sg-1");
+      assert.equal((await review()).status,409);
+      await set("ig");
+      assert.equal((await review()).status,200);
+      assert.equal(await current(),"sg");
+      assert.deepEqual(await account(id),{class:"other",branch:"other"});
     });
   } finally {
     server?.close();
