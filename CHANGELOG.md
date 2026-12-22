@@ -1,3 +1,7 @@
+## Mobile profile licence picker
+
+Searchable inline choices with wrapped tracks on phones. Desktop and review rules unchanged. Local Chrome and PostgreSQL checks passed (14 tests). Next check the keyboard on a real phone.
+
 ## Faculté profile
 
 Hide lycée fields on university profiles and support reviewed licence changes with migration 202612220001.

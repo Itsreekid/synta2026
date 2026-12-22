@@ -377,12 +377,16 @@ test("class/branch change requests: student request, admin review, notifications
       for(const requestedLicence of ["unknown","ig"]) assert.equal((await api(id,"POST",path,{requestedLicence})).status,400);
       assert.equal((await api(maha,"POST",path,{requestedLicence:"sg"})).status,400);
       if(process.env.TIMED_QA_CHROME) await withTimedOfferBrowser(process.env.TIMED_QA_CHROME,origin,async({open,evaluate,until})=>{
-        for (const width of [360,1280]) {
+        for (const width of [1280,320,390,360]) {
           await open("/app/profile",token(id),width);
           await evaluate("document.querySelector('[data-academic-action=open]').click()");
-          assert.equal(await evaluate("['user-class','user-branch'].every(id=>!document.getElementById(id).getClientRects().length) && document.querySelector('#academic-licence').clientWidth>0 && document.documentElement.scrollWidth<=innerWidth"),true);
+          assert.equal(await evaluate("['user-class','user-branch'].every(id=>!document.getElementById(id).getClientRects().length) && document.querySelector(innerWidth<=768?'#pf-choice':'#academic-licence').clientWidth>0 && document.documentElement.scrollWidth<=innerWidth"),true);
         }
-        await evaluate("document.querySelector('#academic-licence').value='sg';document.querySelector('[data-academic-action=send]').click()");
+        await evaluate("document.querySelector('#pf-choice').click()");
+        assert.equal(await evaluate("document.documentElement.scrollWidth<=innerWidth && document.querySelector('.pf-results').scrollWidth<=document.querySelector('.pf-results').clientWidth"), true);
+        await evaluate("const q=document.querySelector('.pf-picker input'); q.value='gestion'; q.dispatchEvent(new Event('input')); document.querySelector('.pf-results button[value=sg]:not([hidden])').click()");
+        assert.equal(await evaluate("document.querySelector('#pf-options').hidden && document.querySelector('#academic-licence').value==='sg'"), true);
+        await evaluate("document.querySelector('[data-academic-action=send]').click()");
         await until(()=>evaluate("!document.querySelector('[data-academic-action=withdraw]').hidden"),"licence pending");
       });
       else assert.equal((await api(id,"POST",path,{requestedLicence:"sg"})).status,201);
