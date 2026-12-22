@@ -96,5 +96,5 @@
         const sections = targets(offer,'target_branches').map(v=>branches.find(([id])=>id===v)?.[1] || v);
         return [years.join(', ') || 'Toutes les classes', sections.join(', ') || 'Toutes les branches'];
     }
-    window.AdminCatalogFilters = { create, courseLabel, audienceBadges };
+    window.AdminCatalogFilters = { create, courseLabel, audienceBadges, matches, normalize };
 })();

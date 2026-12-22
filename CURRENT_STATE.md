@@ -1,3 +1,7 @@
+## Course editor offer filtering — local
+
+Offres associées respects selected class/section pairs and faculty licences. Search now hides excluded rows even under flex styling. Existing links outside the selected audience are retained and flagged. Local catalog tests passed. No schema or student access changes.
+
 ## Offer checkout and Arabic popup typography — local
 
 The offers page reuses wallet-accounts.ejs for D17, E-Dinar and bank transfer details. Low balances prompt for the difference, including scheduled payments after a quote. A receipt requests a deposit only. Admin verification and a separate student purchase are still required. E-Dinar uses the default pending method with the channel in the description. No migration or payment API changes. Cairo Arabic subset and OFL license in public/vendor/cairo. Check real-device file selection before release.

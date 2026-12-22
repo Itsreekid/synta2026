@@ -301,6 +301,7 @@
             padding: .55rem;
             background: #fff;
         }
+        .offer-option[hidden] { display: none !important; }
         .offer-option {
             display: flex !important;
             align-items: flex-start;
@@ -511,7 +512,7 @@
     <link rel="stylesheet" href="/admin/admin.css">
 <link rel="stylesheet" href="/admin/css/catalog-filters.css?v=1">
 <link rel="stylesheet" href="/admin/css/lesson-tools.css?v=5">
-<script src="/admin/js/catalog-filters.js?v=5"></script>
+<script src="/admin/js/catalog-filters.js?v=6"></script>
 <link rel="stylesheet" href="/admin/css/faculty-picker.css?v=1">
 <script src="/admin/js/faculty-picker.js?v=1"></script>
 </head>
@@ -1416,8 +1417,8 @@
             document.getElementById('courseId').value = '';
             setCourseImage('');
 
-            renderOfferPicker([]);
             CourseAudience.fill(null);
+            renderOfferPicker([]);
 
             document.getElementById('courseModal').style.display = 'flex';
         }
@@ -1439,8 +1440,8 @@
             document.getElementById('is_free').checked = !!course.is_free;
             document.getElementById('is_published').checked = !!course.is_published;
 
-            renderOfferPicker(course.offers_ids || []);
             CourseAudience.fill(course);
+            renderOfferPicker(course.offers_ids || []);
 
             document.getElementById('courseModal').style.display = 'flex';
         }
@@ -1586,6 +1587,12 @@
             }
         });
 
+        document.getElementById('courseForm').addEventListener('change', event => {
+            if (event.target.matches('[name="audience_type"], [data-level-class], #faculty-list input')) {
+                document.getElementById('offers-search').dispatchEvent(new Event('input'));
+            }
+        });
+
         function renderOfferPicker(selectedIds = []) {
             const list = document.getElementById('offers-list');
             const search = document.getElementById('offers-search');
@@ -1622,15 +1629,32 @@
                 const total = list.querySelectorAll('input[name="offers_ids"]:checked').length;
                 count.textContent = `${total} offre${total > 1 ? 's' : ''} sélectionnée${total > 1 ? 's' : ''}`;
             };
-            list.onchange = updateCount;
-            search.oninput = () => {
-                const query = search.value.trim().toLocaleLowerCase('fr');
+            const { normalize, matches } = AdminCatalogFilters;
+            const filter = () => {
+                const audience = CourseAudience.collect();
+                const terms = normalize(search.value).split(/\s+/);
                 let visible = 0;
-                list.querySelectorAll('.offer-option').forEach(option => {
-                    const match = !query || option.textContent.toLocaleLowerCase('fr').includes(query);
+                const outside = [];
+                list.querySelectorAll('.offer-option').forEach((option, index) => {
+                    const offer = allOffers[index];
+                    const faculty = offer.target_classes?.includes('faculty');
+                    let eligible = true;
+                    if (audience.audience_type === 'academic') {
+                        eligible = !faculty && (!audience.audiences.length ||
+                            audience.audiences.some(level => matches(offer, level.class, level.branch)));
+                    } else if (audience.audience_type === 'faculty') {
+                        eligible = faculty && (!audience.faculty_program_codes.length ||
+                            audience.faculty_program_codes.some(code => matches(offer, 'faculty', 'licence:' + code)));
+                    }
+                    if (!eligible && option.querySelector('input').checked) outside.push(offer.title);
+                    const text = normalize(option.textContent);
+                    const match = eligible && terms.every(term => text.includes(term));
                     option.hidden = !match;
                     if (match) visible += 1;
                 });
+                updateCount();
+                if (outside.length) count.textContent += ' · Hors cible : ' + outside.join(', ');
+                list.scrollTop = 0;
                 let empty = list.querySelector('.offer-picker-empty');
                 if (!allOffers.length) return;
                 if (!visible) {
@@ -1646,11 +1670,17 @@
                     empty.remove();
                 }
             };
+            search.oninput = filter;
+            list.onchange = () => {
+                const scroll = list.scrollTop;
+                filter();
+                list.scrollTop = scroll;
+            };
             document.getElementById('offers-clear').onclick = () => {
                 list.querySelectorAll('input[name="offers_ids"]').forEach(input => { input.checked = false; });
-                updateCount();
+                filter();
             };
-            updateCount();
+            filter();
         }
 
         // Close modal on backdrop click

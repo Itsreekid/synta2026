@@ -548,6 +548,22 @@ test("course catalogue: migration safety, audience matching, admin « Public cib
           assert.equal(await evaluate("document.body.textContent.includes('Algorithmique en C')"),false);
           await open("/admin/pages/courses.html",token(adminId,"admin"),width);
           await until(()=>evaluate("document.querySelector('#coursesBody').textContent.includes('Algorithmique en C')"),"faculty list");
+          assert.deepEqual(await evaluate(`(() => {
+            const original=allOffers;
+            allOffers=[['faculty','licence:ig'],['bac','economie'],['bac','informatique'],['3eme','informatique'],['3eme','economie']]
+              .map(([year,branch],i)=>({id:i,title:'Test',target_classes:[year],target_branches:[branch]}));
+            openModal();
+            const search=document.querySelector('#offers-search');
+            const visible=()=>[...document.querySelectorAll('.offer-option')].filter(el=>getComputedStyle(el).display!=='none').map(el=>el.querySelector('input').value);
+            const query=value=>{search.value=value;search.dispatchEvent(new Event('input'));return visible()};
+            const result=[query('bac')];
+            query('');
+            document.querySelector('[name=audience_type][value=academic]').click();
+            for(const year of ['3eme','bac'])document.querySelector('[data-level-class="'+year+'"][data-level-branch=informatique]').click();
+            result.push(visible(),query('bac info'));
+            closeModal();allOffers=original;
+            return result;
+          })()`),[['1','2'],['2','3'],['2']]);
           await evaluate("editCourse('"+id+"')");
           assert.deepEqual(await evaluate("CourseAudience.collect().faculty_program_codes.sort()"),["ig","sg-1"]);
           assert.equal(await evaluate("(()=>{const list=document.querySelector('#faculty-list');return list.clientWidth>0 && list.scrollWidth<=list.clientWidth+1})()"),true);
