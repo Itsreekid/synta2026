@@ -317,14 +317,20 @@ router.get('/replay/:slug', (req,res) => {
   res.redirect('/dashboard?watch='+slug);
 });
 
+async function studentTheme() {
+  try {
+    return await dashboardTheme(pool);
+  } catch (error) {
+    console.warn('[student] Theme setting unavailable', error.code);
+    return "default";
+  }
+}
+
 router.get("/dashboard", ...protect, async (req, res) => {
   // « Bienvenue » sheet for new students who have not opened a lesson yet (services/student-welcome.js).
   const [welcome, activeTheme] = req.user?.role === "user" ? await Promise.all([
     studentWelcome(pool, req.user.id),
-    dashboardTheme(pool).catch(error => {
-      console.warn('[dashboard] Theme setting unavailable', error.code);
-      return "default";
-    }),
+    studentTheme(),
   ]) : [null, "default"];
   res.set('Cache-Control', 'private, no-store');
   const { user_class: userClass, user_branch: userBranch } = req.userProfile;
@@ -340,13 +346,14 @@ router.get("/dashboard", ...protect, async (req, res) => {
   });
 });
 
-router.get("/app/courses", ...protect, (req, res) => {
+router.get("/app/courses", ...protect, async (req, res) => {
   // Section titles only (« Mes cours scolaires — 3ème Informatique »); which course goes where is decided by /api/courses.
   const { user_class: userClass, user_branch: userBranch } = req.userProfile;
   const catalogViewer = isAcademicLearner(userClass)
     ? { academic: true, label: academicLabel(String(userClass).trim().toLowerCase(), String(userBranch).trim().toLowerCase()) }
     : { academic: false, label: "" };
-  renderPage(res, "pages/courses/index", { user: req.user, profile: req.userProfile, catalogViewer });
+  const winter = req.user?.role === "user" && await studentTheme() === "winter";
+  renderPage(res, "pages/courses/index", { winter, user: req.user, profile: req.userProfile, catalogViewer });
 });
 
 router.get(["/app/course-details", "/app/course-details.html"], ...protect, (req, res) => {

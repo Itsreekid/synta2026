@@ -130,12 +130,11 @@ async function initOffers() {
                         ${scheduled && (upgrade || installments > 1) ?
                             `<button class="acheter-btn scheduled-offer-btn" type="button" data-scheduled-index="${index}">${upgrade ? 'Passer à cette offre' : 'Choisir mon paiement'}</button>` :
                         `<button type="button" class="acheter-btn ${offer.is_purchased && !renewable ? 'purchased-btn' : ''}"
-                            ${(!offer.can_purchase && !renewable) || timedUnavailable ? 'disabled' : ''}
+                            ${(offer.is_purchased && !renewable) || timedUnavailable ? 'disabled' : ''}
                             data-offer-index="${index}">
-                            ${timedUnavailable ? 'Indisponible' : renewable ? 'Renouvellement' : offer.is_purchased ? 'Déjà possédé' : (offer.can_purchase ? 'Acheter' : 'Solde insuffisant')}
+                            ${timedUnavailable ? 'Indisponible' : renewable ? 'Renouvellement' : offer.is_purchased ? 'Déjà possédé' : 'Je m’abonne'}
                         </button>`}
-                        ${!scheduled && !timedUnavailable && !renewable && !offer.is_purchased && !offer.can_purchase
-                            ? '<a class="offer-topup-link" href="/app/paiement">Recharger mon portefeuille</a>' : ''}
+
                     </div>
                 </article>
             `;
@@ -146,14 +145,14 @@ async function initOffers() {
             button.addEventListener('click', async () => {
                 button.disabled = true;
                 try {
-                    if (offer.can_renew && offer.access_mode === 'monthly') await openRenewalDialog(offer);
+                    if (!offer.can_purchase || offer.can_renew) await openDepositDialog(offer, userBalance);
                     else await subscribeToOffer(offer.id, offer.title, offer.access_mode);
                 }
                 finally { button.disabled = false; }
             });
         }
         for (const button of offersList.querySelectorAll('[data-scheduled-index]')) {
-            button.addEventListener('click', () => window.openScheduledOfferCheckout(offers[Number(button.dataset.scheduledIndex)]));
+            button.addEventListener('click', () => window.openScheduledOfferCheckout(offers[Number(button.dataset.scheduledIndex)], null, userBalance));
         }
 
         initMobileOfferNav(offersList);
@@ -177,52 +176,123 @@ function updateBalanceInUI(balance) {
     console.log('Balance update received:', balance);
 }
 
-async function openRenewalDialog(offer) {
+async function openDepositDialog(offer, balance, installmentDue) {
+    const renewal = offer.can_renew && offer.access_mode === 'monthly';
     const dialog = document.createElement('dialog');
-    dialog.className = 'offer-checkout-dialog';
-    dialog.setAttribute('aria-label', 'Renouvellement mensuel');
+    dialog.className = 'offer-checkout-dialog deposit-checkout';
+    dialog.setAttribute('aria-labelledby', 'deposit-title');
     dialog.innerHTML = `<form>
-        <header class="offer-checkout-header"><h2>Renouvellement mensuel</h2><button type="button" data-close aria-label="Fermer">×</button></header>
+        <header class="offer-checkout-header">
+            <div><p>${renewal ? 'Renouvellement mensuel' : 'Mon abonnement'}</p>
+            <h2 id="deposit-title" dir="auto">${escapeOfferHtml(offer.title)}</h2></div>
+            <button type="button" data-close aria-label="Fermer">×</button>
+        </header>
         <div class="offer-checkout-content">
-            <p>Montant de l’offre <strong data-price></strong></p>
-            <p><a href="/app/paiement" target="_blank" rel="noopener">Voir le RIB et D17 dans Mon Portefeuille (nouvel onglet)</a></p>
-            <p>Le reçu est vérifié par l’administration. Une fois le portefeuille crédité, revenez ici pour payer le renouvellement.</p>
-            <label>Reçu de paiement <input type="file" accept="image/jpeg,image/png,image/webp" required></label>
-            <p role="status" aria-live="polite"></p>
+            <div class="deposit-summary">
+                <span>À payer<strong data-price></strong></span>
+                <span>Mon solde<strong>${Number(balance).toFixed(2)} DT</strong></span>
+                <span>À recharger<strong data-missing>…</strong></span>
+            </div>
+            <section hidden>
+                <fieldset><legend><em>1</em> Moyen de paiement</legend>
+                    <div class="deposit-methods"></div>
+                </fieldset>
+                <div data-accounts></div>
+                <label><strong><em>2</em> Justificatif de paiement</strong>
+                    <span class="receipt-picker">
+                        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 16V3m-6 6 6-6 6 6M3 15v4q0 2 2 2h14q2 0 2-2v-4"/></svg>
+                        <span><b>Ajouter une photo du reçu</b><small>JPG, PNG ou WebP · 5 Mo max.</small></span>
+                        <input type="file" accept="image/jpeg,image/png,image/webp" required>
+                    </span>
+                </label>
+                <p lang="ar-TN" dir="rtl">نثبّتوا في وصل الخلاص ونزيدوا المبلغ في رصيدك. بعدها ارجع لـ<bdi>Offres</bdi> وأكّد اشتراكك.</p>
+            </section>
+            <p role="status" aria-live="polite">Chargement du montant…</p>
         </div>
         <footer class="offer-checkout-footer">
-            ${offer.can_purchase ? '<button type="button" data-wallet>Payer avec mon solde</button>' : ''}
-            <button type="submit" disabled>Envoyer le reçu</button>
+            <button type="button" data-wallet hidden>Payer avec mon solde</button>
+            <button type="submit" hidden disabled>Envoyer le reçu</button>
         </footer>
     </form>`;
     document.body.append(dialog);
     dialog.addEventListener('close', () => dialog.remove(), { once: true });
     dialog.querySelector('[data-close]').onclick = () => dialog.close();
     const wallet = dialog.querySelector('[data-wallet]');
-    if (wallet) wallet.onclick = () => {
+    wallet.onclick = () => {
         dialog.close();
         void subscribeToOffer(offer.id, offer.title, offer.access_mode);
     };
     const status = dialog.querySelector('[role=status]');
     const submit = dialog.querySelector('[type=submit]');
+    const form = dialog.querySelector('form');
+    form.onsubmit = event => event.preventDefault();
     dialog.showModal();
     try {
-        const response = await fetch('/api/purchase/offer/quote', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ offerId: offer.id })
+        let price = installmentDue ?? offer.fixed_price ?? offer.price;
+        if (installmentDue == null && offer.access_mode) {
+            const response = await fetch('/api/purchase/offer/quote', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ offerId: offer.id })
+            });
+            const quote = await response.json();
+            if (!response.ok) throw new Error(quote.error || 'Impossible de charger le montant.');
+            price = quote.price;
+        }
+        const missing = Math.max(0, Math.round(Number(price)*100) - Math.round(Number(balance)*100));
+        if (!Number.isSafeInteger(missing)) throw new Error('Montant indisponible.');
+        const amount = (missing / 100).toFixed(2);
+        dialog.querySelector('[data-price]').textContent = Number(price).toFixed(2) + ' DT';
+        dialog.querySelector('[data-missing]').textContent = amount + ' DT';
+        status.textContent = '';
+        if (!missing) {
+            wallet.hidden = false;
+            return;
+        }
+        const section = dialog.querySelector('section');
+        section.hidden = false;
+        section.querySelector('[data-accounts]').append(document.querySelector('#deposit-accounts').content.cloneNode(true));
+        const methods = section.querySelectorAll('.account-card');
+        const options = section.querySelector('.deposit-methods');
+        methods.forEach((card, index) => {
+            const label = document.createElement('label');
+            const radio = document.createElement('input');
+            radio.type = 'radio';
+            radio.name = 'method';
+            radio.value = card.querySelector('h3').textContent.trim();
+            radio.checked = index === 0;
+            card.hidden = !radio.checked;
+            radio.onchange = () => methods.forEach(item => { item.hidden = item !== card; });
+            label.append(radio, card.querySelector('h3 img').cloneNode(), ['D17','E-Dinar','Virement'][index]);
+            options.append(label);
         });
-        const quote = await response.json();
-        if (!response.ok) throw new Error(quote.error || 'Impossible de charger le montant.');
-        dialog.querySelector('[data-price]').textContent = `${quote.price} DT`;
+        const file = form.querySelector('[type=file]');
+        file.onchange = () => {
+            form.querySelector('.receipt-picker b').textContent = file.files[0]?.name || 'Ajouter une photo du reçu';
+            status.textContent = '';
+        };
+        for (const copy of section.querySelectorAll('[data-copy-account]')) {
+            copy.setAttribute('aria-label', 'Copier le numéro');
+            copy.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2"/></svg>';
+            copy.onclick = async () => {
+                try {
+                    await navigator.clipboard.writeText(document.getElementById(copy.dataset.copyAccount).textContent.replace(/\s/g, ''));
+                    status.textContent = 'Numéro copié.';
+                } catch { status.textContent = 'Sélectionne le numéro pour le copier.'; }
+            };
+        }
+        submit.hidden = false;
         submit.disabled = false;
-        dialog.querySelector('form').onsubmit = async event => {
+        form.onsubmit = async event => {
             event.preventDefault();
             if (submit.disabled) return;
-            const image = dialog.querySelector('input').files[0];
+            const image = file.files[0];
             if (!image || image.size > 5 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp'].includes(image.type)) {
                 status.textContent = 'Joignez un reçu JPG, PNG ou WebP de 5 Mo maximum.';
                 return;
             }
             submit.disabled = true;
+            const method = form.elements.method;
+            form.querySelector('fieldset').disabled = file.disabled = true;
+            status.textContent = 'Envoi en cours…';
             try {
                 const receipt = await new Promise((resolve, reject) => {
                     const reader = new FileReader();
@@ -232,13 +302,20 @@ async function openRenewalDialog(offer) {
                 });
                 const result = await fetch('/api/user/transactions', {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ amount: quote.price, renewalOfferId: offer.id, receipt_url: receipt,
-                        transaction_code: 'TXN-' + crypto.randomUUID(), description: 'Demande de dépôt' })
+                    body: JSON.stringify({ amount, receipt_url: receipt,
+                        renewalOfferId: renewal && !Number(balance) ? offer.id : undefined,
+                        payment_method: method.value === 'Carte E-Dinar' ? undefined : method.value,
+                        transaction_code: 'TXN-' + crypto.randomUUID(), description: 'Demande de dépôt · ' + method.value })
                 });
                 if (!result.ok) throw new Error((await result.json().catch(() => null))?.error || 'Impossible d’envoyer le reçu. Réessayez.');
-                status.textContent = 'Reçu envoyé. La demande apparaît dans Mon Portefeuille.';
+                section.hidden = true;
+                submit.disabled = true;
+                submit.hidden = true;
+                status.textContent = 'Reçu envoyé pour vérification. Suis ta demande dans Mon portefeuille, puis reviens confirmer ton achat.';
+                status.scrollIntoView({ block: 'nearest' });
             } catch (error) {
                 status.textContent = error.message || 'Impossible de lire le reçu.';
+                form.querySelector('fieldset').disabled = file.disabled = false;
                 submit.disabled = false;
             }
         };

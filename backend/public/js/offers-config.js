@@ -39,6 +39,15 @@ window.OFFERS_FEATURES_CONFIG = {
         ]
     },
 
+    // Keep the entitlement key independent of the student-facing label.
+    withBugi(features) {
+        return [
+            ...features.filter(item => item.active),
+            { key: 'bugi', text: 'مساعدك الذكي Bugi', active: true },
+            ...features.filter(item => !item.active)
+        ];
+    },
+
     /**
      * Function to get features for an offer
      */
@@ -52,6 +61,11 @@ window.OFFERS_FEATURES_CONFIG = {
                 list = data.map(text => typeof text === 'string' ? { text, active: true } : text);
             } else {
                 list = Object.entries(data).map(([text, active]) => ({ text, active: !!active }));
+            }
+            if (list.some(item => item.key === 'bugi' && item.active === true)) {
+                // Older offers may also contain the same manually entered benefit.
+                return this.withBugi(list.filter(item => item.key !== 'bugi' &&
+                    !/^(?:Tutorat Bugi|مساعدك الذكي Bugi)$/iu.test(String(item.text).trim())));
             }
             return list;
         }

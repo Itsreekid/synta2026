@@ -2,7 +2,8 @@
 <html lang="fr" dir="ltr">
 <head>
     <%- include('../../partials/head', { turboReload: true, title: 'Plans d\'abonnement' }) %>
-    <link rel="stylesheet" href="/css/offers.css?v=10" data-turbo-track="reload">
+    <link rel="stylesheet" href="/css/popup-arabic.css">
+    <link rel="stylesheet" href="/css/offers.css?v=11" data-turbo-track="reload">
     <link rel="stylesheet" href="/css/offer-upgrade-checkout.css">
 </head>
 <body class="page-offers">
@@ -38,12 +39,13 @@
         </section>
     </div>
 
+    <template id="deposit-accounts"><%- include('../../partials/wallet-accounts') %></template>
     <!-- Scripts -->
     <script src="/js/authentication.js"></script>
     <script src="/js/user.js?v=20261204-logout1"></script>
     <script src="/js/api-client.js"></script>
-    <script src="/js/offers-config.js"></script>
-    <script src="/js/offer-upgrade-checkout.js?v=3"></script>
-    <script src="/js/offers.js?v=26"></script>
+    <script src="/js/offers-config.js?v=2"></script>
+    <script src="/js/offer-upgrade-checkout.js?v=4"></script>
+    <script src="/js/offers.js?v=27"></script>
 </body>
 </html>

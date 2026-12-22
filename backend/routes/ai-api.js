@@ -175,10 +175,10 @@ router.delete("/history", authApiMiddleware, async (req, res) => {
     }
 });
 
-async function loadRecentExchange(userId) {
+async function loadRecentExchanges(userId) {
     const { rows } = await pool.query(
         `SELECT role, LEFT(message, 600) AS message FROM bugi_messages
-         WHERE user_id = $1 ORDER BY id DESC LIMIT 2`,
+         WHERE user_id = $1 ORDER BY id DESC LIMIT 6`,
         [userId]
     );
     return rows.reverse();
@@ -233,7 +233,7 @@ router.post("/debug", authApiMiddleware, limitBugi, async (req, res) => {
 
         const student = { code, consoleOutput: error, question };
         const [recent, profile] = await Promise.allSettled([
-            question.trim() ? loadRecentExchange(userId) : [],
+            loadRecentExchanges(userId),
             getBugiLearningProfile(pool, userId)
         ]);
         const learning = profile.status === "fulfilled"
@@ -244,7 +244,7 @@ router.post("/debug", authApiMiddleware, limitBugi, async (req, res) => {
         if (!explanation || explanation.length > 4000) throw new Error("Invalid Bugi reply.");
 
         const prompt = question.trim() || (error ? BUGI_MESSAGES.debugError : BUGI_MESSAGES.reviewCode);
-        const priorTutor = recent.value?.find(message => message.role === "tutor")?.message;
+        const priorTutor = recent.value?.findLast(message => message.role === "tutor")?.message;
         const evidence = extractBugiEvidence(metadata, student, priorTutor);
         const saved = await withHistoryTransaction(async client => {
             const { rows } = await client.query(

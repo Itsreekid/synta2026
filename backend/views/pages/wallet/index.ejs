@@ -39,57 +39,7 @@
                         </ol>
                     </div>
 
-                    <div class="wallet-accounts">
-                        <!-- D17 Account -->
-                        <article class="account-card account-card--d17">
-                            <h3><img src="/source/portoflio/d17.png" alt="" width="40" height="40"> D17</h3>
-                            <div class="account-details">
-                                <div class="detail-row">
-                                    <span class="label">Numéro de téléphone</span>
-                                    <span class="account-copy-value"><span class="value" id="d17-number">27 131 431</span><button type="button" class="account-copy-button" data-copy-account="d17-number" aria-label="Copier les coordonnées et instructions D17" title="Copier"><i class="far fa-copy" aria-hidden="true"></i></button></span>
-                                </div>
-                            </div>
-                            <div class="qr-block">
-                                <img src="/source/portoflio/QR code.jpg" alt="Code QR D17" class="qr-code-image" width="180" height="180" loading="lazy">
-                                <p class="qr-text">Ou scannez ce code QR depuis l’application D17.</p>
-                            </div>
-                        </article>
-
-                        <!-- E-dinar Account -->
-                        <article class="account-card">
-                            <h3><img src="/source/portoflio/poste.jpg" alt="" width="40" height="40"> Carte E-Dinar</h3>
-                            <div class="account-details">
-                                <div class="detail-row">
-                                    <span class="label">Titulaire</span>
-                                    <span class="value" id="edinar-account">Ahmed Abidi</span>
-                                </div>
-                                <div class="detail-row">
-                                    <span class="label">Numéro de carte</span>
-                                    <span class="account-copy-value"><span class="value" id="edinar-number">5359 4014 2650 9168</span><button type="button" class="account-copy-button" data-copy-account="edinar-number" aria-label="Copier les coordonnées et instructions E-dinar" title="Copier"><i class="far fa-copy" aria-hidden="true"></i></button></span>
-                                </div>
-                            </div>
-                            <p class="account-note">Versement dans un bureau de poste.</p>
-                        </article>
-
-                        <!-- Bank Account -->
-                        <article class="account-card">
-                            <h3><img src="/source/portoflio/bank.jpg" alt="" width="40" height="40"> Virement bancaire</h3>
-                            <div class="account-details">
-                                <div class="detail-row">
-                                    <span class="label">Titulaire</span>
-                                    <span class="value" id="bank-name">Ahmed Abidi</span>
-                                </div>
-                                <div class="detail-row">
-                                    <span class="label">Banque</span>
-                                    <span class="value" id="bank-institution">UIB</span>
-                                </div>
-                                <div class="detail-row">
-                                    <span class="label">RIB</span>
-                                    <span class="account-copy-value"><span class="value" id="bank-rib">12121000013314243557</span><button type="button" class="account-copy-button" data-copy-account="bank-rib" aria-label="Copier les coordonnées et instructions bancaires" title="Copier"><i class="far fa-copy" aria-hidden="true"></i></button></span>
-                                </div>
-                            </div>
-                        </article>
-                    </div>
+                    <%- include('../../partials/wallet-accounts') %>
                 </section>
 
                 <section class="history-section wallet-offers" aria-labelledby="offer-purchases-title">

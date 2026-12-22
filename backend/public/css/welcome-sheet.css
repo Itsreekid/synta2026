@@ -238,3 +238,11 @@
     .welcome-sheet { --ws-bugi: 110px; --ws-overhang: 62px; --ws-head: 42px; }
     .welcome-sheet__lead { margin-block: 6px 12px; }
 }
+
+.welcome-sheet :is(.welcome-sheet__title, .welcome-sheet__lead):lang(ar) {
+    font-family: "Synta Cairo", Manrope, "Noto Sans Arabic", sans-serif;
+    letter-spacing: normal;
+    line-height: 1.65;
+}
+.welcome-sheet__title:lang(ar) { font-weight: 800; }
+.welcome-sheet__lead:lang(ar) { font-weight: 550; color: #34526a; font-size: 1.025rem; max-width: 26rem; }

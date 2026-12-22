@@ -551,7 +551,7 @@ test("timed offers on disposable PostgreSQL", { skip: !process.env.BUGI_QA_POSTG
                       {id:'annual-one',title:'Bac paiement intégral',fixed_price:'440',access_mode:'academic_year',timed_sales_enabled:true,scheduled_checkout_enabled:true,installment_max:1,can_purchase:true}
                     ];
                     window.fetch = (url,...args) => url==='/api/offers' ?
-                      Promise.resolve(new Response(JSON.stringify({offers:cases,userBalance:80}))) : original(url,...args);
+                      Promise.resolve(new Response(JSON.stringify({offers:cases,userBalance:innerWidth===390?0:80}))) : original(url,...args);
                     try { await initOffers(); } finally { window.fetch=original; }
                     const cards=[...document.querySelectorAll('.offer-card')];
                     const features=cards[1].querySelector('.features-section');
@@ -594,10 +594,39 @@ test("timed offers on disposable PostgreSQL", { skip: !process.env.BUGI_QA_POSTG
                     count: 8, allVisible: true, horizontalOverflow: false, cardOverflow: false,
                     featureCount: 16, featureScroll: width <= 600 ? true : "visible", featureClipped: false, ctaInView: true, rtl: "rtl",
                     featured: 1, badges: 1,
-                    labels: ["Déjà possédé", "Passer à cette offre", "Solde insuffisant", "Indisponible", "Acheter", "Renouvellement", "Choisir mon paiement", "Acheter"],
-                    disabled: [true, false, true, true, false, false, false, false],
+                    labels: ["Déjà possédé", "Passer à cette offre", "Je m’abonne", "Indisponible", "Je m’abonne", "Renouvellement", "Choisir mon paiement", "Je m’abonne"],
+                    disabled: [true, false, false, true, false, false, false, false],
                     terms: true, namesHidden: true, monthlyTerms: true
                   }, "layout at " + width + "px");
+                  await evaluate("document.querySelector('[data-offer-id=short] .acheter-btn').click()");
+                  assert.equal(await evaluate("document.querySelector('[data-missing]').textContent"), width===390?"100.00 DT":"20.00 DT");
+                  assert.equal(await evaluate(`(() => {
+                    const d=document.querySelector('.deposit-checkout'), methods=d.querySelectorAll('[name=method]');
+                    return [0,1,2].every(i=>{
+                      methods[i].click();
+                      return d.querySelectorAll('.account-card:not([hidden])').length===1 && d.scrollWidth<=d.clientWidth;
+                    });
+                  })()`), true);
+                  if(width===390){
+                    if(process.env.THEME_SHOTS)await screenshot(process.env.THEME_SHOTS+'-checkout.png');
+                    const sent=await evaluate(`(async()=>{
+                      const original=window.fetch, form=document.querySelector('.deposit-checkout form');
+                      let sent;
+                      window.fetch=async(url,options)=>{sent={url,...JSON.parse(options.body)};return new Response('{}')};
+                      try {
+                        const files=new DataTransfer();
+                        files.items.add(new File(['test'],'proof.png',{type:'image/png'}));
+                        form.querySelector('[type=file]').files=files.files;
+                        await form.onsubmit(new Event('submit'));
+                        return sent;
+                      } finally {window.fetch=original}
+                    })()`);
+                    assert.equal(sent.url,'/api/user/transactions');
+                    assert.equal(sent.amount,'100.00');
+                    assert.equal(sent.payment_method,'Virement bancaire');
+                    assert.match(sent.receipt_url,/^data:image\/png/);
+                  }
+                  await evaluate("document.querySelector('.deposit-checkout').close()");
                   if (process.env.TIMED_QA_SCREENSHOTS && [390, 1440].includes(width)) {
                     for (const [index, type] of [[4, 'monthly'], [1, 'annual'], [2, 'legacy']]) {
                       await evaluate(`document.querySelectorAll('.offer-card')[${index}].scrollIntoView({block:'start',behavior:'instant'})`);
@@ -605,7 +634,7 @@ test("timed offers on disposable PostgreSQL", { skip: !process.env.BUGI_QA_POSTG
                     }
                   }
                 }
-                for (const [width, title, label] of [[1280, edit.title, "Renouvellement"], [390, "Browser annual", "Acheter"]]) {
+                for (const [width, title, label] of [[1280, edit.title, "Renouvellement"], [390, "Browser annual", "Je m’abonne"]]) {
                   const selectedId = width < 500 ? annualId : offerId;
                   const expected = await createOfferQuote(db, learner, selectedId);
                   await open("/app/offers", studentToken, width);
@@ -650,7 +679,7 @@ test("timed offers on disposable PostgreSQL", { skip: !process.env.BUGI_QA_POSTG
                 await open("/app/offers", studentToken, 390);
                 const expiredButton = `[...document.querySelectorAll('.offer-card')].find(c=>c.dataset.offerId===${JSON.stringify(expiredId)})?.querySelector('button.acheter-btn')`;
                 await until(() => evaluate(`Boolean(${expiredButton})`), "expired offer available");
-                assert.match(await evaluate(`${expiredButton}.textContent`), /Acheter/);
+                assert.match(await evaluate(`${expiredButton}.textContent`), /Je m’abonne/);
                 await evaluate(`${expiredButton}.click()`);
                 await until(async () => await count("SELECT count(*) FROM offer_access_grants WHERE user_id=$1 AND offer_id=$2", [learner, expiredId]) === 2, "purchase after expiry");
                 await db.query("UPDATE offer_access_grants SET expires_at=NOW()+interval '2 days' WHERE user_id=$1 AND offer_id=$2", [learner, annualId]);

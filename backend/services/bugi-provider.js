@@ -1,10 +1,11 @@
 import { BUGI_INSTRUCTIONS, BUGI_TOPICS } from "./bugi-character.js";
+import { bugiCurriculum } from "./bugi-curriculum.js";
 
 export const BUGI_PRIMARY_MODEL = "gemini-3.5-flash-lite";
 
 export function buildBugiGeminiRequest(context) {
     return {
-        systemInstruction: { parts: [{ text: BUGI_INSTRUCTIONS }] },
+        systemInstruction: { parts: [{ text: BUGI_INSTRUCTIONS + "\n" + bugiCurriculum(context.academic) }] },
         contents: [{ role: "user", parts: [{ text: JSON.stringify(context) }] }],
         generationConfig: { maxOutputTokens: 480, thinkingConfig: { thinkingLevel: "minimal" } }
     };

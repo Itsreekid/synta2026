@@ -624,7 +624,7 @@
                 }
             });
             if (document.getElementById('offerBugiAccess').checked) {
-                features.push({ key: 'bugi', text: 'Tutorat Bugi', active: true });
+                return window.OFFERS_FEATURES_CONFIG.withBugi(features);
             }
             return features;
         }
@@ -1187,7 +1187,7 @@
         });
     </script>
     <!-- Include offers-config.js so editOffer can fall back to it if the DB is empty -->
-    <script src="/js/offers-config.js"></script>
+    <script src="/js/offers-config.js?v=2"></script>
 </body>
 
 </html>

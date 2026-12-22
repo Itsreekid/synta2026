@@ -1,3 +1,15 @@
+## Student checkout and welcome
+
+Green subscription buttons open manual wallet recharge when funds are missing. The checkout uses the wallet’s payment details and receipt workflow. Added locally hosted Cairo for Darja guidance in the checkout and welcome dialogs.
+
+## Bugi tutoring
+
+Added grade-specific Tunisian computing references, shorter Darja explanations and three exchanges of context. Faculté remains open across computing topics.
+
+## Winter visual identity
+
+Extended Hiver to the student catalog and welcome sheet. Added a removable scarf, mountain scenery and icy header accents. Preserved original Bugi artwork, mobile layout and reduced-motion support.
+
 ## Faculty courses
 
 Added Faculté under Public cible, a shared searchable Licence picker, course filtering and labels in admin tools. Migration 202612210002 adds course-to-program links without reclassifying courses.

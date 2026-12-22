@@ -7,7 +7,7 @@
     <meta name="turbo-cache-control" content="no-cache">
     <% const theme = typeof activeTheme !== 'undefined' && ['winter','ramadan'].includes(activeTheme) ? activeTheme : '';
        if (theme) { %>
-    <link rel="stylesheet" href="/css/dashboard-<%= theme %>.css?v=1">
+    <link rel="stylesheet" href="/css/dashboard-<%= theme %>.css?v=<%= theme === 'winter' ? 2 : 1 %>">
     <% } %>
 </head>
 <body class="student-home<%= theme ? ' theme-' + theme : '' %>">
@@ -32,27 +32,7 @@
                         <% if (theme === 'ramadan') { %>
                             <%- include('ramadan') %>
                         <% } else if (theme === 'winter') { %>
-                        <div class="winter-sky" aria-hidden="true">
-                            <svg class="winter-crystals" width="100%" height="100%" focusable="false">
-                                <defs>
-                                    <path id="ice-ray" d="M0 0V-20 M-5-16L0-11L5-16 M-3-7L0-4L3-7"/>
-                                    <g id="ice-star" stroke="white" fill="none" stroke-linecap="round" stroke-width="1.6">
-                                        <% for (let i=0;i<6;i++) { %><use href="#ice-ray" transform="rotate(<%= i*60 %>)"/><% } %>
-                                    </g>
-                                </defs>
-                                <% for (const [x,y,size,alpha] of [[56,14,.58,.5],[64,68,.9,.26],[94,17,.86,.56],[97,65,.4,.8],[49,92,.4,.36],[73,5,.32,.67]]) { %>
-                                <g><svg width="1" height="1" x="<%= x %>%" y="<%= y %>%" overflow="visible"><use href="#ice-star" transform="rotate(<%= x %>) scale(<%= size %>)" opacity="<%= alpha %>"/></svg></g>
-                                <% } %>
-                            </svg>
-                            <% for (const [x,d,delay,size] of [[55,13,3,3],[93,11,8,4],[66,16,7,3],[84,14,12,2],[46,18,1,3],[59,12,9,4],[72,15,6,2],[98,17,11,3],[88,12,4,3],[78,19,16,4]]) { %>
-                            <i style="--x:<%= x %>%;--fall:<%= d %>s;--start:-<%= delay %>s;--dot:<%= size %>px"></i>
-                            <% } %>
-                            <svg class="winter-drift" viewBox="0 0 1000 56" preserveAspectRatio="none" focusable="false">
-                                <path fill="#a8ddff" opacity=".55" d="M430 56Q560 27 675 34T880 20Q950 18 1000 0V56Z"/>
-                                <path fill="#eaf6ff" d="M510 56Q620 32 755 42T930 27Q970 16 1000 17V56Z"/>
-                                <path fill="#fff" d="M735 56Q812 48 896 40T1000 29V56Z"/>
-                            </svg>
-                        </div>
+                        <%- include('../../partials/winter-sky', { scene: 'home' }) %>
                         <% } %>
                         <div class="greeting-content">
                             <div class="greeting-intro">
@@ -62,8 +42,12 @@
                             <p class="greeting-subtitle" id="greeting-message">Que veux-tu apprendre aujourd’hui&nbsp;?</p>
                             <div class="greeting-resume" id="greeting-resume" data-lesson-href="<%= locals.welcome?.lesson?.href || '' %>" data-lesson-title="<%= locals.welcome?.lesson?.lessonTitle || '' %>" hidden></div>
                         </div>
+                        <% if (theme === 'winter') { %><div class="winter-bugi"><% } %>
                         <img class="greeting-illustration" src="/source/mini-bugi-dashboard.webp"
                              alt="" width="511" height="480" fetchpriority="high" decoding="async">
+                        <% if (theme === 'winter') { %>
+                            <%- include('../../partials/winter-scarf') %>
+                        </div><% } %>
                     </div>
 
                     <section class="dash-card free-event-card" id="free-event-section" aria-labelledby="free-event-title" hidden></section>
@@ -187,8 +171,10 @@
 
     <% if (typeof welcome !== 'undefined' && welcome) { %>
     <%# « Bienvenue »: new student, no lesson opened yet (services/student-welcome.js). Behaviour: /js/welcome-sheet.js. %>
-    <link rel="stylesheet" href="/css/welcome-sheet.css?v=4">
+    <link rel="stylesheet" href="/css/popup-arabic.css">
+    <link rel="stylesheet" href="/css/welcome-sheet.css?v=5">
     <dialog class="welcome-sheet" id="welcome-sheet" aria-labelledby="welcome-title" aria-describedby="welcome-lead" data-user="<%= profile.id %>">
+        <% if (theme === 'winter') { %><%- include('../../partials/winter-sky', { scene: 'welcome' }) %><% } %>
         <div class="welcome-sheet__bugi" aria-hidden="true"><img src="/source/flying-bugi.webp" alt="" width="1312" height="1199" decoding="async" fetchpriority="high"></div>
         <button type="button" class="welcome-sheet__close" data-welcome-close aria-label="Fermer"><span aria-hidden="true">×</span></button>
         <div class="welcome-sheet__body">
@@ -225,7 +211,7 @@
             </a>
             <a class="welcome-sheet__primary" href="<%= welcome.freeSession.href %>" data-welcome-go>Réserver ma séance gratuite <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
             <% } else { %>
-            <p class="welcome-sheet__lead" id="welcome-lead" lang="ar-TN" dir="rtl">شوف دروس قسمك واختار منين تحبّ تبدأ. كان عندك سؤال، <bdi>Bugi</bdi> معاك!</p>
+            <p class="welcome-sheet__lead" id="welcome-lead" lang="ar-TN" dir="rtl">اختار أوّل درس من <bdi lang="fr">Cours</bdi> متاع قسمك.<br>كان عندك سؤال، <bdi>Bugi</bdi> معاك!</p>
             <a class="welcome-sheet__primary" href="/app/courses" data-welcome-go>Voir les cours de ma classe <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
             <% } %>
             <nav class="welcome-sheet__more" aria-label="Autres façons de commencer">

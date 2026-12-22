@@ -1,0 +1,8 @@
+/* Keep Latin names and actions in Manrope. */
+@font-face {
+    font-family: "Synta Cairo";
+    src: url("/vendor/cairo/cairo-arabic.woff2") format("woff2");
+    font-weight: 200 1000;
+    font-display: swap;
+    unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}

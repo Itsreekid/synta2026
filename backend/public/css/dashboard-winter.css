@@ -1,7 +1,13 @@
 .theme-winter .main-section { background: #f4faff; }
-.theme-winter .greeting-card {
+.theme-winter .header-top {
+    background: linear-gradient(100deg, #f6fcffef, #e2f3ffed 72%, #f6fcffef);
+    box-shadow: inset 0 -1px #cce5f5;
+}
+.theme-winter .courses-banner { container-type: inline-size; }
+.theme-winter :is(.greeting-card, .courses-banner) {
     background:
-        radial-gradient(ellipse 28% 85% at 82% 56%, #a8edff99, transparent 88%),
+        radial-gradient(ellipse 29% 75% at 86% 58%, #b5f7ff99, transparent 88%),
+        linear-gradient(135deg, transparent 48%, #45edeb30 62%, transparent 71%),
         linear-gradient(117deg, #032544 12%, #054886 55%, #007ac0 78%, #58c6ef);
 }
 .theme-winter .greeting-card::after {
@@ -14,6 +20,35 @@
     pointer-events: none;
     z-index: 0;
 }
+.theme-winter .winter-ridge {
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    width: min(58%, 600px);
+    height: 40%;
+}
+.theme-winter .winter-bugi {
+    position: relative;
+    z-index: 2;
+    pointer-events: none;
+}
+.theme-winter .greeting-illustration { display: block; }
+.theme-winter .winter-scarf {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 2;
+}
+.theme-winter .welcome-sheet__body {
+    background: radial-gradient(ellipse 46% 100px at 50% 0, #eeffff, transparent),
+                linear-gradient(#9cd7fc, #e9f7ff var(--ws-head), white 155px);
+}
+.theme-winter .welcome-sheet .winter-sky {
+    height: var(--ws-head);
+    border-radius: inherit;
+}
+.theme-winter .welcome-sheet__class { background: #e4f4ff; }
 .theme-winter .winter-drift {
     position: absolute;
     bottom: -1px;
@@ -44,6 +79,8 @@
     100% { transform: translate(5px,100%); opacity: 0; }
 }
 @container (max-width: 490px) {
+    .theme-winter .winter-bugi { grid-area: 1 / 2; }
+    .theme-winter .winter-ridge { bottom: 52%; width: 62%; opacity: .65; mask-image: linear-gradient(black 70%, transparent); }
     .theme-winter .winter-sky { background: linear-gradient(0deg,#04365e99 38%,transparent 68%); }
     .theme-winter .winter-crystals { height: 48%; opacity: .75; }
     .theme-winter .winter-crystals > g:nth-of-type(even),

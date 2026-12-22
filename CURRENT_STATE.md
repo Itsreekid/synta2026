@@ -1,3 +1,19 @@
+## Offer checkout and Arabic popup typography — local
+
+The offers page reuses wallet-accounts.ejs for D17, E-Dinar and bank transfer details. Low balances prompt for the difference, including scheduled payments after a quote. A receipt requests a deposit only. Admin verification and a separate student purchase are still required. E-Dinar uses the default pending method with the channel in the description. No migration or payment API changes. Cairo Arabic subset and OFL license in public/vendor/cairo. Check real-device file selection before release.
+
+## Bugi school references — local
+
+Bugi now selects a short lycée reference by saved class and section. Sources and PDF pages in backend/services/bugi-curriculum.js are from Ministry guides mirrored for 2024–2025. No newer full edition confirmed. Faculty and independent accounts stay open across computing topics. 26/26 Bugi and account tests passed locally with disposable PostgreSQL and mocked Gemini. Next validate real model replies and review updates to the guides. No deployment.
+
+## Bugi tutoring — local
+
+Bugi now defaults to 1–3 short Darja sentences, one relevant example and occasional gentle humor. Removed the stock proverb and rigid example format. The tutor uses saved class and branch, three recent exchanges and existing learning evidence for questions and code reviews. Class guidance is model-based. Verify Darja, example variety and class redirects with live Gemini before release. Local Bugi and account tests passed 25/25 with mock providers and disposable PostgreSQL. No schema or quota changes.
+
+## Bugi offer label — local
+
+Student cards show مساعدك الذكي Bugi last among included benefits when the admin Bugi checkbox is enabled. Legacy keyed offers use the same display without a backfill. Local save, ordering and duplicate checks passed. No quota changes. Next review alongside the local winter UI.
+
 ## Faculty course targeting — local
 
 The course editor supports Faculté on creation, editing and duplication, sharing the offer picker. Migration 202612210002_faculty_course_audiences.sql is in database/migrations, tested on disposable PostgreSQL only. It adds course_faculty_programs and expands the course audience check. No backfill. Active enrollments remain visible. Course catalog, free funnel, security, live discovery, welcome and timed offer tests passed (120/120), including Chrome checks at 360, 390 and 1440px. Use matching offers when selling a targeted course because offer grants remain separate. Next review before release. No push or deployment.
@@ -19,9 +35,9 @@ Admin → Séances gratuites → Dates et réservations can pause each scheduled
 
 Editing an offer with « Conditions existantes » (no access mode) failed whenever the « Tranches et surclassements » panel had loaded. The page sends that offer's price as a number and an empty custom-plan object `{}`. `customInstallmentPlans` (`services/offer-upgrades.js`) parsed the price before looking at the plan, and `amount()` only accepts strings. It now returns `null` for an empty plan before reading the price. Annual offers with real custom amounts are validated exactly as before. Regression tests in `timed-offers.test.js` cover the unit case and the HTTP route with the page's request body; they fail without the fix. 18/18 pass on a throwaway PostgreSQL. No schema change. Not browser-checked.
 
-## Optional winter dashboard
+## Winter visual identity — local
 
-Admin → Configuration controls the student dashboard only. The default is off. Migration 202612180003_winter_theme.sql creates the singleton setting. CSS snowfall respects reduced motion. Local only. Check the hosted Turbo runtime and CDN fonts before rollout.
+Admin → Configuration → Hiver now covers the dashboard, welcome dialog, course catalog and their top bars via the existing active_theme setting. The scarf is a separate vector layer aligned to the waving 511 × 480 Bugi. Original assets are unchanged. No new migration. Local Chrome and disposable PostgreSQL checks passed (48/48 across free-session-funnel, course-catalog and student-welcome). Next, review with hosted fonts and icons and a physical phone. No deployment.
 
 ## Short free replay links
 

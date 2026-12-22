@@ -10,7 +10,7 @@
         return result;
     }
 
-    window.openScheduledOfferCheckout = async function (offer, adminStudentId = null) {
+    window.openScheduledOfferCheckout = async function (offer, adminStudentId = null, balance = null) {
         const root = adminStudentId ? '/api/admin/student/' + encodeURIComponent(adminStudentId) + '/offer-upgrade' : '/api/purchase/offer-upgrade';
         const dialog = document.createElement('dialog');
         dialog.className = 'offer-checkout-dialog';
@@ -48,6 +48,7 @@
         }
         dialog.showModal();
         let currentQuote;
+        const needsDeposit = () => !adminStudentId && balance != null && Number(currentQuote.dueNow) > Number(balance);
         function reset() {
             currentQuote = null;
             quoteArea.replaceChildren();
@@ -67,6 +68,11 @@
             form.elements.source.disabled = true;
             form.elements.count.disabled = true;
             try {
+                if (currentQuote && needsDeposit()) {
+                    dialog.close();
+                    await openDepositDialog(offer, balance, currentQuote.dueNow);
+                    return;
+                }
                 if (currentQuote) {
                     await request(root + '/confirm', {
                         quote: currentQuote.quote, requestId: currentQuote.requestId,
@@ -136,7 +142,7 @@
                         '<label><input name="verified" type="checkbox" required> Paiement vérifié</label>';
                     quoteArea.append(external);
                 }
-                submit.textContent = q.dueNow === '0.00' ? 'Confirmer sans paiement' :
+                submit.textContent = needsDeposit() ? 'Recharger mon solde' : q.dueNow === '0.00' ? 'Confirmer sans paiement' :
                     adminStudentId ? 'Confirmer le paiement externe' : 'Confirmer et payer ' + q.dueNow + ' DT';
                 refresh.hidden = false;
             } catch (error) {

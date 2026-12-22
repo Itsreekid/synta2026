@@ -981,9 +981,18 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
       const student=await createUser('winter@example.invalid');
       await db.query("UPDATE users SET class='2eme',branch='lettres' WHERE id=$1",[student.id]);
       await withTimedOfferBrowser(process.env.TIMED_QA_CHROME,origin,async({open,evaluate,until,command,errors,screenshot})=>{
-        const dash=async width=>{
+        const dash=async (width,winter=false)=>{
+          if(winter)await evaluate("localStorage.removeItem('synta:welcome-closed:"+student.id+"')");
           await open('/dashboard',token(student),width);
           await until(()=>evaluate("!document.querySelector('#events-list .loading-state')"),'dashboard sessions');
+          if(winter){
+            await until(()=>evaluate("!!document.querySelector('#welcome-sheet[open] .winter-sky')"),'winter welcome');
+            assert.equal(await evaluate("document.querySelector('.welcome-sheet__body').scrollWidth<=document.querySelector('.welcome-sheet__body').clientWidth"),true);
+            if(process.env.THEME_SHOTS){
+              await evaluate("Promise.all(document.querySelector('#welcome-sheet').getAnimations({subtree:true}).filter(a=>a.effect.getTiming().iterations===1).map(a=>a.finished))");
+              await screenshot(process.env.THEME_SHOTS+'-'+width+'-welcome.png');
+            }
+          }
           await evaluate("document.querySelector('#welcome-sheet[open] [data-welcome-close]')?.click()");
         };
         let previous='default';
@@ -1001,9 +1010,9 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
           if(theme!=='default')await choose(theme);
           const on=theme==='winter';
           for(const width of [360,390,430,768,1366,1920]){
-            await dash(width);
+            await dash(width,on);
             await until(()=>evaluate("document.querySelector('.greeting-cta') && document.querySelector('.greeting-illustration').naturalWidth>0 && document.fonts.status==='loaded'"),'hero loaded');
-            assert.equal(await evaluate("document.querySelectorAll('.winter-sky').length"),Number(on));
+            assert.equal(await evaluate("document.querySelectorAll('#greeting-section .winter-sky').length"),Number(on));
             assert.equal(await evaluate("document.querySelector('meta[name=turbo-cache-control]').content"),'no-cache');
             assert.equal(await evaluate("document.querySelector('meta[name=turbo-visit-control]').content"),'reload');
             assert.equal(await evaluate("document.querySelectorAll('link[href*=dashboard-winter]').length"),Number(on));
@@ -1021,6 +1030,13 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
           await command('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
           assert.equal(await evaluate("document.querySelector('#greeting-section').getAnimations({subtree:true}).filter(a=>/^(synta-snow|medina-)/.test(a.animationName)).length"),0);
           await command('Emulation.setEmulatedMedia',{features:[]});
+          for(const width of [360,390,430,768,1366,1920]){
+            await open('/app/courses',token(student),width);
+            assert.equal(await evaluate("document.querySelectorAll('.courses-banner .winter-sky').length"),Number(on));
+            assert.equal(await evaluate("document.documentElement.scrollWidth<=innerWidth+1"),true);
+            assert.equal(await evaluate("(()=>{const input=document.querySelector('#search-courses');const r=input.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===input})()"),true);
+            if(process.env.THEME_SHOTS && on)await screenshot(process.env.THEME_SHOTS+'-'+width+'-catalog.png');
+          }
         }
         await choose('default');
         await dash(390);
@@ -1206,6 +1222,7 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
         await dash(noEvent,390);
         await evaluate("location.assign('/replay/revision-gratuite-1')");
         await until(()=>evaluate("document.querySelector('#free-viewer[open] h2')?.textContent==='Révision gratuite 1'"),'short link opens older replay');
+        await until(()=>evaluate("!!document.querySelector('#free-viewer .course-player-switch')"),'replay share control loaded');
         assert.equal(await evaluate("document.querySelector('#free-viewer .course-player-switch').textContent.trim()"),'Partager');
         // Session for another class: never shown to that student (a session of their own class may be).
         await dash(other,390);
