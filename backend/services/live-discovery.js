@@ -7,14 +7,14 @@
 // student list (audience_student_ids) or an OR session opened only to invited students.
 // Read-only, no new table.
 // =====================================================
-import { catalogVisibility, courseCatalogReady } from "./course-catalog.js";
+import { audienceMatch, catalogVisibility, courseCatalogReady } from "./course-catalog.js";
 import { campaignAudienceMatches, campaignPublicPolicy, publishedCampaignOccurrence } from "./free-campaigns.js";
 import {
   hasExtendedLiveAccess, hasFreeSessionAccess, hasMultiLiveAccess, liveSessionAccess, matchesOfferTarget,
 } from "../utils/offerAccess.js";
 
 const HORIZON_DAYS = 45;
-const MAX_SESSIONS = 20;
+
 
 // A locked card shows the description an enrolled student would read, minus anything that could open the meeting.
 const LINK = /(?:https?:\/\/|www\.)\S+|\b[\w.-]*zoom\.us\/\S*/gi;
@@ -33,6 +33,7 @@ async function lockedSessions(db, userId, profile) {
   const ready = await courseCatalogReady(db);
   const multi = hasMultiLiveAccess();
   const extended = hasExtendedLiveAccess();
+  const schoolMatch = ready ? `(c.audience_type='academic' AND ${audienceMatch('c')})` : 'false';
   const sessionCourses = multi
     ? "SELECT ls.course_id WHERE ls.course_id IS NOT NULL UNION SELECT sc.course_id FROM live_session_courses sc WHERE sc.session_id = ls.id"
     : "SELECT ls.course_id WHERE ls.course_id IS NOT NULL";
@@ -48,8 +49,8 @@ async function lockedSessions(db, userId, profile) {
     : "ls.audience_student_ids IS NULL";
   const { rows } = await db.query(
     `WITH viewer_courses AS (
-       SELECT c.id, c.title, c.thumbnail_url FROM courses c LEFT JOIN users viewer ON viewer.id = $1
-       WHERE c.is_published = true AND ${catalogVisibility(ready, "c", "$1")}
+       SELECT c.id, c.title, c.thumbnail_url, ${schoolMatch} AS school_match FROM courses c LEFT JOIN users viewer ON viewer.id = $1
+       WHERE c.is_published = true AND (${schoolMatch} OR ${catalogVisibility(ready, "c", "$1")})
      ), candidates AS (
        SELECT ls.id, ls.title, ls.description, ls.scheduled_at, ls.duration_minutes, ls.status,
               ARRAY(${sessionCourses}) AS course_ids, ARRAY(${sessionOffers}) AS direct_offer_ids
@@ -57,12 +58,11 @@ async function lockedSessions(db, userId, profile) {
        WHERE ${hasFreeSessionAccess() ? "ls.free_session_id IS NULL AND" : ""}
              ls.status NOT IN ('cancelled', 'completed')
          AND ls.scheduled_at + make_interval(mins => COALESCE(ls.duration_minutes, 60)) > NOW()
-         AND ls.scheduled_at < NOW() + make_interval(days => $2)
          AND ${isPublic}
          AND NOT (${liveSessionAccess("$1")})
      )
      SELECT s.id, s.title, s.description, s.scheduled_at, s.duration_minutes, s.status,
-            course.title AS course_title, course.thumbnail_url AS course_thumbnail,
+            course.id AS course_id, course.school_match, course.title AS course_title, course.thumbnail_url AS course_thumbnail,
             ARRAY(SELECT DISTINCT o.id FROM offers o
                   WHERE o.is_active = true
                     AND (o.valid_from IS NULL OR o.valid_from <= NOW()) AND (o.valid_until IS NULL OR o.valid_until > NOW())
@@ -70,13 +70,13 @@ async function lockedSessions(db, userId, profile) {
                       OR EXISTS (SELECT 1 FROM offer_courses oc WHERE oc.offer_id = o.id AND oc.course_id = ANY(s.course_ids)))
             ) AS offer_ids
      FROM candidates s
-     LEFT JOIN LATERAL (SELECT vc.title, vc.thumbnail_url FROM viewer_courses vc WHERE vc.id = ANY(s.course_ids)
-                        ORDER BY vc.title LIMIT 1) course ON true
-     WHERE course.title IS NOT NULL
-        OR (cardinality(s.course_ids) = 0 AND EXISTS (
-              SELECT 1 FROM offer_courses oc JOIN viewer_courses vc ON vc.id = oc.course_id WHERE oc.offer_id = ANY(s.direct_offer_ids)))
-     ORDER BY s.scheduled_at, s.id
-     LIMIT ${MAX_SESSIONS}`, [userId, HORIZON_DAYS]);
+     JOIN LATERAL (
+       SELECT vc.* FROM viewer_courses vc
+       WHERE vc.id = ANY(s.course_ids) OR (cardinality(s.course_ids) = 0 AND EXISTS (
+         SELECT 1 FROM offer_courses oc WHERE oc.course_id=vc.id AND oc.offer_id=ANY(s.direct_offer_ids)))
+       ORDER BY vc.school_match DESC NULLS LAST, vc.title, vc.id LIMIT 1
+     ) course ON true
+     ORDER BY s.scheduled_at, s.id`, [userId]);
   if (!rows.length) return [];
 
   // Only offers this student is shown on the offers page (same targeting rule as GET /api/offers).
@@ -87,11 +87,11 @@ async function lockedSessions(db, userId, profile) {
   return rows.flatMap(row => {
     const options = visible.filter(offer => row.offer_ids.includes(offer.id))
       .map(offer => ({ id: offer.id, title: offer.title, href: offerHref(offer.id) }));
-    if (!options.length) return []; // nothing the student could buy: showing it would only frustrate
+    if (!options.length && !row.school_match) return [];
     return [{
       id: row.id, title: row.title, description: publicDescription(row.description),
       scheduled_at: row.scheduled_at, duration_minutes: row.duration_minutes, status: row.status,
-      course: { title: row.course_title || null, thumbnail_url: row.course_thumbnail || null },
+      course: { id: row.course_id, title: row.course_title || null, thumbnail_url: row.course_thumbnail || null },
       access: "locked", offers: options,
     }];
   });

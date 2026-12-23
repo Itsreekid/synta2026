@@ -46,13 +46,13 @@ const AdminDashboard = {
             if (activityFilter) params.set('activityFilter', activityFilter);
             if (verifiedFilter) params.set('verifiedFilter', verifiedFilter);
             if (offerFilter) params.set('offerFilter', offerFilter);
-            const response = await fetch(`/api/admin/students?${params.toString()}`);
+            const response = await fetch(`/api/admin/students?${params.toString()}`, { cache: "no-store" });
             if (!response.ok) throw new Error('Failed to fetch students');
             const result = await response.json();
             return { data: result.data, count: result.count, callNotes: result.callNotes === true };
         } catch (error) {
             console.error('Error loading students:', error);
-            return { data: [], count: 0 };
+            return { data: [], count: 0, failed: true };
         }
     },
 

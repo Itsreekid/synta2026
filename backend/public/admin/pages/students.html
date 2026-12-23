@@ -33,12 +33,29 @@
             flex-wrap: wrap;
         }
 
+        .student-target { flex:1 0 100%; min-width:0; }
+        .student-presets, .student-target fieldset { display:flex; gap:6px; flex-wrap:wrap; }
+        .student-target fieldset { min-width:0; border:0; padding:6px 0; margin:0; }
+        .student-target legend { font-weight:700; color:#173d54; }
+        .student-target :is(button,label,summary) { min-height:44px; cursor:pointer; font:inherit; font-size:.88rem; color:#173d54; }
+        .student-target :is(button,label) { display:inline-flex; align-items:center; gap:6px; background:white; border:1px solid #d6e2ef; padding:6px 12px; border-radius:12px; }
+        .student-target :is([aria-pressed=true],label:has(:checked)) { background:#fff3e8; border-color:#ff831b; color:#9c4006; }
+        .student-target summary { padding:12px 0; }
+        .student-target input[type=checkbox] { width:18px; height:18px; min-height:0; padding:0; accent-color:#fb7810; }
+        #refreshStudents { display:inline-flex; align-items:center; gap:8px; min-height:44px; border:1px solid #cbdce9; border-radius:12px; background:white; padding:0 14px; color:#173d54; font:inherit; font-weight:600; cursor:pointer; }
+        #refreshStudents i { color:#e96508; }
+        #refreshStudents:disabled { opacity:.7; cursor:wait; }
+        #studentRefreshStatus { font-size:.85rem; color:#50677c; }
         .search-input-wrapper {
             position: relative;
             flex: 0 1 400px;
             /* Base width of 400px, can shrink but not grow beyond 400px */
-            min-width: 250px;
+            min-width: min(250px, 100%);
         }
+        #onlineOnly { display:inline-flex; align-items:center; gap:9px; min-height:44px; padding:0 15px; border:1px solid #c8e4d8; border-radius:12px; background:white; color:#086341; font:inherit; font-weight:600; cursor:pointer; }
+        #onlineOnly::before { content:""; width:8px; height:8px; border-radius:50%; background:#16a34a; }
+        #onlineOnly[aria-pressed=true] { background:#067647; color:white; }
+        #onlineOnly[aria-pressed=true]::before { background:#b2f5ce; }
 
         .search-input-wrapper i {
             position: absolute;
@@ -367,29 +384,35 @@
     <div class="search-bar">
         <div class="search-input-wrapper">
             <i class="fas fa-search"></i>
-            <input type="text" id="searchInput" placeholder="Rechercher un étudiant..." oninput="filterStudents()">
+            <input type="search" id="searchInput" aria-label="Rechercher par nom, téléphone ou e-mail" placeholder="Nom, téléphone ou e-mail" oninput="filterStudents()">
         </div>
+        <button type="button" id="onlineOnly" aria-pressed="false" title="Actifs au cours des 10 dernières minutes">En ligne</button>
 
-        <select id="classFilter" onchange="filterStudents()">
-            <option value="">Toutes les classes</option>
-            <option value="1ere">1ère année</option>
-            <option value="2eme">2ème année</option>
-            <option value="3eme">3ème année</option>
-            <option value="bac">Bac</option>
-            <option value="other">Autres</option>
-        </select>
-
-        <select id="branchFilter" onchange="filterStudents()">
-            <option value="">Toutes les branches</option>
-            <option value="lettres">Lettres</option>
-            <option value="mathematiques">Mathématiques</option>
-            <option value="informatique">Informatique</option>
-            <option value="sciences">Sciences</option>
-            <option value="technique">Technique</option>
-            <option value="economie">Economie</option>
-            <option value="other">Autres</option>
-        </select>
-
+        <button type="button" id="refreshStudents" disabled><i class="fas fa-sync-alt" aria-hidden="true"></i> Actualiser</button>
+        <span id="studentRefreshStatus" role="status"></span>
+        <div class="student-target">
+            <input type="hidden" id="classFilter"><input type="hidden" id="branchFilter">
+            <div class="student-presets">
+                <button type="button" data-scientific="bac" aria-pressed="false">Bac scientifique</button>
+                <button type="button" data-scientific="3eme" aria-pressed="false">3ème scientifique</button>
+                <button type="button" id="clearTarget">Toutes les classes et sections</button>
+            </div>
+            <details>
+                <summary>Personnaliser · <span id="targetSummary"></span></summary>
+                <fieldset id="classFilterChoices"><legend>Classes</legend><label><input type="checkbox" value="1ere">1ère année</label>
+                <label><input type="checkbox" value="2eme">2ème année</label>
+                <label><input type="checkbox" value="3eme">3ème année</label>
+                <label><input type="checkbox" value="bac">Bac</label>
+                <label><input type="checkbox" value="other">Autres</label></fieldset>
+                <fieldset id="branchFilterChoices"><legend>Sections</legend><label><input type="checkbox" value="lettres">Lettres</label>
+                <label><input type="checkbox" value="mathematiques">Mathématiques</label>
+                <label><input type="checkbox" value="informatique">Informatique</label>
+                <label><input type="checkbox" value="sciences">Sciences</label>
+                <label><input type="checkbox" value="technique">Technique</label>
+                <label><input type="checkbox" value="economie">Economie</label>
+                <label><input type="checkbox" value="other">Autres</label></fieldset>
+            </details>
+        </div>
         <select id="sourceFilter" onchange="filterStudents()" aria-label="Séance gratuite">
             <option value="">Toutes les origines</option>
             <option value="free_any">Séance gratuite (tous)</option>
@@ -401,7 +424,7 @@
         <select id="activityFilter" onchange="filterStudents()" aria-label="Activité">
             <option value="">Toute activité</option>
             <option value="recent">Trier par activité récente</option>
-            <option value="online">En ligne maintenant</option>
+            <option value="online">En ligne (10 min)</option>
             <option value="day">Actifs (24 h)</option>
             <option value="week">Actifs (7 jours)</option>
             <option value="inactive">Inactifs depuis 30 jours</option>
@@ -532,7 +555,7 @@
     <!-- Supabase Client Library -->
     <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
     <script src="/js/authentication.js"></script>
-    <script src="../js/admin-dashboard.js?v=5"></script>
+    <script src="../js/admin-dashboard.js?v=6"></script>
     <script src="../js/admin-render.js"></script>
     <script src="/js/offer-upgrade-checkout.js?v=3"></script>
     <script src="../js/academic-requests-admin.js?v=1" defer></script>
@@ -541,12 +564,69 @@
         const pageSize = 10;
         let totalCount = 0;
         let searchTimeout;
+        let studentRequest = 0;
+        const onlineOnly = document.getElementById('onlineOnly');
+        onlineOnly.addEventListener('click', () => {
+            const activity = document.getElementById('activityFilter');
+            activity.value = activity.value === 'online' ? '' : 'online';
+            filterStudents();
+        });
+        const refreshButton = document.getElementById('refreshStudents');
+        const refreshStatus = document.getElementById('studentRefreshStatus');
+        const filterIds = ['searchInput','classFilter','branchFilter','sourceFilter','activityFilter','verifiedFilter','offerFilter'];
+        // Preserve only the list controls in this history entry, never the student rows or a URL query.
+        const listHistory = window.frameElement?.id === 'adminIframe' ? parent.history : history;
+        const filters = () => Object.fromEntries(filterIds.map(id => [id, document.getElementById(id).value]));
+        refreshButton.addEventListener('click', () => {
+            clearTimeout(searchTimeout);
+            fetchAndRenderStudents(true);
+        });
+        const scientific = ['mathematiques','sciences','technique'];
+        const choices = id => [...document.querySelectorAll('#' + id + 'Choices input')];
+        function syncTargets() {
+            const selected = {};
+            const labels = ['classFilter','branchFilter'].map((id,index) => {
+                const boxes = choices(id).filter(box => box.checked);
+                selected[id] = boxes.map(box=>box.value);
+                document.getElementById(id).value = selected[id].join(',');
+                return boxes.map(box=>box.parentElement.textContent.trim()).join(', ') || (index ? 'Toutes les sections' : 'Toutes les classes');
+            });
+            document.getElementById('targetSummary').textContent = labels.join(' · ');
+            const exact = selected.branchFilter.length===3 && scientific.every(b=>selected.branchFilter.includes(b));
+            document.querySelectorAll('[data-scientific]').forEach(button => {
+                button.setAttribute('aria-pressed', String(exact && selected.classFilter.includes(button.dataset.scientific)));
+            });
+        }
+        function applyTargets(years, branches) {
+            choices('classFilter').forEach(box => box.checked = years.includes(box.value));
+            choices('branchFilter').forEach(box => box.checked = branches.includes(box.value));
+            syncTargets();
+        }
+        document.querySelector('.student-target').addEventListener('change', () => { syncTargets(); filterStudents(); });
+        document.querySelectorAll('[data-scientific]').forEach(button => button.addEventListener('click', () => {
+            const years = [...document.querySelectorAll('[data-scientific][aria-pressed=true]')].map(item=>item.dataset.scientific);
+            const year = button.dataset.scientific;
+            const next = years.includes(year) ? years.filter(y=>y!==year) : [...years,year];
+            applyTargets(next, next.length ? scientific : []);
+            filterStudents();
+        }));
+        document.getElementById('clearTarget').onclick = () => { applyTargets([],[]); filterStudents(); };
         let callNotesEnabled = false;
 
         document.addEventListener('DOMContentLoaded', initStudents);
 
         async function initStudents() {
             wireCallNoteForm();
+            const saved = listHistory.state?.studentList;
+            if (saved) {
+                for (const id of filterIds) {
+                    const input = document.getElementById(id);
+                    if (typeof saved.filters?.[id] === 'string') input.value = saved.filters[id];
+                }
+                currentPage = Number.isSafeInteger(saved.page) && saved.page > 0 ? saved.page : 1;
+                onlineOnly.setAttribute('aria-pressed', String(document.getElementById('activityFilter').value === 'online'));
+            }
+            applyTargets(document.getElementById('classFilter').value.split(','), document.getElementById('branchFilter').value.split(','));
             // Wait for auth
             let attempts = 0;
             while (!window.auth && attempts < 20) {
@@ -560,8 +640,13 @@
             document.getElementById('loading').style.display = 'none';
         }
 
-        async function fetchAndRenderStudents() {
+        async function fetchAndRenderStudents(manual = false) {
+            const request = ++studentRequest;
             document.getElementById('loading').style.display = 'flex';
+            refreshButton.disabled = true;
+            refreshButton.querySelector('i').classList.add('fa-spin');
+            refreshStatus.textContent = '';
+            const selection = filters();
             const searchTerm = document.getElementById('searchInput').value;
             const classFilter = document.getElementById('classFilter').value;
             const branchFilter = document.getElementById('branchFilter').value;
@@ -582,7 +667,22 @@
                 offerFilter
             );
 
+            if (request !== studentRequest) return;
+            refreshButton.disabled = false;
+            refreshButton.querySelector('i').classList.remove('fa-spin');
+            document.getElementById('loading').style.display = 'none';
+            if (result.failed) {
+                refreshStatus.textContent = 'Actualisation impossible. Réessaie.';
+                return;
+            }
             totalCount = result.count;
+            const lastPage = Math.max(1, Math.ceil(totalCount / pageSize));
+            if (currentPage > lastPage) {
+                currentPage = lastPage;
+                return fetchAndRenderStudents(manual);
+            }
+            listHistory.replaceState({ ...listHistory.state, studentList: { page: currentPage, filters: selection } }, '');
+            if (manual) refreshStatus.textContent = 'Mis à jour à ' + new Date().toLocaleTimeString('fr-FR');
             callNotesEnabled = result.callNotes;
             renderStudents(result.data);
             updatePaginationUI();
@@ -917,10 +1017,11 @@
         });
 
         function filterStudents() {
+            onlineOnly.setAttribute('aria-pressed', String(document.getElementById('activityFilter').value === 'online'));
             // Debounce search to avoid too many API calls
+            currentPage = 1;
             clearTimeout(searchTimeout);
             searchTimeout = setTimeout(() => {
-                currentPage = 1;
                 fetchAndRenderStudents();
             }, 300);
         }

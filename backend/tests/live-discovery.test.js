@@ -17,7 +17,7 @@ const OFFER_INFO = "00000000-0000-4000-8000-0000000000a1";
 
 const row = (overrides = {}) => ({
   id: "s1", title: "Révision Python", description: "On révise les boucles.", scheduled_at: "2026-12-10T17:00:00Z",
-  duration_minutes: 90, status: "scheduled", course_title: "Info Bac", course_thumbnail: "/t.png", offer_ids: [OFFER_BAC],
+  duration_minutes: 90, status: "scheduled", course_id: "c1", course_title: "Info Bac", course_thumbnail: "/t.png", offer_ids: [OFFER_BAC],
   // Columns a careless query could leak: discovery must never copy them into its answer.
   zoom_join_url: "https://zoom.us/j/123?pwd=secret", zoom_start_url: "https://zoom.us/s/123", replay_url: "https://r2/x.mp4",
   ...overrides,
@@ -84,7 +84,7 @@ test("discovery: locked = upcoming, public, relevant, and NOT opened by the exis
   await discoverLiveSessions(db, 7);
   const call = db.calls.find(item => item.sql.includes("WITH viewer_courses"));
   const sql = call.sql.replace(/\s+/g, " ");
-  assert.deepEqual(call.params, [7, 45], "the student id comes from the session, never from the request");
+  assert.deepEqual(call.params, [7], "the student id comes from the session, never from the request");
   assert.ok(sql.includes(`NOT (${liveSessionAccess("$1")})`.replace(/\s+/g, " ")),
     "a paid student's included sessions (and expired ones they still keep) are excluded by the same rule as /join");
   assert.match(sql, /ls\.audience_student_ids IS NULL/, "per-student private sessions are never shown");
@@ -118,7 +118,7 @@ test("discovery: a locked card carries title, course, time, public description a
     ["access", "course", "description", "duration_minutes", "id", "offers", "scheduled_at", "status", "title"]);
   assert.equal(session.access, "locked");
   assert.equal(session.description, "Boucles et listes.");
-  assert.deepEqual(session.course, { title: "Info Bac", thumbnail_url: "/t.png" });
+  assert.deepEqual(session.course, { id: "c1", title: "Info Bac", thumbnail_url: "/t.png" });
   assert.deepEqual(session.offers.map(offer => offer.title), ["Pack Bac", "Pack Info"],
     "an offer targeted at another class is never suggested; several matching offers are all listed");
   assert.equal(session.offers[0].href, `/app/offers?offer=${OFFER_BAC}`, "the CTA only opens the existing offers page");

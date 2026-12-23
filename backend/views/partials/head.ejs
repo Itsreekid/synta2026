@@ -38,7 +38,7 @@
 <link rel="stylesheet" href="/css/popups.css?v=20261215-booking" data-turbo-track="reload">
 <% if (typeof embed === 'undefined' || !embed) { %>
 <%# Embedded tools (Code Pratique inside a lesson) must not show live-session popups a second time. %>
-<script defer src="/js/live-session-popup.js?v=20261215-booking"></script>
+<script defer src="/js/live-session-popup.js?v=20261222-calendar"></script>
 <% if (typeof profile !== 'undefined' && profile && profile.id && profile.emailVerified === false) { %>
 <link rel="stylesheet" href="/css/email-confirm-banner.css?v=2">
 <script defer src="/js/email-confirm-banner.js?v=2"></script>
@@ -46,7 +46,7 @@
 <% } %>
 <!-- Per-page CSS (loaded when a css variable is passed from the view) -->
 <% if (typeof css !== 'undefined' && css) { %>
-<link rel="stylesheet" href="/css/<%= css %>.css<%= css === 'calendar' ? '?v=20261206-discover' : css === 'course-details' ? '?v=20261210-code-palette' : css === 'dashboard' ? '?v=20261215-home' : css === 'courses' ? '?v=20261204-bugi-size' : css === 'paiement' ? '?v=20261204-recharge1' : css === 'profile' ? '?v=20261222-picker' : css === 'practice' ? '?v=20261216-practice-path' : '' %>" data-turbo-track="reload">
+<link rel="stylesheet" href="/css/<%= css %>.css<%= css === 'calendar' ? '?v=20261222-calendar' : css === 'course-details' ? '?v=20261210-code-palette' : css === 'dashboard' ? '?v=20261215-home' : css === 'courses' ? '?v=20261204-bugi-size' : css === 'paiement' ? '?v=20261204-recharge1' : css === 'profile' ? '?v=20261222-picker' : css === 'practice' ? '?v=20261216-practice-path' : '' %>" data-turbo-track="reload">
 <% } %>
 <!-- Extra head content -->
 <%- (typeof extraHead !== 'undefined' && extraHead) ? extraHead : '' %>

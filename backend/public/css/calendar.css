@@ -900,3 +900,27 @@
 
 @keyframes calNowPulse { 50% { box-shadow:0 0 0 6px rgba(255,107,92,0); } }
 @media (prefers-reduced-motion:reduce) { .calendar-container .calendar-next.is-live .calendar-next-label::before { animation:none; } }
+
+/* Course identity is independent of the lock and live state. */
+.calendar-container :is(.calendar-event,.calendar-agenda-row):is(.is-locked,.is-included) {
+  --course-accent:hsl(var(--course-hue,205) 62% 40%);
+  border-left:3px solid var(--course-accent);
+  background:hsl(var(--course-hue,205) 40% 97%);
+}
+.calendar-container .calendar-event.is-included {
+  background:hsl(var(--course-hue,205) 75% 94%);
+  border-color:var(--course-accent);
+}
+.calendar-container .is-included .event-status,
+.calendar-container .is-included .calendar-agenda-state {color:#066445;font-weight:700;}
+.calendar-container .is-included .event-status::before {
+  content:'✓'; display:inline-grid; place-items:center; background:#087653; color:white;
+  width:14px; height:14px; font:700 10px/1 sans-serif;
+}
+.calendar-container .is-included.state-live .event-status {color:#ac321d;}
+.calendar-container .is-included.state-live .event-status::before {background:#bc3825;}
+.calendar-container .calendar-event .event-description {color:#475e71;}
+.calendar-container .calendar-agenda-state {overflow-wrap:anywhere;}
+.calendar-container .calendar-grid .is-tiny:is(.is-included,.is-locked) .event-status {display:inline-flex;font-size:0;gap:0;}
+.calendar-container .calendar-grid .is-tiny .event-title {min-width:0;}
+.calendar-container :is(.calendar-event,.calendar-agenda-row):is(.is-locked,.is-included):hover {background:hsl(var(--course-hue,205) 68% 91%);}

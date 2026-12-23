@@ -22,7 +22,7 @@ async function loadDiscoveredEvents(){
         const data=await res.json();return (Array.isArray(data.sessions)?data.sessions:[]).map(calendarEventFromSession);}catch{return [];}
 }
 function withDiscovered(accessible){const seen=new Set(accessible.map(e=>e.id));return [...accessible,...discoveredEvents.filter(e=>!seen.has(e.id))];}
-function calendarRevision(events){return JSON.stringify(events.map(e=>[e.id,e.title,e.description,e.scheduled_at,e.duration_minutes,e.status,calendarSessionState(e).key]));}
+function calendarRevision(events){return JSON.stringify(events.map(e=>[e.id,e.access,e.course?.id,e.title,e.description,e.scheduled_at,e.duration_minutes,e.status,calendarSessionState(e).key]));}
 var calendarDataRevision='';
 
 async function initializeCalendar() {
@@ -454,10 +454,27 @@ function eventVisible(event) {
 }
 
 // Label shown on a session: a session to discover says what it is (Premium / Gratuit) until it is over.
+// Assign each course a consistent accent across the week, selected day and agenda.
+var courseHues = new Map();
+function markCourse(element, event) {
+    if (event.reserve_url) return;
+    if (!isDiscovered(event)) element.classList.add('is-included');
+    const key = event.course?.id || event.course?.title;
+    if (!key) return;
+    if (!courseHues.has(key)) {
+        let hue = [...String(key)].reduce((n,c) => (n*31+c.codePointAt(0))%360, 0);
+        const used = [...courseHues.values()];
+        for (let i=0; i<12 && used.some(other => Math.abs(other-hue)<28 || Math.abs(other-hue)>332); i++)
+            hue = (hue+137)%360;
+        courseHues.set(key,hue);
+    }
+    element.style.setProperty('--course-hue', String(courseHues.get(key)));
+}
 function accessState(event){
     const state=calendarSessionState(event);
     if(state.key!=='ended'&&event.access==='locked')return {key:state.key,label:'Premium'};
     if(state.key!=='ended'&&event.reserve_url)return {key:state.key,label:'Gratuite'};
+    if (state.key==='upcoming' && !isDiscovered(event)) return {key:state.key,label:'Ma séance'};
     return state;
 }
 function lockIcon(){const icon=document.createElement('i');icon.className='fas fa-lock';icon.setAttribute('aria-hidden','true');return icon;}
@@ -476,6 +493,7 @@ function createEventElement(event, date) {
     const eventElement = document.createElement('div');
     const state=accessState(event);
     eventElement.className = 'calendar-event state-'+state.key+(event.access==='locked'?' is-locked':'')+(event.reserve_url?' is-free-offer':'');
+    markCourse(eventElement,event);
     eventElement.dataset.sessionId=event.id||'';
 
     const timeEl = document.createElement('div');
@@ -736,11 +754,12 @@ function renderAgenda(days) {
             for (const event of [...day.events].sort((a, b) => sessionStart(a) - sessionStart(b))) {
                 const state = accessState(event);
                 const row = calendarNode('button', 'calendar-agenda-row state-' + state.key + (event.access === 'locked' ? ' is-locked' : '') + (event.reserve_url ? ' is-free-offer' : ''));
+                markCourse(row,event);
                 row.type = 'button';
                 row.dataset.sessionId = event.id || '';
                 row.append(calendarNode('span', 'calendar-agenda-time', event.time), calendarNode('span', 'calendar-agenda-title', cleanSessionTitle(event.title)));
-                if (state.key !== 'upcoming' || isDiscovered(event)) {
-                    const label = calendarNode('span', 'calendar-agenda-state', state.label);
+                {
+                    const label = calendarNode('span', 'calendar-agenda-state', [state.label,event.course?.title].filter(Boolean).join(' · '));
                     if (event.access === 'locked') label.prepend(lockIcon());
                     row.append(label);
                 }

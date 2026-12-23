@@ -76,7 +76,7 @@ function showEventDetails(event,date,options={}){
  if(event.access==='locked'){
   const offers=(event.offers||[]).map(offer=>pathLink(offer.title,offer.href,false)).filter(Boolean);
   const main=pathLink('Découvrir l’offre',event.offers?.[0]?.href,true);if(main)actions.append(main);
-  const hint=document.createElement('p');hint.className='modal-locked-hint';hint.textContent='Cette séance fait partie d’une offre Premium. Le lien de connexion apparaît ici dès que l’offre est active.';description.append(hint);
+  const hint=document.createElement('p');hint.className='modal-locked-hint';hint.textContent=!offers.length?'Cette séance est réservée aux inscrits du cours.':'Cette séance fait partie d’une offre Premium. Le lien de connexion apparaît ici dès que l’offre est active.';description.append(hint);
   if(offers.length>1){const also=document.createElement('p');also.className='modal-offer-label';also.textContent='Offres qui ouvrent cette séance :';actions.append(also,...offers);}
  }
  if(event.replay_url){const play=button('Regarder le replay',true,()=>{

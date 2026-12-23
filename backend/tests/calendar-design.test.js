@@ -17,6 +17,8 @@ test('calendar premium desktop timetable and familiar mobile agenda preserve int
  const sessions=[make(1,'18:30',90,'🔴 LIVE | Cours Matrice'),make(2,'19:00',60,'Algorithmes : <b>texte synthétique</b> et un titre long pour tester la lisibilité'),make(3,'20:30',45,'Exercices corrigés'),make(4,'15:00',90,'Séance terminée manuellement','completed')];
  sessions.push({...make(5,'10:00',60,'Atelier en cours','scheduled'),scheduled_at:new Date(Date.now()-600000).toISOString()});
  for(const s of sessions){s.ends_at=new Date(Date.parse(s.scheduled_at)+s.duration_minutes*60000).toISOString();s.join_opens_at=new Date(Date.parse(s.scheduled_at)-300000).toISOString();s.join_url='/api/live/'+s.id+'/join';}
+ const revision={...make(6,'14:00',90,'Séance Révision'),course:{id:'revision',title:'Révision Bac'},access:'locked',has_join_link:false,offers:[]};
+ app.get('/api/live/discover',(req,res)=>res.json({sessions:[revision]}));
  app.get('/api/live/upcoming',(req,res)=>res.json(sessions));app.get('/api/live/session/:id',(req,res)=>res.json({...sessions.find(s=>s.id===req.params.id),resources:[]}));
  app.get('/api/user/me',(req,res)=>res.json({user:{id:'calendar-qa',role:'user'}}));
  app.use(express.static(fileURLToPath(new URL('../public',import.meta.url))));
@@ -32,12 +34,12 @@ test('calendar premium desktop timetable and familiar mobile agenda preserve int
  for(const width of [320,375,390,430,768,1024,1280,1440]){
  await open('/app/calendar','synthetic',width);try{await until(()=>evaluate("document.querySelectorAll('.calendar-grid>.day-column').length===7 && Boolean(window.calendarDaysData)"),'calendar');}catch(error){throw Error(error.message+' '+JSON.stringify(await evaluate("({text:document.body.textContent,scripts:[...document.scripts].map(s=>s.src)})"))+' '+errors.join('|'));}
  assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'),'page overflow '+width);
- assert.match(await evaluate("document.querySelector('#event-count-text').textContent"),/5 séances/);
+ assert.match(await evaluate("document.querySelector('#event-count-text').textContent"),/6 séances/);
  const index=await evaluate('new Date().getDay()===0?6:new Date().getDay()-1');
  if(width<700){assert.equal(await evaluate("getComputedStyle(document.querySelector('#expanded-card')).display"),'block');assert.equal(await evaluate("getComputedStyle(document.querySelector('.calendar-grid>.day-column .day-events')).display"),'none');
  const other=(index+1)%7;await evaluate('document.querySelector('+JSON.stringify('[data-day-index="'+other+'"] .day-header')+').focus()');await pressKey('Enter',13);
  assert.equal(await evaluate("document.querySelector('#expanded-card-events .empty-state-card')!==null"),true);
- await evaluate('updateExpandedCard('+index+')');assert.equal(await evaluate("document.querySelectorAll('#expanded-card-events .calendar-event').length"),5);
+ await evaluate('updateExpandedCard('+index+')');assert.equal(await evaluate("document.querySelectorAll('#expanded-card-events .calendar-event').length"),6);
  }
  if(width>=1200){assert.ok(await evaluate("document.querySelector('.main-section').scrollHeight<=document.querySelector('.main-section').clientHeight+1"),'single calendar scroller');assert.equal(await evaluate("getComputedStyle(document.querySelector('.calendar-grid')).gridTemplateColumns.split(' ').length"),8);
  const selector=n=>JSON.stringify('.calendar-grid [data-day-index="'+index+'"] [data-session-id="'+sessions[n].id+'"]');
@@ -46,11 +48,20 @@ test('calendar premium desktop timetable and familiar mobile agenda preserve int
  assert.ok(positions);assert.equal(positions.topB-positions.topA,30);assert.notEqual(positions.leftA,positions.leftB);
  // Agenda column: next session card with one action, this week's list mirrors the timetable.
  assert.ok(await evaluate("Boolean(document.querySelector('#calendar-next .calendar-next-open'))"),'next session action');
- assert.equal(await evaluate("document.querySelectorAll('#calendar-agenda-list .calendar-agenda-row').length"),5);
+ assert.equal(await evaluate("document.querySelectorAll('#calendar-agenda-list .calendar-agenda-row').length"),6);
  assert.ok(await evaluate("Boolean(document.querySelector('.calendar-grid .day-column.today .calendar-now'))"),'now line on today');
  }
  assert.ok(await evaluate("Boolean(document.querySelector('.state-live'))"));assert.ok(await evaluate("Boolean(document.querySelector('.state-ended'))"));
  const eventSelector=(width<700?'#expanded-card':'.calendar-grid')+' .calendar-event[data-session-id="'+sessions[0].id+'"]';
+ const lockedSelector=(width<700?'#expanded-card':'.calendar-grid')+' .calendar-event.is-locked';
+ assert.equal(await evaluate(`(()=>{const own=document.querySelector(${JSON.stringify(eventSelector)}),locked=document.querySelector(${JSON.stringify(lockedSelector)});
+   return own.classList.contains('is-included') && !!locked.querySelector('.fa-lock') &&
+     getComputedStyle(own).borderLeftColor!==getComputedStyle(locked).borderLeftColor &&
+     getComputedStyle(own.querySelector('.event-status'),'::before').content.includes('✓');})()`),true);
+ await evaluate('document.querySelector('+JSON.stringify(lockedSelector)+').click()');
+ await until(()=>evaluate("Boolean(document.querySelector('#event-modal[open]'))"),'locked popup');
+ assert.equal(await evaluate("!!document.querySelector('#event-modal a[href*=join]')"),false);
+ await evaluate('closeModal()');
  await evaluate('document.querySelector('+JSON.stringify(eventSelector)+').click()');await until(()=>evaluate("Boolean(document.querySelector('#event-modal[open]'))"),'existing popup');
  assert.match(await evaluate("document.querySelector('#modal-body').textContent"),/Ajouter à calendrier/);await evaluate('closeModal()');
  const range=await evaluate("document.querySelector('#current-week-range').textContent");await evaluate('nextWeek()');assert.notEqual(await evaluate("document.querySelector('#current-week-range').textContent"),range);assert.match(await evaluate("document.querySelector('#event-count-text').textContent"),/Aucune séance/);

@@ -215,6 +215,14 @@ test("class/branch change requests: student request, admin review, notifications
       const online = await api(adminId, "GET", "/api/admin/students?activityFilter=online", null, "admin");
       assert.deepEqual(online.body.data.map(s => s.id), [ines]);
       assert.ok(online.body.data[0].last_active_at);
+      await db.query("UPDATE users SET phone = '+216 22 345 678' WHERE id=$1", [ines]);
+      for (const term of ["INES", "ines@example.invalid", "22345678", "22-345-678", "+216 22 345 678", "0021622345678", "3456"]) {
+        const response = await api(adminId, "GET", "/api/admin/students?searchTerm="+encodeURIComponent(term), null, "admin");
+        assert.deepEqual(response.body.data.map(s=>s.id), [ines], term);
+        assert.equal(response.body.count, 1);
+      }
+      const combined = await api(adminId, "GET", "/api/admin/students?activityFilter=online&searchTerm=22000000", null, "admin");
+      assert.equal(combined.body.count, 0);
       const inactive = await api(adminId, "GET", "/api/admin/students?activityFilter=inactive&pageSize=50", null, "admin");
       assert.ok(!inactive.body.data.some(s => s.id === ines) && inactive.body.data.some(s => s.id === maha));
       const recent = await api(adminId, "GET", "/api/admin/students?activityFilter=recent&pageSize=50", null, "admin");
@@ -351,6 +359,14 @@ test("class/branch change requests: student request, admin review, notifications
         assert.match(await evaluate("document.querySelector('.acr-item').textContent"), /Bac Informatique → 2ème Informatique[\s\S]*Changement de section/);
         await until(() => evaluate("[...document.querySelectorAll('#studentsBody .activity')].length > 0"), "activity column");
         await shot("admin-1280");
+        await evaluate("searchInput.value='22 345 678';document.querySelector('#onlineOnly').click()");
+        await until(()=>evaluate("document.querySelector('#onlineOnly').getAttribute('aria-pressed')==='true' && activityFilter.value==='online' && document.querySelectorAll('#studentsBody tr').length===1 && studentsBody.textContent.includes('ines@example.invalid')"),"online phone search");
+        await evaluate("document.querySelector('#refreshStudents').click()");
+        await until(()=>evaluate("document.querySelector('#studentRefreshStatus').textContent.includes('Mis à jour')"),"manual refresh");
+        await evaluate("location.reload()");
+        await until(()=>evaluate("document.readyState==='complete' && document.querySelector('#searchInput')?.value==='22 345 678' && activityFilter.value==='online' && studentsBody.textContent.includes('ines@example.invalid')"),"browser reload restores filters");
+        await evaluate("searchInput.value='';document.querySelector('#onlineOnly').click()");
+        await until(()=>evaluate("activityFilter.value==='' && studentsBody.textContent.includes('spam@example.invalid')"),"clear online search");
         // « Activité de l'étudiant » popup from the actions column.
         await evaluate(`[...document.querySelectorAll('#studentsBody tr')].find(r => r.textContent.includes('spam@example.invalid')).querySelector('[data-student-activity]').click()`);
         await until(() => evaluate("document.getElementById('studentActivityModal').style.display === 'flex' && document.querySelectorAll('#studentActivityContent .act-item').length > 3"), "activity popup");
@@ -401,6 +417,40 @@ test("class/branch change requests: student request, admin review, notifications
       assert.equal((await review()).status,200);
       assert.equal(await current(),"sg");
       assert.deepEqual(await account(id),{class:"other",branch:"other"});
+    });
+    await t.test("admin dashboard reload restores student page 2", {skip:!process.env.TIMED_QA_CHROME}, async()=>{
+      for(let i=0;i<12;i++) await user("pager"+i);
+      const target = [];
+      for(const year of ['bac','3eme','2eme']) {
+        for(const branch of ['mathematiques','sciences','technique','informatique']) {
+          const id = await user('calls'+year+branch,'user',year,branch);
+          if(year!=='2eme' && branch!=='informatique') target.push(id);
+        }
+      }
+      const list=await api(adminId,"GET","/api/admin/students?searchTerm=calls&classFilter=bac,3eme&branchFilter=mathematiques,sciences,technique",null,"admin");
+      assert.equal(list.body.count,6);
+      assert.deepEqual(list.body.data.map(s=>s.id).sort(),target.sort());
+      assert.equal((await api(adminId,"GET","/api/admin/students?branchFilter=sciences,invalid",null,"admin")).status,400);
+      await withTimedOfferBrowser(process.env.TIMED_QA_CHROME,origin,async({open,evaluate,until})=>{
+        await open("/admin/dashboard.html",token(adminId,"admin"),1280);
+        await evaluate("document.querySelector('#nav-students').click()");
+        const doc="document.getElementById('adminIframe').contentDocument";
+        await until(()=>evaluate(doc+".querySelector('#nextBtn')?.disabled===false"),"student list");
+        await evaluate(doc+".querySelector('#nextBtn').click()");
+        await until(()=>evaluate(doc+".querySelector('#currentPage')?.textContent==='2'"),"second page");
+        await evaluate("location.reload()");
+        await until(()=>evaluate("performance.getEntriesByType('navigation')[0].type==='reload' && document.querySelector('#nav-students.active') && "+doc+".querySelector('#currentPage')?.textContent==='2'"),"dashboard reload");
+        await evaluate(`(()=>{const d=${doc};d.querySelector('#searchInput').value='calls';d.querySelectorAll('[data-scientific]').forEach(b=>b.click())})()`);
+        await until(()=>evaluate(doc+".querySelectorAll('#studentsBody tr').length===6"),"both scientific shortcuts");
+        await evaluate("location.reload()");
+        await until(()=>evaluate(doc+"?.querySelectorAll('[data-scientific][aria-pressed=true]').length===2 && "+doc+"?.querySelectorAll('#studentsBody tr').length===6"),"scientific filters restored");
+        await evaluate(doc+".querySelector('#branchFilterChoices input[value=technique]').click()");
+        await until(()=>evaluate(doc+".querySelectorAll('#studentsBody tr').length===4"),"custom sections");
+        await evaluate("document.querySelector('#nav-courses').click()");
+        await until(()=>evaluate(doc+".location.pathname.endsWith('/courses.html')"),"courses page");
+        await evaluate("location.reload()");
+        await until(()=>evaluate("document.querySelector('#nav-courses.active') && "+doc+"?.location.pathname.endsWith('/courses.html')"),"restore courses on reload");
+      });
     });
   } finally {
     server?.close();

@@ -527,23 +527,32 @@ router.get("/upcoming", authApiMiddleware, async (req, res) => {
 
     const sessionResult = await pool.query(
       `SELECT ls.id, ls.title, ls.description, ls.scheduled_at, ls.duration_minutes,
-              ls.status, ls.zoom_join_url IS NOT NULL AS has_join_link, ls.replay_url,
+              ls.status, ls.zoom_join_url IS NOT NULL AS has_join_link, ls.replay_url, c.id AS display_course_id,
               ${liveFeatures.freeSessions ? "COALESCE(c.title, CASE WHEN ls.free_session_id IS NOT NULL THEN 'Séance gratuite' END)" : "c.title"} AS course_title,
               c.thumbnail_url AS course_thumbnail,
               ${liveFeatures.freeSessions ? "CASE WHEN ls.free_session_id IS NOT NULL THEN 'free' ELSE 'included' END" : "'included'"} AS access
        FROM live_sessions ls
-       LEFT JOIN courses c ON c.id = ls.course_id
+       ${liveFeatures.multiAudience ? `LEFT JOIN LATERAL (
+         SELECT candidate.id, candidate.title, candidate.thumbnail_url FROM courses candidate
+         WHERE candidate.id=ls.course_id OR (candidate.is_published AND candidate.id IN (
+           SELECT sc.course_id FROM live_session_courses sc WHERE sc.session_id=ls.id
+           UNION ALL
+           SELECT oc.course_id FROM live_session_offers so JOIN offer_courses oc ON oc.offer_id=so.offer_id
+           WHERE so.session_id=ls.id AND NOT EXISTS (SELECT 1 FROM live_session_courses sc WHERE sc.session_id=ls.id)
+         ) AND EXISTS (SELECT 1 FROM enrollments e WHERE e.course_id=candidate.id AND e.user_id=$1 AND ${enrollmentAccess('e')}))
+         ORDER BY (candidate.id=ls.course_id) DESC NULLS LAST, candidate.title, candidate.id LIMIT 1
+       ) c ON true` : "LEFT JOIN courses c ON c.id = ls.course_id"}
        WHERE ${liveSessionAccess("$1")}
          AND ls.status <> 'completed' AND ls.scheduled_at + make_interval(mins => COALESCE(ls.duration_minutes, 60)) > NOW()
        ORDER BY ls.scheduled_at ASC`,
       [userId]
     );
 
-    const response = await Promise.all(sessionResult.rows.map(async ({ has_join_link, course_title, course_thumbnail, ...s }) => ({
+    const response = await Promise.all(sessionResult.rows.map(async ({ has_join_link, display_course_id, course_title, course_thumbnail, ...s }) => ({
       ...s,
       ...sessionTiming(s,has_join_link),
       replay_url: await signReplay(s.replay_url),
-      course: { title: course_title, thumbnail_url: course_thumbnail },
+      course: { id: display_course_id, title: course_title, thumbnail_url: course_thumbnail },
     })));
 
     res.json(response);

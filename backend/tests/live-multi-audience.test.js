@@ -343,6 +343,8 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
       }
       // Paid / invited students: included sessions are never offered for sale.
       const bought=new Set((await discover(buyer)).map(s=>s.id));
+      const included=await (await request('/api/live/upcoming',buyer)).json();
+      for(const id of [offerOnly,mixed,legacy]) assert.equal(included.find(s=>s.id===id).course.id,c1);
       for(const id of [offerOnly,mixed,legacy,privateId]) assert.ok(!bought.has(id),'buyer already has access');
       const invited=new Set((await discover(guest)).map(s=>s.id));
       assert.ok(!invited.has(mixed),'an invited student is not sold a session they can join');assert.ok(invited.has(offerOnly));
@@ -857,6 +859,28 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
         assert.deepEqual(errors,[]);
       });
       assert.equal((await db.query("SELECT COUNT(*)::int n FROM live_sessions WHERE title='Browser synthetic'")).rows[0].n,2);
+    });
+    await t.test('Bac Sciences sees all public revision dates alongside included sessions', async()=>{
+      const student=await makeUser('Sciences');
+      await db.query("UPDATE users SET class='bac',branch='sciences' WHERE id=$1",[student]);
+      const own=await course('Sciences normal'), revision=await course('Sciences révision'), other=await course('Info uniquement');
+      for(const id of [own,revision,other]){
+        await db.query("UPDATE courses SET audience_type='academic' WHERE id=$1",[id]);
+        await db.query("INSERT INTO course_audiences(course_id,class,branch) VALUES($1,'bac',$2)",[id,id===other?'informatique':'sciences']);
+      }
+      await db.query('INSERT INTO enrollments(user_id,course_id) VALUES($1,$2)',[student,own]);
+      const dates=Array.from({length:24},(_,i)=>new Date(Date.now()+(i*3+1)*86400000).toISOString());
+      const included=await schedule({courseIds:[own],startTimes:[dates[0]]});
+      const locked=await schedule({courseIds:[revision],startTimes:dates});
+      const unrelated=await schedule({courseIds:[other],startTimes:[dates[1]]});
+      const feed=await (await request('/api/live/discover',student)).json();
+      assert.equal(feed.sessions.filter(s=>s.course.id===revision).length,24);
+      assert.ok(feed.sessions.every(s=>s.id!==included&&s.id!==unrelated));
+      assert.equal(feed.sessions.find(s=>s.id===locked).access,'locked');
+      assert.equal((await request('/api/live/'+locked+'/join',student)).status,404);
+      const upcoming=await (await request('/api/live/upcoming',student)).json();
+      assert.equal(upcoming.find(s=>s.id===included).course.id,own);
+      assert.ok(!upcoming.some(s=>s.id===locked));
     });
   } finally {
     access.setMultiLiveAccess(false);access.setExtendedLiveAccess(false);

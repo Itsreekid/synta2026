@@ -1,3 +1,19 @@
+## Admin section reload and scientific call lists
+
+Restore admin navigation on browser reload including available optional pages after feature checks. Students supports multiple classes and sections, and combinable Bac and 3ème scientific shortcuts. Tested locally with Chrome and PostgreSQL (15/15 including page 2, filtering and Courses reload). No migration. Next check optional pages in the configured admin environment.
+
+## Student list refresh
+
+Actualiser reloads the list with the current controls. Browser reload restores Étudiants, search, filters and pagination using history state. Local Chrome and PostgreSQL tests passed 15/15 including page 2 inside the admin dashboard. No migration. Next verify on a physical phone.
+
+## Admin student search
+
+Name and email search now also matches partial and formatted phone numbers. En ligne toggles the existing 10-minute activity filter. Tested locally in Chrome and PostgreSQL (14 passed). No migration. Next review on a physical phone.
+
+## Calendar course visibility
+
+Public upcoming sessions of published school courses matching year and section are discoverable even without a matching sale offer. Removed premium discovery date and count caps. Course accents, checkmarks and locks distinguish access. Join permissions unchanged. Local Chrome and PostgreSQL suites passed 36/36. Next monitor response size for large calendars.
+
 ## Recurring live sessions
 
 The admin form includes the starting date once and adds checked weekdays over 1–12 seven-day windows at Tunis time. Preview dates before submission. Verified Monday and Sunday on student calendars in Chrome at 390 and 1440 px with mocked Zoom and disposable PostgreSQL (23 tests passed). Existing series unchanged. Check stored dates before adding any missing occurrences.

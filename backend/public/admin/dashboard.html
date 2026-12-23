@@ -237,6 +237,7 @@
             if (admin) {
                 console.log('Admin session active');
                 startNotificationPolling();
+                restoreAdminPage();
                 // Feature-flagged section: visible only when its API answers (404 while disabled).
                 fetch('/api/admin/social/avatars?limit=1', { credentials: 'same-origin' })
                     .then(response => { if (response.ok || response.status === 503) showNavItems('nav-avatars-item'); })
@@ -339,9 +340,18 @@
                 group.classList.toggle('has-active', Boolean(group.querySelector('a.active')));
             });
         }
+        // Optional sections can only be restored once their availability check succeeds.
+        let pendingPage = performance.getEntriesByType('navigation')[0]?.type === 'reload' ? history.state?.adminPage : null;
+        function restoreAdminPage() {
+            if (!pendingPage) return;
+            const link = document.getElementById('nav-' + pendingPage);
+            if (!link?.matches('.nav-links a') || link.closest('li').hidden) return;
+            loadAdminPage(pendingPage, history.state?.adminSection, history.state?.adminQuery);
+        }
         function showNavItems(...ids) {
             ids.forEach(id => { document.getElementById(id).hidden = false; });
             syncNavGroups();
+            restoreAdminPage();
         }
         document.querySelectorAll('.nav-group').forEach(group => {
             group.querySelector('.nav-group-toggle').addEventListener('click', event => {
@@ -351,9 +361,14 @@
         });
         syncNavGroups();
 
+        document.querySelectorAll('.nav-links a[href="#"]').forEach(link =>
+            link.addEventListener('click', event => event.preventDefault()));
+
         // query: optional URLSearchParams-style string, e.g. 'chapters=<courseId>' (Synta Studio → chapter editor).
         function loadAdminPage(page, section = '', query = '') {
             const iframe = document.getElementById('adminIframe');
+            pendingPage = null;
+            history.replaceState({ ...history.state, adminPage: page, adminSection: section, adminQuery: query }, '');
             iframe.src = `pages/${page}.html${query ? '?' + query : ''}${section ? '#' + encodeURIComponent(section) : ''}`;
 
             document.querySelectorAll('.nav-links a').forEach(link => {

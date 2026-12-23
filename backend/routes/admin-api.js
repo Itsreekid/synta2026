@@ -343,28 +343,36 @@ router.get("/api/admin/students", requireAdmin, async (req, res) => {
       countStr += sourceConditions[sourceFilter];
     }
     
-    if (searchTerm) {
-      const term = `%${searchTerm}%`;
-      queryStr += ` AND (u.name ILIKE $${paramIndex} OR u.email ILIKE $${paramIndex})`;
-      countStr += ` AND (u.name ILIKE $${paramIndex} OR u.email ILIKE $${paramIndex})`;
+    const term = String(searchTerm).trim().replace(/\s+/g, " ");
+    if (term) {
+      const text = `$${paramIndex++}`;
       params.push(term);
-      paramIndex++;
+      let match = `strpos(lower(u.name), lower(${text})) > 0 OR strpos(lower(u.email), lower(${text})) > 0`;
+      if (/^\+?[\d ().-]+$/.test(term) && /\d/.test(term)) {
+        const digits = term.replace(/\D/g, "").replace(/^(?:00)?216(?=\d{8}$)/, "");
+        match += ` OR strpos(regexp_replace(u.phone, '[^0-9]', '', 'g'), $${paramIndex++}) > 0`;
+        params.push(digits);
+      }
+      queryStr += ` AND (${match})`;
+      countStr += ` AND (${match})`;
     }
     
-    if (classFilter) {
-      queryStr += ` AND u.class = $${paramIndex}`;
-      countStr += ` AND u.class = $${paramIndex}`;
-      params.push(classFilter);
-      paramIndex++;
+    // OR within each filter, AND between class and section. Single values still work.
+    for (const [value, column, allowed] of [
+      [classFilter, 'u.class', ['1ere','2eme','3eme','bac','other']],
+      [branchFilter, 'u.branch', ['lettres','mathematiques','informatique','sciences','technique','economie','other']]
+    ]) {
+      if (!value) continue;
+      const values = [...new Set(String(value).split(','))];
+      if (values.some(item => !allowed.includes(item))) {
+        return res.status(400).json({ success: false, error: "Filtre invalide" });
+      }
+      const clause = ` AND ${column} = ANY($${paramIndex++}::text[])`;
+      queryStr += clause;
+      countStr += clause;
+      params.push(values);
     }
-    
-    if (branchFilter) {
-      queryStr += ` AND u.branch = $${paramIndex}`;
-      countStr += ` AND u.branch = $${paramIndex}`;
-      params.push(branchFilter);
-      paramIndex++;
-    }
-    
+
     // Execute count
     const countResult = await pool.query(countStr, params);
     const totalCount = parseInt(countResult.rows[0].count, 10);
