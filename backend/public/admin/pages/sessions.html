@@ -266,7 +266,9 @@
         .day-btn:has(input:checked) {
             background: #ebf4ff; border-color: #3182ce; color: #2b6cb0; font-weight: 600;
         }
-        .day-btn input { display: none; }
+        .day-btn { position:relative; min-height:44px; }
+        .day-btn input { position:absolute; opacity:0; width:1px; height:1px; }
+        .day-btn:focus-within { outline:2px solid #14758b; }
 
         /* ── Toast ── */
         .toast {
@@ -362,7 +364,7 @@
         </div>
 
         <div id="recurrence-options" style="display: none; background: #fafbfc; padding: 1rem; border-radius: 10px; margin-bottom: 1.2rem; border: 1px solid #e2e8f0;">
-            <label style="display: block; font-size: 0.85rem; font-weight: 600; color: #4a5568; margin-bottom: 0.6rem;">Jours de la semaine *</label>
+            <label style="display: block; font-size: 0.85rem; font-weight: 600; color: #4a5568; margin-bottom: 0.6rem;">Jours à répéter *</label>
             <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem;" id="f-days">
                 <label class="day-btn"><input type="checkbox" value="1"> Lun</label>
                 <label class="day-btn"><input type="checkbox" value="2"> Mar</label>
@@ -375,6 +377,8 @@
             
             <label style="display: block; font-size: 0.85rem; font-weight: 600; color: #4a5568; margin-bottom: 0.45rem;">Répéter pendant combien de semaines ? *</label>
             <input type="number" id="f-weeks" value="4" min="1" max="12" style="width: 100px;">
+            <p style="font-size:.85rem;margin:.7rem 0">La première date est incluse. Chaque semaine commence à cette date et dure 7 jours.</p>
+            <div id="schedule-preview" role="status" style="font-size:.88rem;color:#173d54;font-weight:600;line-height:1.6"></div>
         </div>
         
         <div class="form-group">
@@ -1224,41 +1228,9 @@ async function createSession() {
         : null;
     if (audienceStudentIds?.length === 0) return showToast('Veuillez sélectionner au moins un étudiant.', 'error');
 
-    // Handle Dates calculation
-    const isRecurring = document.getElementById('f-is-recurring').checked;
-    let startTimes = [];
-    const baseDate = new Date(datetimeVal);
-
-    if (isRecurring) {
-        const weeks = parseInt(document.getElementById('f-weeks').value) || 1;
-        const selectedDays = Array.from(document.querySelectorAll('#f-days input:checked')).map(cb => parseInt(cb.value));
-        
-        if (selectedDays.length === 0) return showToast('Veuillez sélectionner au moins un jour.', 'error');
-        
-        // Calculate all dates for the next N weeks
-        for (let w = 0; w < weeks; w++) {
-            for (const day of selectedDays) {
-                let d = new Date(baseDate);
-                const currentDay = d.getDay();
-                
-                // Diff to target day
-                let diff = day - currentDay;
-                if (diff < 0) diff += 7; // Get next occurrence in the week
-                
-                d.setDate(d.getDate() + diff + (w * 7));
-                
-                // Make sure we don't schedule in the past compared to the base time
-                // If it's the exact same week but an earlier day, it bumps to next occurrence logically,
-                // but our simple diff logic handled it (if diff < 0 it added 7). So it's always future.
-                startTimes.push(d.toISOString());
-            }
-        }
-        
-        // Sort chronologically
-        startTimes.sort((a, b) => new Date(a) - new Date(b));
-    } else {
-        startTimes.push(baseDate.toISOString());
-    }
+    let startTimes;
+    try { startTimes = scheduleDates(); }
+    catch (error) { return showToast(error.message, 'error'); }
 
     const btn = document.getElementById('createBtn');
     btn.disabled = true;
@@ -1298,7 +1270,7 @@ async function createSession() {
         renderAudiencePicker('multi-offers', 'Offres', allOffers, selectedSessionOffers);
         renderAudiencePicker('multi-courses', 'Cours associés', allCourses, selectedSessionCourses);
         renderGrantedSummary();
-        showToast('✅ Séance créée et planifiée sur Zoom !', 'success');
+        showToast(data.sessions?.length > 1 ? data.sessions.length + ' séances planifiées sur Zoom !' : '✅ Séance créée et planifiée sur Zoom !', 'success');
         await loadSessions();
     } catch (e) {
         showToast(`❌ ${e.message}`, 'error');
@@ -1329,7 +1301,43 @@ async function deleteSession(sessionId, series = false) {
 }
 
 // ── Modal helpers ──────────────────────────────────────────────────────
+// Keep the initial date even when only additional weekdays are checked.
+// Work in Tunis wall time, independent of the browser's UTC offset or DST.
+function scheduleDates() {
+    const value = document.getElementById('f-datetime').value;
+    const base = new Date(value + '+01:00');
+    if (!Number.isFinite(base.getTime())) throw new Error('Veuillez choisir une date et une heure.');
+    const times = new Set([base.toISOString()]);
+    if (!document.getElementById('f-is-recurring').checked) return [...times];
+    const weeks = Number(document.getElementById('f-weeks').value);
+    if (!Number.isInteger(weeks) || weeks < 1 || weeks > 12) throw new Error('Choisissez entre 1 et 12 semaines.');
+    const days = [...document.querySelectorAll('#f-days input:checked')].map(input => Number(input.value));
+    if (!days.length) throw new Error('Sélectionnez au moins un jour de répétition.');
+    const firstDay = new Date(value + 'Z').getUTCDay();
+    for (let week = 0; week < weeks; week++) {
+        for (const day of days) {
+            const offset = week * 7 + (day - firstDay + 7) % 7;
+            times.add(new Date(base.getTime() + offset * 86400000).toISOString());
+        }
+    }
+    return [...times].sort();
+}
+
+function previewSchedule() {
+    const preview = document.getElementById('schedule-preview');
+    if (!document.getElementById('f-is-recurring').checked) return;
+    try {
+        const dates = scheduleDates();
+        const format = new Intl.DateTimeFormat('fr-FR', {timeZone:'Africa/Tunis', weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
+        const labels = dates.map(date => format.format(new Date(date)));
+        preview.textContent = dates.length + (dates.length === 1 ? ' séance prévue' : ' séances prévues') + ' · ' +
+            (dates.length > 6 ? [...labels.slice(0,5), '…', labels.at(-1)] : labels).join(' · ');
+    } catch (error) { preview.textContent = error.message; }
+}
+for (const id of ['f-datetime','f-weeks','f-days']) document.getElementById(id).addEventListener('input', previewSchedule);
+
 function toggleRecurrence() {
+    previewSchedule();
     const isChecked = document.getElementById('f-is-recurring').checked;
     document.getElementById('recurrence-options').style.display = isChecked ? 'block' : 'none';
 }

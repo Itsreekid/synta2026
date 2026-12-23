@@ -1,3 +1,7 @@
+## Recurring live sessions
+
+The admin form includes the starting date once and adds checked weekdays over 1–12 seven-day windows at Tunis time. Preview dates before submission. Verified Monday and Sunday on student calendars in Chrome at 390 and 1440 px with mocked Zoom and disposable PostgreSQL (23 tests passed). Existing series unchanged. Check stored dates before adding any missing occurrences.
+
 ## Course access follows current offer links
 
 Supersedes prior additive-only course access. Legacy and timed offer purchases now require a current link. An independent enrollment or another valid linked purchase preserves access. No history deleted. Before rollout review historical missing links, which will also stop granting access. Previously issued signed URLs can remain usable until expiry. No migration.

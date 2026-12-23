@@ -717,3 +717,6 @@ Eligible signed-in students with complete profiles can claim their own guest qui
 
 ### Course offer review
 The admin course editor requires review of linked offers outside or broader than the selected audience. Unlinking also ends course access from that offer for existing buyers. Independent enrollment or another eligible linked purchase still works. Changing the audience alone preserves existing access. Offer targeting stays independent of course discovery.
+
+### Live recurrence
+The initial date is always included once. Checked weekdays recur within each seven-day window starting on that date, at the same Tunis time. Select the initial weekday as well to repeat it in later weeks.

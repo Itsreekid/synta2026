@@ -798,8 +798,39 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
             await screenshot(process.env.LIVE_QA_SCREENSHOTS+'-admin-'+width+'.png');
           }
           await evaluate('createSession()');
+          await until(()=>evaluate("!document.getElementById('createBtn').disabled"),'single schedule response');
+          assert.ok(!await evaluate("document.getElementById('toast').textContent.includes('❌')"));
+          assert.equal(await evaluate('document.documentElement.scrollWidth>innerWidth'),false);
+          await evaluate("openCreateModal();document.getElementById('multi-courses-search').value='indépendant';document.getElementById('multi-courses-search').dispatchEvent(new Event('input'));document.querySelector('#multi-courses input[type=checkbox]').click();document.getElementById('granted-search').value='Guest';searchGrantedStudents()");
+          await until(()=>evaluate("document.querySelector('#granted-options input')"),'recurring guest');
+          await evaluate("document.querySelector('#granted-options input').click()");
+          const title='Recurring '+width;
+          await evaluate(`
+            document.getElementById('f-title').value='${title}';
+            document.getElementById('f-datetime').value='2030-06-03T20:30';
+            document.getElementById('f-is-recurring').click();
+            document.getElementById('f-weeks').value='1';
+            document.querySelector('#f-days input[value="0"]').click();
+          `);
+          const dates=['2030-06-03T19:30:00.000Z','2030-06-09T19:30:00.000Z'];
+          assert.deepEqual(await evaluate('scheduleDates()'),dates);
+          assert.match(await evaluate("document.getElementById('schedule-preview').textContent"),/2 séances prévues.*dim/);
+          await evaluate(`document.querySelector('#f-days input[value="1"]').click()`);
+          assert.deepEqual(await evaluate('scheduleDates()'),dates);
+          assert.deepEqual(await evaluate("document.getElementById('f-weeks').value='2';scheduleDates()"),
+            [...dates,'2030-06-10T19:30:00.000Z','2030-06-16T19:30:00.000Z']);
+          await evaluate("document.getElementById('f-weeks').value='1'");
+          await evaluate('createSession()');
           await until(()=>evaluate("document.getElementById('createBtn').disabled===false"),'schedule response');
           assert.ok(!await evaluate("document.getElementById('toast').textContent.includes('❌')"));
+          const rows=(await db.query("SELECT id,scheduled_at,zoom_meeting_id FROM live_sessions WHERE title=$1 ORDER BY scheduled_at",[title])).rows;
+          assert.deepEqual(rows.map(row=>row.scheduled_at.toISOString()),dates);
+          assert.equal(rows[0].zoom_meeting_id,rows[1].zoom_meeting_id);
+          const upcoming=await (await request('/api/live/upcoming',guest)).json();
+          assert.deepEqual(upcoming.filter(row=>row.title===title).map(row=>row.id),rows.map(row=>row.id));
+          await open('/app/calendar',token(guest),width);
+          await evaluate("location.href='/app/calendar?date=2030-06-03'");
+          await until(()=>evaluate(`[0,6].every(day=>document.querySelector('[data-day-index="'+day+'"] .day-events')?.textContent.includes('${title}'))`),'Monday and Sunday on student calendar');
           assert.equal(await evaluate('document.documentElement.scrollWidth>innerWidth'),false);
         }
         await db.query("UPDATE live_sessions SET status='completed' WHERE id=$1",[mixed]);
