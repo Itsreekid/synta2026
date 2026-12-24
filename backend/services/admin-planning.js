@@ -1,5 +1,11 @@
+import { hasExtendedLiveAccess, hasMultiLiveAccess } from "../utils/offerAccess.js";
+
 // Reporting only. All month and day boundaries use Africa/Tunis.
 export async function adminPlanning(db, month) {
+  const legacy = hasExtendedLiveAccess() ? "array_prepend(ls.offer_id, ls.additional_offer_ids)" : "ARRAY[ls.offer_id]";
+  const linkedOffers = hasMultiLiveAccess()
+    ? "CASE WHEN ls.access_policy='any_selected' THEN ARRAY(SELECT so.offer_id FROM live_session_offers so WHERE so.session_id=ls.id) ELSE " + legacy + " END"
+    : legacy;
   const { rows: [report] } = await db.query(
     `WITH bounds AS (
        SELECT date_trunc('month', COALESCE($1::date, (NOW() AT TIME ZONE 'Africa/Tunis')::date))::date AS start,
@@ -58,13 +64,14 @@ export async function adminPlanning(db, month) {
        COALESCE((SELECT sum(amount) FROM installments WHERE due IS NULL),0)::text AS undated,
        COALESCE((SELECT json_agg(s ORDER BY s.scheduled_at) FROM (
          SELECT ls.id,ls.title,ls.scheduled_at,ls.duration_minutes,
+                ARRAY(SELECT o.title FROM offers o WHERE o.id = ANY(${linkedOffers}) ORDER BY o.title,o.id) AS offers,
                 (ls.scheduled_at AT TIME ZONE 'Africa/Tunis')::date::text AS day
          FROM live_sessions ls
          WHERE ls.status NOT IN ('cancelled','completed')
            AND ls.scheduled_at + ls.duration_minutes*INTERVAL '1 minute'>NOW()
-           AND ls.scheduled_at>=b.start::timestamp AT TIME ZONE 'Africa/Tunis'
-           AND ls.scheduled_at<(b.start+INTERVAL '1 month') AT TIME ZONE 'Africa/Tunis'
-         ORDER BY ls.scheduled_at LIMIT 200
+           AND ls.scheduled_at>=(b.start-6)::timestamp AT TIME ZONE 'Africa/Tunis'
+           AND ls.scheduled_at<(b.start+INTERVAL '1 month 6 days') AT TIME ZONE 'Africa/Tunis'
+         ORDER BY ls.scheduled_at,ls.id
        ) s),'[]'::json) AS sessions
      FROM bounds b`, [month ? month + "-01" : null]);
   return report;

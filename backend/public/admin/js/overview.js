@@ -73,64 +73,99 @@
         return clock.format(start) + ' – ' + clock.format(end);
     }
 
-    function renderCalendar(data) {
+    let report, focusDate;
+    let view = 'week';
+    const dateOf = day => new Date(day + 'T12:00:00Z');
+    const iso = date => date.toISOString().slice(0, 10);
+    const plusDays = (day, n) => iso(new Date(dateOf(day).getTime() + n * 86400000));
+    const mondayOffset = day => (dateOf(day).getUTCDay() + 6) % 7;
+    const range = new Intl.DateTimeFormat('fr-FR', {day:'numeric', month:'long', year:'numeric', timeZone:'Africa/Tunis'});
+
+    function navigate(day) {
+        const month = day.slice(0, 7);
+        if (month < '2000-01' || month > '2099-12') return;
+        if (!report.month_start.startsWith(month)) {
+            monthInput.value = month;
+            loadPlanning(day);
+        } else {
+            focusDate = day;
+            renderCalendar();
+        }
+    }
+
+    document.querySelectorAll('.schedule-tools button').forEach(button => {
+        button.onclick = () => {
+            if (!report || document.querySelector('.overview').hasAttribute('aria-busy')) return;
+            if (button.dataset.view) {
+                view = button.dataset.view;
+                renderCalendar();
+                return;
+            }
+            const step = Number(button.dataset.step);
+            if (!step) navigate(report.today);
+            else if (view === 'month') shiftMonth(step);
+            else navigate(plusDays(focusDate, step * (view === 'week' ? 7 : 1)));
+        };
+    });
+
+    function renderCalendar() {
         const root = document.getElementById('session-calendar');
         const list = document.getElementById('calendar-sessions');
-        const heading = document.getElementById('calendar-day-heading');
-        const [year, month] = data.month_start.split('-').map(Number);
-        const first = new Date(Date.UTC(year, month - 1, 1, 12));
-        const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
-        const byDate = Map.groupBy(data.sessions, session => session.day);
-        const dayDate = day => data.month_start.slice(0, 7) + '-' + String(day).padStart(2, '0');
-        const count = data.sessions.length;
-        document.getElementById('calendar-month').textContent = capitalize(monthLabel.format(first)) + ' · ' +
-            (count ? count + (count === 1 ? ' séance' : ' séances') : 'aucune séance') + ' · heure de Tunis';
-        root.replaceChildren(...['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'].map(day => node('span', day, 'calendar-weekday')));
-        for (let i = 0; i < (first.getUTCDay() + 6) % 7; i++) root.append(node('span', undefined, 'calendar-blank'));
-
-        function selectDate(date) {
-            root.querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.date === date)));
-            const sessions = byDate.get(date) || [];
-            heading.textContent = date ? capitalize(dayLabel.format(new Date(date + 'T12:00:00Z'))) : '';
-            list.replaceChildren(...sessions.map(session => {
+        const month = view === 'month';
+        const week = view === 'week';
+        const start = month ? report.month_start : week ? plusDays(focusDate, -mondayOffset(focusDate)) : focusDate;
+        const nextMonth = dateOf(report.month_start);
+        nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1);
+        const end = month ? plusDays(iso(nextMonth), -1) : plusDays(start, week ? 6 : 0);
+        const sessions = report.sessions.filter(item => item.day >= start && item.day <= end);
+        const byDate = Map.groupBy(sessions, item => item.day);
+        const label = month ? monthLabel.format(dateOf(start)) : range.formatRange(dateOf(start), dateOf(end));
+        document.getElementById('calendar-month').textContent = capitalize(label) + ' · ' +
+            sessions.length + (sessions.length > 1 ? ' séances' : ' séance') + ' · heure de Tunis';
+        document.querySelectorAll('.schedule-tools [data-view]').forEach(button =>
+            button.setAttribute('aria-pressed', String(view === button.dataset.view)));
+        root.replaceChildren();
+        if (week || month) {
+            for (const name of ['Lun','Mar','Mer','Jeu','Ven','Sam','Dim']) root.append(node('span', name, 'calendar-weekday'));
+            for (let i = 0; i < mondayOffset(start); i++) root.append(node('span'));
+            for (let date = start; date <= end; date = plusDays(date, 1)) {
+                const items = byDate.get(date) || [];
+                const cell = node(items.length ? 'button' : 'div', undefined, 'calendar-day');
+                cell.append(node('span', String(Number(date.slice(-2))), 'calendar-number'));
+                if (date === report.today) cell.setAttribute('aria-current', 'date');
+                if (date < report.today) cell.classList.add('is-past');
+                if (items.length) {
+                    cell.type = 'button';
+                    cell.setAttribute('aria-label', dayLabel.format(dateOf(date)) + ' · ' + items.map(sessionTime).join(', '));
+                    const chips = node('span', undefined, 'calendar-chips');
+                    for (const item of items) chips.append(node('span', sessionTime(item).replace(' – ', '–'), 'calendar-chip'));
+                    cell.append(chips, node('span', String(items.length), 'calendar-dot'));
+                    cell.onclick = () => { view = 'day'; navigate(date); };
+                }
+                root.append(cell);
+            }
+        }
+        list.replaceChildren();
+        for (const [date, items] of byDate) {
+            const heading = node('li', undefined, 'schedule-date');
+            heading.append(node('h3', capitalize(dayLabel.format(dateOf(date)))));
+            list.append(heading);
+            for (const session of items) {
                 const row = node('li', undefined, 'calendar-session');
                 const time = node('time', sessionTime(session));
                 time.dateTime = session.scheduled_at;
                 const title = node('strong', session.title);
                 title.dir = 'auto';
-                row.append(time, title, node('span', session.duration_minutes + ' min', 'calendar-duration'));
-                return row;
-            }));
-            if (!sessions.length) list.append(node('li', 'Aucune séance à venir ce mois-ci. Planifiez-en une depuis « Gérer les séances ».', 'calendar-empty'));
-        }
-
-        for (let day = 1; day <= days; day++) {
-            const date = dayDate(day);
-            const sessions = byDate.get(date) || [];
-            const cell = node(sessions.length ? 'button' : 'div', undefined, 'calendar-day');
-            cell.append(node('span', String(day), 'calendar-number'));
-            if (date === data.today) cell.setAttribute('aria-current', 'date');
-            if (date < data.today) cell.classList.add('is-past');
-            if (sessions.length) {
-                cell.type = 'button';
-                cell.dataset.date = date;
-                cell.setAttribute('aria-label', day + ' · ' + sessions.length + (sessions.length === 1 ? ' séance' : ' séances'));
-                const chips = node('span', undefined, 'calendar-chips');
-                for (const session of sessions.slice(0, 2)) {
-                    const chip = node('span', clock.format(new Date(session.scheduled_at)) + ' ' + session.title, 'calendar-chip');
-                    chip.dir = 'auto';
-                    chips.append(chip);
-                }
-                if (sessions.length > 2) chips.append(node('span', '+' + (sessions.length - 2), 'calendar-more'));
-                cell.append(chips, node('span', String(sessions.length), 'calendar-dot'));
-                cell.onclick = () => selectDate(date);
+                const offers = node('div', session.offers?.length ? 'Offres associées' : 'Aucune offre directement associée', 'schedule-offers');
+                for (const name of session.offers || []) offers.append(node('bdi', name));
+                row.append(time, title, node('span', session.duration_minutes + ' min', 'calendar-duration'), offers);
+                list.append(row);
             }
-            root.append(cell);
         }
-        selectDate(byDate.has(data.today) ? data.today : data.sessions[0]?.day);
+        if (!sessions.length) list.append(node('li', 'Aucune séance à venir sur cette période.', 'calendar-empty'));
     }
 
-    async function loadPlanning() {
+    async function loadPlanning(target) {
         planningRequest?.abort();
         const controller = new AbortController();
         planningRequest = controller;
@@ -144,7 +179,12 @@
             monthInput.dataset.today = data.today.slice(0, 7);
             document.getElementById('month-today').hidden = monthInput.value === monthInput.dataset.today;
             renderPlanning(data);
-            renderCalendar(data);
+            report = data;
+            const month = monthInput.value;
+            focusDate = typeof target === 'string' ? target :
+                data.today.startsWith(month) ? data.today :
+                data.sessions.find(item => item.day.startsWith(month))?.day || data.month_start;
+            renderCalendar();
         } catch (error) {
             if (error.name !== 'AbortError') status.textContent = 'Prévisions indisponibles. Changez de mois ou cliquez sur Actualiser pour réessayer.';
         } finally {
@@ -195,7 +235,7 @@
     document.getElementById('month-prev').addEventListener('click', () => shiftMonth(-1));
     document.getElementById('month-next').addEventListener('click', () => shiftMonth(1));
     document.getElementById('month-today').addEventListener('click', () => { monthInput.value = ''; loadPlanning(); });
-    document.getElementById('refresh-activity').addEventListener('click', () => { loadActivity(); loadPlanning(); });
+    document.getElementById('refresh-activity').addEventListener('click', () => { loadActivity(); loadPlanning(focusDate); });
     document.querySelectorAll('[data-admin-page]').forEach(link => link.addEventListener('click', event => {
         if (window.parent === window || typeof window.parent.loadAdminPage !== 'function') return;
         event.preventDefault();

@@ -7,8 +7,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/admin/admin.css">
-    <link rel="stylesheet" href="/admin/css/overview.css?v=2">
-    <script defer src="/admin/js/overview.js?v=2"></script>
+    <link rel="stylesheet" href="/admin/css/overview.css?v=3">
+    <script defer src="/admin/js/overview.js?v=3"></script>
 </head>
 <body class="admin-page admin-overview">
     <main class="overview">
@@ -50,9 +50,20 @@
                     </div>
                     <a href="/admin/pages/sessions.html" data-admin-page="sessions">Gérer les séances</a>
                 </div>
+                <div class="schedule-tools">
+                    <div role="group" aria-label="Vue du calendrier">
+                        <button type="button" data-view="day">Jour</button>
+                        <button type="button" data-view="week">Semaine</button>
+                        <button type="button" data-view="month">Mois</button>
+                    </div>
+                    <div role="group" aria-label="Navigation du calendrier">
+                        <button type="button" data-step="-1" aria-label="Période précédente">‹</button>
+                        <button type="button" data-step="0">Aujourd’hui</button>
+                        <button type="button" data-step="1" aria-label="Période suivante">›</button>
+                    </div>
+                </div>
                 <div id="session-calendar" class="session-calendar"></div>
                 <div class="calendar-detail">
-                    <h3 id="calendar-day-heading"></h3>
                     <ul id="calendar-sessions" class="calendar-sessions" aria-live="polite"></ul>
                 </div>
             </section>

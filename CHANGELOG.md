@@ -1,3 +1,7 @@
+## Admin session calendar — 2026-12-24
+
+Week, day and month views show upcoming Tunis times and explicitly linked offers. Six days of padding cover adjacent months. No access changes or migration. Next check the deployed calendar with multi-offer sessions.
+
 ## Admin section reload and scientific call lists
 
 Restore admin navigation on browser reload including available optional pages after feature checks. Students supports multiple classes and sections, and combinable Bac and 3ème scientific shortcuts. Tested locally with Chrome and PostgreSQL (15/15 including page 2, filtering and Courses reload). No migration. Next check optional pages in the configured admin environment.
