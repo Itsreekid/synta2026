@@ -1,3 +1,4 @@
+import { completeLegacyPurchase } from "../services/receipt-checkout.js";
 // =====================================================
 // PURCHASE API ROUTES
 // =====================================================
@@ -165,26 +166,7 @@ router.post("/offer", authApiMiddleware, activeAccount, verifiedEmail, async (re
       return res.status(400).json({ error: "Insufficient balance", currentBalance, requiredAmount: price });
     }
 
-    const payment = await client.query(
-      `INSERT INTO payments (user_id, offer_id, amount, status)
-       VALUES ($1, $2, $3, 'wallet_completed') RETURNING id`, [userId, offerId, offer.fixed_price]
-    );
-    const debit = await client.query(
-      "UPDATE users SET balance = balance - $1 WHERE id = $2 AND balance >= $1 RETURNING balance", [offer.fixed_price, userId]
-    );
-    await client.query(
-      `INSERT INTO transactions (user_id, amount, type, status, transaction_code, description)
-       VALUES ($1, $2, 'purchase', 'completed', $3, $4)`,
-      [userId, offer.fixed_price, `wallet-offer:${payment.rows[0].id}`, `Offer purchase: ${offer.title}`]
-    );
-
-    await client.query(
-      `INSERT INTO enrollments (user_id, course_id, amount_paid, offer_id)
-       SELECT $1, course_id, 0, $3 FROM unnest($2::uuid[]) AS courses(course_id)
-       ON CONFLICT (user_id, course_id) DO UPDATE
-       SET expires_at = NULL, timed_access_only = false, offer_id = EXCLUDED.offer_id
-       WHERE enrollments.expires_at <= NOW()`, [userId, offer.course_ids, offerId]
-    );
+    const debit = await completeLegacyPurchase(client, userId, offer, offerId);
     await client.query("COMMIT");
     return res.json({ success: true, message: "Offer purchased successfully", newBalance: Number(debit.rows[0].balance) });
   } catch (error) {

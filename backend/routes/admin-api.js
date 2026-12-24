@@ -1,3 +1,4 @@
+import { completeCheckout } from "../services/receipt-checkout.js";
 import { dashboardTheme, dashboardThemes } from "../services/dashboard-theme.js";
 import { saveUpgradePolicy, customInstallmentPlans } from "../services/offer-upgrades.js";
 import { offerTerms, UUID } from "../services/timed-offers.js";
@@ -1427,9 +1428,11 @@ router.get("/api/admin/payments", requireAdmin, async (req, res) => {
       pool.query(
         `SELECT t.id, t.amount, t.type, t.status, t.payment_method, t.transaction_code,
                 t.description, t.created_at, t.processed_at, t.receipt_url,
+                r.title AS checkout_title, r.due AS checkout_due,
                 u.id AS user_id, u.name AS user_name, u.email AS user_email,
                 u.phone AS user_phone, u.balance AS user_balance, u.class AS user_class, u.branch AS user_branch
            FROM transactions t
+           LEFT JOIN offer_receipt_requests r ON r.transaction_id=t.id
            JOIN users u ON u.id = t.user_id
            ${whereSql}
           ORDER BY t.created_at DESC
@@ -1581,13 +1584,15 @@ router.post("/api/admin/payments/:id/confirm", requireAdmin, async (req, res) =>
       }
     }
 
+    const purchasedOffer = tx.type === "deposit" ? await completeCheckout(client, { ...tx, confirmedAmount: amount }) : null;
     const finalBal = await client.query(`SELECT balance FROM users WHERE id = $1`, [tx.user_id]);
     await client.query("COMMIT");
 
     console.log(`[admin/payments] Confirmed ${tx.id} (${amount} DT) for user ${tx.user_id} by ${req.user?.id}`);
-    return res.json({ success: true, newBalance: finalBal.rows[0]?.balance });
+    return res.json({ success: true, purchasedOffer, newBalance: finalBal.rows[0]?.balance });
   } catch (err) {
     await client?.query("ROLLBACK").catch(() => {});
+    if (err.status >= 400 && err.status < 500) return res.status(err.status).json({ success: false, error: err.message + " Paiement toujours en attente." });
     console.error("Error confirming payment:", err.code, err.message, err.detail || "");
     return res.status(500).json({ success: false, error: "Internal server error" });
   } finally {

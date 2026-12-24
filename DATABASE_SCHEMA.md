@@ -534,6 +534,10 @@ Migration `202611100003_unique_active_offer_payments.sql` adds a partial unique 
 
 ---
 
+### Offer receipt requests
+
+`offer_receipt_requests` stores one verified checkout per deposit. transaction_id (UUID PK, cascading FK transactions), offer_id (UUID), title (text), due (numeric), terms (JSONB). The parent ledger row owns status and user. Deleted offers cannot be fulfilled. No backfill.
+
 ### 2.11 `lesson_progress`
 
 **Purpose:** Tracks individual student progress on each lesson.

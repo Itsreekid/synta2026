@@ -70,7 +70,7 @@
             try {
                 if (currentQuote && needsDeposit()) {
                     dialog.close();
-                    await openDepositDialog(offer, balance, currentQuote.dueNow);
+                    await openDepositDialog(offer, balance, currentQuote.dueNow, currentQuote, form.elements.acceptDebt?.checked === true);
                     return;
                 }
                 if (currentQuote) {
@@ -142,7 +142,7 @@
                         '<label><input name="verified" type="checkbox" required> Paiement vérifié</label>';
                     quoteArea.append(external);
                 }
-                submit.textContent = needsDeposit() ? 'Recharger mon solde' : q.dueNow === '0.00' ? 'Confirmer sans paiement' :
+                submit.textContent = needsDeposit() ? 'Payer par reçu' : q.dueNow === '0.00' ? 'Confirmer sans paiement' :
                     adminStudentId ? 'Confirmer le paiement externe' : 'Confirmer et payer ' + q.dueNow + ' DT';
                 refresh.hidden = false;
             } catch (error) {

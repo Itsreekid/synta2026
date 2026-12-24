@@ -1,3 +1,7 @@
+## 2026-12-24 — Offer receipts and live audience labels
+
+Student offer receipts bind to a specific offer and amount. Approval credits the deposit and purchases the selected offer in one transaction, including any agreed wallet contribution. Changed terms or insufficient funds leave the receipt pending. Older receipts and wallet-only deposits remain credit-only. Direct session offers are independent of course memberships. Next verify the deployed interface without touching real payments.
+
 ## Faculty offers
 
 Only an authenticated student whose saved faculty_program_code matches one of the checked entries is targeted. Common cores and tracks are separate choices. A faculty offer cannot have an empty selection or lycée targets. Existing untargeted offers remain available to all profiles. Targeting controls discovery and new purchases, without granting access or revoking existing entitlements.

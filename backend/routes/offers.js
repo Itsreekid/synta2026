@@ -38,6 +38,8 @@ router.get("/", authMiddleware, async (req, res) => {
 
     const offersResult = await pool.query(
       `SELECT o.*, o.fixed_price <= $1::numeric AS wallet_can_afford,
+         EXISTS (SELECT 1 FROM offer_receipt_requests r JOIN transactions t ON t.id=r.transaction_id
+           WHERE r.offer_id=o.id AND t.user_id=$2 AND t.status='pending') AS receipt_pending,
          COALESCE(
            json_agg(c.*) FILTER (WHERE c.id IS NOT NULL),
            '[]'
@@ -49,7 +51,7 @@ router.get("/", authMiddleware, async (req, res) => {
         AND (o.valid_from IS NULL OR o.valid_from <= NOW())
         AND (o.valid_until IS NULL OR o.valid_until > NOW())
        GROUP BY o.id
-       ORDER BY o.fixed_price ASC, o.created_at DESC`, [userProfile?.balance ?? "0.00"]
+       ORDER BY o.fixed_price ASC, o.created_at DESC`, [userProfile?.balance ?? "0.00",userId ?? null]
     );
 
     const offers = offersResult.rows.filter(offer => matchesOfferTarget(offer, userProfile));

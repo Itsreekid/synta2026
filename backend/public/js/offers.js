@@ -127,12 +127,13 @@ async function initOffers() {
                     </ul>
 
                     <div class="purchase-section">
-                        ${scheduled && (upgrade || installments > 1) ?
+                        ${offer.receipt_pending ? '<button type="button" class="acheter-btn" disabled>Reçu en attente de validation</button>' :
+                        scheduled && (upgrade || installments > 1) ?
                             `<button class="acheter-btn scheduled-offer-btn" type="button" data-scheduled-index="${index}">${upgrade ? 'Passer à cette offre' : 'Choisir mon paiement'}</button>` :
                         `<button type="button" class="acheter-btn ${offer.is_purchased && !renewable ? 'purchased-btn' : ''}"
                             ${(offer.is_purchased && !renewable) || timedUnavailable ? 'disabled' : ''}
                             data-offer-index="${index}">
-                            ${timedUnavailable ? 'Indisponible' : renewable ? 'Renouvellement' : offer.is_purchased ? 'Déjà possédé' : 'Je m’abonne'}
+                            ${timedUnavailable ? 'Indisponible' : renewable ? 'Renouvellement' : offer.is_purchased ? 'Déjà possédé' : 'Acheter'}
                         </button>`}
 
                     </div>
@@ -176,14 +177,14 @@ function updateBalanceInUI(balance) {
     console.log('Balance update received:', balance);
 }
 
-async function openDepositDialog(offer, balance, installmentDue) {
+async function openDepositDialog(offer, balance, installmentDue, checkoutQuote, acceptDebt = false) {
     const renewal = offer.can_renew && offer.access_mode === 'monthly';
     const dialog = document.createElement('dialog');
     dialog.className = 'offer-checkout-dialog deposit-checkout';
     dialog.setAttribute('aria-labelledby', 'deposit-title');
     dialog.innerHTML = `<form>
         <header class="offer-checkout-header">
-            <div><p>${renewal ? 'Renouvellement mensuel' : 'Mon abonnement'}</p>
+            <div><p>${renewal ? 'Renouvellement mensuel' : 'Mon achat'}</p>
             <h2 id="deposit-title" dir="auto">${escapeOfferHtml(offer.title)}</h2></div>
             <button type="button" data-close aria-label="Fermer">×</button>
         </header>
@@ -191,7 +192,7 @@ async function openDepositDialog(offer, balance, installmentDue) {
             <div class="deposit-summary">
                 <span>À payer<strong data-price></strong></span>
                 <span>Mon solde<strong>${Number(balance).toFixed(2)} DT</strong></span>
-                <span>À recharger<strong data-missing>…</strong></span>
+                <span>Montant à verser<strong data-missing>…</strong></span>
             </div>
             <section hidden>
                 <fieldset><legend><em>1</em> Moyen de paiement</legend>
@@ -205,13 +206,14 @@ async function openDepositDialog(offer, balance, installmentDue) {
                         <input type="file" accept="image/jpeg,image/png,image/webp" required>
                     </span>
                 </label>
-                <p lang="ar-TN" dir="rtl">نثبّتوا في وصل الخلاص ونزيدوا المبلغ في رصيدك. بعدها ارجع لـ<bdi>Offres</bdi> وأكّد اشتراكك.</p>
+                <p>Après validation du reçu, ton solde sera utilisé pour cet achat et ton accès sera activé automatiquement.</p>
+                <p lang="ar-TN" dir="rtl">بعد ما نثبّتوا في وصل الخلاص، يتخصم المبلغ من رصيدك ويتفعّل العرض تلقائيًا.</p>
             </section>
             <p role="status" aria-live="polite">Chargement du montant…</p>
         </div>
         <footer class="offer-checkout-footer">
             <button type="button" data-wallet hidden>Payer avec mon solde</button>
-            <button type="submit" hidden disabled>Envoyer le reçu</button>
+            <button type="submit" hidden disabled>Acheter avec ce reçu</button>
         </footer>
     </form>`;
     document.body.append(dialog);
@@ -235,6 +237,7 @@ async function openDepositDialog(offer, balance, installmentDue) {
             });
             const quote = await response.json();
             if (!response.ok) throw new Error(quote.error || 'Impossible de charger le montant.');
+            checkoutQuote = quote;
             price = quote.price;
         }
         const missing = Math.max(0, Math.round(Number(price)*100) - Math.round(Number(balance)*100));
@@ -247,6 +250,7 @@ async function openDepositDialog(offer, balance, installmentDue) {
             wallet.hidden = false;
             return;
         }
+        submit.textContent = (renewal ? 'Renouveler' : 'Acheter') + ' · ' + Number(price).toFixed(2) + ' DT';
         const section = dialog.querySelector('section');
         section.hidden = false;
         section.querySelector('[data-accounts]').append(document.querySelector('#deposit-accounts').content.cloneNode(true));
@@ -303,15 +307,22 @@ async function openDepositDialog(offer, balance, installmentDue) {
                 const result = await fetch('/api/user/transactions', {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ amount, receipt_url: receipt,
-                        renewalOfferId: renewal && !Number(balance) ? offer.id : undefined,
+                        checkout: { offerId: offer.id, due: Number(price).toFixed(2), quote: checkoutQuote?.quote,
+                            start: checkoutQuote?.starts_at, renew: Boolean(renewal), acceptDebt },
                         payment_method: method.value === 'Carte E-Dinar' ? undefined : method.value,
-                        transaction_code: 'TXN-' + crypto.randomUUID(), description: 'Demande de dépôt · ' + method.value })
+                        transaction_code: 'TXN-' + crypto.randomUUID(), description: 'Achat sur reçu' })
                 });
                 if (!result.ok) throw new Error((await result.json().catch(() => null))?.error || 'Impossible d’envoyer le reçu. Réessayez.');
+                const card = [...document.querySelectorAll('.offer-card')].find(item => item.dataset.offerId === offer.id);
+                const buy = card?.querySelector('.acheter-btn');
+                if (buy) {
+                    buy.disabled = true;
+                    buy.textContent = 'Reçu en attente de validation';
+                }
                 section.hidden = true;
                 submit.disabled = true;
                 submit.hidden = true;
-                status.textContent = 'Reçu envoyé pour vérification. Suis ta demande dans Mon portefeuille, puis reviens confirmer ton achat.';
+                status.textContent = 'Reçu envoyé. Dès validation, le paiement sera déduit de ton solde et ton offre sera activée automatiquement.';
                 status.scrollIntoView({ block: 'nearest' });
             } catch (error) {
                 status.textContent = error.message || 'Impossible de lire le reçu.';

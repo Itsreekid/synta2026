@@ -413,6 +413,26 @@
         if(new Date(session.scheduled_at).getTime()>Date.now()){input('date').disabled=true;input('duration').disabled=true;}
 
         panel.querySelector('.session-edit-note').textContent=note;
+        if (!session.free_replay_only) {
+            const direct = multi ? session.offer_ids || [] :
+                [session.offer_id, ...(session.additional_offer_ids || [])].filter(Boolean);
+            const block = document.createElement('div');
+            block.className = 'form-group';
+            const label = document.createElement('strong');
+            label.textContent = 'Offres liées directement à la séance';
+            const list = document.createElement('ul');
+            for (const id of direct) {
+                const row = document.createElement('li');
+                row.textContent = allOffers.find(item => item.id === id)?.label || id;
+                list.append(row);
+            }
+            const hint = document.createElement('p');
+            hint.className = 'session-edit-note';
+            hint.textContent = (direct.length ? '' : 'Aucune offre directe. ') +
+                'Les offres des cours sont gérées séparément. Modifier les cours ici ne change pas les offres de la séance.';
+            block.append(label, list, hint);
+            panel.querySelector('.form-row').after(block);
+        }
         if(session.free_replay_only){
             input('courses').hidden=true;
             panel.querySelector('.session-edit-note').textContent='Modifiez les classes et les sections dans l’onglet Replays.';

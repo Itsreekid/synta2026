@@ -131,7 +131,7 @@ export function readQuote(token) {
   if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) fail(400, "Devis invalide.");
   try { return JSON.parse(Buffer.from(text, "base64url").toString("utf8")); } catch { fail(400, "Devis invalide."); }
 }
-const termsHash = o => hash([o.access_mode, o.academic_year_start, o.access_cutoff_date, o.fixed_price, o.courses]);
+export const termsHash = o => hash([o.access_mode, o.academic_year_start, o.access_cutoff_date, o.fixed_price, o.courses]);
 export async function createOfferQuote(db, userId, offerId) {
   if (!timedSalesEnabled()) fail(503, "Achats à durée limitée indisponibles.");
   if (!UUID.test(offerId)) fail(400, "Offre invalide.");

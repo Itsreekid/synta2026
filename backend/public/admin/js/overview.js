@@ -156,7 +156,7 @@
                 time.dateTime = session.scheduled_at;
                 const title = node('strong', session.title);
                 title.dir = 'auto';
-                const offers = node('div', session.offers?.length ? 'Offres associées' : 'Aucune offre directement associée', 'schedule-offers');
+                const offers = node('div', session.offers?.length ? 'Offres liées directement à la séance' : 'Aucune offre directement associée', 'schedule-offers');
                 for (const name of session.offers || []) offers.append(node('bdi', name));
                 row.append(time, title, node('span', session.duration_minutes + ' min', 'calendar-duration'), offers);
                 list.append(row);

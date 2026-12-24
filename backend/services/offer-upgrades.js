@@ -109,7 +109,7 @@ async function sourceEvidence(db, userId, sourceId, targetId) {
     credit: decimal(rows.reduce((sum, row) => sum + cents(row.amount), 0)) };
 }
 
-async function calculate(db, user, targetId, sourceId, count) {
+export async function calculate(db, user, targetId, sourceId, count) {
   if (typeof targetId !== "string" || !UUID.test(targetId) ||
       (sourceId !== null && (typeof sourceId !== "string" || !UUID.test(sourceId) || sourceId === targetId))) {
     fail(400, "Offre invalide.");
@@ -170,12 +170,21 @@ export async function confirmOfferUpgrade(db, userId, input, adminId = null) {
     if (!upgradesEnabled()) fail(503, "Paiement par tranches et surclassement indisponibles.");
     if (Date.now() >= token.deadline) fail(409, "Devis expiré.");
     const data = await calculate(client, user, token.targetId, token.sourceId, token.count);
-    const { details, selected, period, evidence } = data;
+    const { details } = data;
     if (data.fingerprint !== token.fingerprint) fail(409, "Les conditions ont changé. Demandez un nouveau devis.");
     if (cents(details.sourceDebt) && input.acceptSourceDebt !== true) fail(400, "Confirmez les deux soldes restant à payer.");
     if (external && cents(details.dueNow) && (!verified.paidOn || !verified.receiptReference || verified.externalConfirmed !== true)) {
       fail(400, "Un paiement externe vérifié, daté et référencé est requis.");
     }
+    return applyUpgrade(client, user, token, data, fingerprint, adminId, verified, external);
+  });
+}
+
+// Call only after validating the quote and locking the student in the caller's transaction.
+export async function applyUpgrade(client, user, token, data, fingerprint, adminId = null, verified = null, external = false) {
+    const userId = user.id;
+    const input = { requestId: token.requestId };
+    const { details, selected, period, evidence } = data;
     const { rows: [confirmation] } = await client.query(`
       INSERT INTO offer_upgrade_confirmations(user_id,source_offer_id,target_offer_id,request_id,fingerprint,
         actor_id,original_credit,source_debt,immediate_paid)
@@ -207,7 +216,6 @@ export async function confirmOfferUpgrade(db, userId, input, adminId = null) {
         transactionId, details.dueNow, adminId ?? userId);
     }
     return { grantId: grant.id, expires_at: grant.expires_at, remaining: details.remaining };
-  });
 }
 
 export async function saveUpgradePolicy(db, targetId, body, existingClient=null) {

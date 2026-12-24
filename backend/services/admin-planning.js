@@ -64,7 +64,9 @@ export async function adminPlanning(db, month) {
        COALESCE((SELECT sum(amount) FROM installments WHERE due IS NULL),0)::text AS undated,
        COALESCE((SELECT json_agg(s ORDER BY s.scheduled_at) FROM (
          SELECT ls.id,ls.title,ls.scheduled_at,ls.duration_minutes,
-                ARRAY(SELECT o.title FROM offers o WHERE o.id = ANY(${linkedOffers}) ORDER BY o.title,o.id) AS offers,
+                ARRAY(SELECT concat_ws(' · ', o.title, NULLIF(array_to_string(o.target_classes, ', '),''),
+                          NULLIF(array_to_string(o.target_branches, ', '),''), o.fixed_price::text || ' DT')
+                      FROM offers o WHERE o.id = ANY(${linkedOffers}) ORDER BY o.title,o.id) AS offers,
                 (ls.scheduled_at AT TIME ZONE 'Africa/Tunis')::date::text AS day
          FROM live_sessions ls
          WHERE ls.status NOT IN ('cancelled','completed')

@@ -317,12 +317,12 @@ test("timed offers on disposable PostgreSQL", { skip: !process.env.BUGI_QA_POSTG
       routePool = (await import("../config/db.js")).default;
       const app = express();
       app.use(express.json(), cookieParser());
+      app.use("/api/offers", (await import("../routes/offers.js")).default);
       if (process.env.TIMED_QA_CHROME) {
         app.set("view engine", "ejs");
         app.set("views", fileURLToPath(new URL("../views", import.meta.url)));
         app.use(express.static(fileURLToPath(new URL("../public", import.meta.url))));
         app.use((await import("../routes/user-api.js")).default);
-        app.use("/api/offers", (await import("../routes/offers.js")).default);
         app.use("/api/enrollment", (await import("../routes/enrollment.js")).default);
         app.use("/api/courses", (await import("../routes/courses.js")).default);
         app.use("/api/live", (await import("../routes/live.js")).default);
@@ -599,7 +599,7 @@ test("timed offers on disposable PostgreSQL", { skip: !process.env.BUGI_QA_POSTG
                     count: 8, allVisible: true, horizontalOverflow: false, cardOverflow: false,
                     featureCount: 16, featureScroll: width <= 600 ? true : "visible", featureClipped: false, ctaInView: true, rtl: "rtl",
                     featured: 1, badges: 1,
-                    labels: ["Déjà possédé", "Passer à cette offre", "Je m’abonne", "Indisponible", "Je m’abonne", "Renouvellement", "Choisir mon paiement", "Je m’abonne"],
+                    labels: ["Déjà possédé", "Passer à cette offre", "Acheter", "Indisponible", "Acheter", "Renouvellement", "Choisir mon paiement", "Acheter"],
                     disabled: [true, false, false, true, false, false, false, false],
                     terms: true, namesHidden: true, monthlyTerms: true
                   }, "layout at " + width + "px");
@@ -639,7 +639,7 @@ test("timed offers on disposable PostgreSQL", { skip: !process.env.BUGI_QA_POSTG
                     }
                   }
                 }
-                for (const [width, title, label] of [[1280, edit.title, "Renouvellement"], [390, "Browser annual", "Je m’abonne"]]) {
+                for (const [width, title, label] of [[1280, edit.title, "Renouvellement"], [390, "Browser annual", "Acheter"]]) {
                   const selectedId = width < 500 ? annualId : offerId;
                   const expected = await createOfferQuote(db, learner, selectedId);
                   await open("/app/offers", studentToken, width);
@@ -684,7 +684,7 @@ test("timed offers on disposable PostgreSQL", { skip: !process.env.BUGI_QA_POSTG
                 await open("/app/offers", studentToken, 390);
                 const expiredButton = `[...document.querySelectorAll('.offer-card')].find(c=>c.dataset.offerId===${JSON.stringify(expiredId)})?.querySelector('button.acheter-btn')`;
                 await until(() => evaluate(`Boolean(${expiredButton})`), "expired offer available");
-                assert.match(await evaluate(`${expiredButton}.textContent`), /Je m’abonne/);
+                assert.match(await evaluate(`${expiredButton}.textContent`), /Acheter/);
                 await evaluate(`${expiredButton}.click()`);
                 await until(async () => await count("SELECT count(*) FROM offer_access_grants WHERE user_id=$1 AND offer_id=$2", [learner, expiredId]) === 2, "purchase after expiry");
                 await db.query("UPDATE offer_access_grants SET expires_at=NOW()+interval '2 days' WHERE user_id=$1 AND offer_id=$2", [learner, annualId]);
@@ -837,6 +837,61 @@ test("timed offers on disposable PostgreSQL", { skip: !process.env.BUGI_QA_POSTG
               });
           });
         }
+        await httpTest.test("receipt approval buys the selected offer once and rolls back changed terms", async () => {
+          const { insertDepositRequest } = await import("../services/deposit-requests.js");
+          const buyer = await user("receipt-buyer");
+          const target = await makeOffer("monthly");
+          await db.query("UPDATE users SET balance=5 WHERE id=$1",[buyer]);
+          const quote = await createOfferQuote(db,buyer,target);
+          const request = (checkout, amount) => insertDepositRequest(db,buyer,{
+            amount, reference:randomUUID(), method:"D17", description:"Receipt test", checkout
+          },"synthetic-receipt");
+          const approve = tx => call("/api/admin/payments/"+tx.id+"/confirm",{id:admin,role:"admin",body:{}});
+          await assert.rejects(request({offerId:target,due:quote.price,quote:quote.quote},"20.10"),{status:409});
+          const tx = await request({offerId:target,due:quote.price,quote:quote.quote},"25.10");
+          const card = async () => (await (await call("/api/offers",{id:buyer})).json()).offers.find(item=>item.id===target);
+          assert.equal((await card()).receipt_pending,true);
+          const planning = await call("/api/admin/overview-planning",{id:admin,role:"admin"});
+          assert.equal(planning.status,200);
+          const listing = await call("/api/admin/payments",{id:admin,role:"admin"});
+          assert.equal(listing.status,200);
+          assert.match(await listing.text(),/Synthetic timed/);
+          const mismatch = await call("/api/admin/payments/"+tx.id+"/confirm",{id:admin,role:"admin",body:{amount:"25.00"}});
+          assert.equal(mismatch.status,409);
+          assert.equal(await balance(buyer),"5.00");
+          await db.query("UPDATE offers SET fixed_price=35 WHERE id=$1",[target]);
+          assert.equal((await approve(tx)).status,409);
+          assert.equal(await balance(buyer),"5.00");
+          await db.query("UPDATE offers SET fixed_price=30.10 WHERE id=$1",[target]);
+          const responses = await Promise.all([approve(tx),approve(tx)]);
+          assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);
+          assert.equal(await balance(buyer),"0.00");
+          assert.equal(await count("SELECT count(*) FROM offer_access_grants WHERE user_id=$1 AND offer_id=$2",[buyer,target]),1);
+          assert.equal((await card()).receipt_pending,false);
+          assert.equal((await card()).is_purchased,true);
+          const renewal = await createOfferQuote(db,buyer,target);
+          const another = await request({offerId:target,due:renewal.price,quote:renewal.quote,renew:true,start:renewal.starts_at.toISOString()},"30.10");
+          assert.equal((await approve(another)).status,200);
+          assert.equal(await count("SELECT count(*) FROM offer_access_grants WHERE user_id=$1 AND offer_id=$2",[buyer,target]),2);
+          process.env.TIMED_OFFER_UPGRADES_ENABLED = "true";
+          try {
+            const plan = await makeOffer("academic_year", "10.10");
+            await extendOffer(plan);
+            await db.query("UPDATE offers SET installment_max=2,installment_due_offsets=ARRAY[30]::integer[] WHERE id=$1",[plan]);
+            const scheduled = await quoteOfferUpgrade(db,buyer,{targetId:plan,count:2});
+            const deposit = await request({offerId:plan,due:scheduled.dueNow,quote:scheduled.quote},scheduled.dueNow);
+            assert.equal((await approve(deposit)).status,200);
+            assert.equal(await count("SELECT count(*) FROM offer_installment_arrangements WHERE user_id=$1 AND offer_id=$2",[buyer,plan]),1);
+            assert.equal(await balance(buyer),"0.00");
+          } finally { process.env.TIMED_OFFER_UPGRADES_ENABLED = "false"; }
+          const normal = await request(null,"3.00");
+          assert.equal((await approve(normal)).status,200);
+          assert.equal(await balance(buyer),"3.00");
+          const classic = await request({offerId:legacy,due:"10.00"},"7.00");
+          assert.equal((await approve(classic)).status,200);
+          assert.equal(await balance(buyer),"0.00");
+          assert.equal(await count("SELECT count(*) FROM payments WHERE user_id=$1 AND offer_id=$2",[buyer,legacy]),1);
+        });
       } finally {
         const closed = once(server, "close");
         server.close();

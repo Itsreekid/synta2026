@@ -1,3 +1,7 @@
+## 2026-12-24 — Offer receipts and live audience labels
+
+Student offer receipts bind to a specific offer and amount. Approval credits the deposit and purchases the selected offer in one transaction, including any agreed wallet contribution. Changed terms or insufficient funds leave the receipt pending. Older receipts and wallet-only deposits remain credit-only. Direct session offers are independent of course memberships. Next verify the deployed interface without touching real payments.
+
 ## Admin session calendar — 2026-12-24
 
 Week, day and month views show upcoming Tunis times and explicitly linked offers. Six days of padding cover adjacent months. No access changes or migration. Next check the deployed calendar with multi-offer sessions.

@@ -53,6 +53,7 @@ async function loadRoute(name, doubles, env = {}) {
     crypto: { default: crypto },
     "node:crypto": { randomUUID: crypto.randomUUID },
     "../utils/courseImages.js": courseImages,
+    "../services/receipt-checkout.js": await import("../services/receipt-checkout.js"),
     "../services/timed-offers.js": timedOffers,
     "../services/free-campaigns.js": freeCampaigns,
     "../services/learner-onboarding.js": onboarding,

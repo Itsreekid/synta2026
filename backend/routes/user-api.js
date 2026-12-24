@@ -355,6 +355,11 @@ router.post("/api/user/transactions", authApiMiddleware, activeAccount, verified
     // Amount, method, reference and description are validated and normalized server-side.
     const input = validateDepositInput({ ...req.body, amount });
 
+    if (req.body?.checkout != null) {
+      if (!receipt_url || renewalOfferId) return res.status(400).json({ error: "Demande d’achat invalide." });
+      input.checkout = req.body.checkout;
+      input.description = "Achat sur reçu";
+    }
     let finalReceiptUrl = null;
     let receiptImage = null;
     if (receipt_url) {

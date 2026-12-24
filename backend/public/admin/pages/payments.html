@@ -218,7 +218,7 @@
                     <td>${adminText(new Date(p.created_at).toLocaleDateString('fr-FR'))}</td>
                     <td>${adminText(p.user_name || 'N/A')}</td>
                     <td>${adminText(p.user_email || 'N/A')}</td>
-                    <td style="font-weight: bold;">${adminText(p.amount)} DT</td>
+                    <td style="font-weight: bold;">${adminText(p.amount)} DT${p.checkout_title ? `<br><small>Achat · ${adminText(p.checkout_title)}</small>` : ""}</td>
                     <td>${adminText(p.payment_method || 'N/A')}</td>
                     <td>${adminText(p.transaction_code || '-')}</td>
                     <td>
@@ -355,8 +355,11 @@
         async function confirmPayment(id) {
             // Show exactly what will be credited: the amount is typed by the student and must match the real payment.
             const payment = currentPayments.find(p => String(p.id) === String(id));
-            const amountLine = payment ? `\n\nMontant à créditer : ${Number(payment.amount).toFixed(2)} DT\nÉtudiant : ${payment.user_name || 'N/A'}` : '';
-            if (!confirm("Confirmer ce paiement ? Le solde de l'étudiant sera crédité." + amountLine + "\n\nVérifiez que ce montant correspond au paiement réellement reçu.")) return;
+            const amountLine = payment ? `\n\nMontant du reçu : ${Number(payment.amount).toFixed(2)} DT\nÉtudiant : ${payment.user_name || 'N/A'}` : '';
+            const action = payment?.checkout_title ? "Confirmer le paiement et acheter l’offre « " + payment.checkout_title + " » avec le solde de l’étudiant ?" : "Confirmer ce paiement ? Le solde de l'étudiant sera crédité.";
+            const breakdown = payment?.checkout_title ? "\nPaiement de l’offre : " + payment.checkout_due +
+                " DT\nPris sur le solde existant : " + (Number(payment.checkout_due) - Number(payment.amount)).toFixed(2) + " DT" : "";
+            if (!confirm(action + amountLine + breakdown + "\n\nVérifiez que ce montant correspond au paiement réellement reçu.")) return;
             
             try {
                 const response = await fetch(`/api/admin/payments/${id}/confirm`, {
@@ -365,7 +368,7 @@
                 const result = await response.json();
                 
                 if (result.success) {
-                    alert('Paiement confirmé avec succès.');
+                    alert(result.purchasedOffer ? 'Paiement confirmé · Offre activée : ' + result.purchasedOffer : 'Paiement confirmé avec succès.');
                     loadPayments();
                     // Force refresh notifications in parent
                     if (window.parent && window.parent.fetchNotifications) {

@@ -1,3 +1,4 @@
+import { saveCheckout } from "./receipt-checkout.js";
 // =====================================================
 // DEPOSIT REQUESTS — student "add money to my wallet" requests
 // A request is only a pending transaction: the wallet is credited exclusively by an
@@ -105,6 +106,10 @@ export async function insertDepositRequest(pool, userId, input, receiptUrl) {
        RETURNING id, amount, type, status, payment_method, transaction_code, description, created_at`,
       [userId, input.amount, input.method, input.reference, input.description, receiptUrl]
     );
+    if (input.checkout) {
+      if (!receiptUrl) fail(400, "Reçu obligatoire.");
+      await saveCheckout(client, userId, transaction, input.checkout);
+    }
     await client.query("COMMIT");
     return transaction;
   } catch (error) {
