@@ -232,6 +232,7 @@ For an older course-linked session, active paid access to that same course throu
 
 ### Finished replay administration — 2026-11-24
 
+- Renaming an upcoming session also renames its Zoom meeting; a Zoom refusal cancels the change. In a series sharing one no-fixed-time meeting, the Zoom title follows the next upcoming session and there is no Zoom date to change.
 - Administrators may correct finished manual or Zoom-linked session title, past scheduled date/time, duration, description and associated courses through the existing popup. This changes platform presentation; Zoom occurrence identity and cloud originals remain unchanged. Multi-audience offer and invitation rules remain intact.
 - **Sharing a legacy replay with more courses (owner request 2026-12-09):** Admin → Séances Live → Gérer la séance → Détails → Modifier shows the existing multi-course picker for an eligible legacy replay. Courses are labelled with their class/branch.
   - Choosing more than one course converts the replay, in the same transaction, to the existing multi-course policy (`any_selected`, links in `live_session_courses`).

@@ -95,7 +95,7 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
     const {requireAdmin}=await import('../middleware/requireAdmin.js');
     const {isLessonId,lessonThumbnailKey,LESSON_THUMBNAIL_TYPE,LESSON_THUMBNAIL_MAX_BYTES,lessonVideoReadUrl}=await import('../services/lesson-thumbnails.js');
     const lessonThumbnails={isLessonId,lessonThumbnailKey,LESSON_THUMBNAIL_TYPE,LESSON_THUMBNAIL_MAX_BYTES,lessonVideoReadUrl};
-    let zoomCalls=0, zoomDeletes=0,failReschedule=false;
+    let zoomCalls=0, zoomDeletes=0,failReschedule=false;const zoomChanges=[];
     const storageDeletes=[];
     let failStorageDelete=false;
     const previousImportFlag=process.env.ZOOM_RECORDING_IMPORT_ENABLED;process.env.ZOOM_RECORDING_IMPORT_ENABLED='true';t.after(()=>{if(previousImportFlag===undefined)delete process.env.ZOOM_RECORDING_IMPORT_ENABLED;else process.env.ZOOM_RECORDING_IMPORT_ENABLED=previousImportFlag;});
@@ -113,7 +113,7 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
         delete:async key=>{if(failStorageDelete)throw new Error('Synthetic storage outage');storageDeletes.push(key);},
         abortMultipart:async()=>{},head:async()=>({ContentLength:100}),
       },recordingWorker:{kick(){}}},
-      '../utils/zoomClient.js':{getZoomPastInstances:async()=>historicalMetadata?[{uuid:historicalMetadata.uuid,start_time:historicalMetadata.start_time}]:[],getZoomOccurrenceRecordings:async uuid=>{if(historicalMetadata?.uuid!==uuid)throw new Error('synthetic-unavailable');return structuredClone(historicalMetadata);},rescheduleZoomMeeting:async()=>{if(failReschedule)throw new Error("synthetic Zoom failure");},createZoomMeeting:async()=>{zoomCalls++;return {zoom_meeting_id:'synthetic-'+zoomCalls,zoom_join_url:'https://zoom.us/j/synthetic',zoom_start_url:'private-host',zoom_password:'synthetic'};},deleteZoomMeeting:async()=>{zoomDeletes++;}},
+      '../utils/zoomClient.js':{getZoomPastInstances:async()=>historicalMetadata?[{uuid:historicalMetadata.uuid,start_time:historicalMetadata.start_time}]:[],getZoomOccurrenceRecordings:async uuid=>{if(historicalMetadata?.uuid!==uuid)throw new Error('synthetic-unavailable');return structuredClone(historicalMetadata);},rescheduleZoomMeeting:async(...args)=>{if(failReschedule)throw new Error("synthetic Zoom failure");zoomChanges.push(JSON.parse(JSON.stringify(args)));},createZoomMeeting:async()=>{zoomCalls++;return {zoom_meeting_id:'synthetic-'+zoomCalls,zoom_join_url:'https://zoom.us/j/synthetic',zoom_start_url:'private-host',zoom_password:'synthetic'};},deleteZoomMeeting:async()=>{zoomDeletes++;}},
       '../utils/r2Utils.js':{createR2UploadUrl:async()=>'',generateSignedUrl:async key=>'https://storage.example.invalid/'+key},
       '@aws-sdk/client-s3':{GetObjectCommand:class{}},
       '../config/r2.js':{r2Client:{send:async()=>({Body:{transformToString:async()=> 'print(42)'}})},R2_BUCKET:'synthetic'},
@@ -299,8 +299,33 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
       assert.equal((await(await request('/api/user/notifications/important',guest)).json()).notifications.length,0,'cancelled popup suppressed');
 
     });
+    await t.test('a new title or date is sent to Zoom, and refused changes stay unsaved',async()=>{
+      const row=async id=>(await db.query('SELECT * FROM live_sessions WHERE id=$1',[id])).rows[0];
+      const rename=async(id,title)=>{const s=await row(id);const response=await request('/api/live/'+id+'/details',admin,{title,courseIds:[c1],startTime:s.scheduled_at.toISOString(),durationMinutes:s.duration_minutes,description:''},'PATCH');return {status:response.status,...await response.json()};};
+      const single=await schedule({courseIds:[c1]});const before=await row(single);
+      zoomChanges.length=0;failReschedule=true;
+      assert.equal((await rename(single,'Refusé')).status,502);assert.equal((await row(single)).title,before.title);
+      failReschedule=false;
+      assert.equal((await rename(single,'Matrices')).zoom,'updated');
+      assert.deepEqual(zoomChanges,[[before.zoom_meeting_id,before.scheduled_at.toISOString(),before.duration_minutes,{sharedMeeting:false,topic:'Matrices'}]]);
+      assert.equal((await rename(single,'Matrices')).zoom,'unchanged');assert.equal(zoomChanges.length,1,'same title: no Zoom call');
+      const next=new Date(Date.now()+5*86400000).toISOString();
+      const moved=await(await request('/api/live/'+single+'/reschedule',admin,{expectedStartTime:before.scheduled_at.toISOString(),startTime:next},'PATCH')).json();
+      assert.equal(moved.zoom,'updated');assert.deepEqual(zoomChanges[1],[before.zoom_meeting_id,next,before.duration_minutes,{sharedMeeting:false,topic:'Matrices'}]);
+      // A series shares one Zoom meeting: its topic follows the next session only.
+      const later=await schedule({courseIds:[c1]});
+      await db.query("UPDATE live_sessions SET zoom_meeting_id=$2,scheduled_at=NOW()+interval '9 days' WHERE id=$1",[later,before.zoom_meeting_id]);
+      zoomChanges.length=0;
+      assert.equal((await rename(later,'Récursivité')).zoom,'series_later');assert.equal(zoomChanges.length,0);assert.equal((await row(later)).title,'Récursivité');
+      assert.equal((await rename(single,'Tableaux')).zoom,'series_updated');assert.deepEqual(zoomChanges[0][3],{sharedMeeting:true,topic:'Tableaux'});
+      const shared=await(await request('/api/live/'+later+'/reschedule',admin,{expectedStartTime:(await row(later)).scheduled_at.toISOString(),startTime:new Date(Date.now()+10*86400000).toISOString()},'PATCH')).json();
+      assert.equal(shared.zoom,'shared');
+      await db.query("UPDATE live_sessions SET status='cancelled' WHERE id=ANY($1::uuid[])",[[single,later]]);
+      await db.query('DELETE FROM notifications');
+    });
     let mixed,offerOnly,courseOnly,resource;
     await t.test('offer-only, course-only, invitations, duplicate selections and API guards',async()=>{
+      const meetingsBefore=zoomCalls;
       offerOnly=await schedule({offerIds:[o1]});courseOnly=await schedule({courseIds:[c2]});
       mixed=await schedule({courseIds:[c1,c2,c2],offerIds:[o1,o2,o1],grantedStudentIds:[guest,guest]});
       for(const [id,expected] of [[offerOnly,[buyer]],[courseOnly,[enrolled]],[mixed,[buyer,enrolled,guest]]]) {
@@ -311,7 +336,7 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
       assert.equal((await request('/api/live/schedule',guest,{})).status,403);
       assert.equal((await request('/api/live/upcoming',null)).status,401);
       assert.equal((await request('/api/live/schedule',admin,{title:'Bad',courseIds:[randomUUID()],offerIds:[],startTime:new Date().toISOString()})).status,400);
-      assert.equal(zoomCalls,4);
+      assert.equal(zoomCalls,meetingsBefore+3);
       const links=(await db.query('SELECT COUNT(*)::int n FROM enrollments WHERE user_id=$1',[guest])).rows[0].n;
       assert.equal(links,0,'invitation cannot grant paid course enrollment');
       const module=(await db.query("INSERT INTO modules(course_id,title) VALUES($1,'Paid chapter') RETURNING id",[c1])).rows[0].id;

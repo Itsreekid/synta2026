@@ -214,6 +214,20 @@ router.patch('/:sessionId/finish',requireAdmin,async(req,res)=>{
   }catch(error){console.error('Session finish failed:',error.code??error.name);return res.status(500).json({error:'Impossible de terminer la séance.'});}
 });
 
+// Explain why Zoom refused a change. The caller has already rolled back the local change.
+function refuseZoomChange(res,error,sessionId,event){
+  const messages={
+    permissions:'Zoom refuse la modification. Vérifiez le droit meeting:update:meeting:admin (ou meeting:write:admin) de l’application Zoom, puis réactivez-la si nécessaire.',
+    authentication:'La connexion à Zoom a échoué. Vérifiez la configuration OAuth Zoom côté serveur.',
+    missing_meeting:'La réunion associée est introuvable sur Zoom. Vérifiez cette réunion avant de modifier la séance.',
+    rate_limit:'Zoom limite les modifications pour le moment. Réessayez plus tard.',
+    network:'Impossible de joindre Zoom ou délai dépassé. Vérifiez aussi la réunion sur Zoom avant de réessayer.',
+  };
+  const reason=Object.hasOwn(messages,error.reason)?error.reason:'provider_rejected';
+  console.warn(JSON.stringify({service:'live-sessions',event,sessionId,reason,httpStatus:Number.isInteger(error.httpStatus)?error.httpStatus:undefined,zoomCode:Number.isInteger(error.zoomCode)?error.zoomCode:undefined}));
+  return res.status(reason==='rate_limit'?429:502).json({error:(messages[reason]||'Zoom a refusé la modification. Consultez le diagnostic '+event+' dans les logs serveur.')+' Aucun changement enregistré sur Synta.'});
+}
+
 // Reschedule one upcoming session and notify each currently entitled student once.
 router.patch('/:sessionId/reschedule',requireAdmin,rejectFreeSession,async(req,res)=>{
   const {startTime,expectedStartTime}=req.body||{};
@@ -236,30 +250,23 @@ router.patch('/:sessionId/reschedule',requireAdmin,rejectFreeSession,async(req,r
     const notifications=await client.query(`INSERT INTO notifications(user_id,title,message,type,link${popupReady?',popup_session_id,popup_scheduled_at':''})
       SELECT u.id,$2,$3,'info','/app/calendar'${popupReady?',$1::uuid,$4::timestamptz':''} FROM users u
       WHERE u.role='user' AND EXISTS(SELECT 1 FROM live_sessions ls WHERE ls.id=$1 AND ${liveSessionAccess('u.id')})`,[session.id,'Séance reportée',message,...(popupReady?[startTime]:[])]);
+    const shared=session.shared_meeting===true;
     if(session.zoom_meeting_id){try{
-      await rescheduleZoomMeeting(session.zoom_meeting_id,new Date(startTime).toISOString(),session.duration_minutes,{sharedMeeting:session.shared_meeting===true});
+      await rescheduleZoomMeeting(session.zoom_meeting_id,new Date(startTime).toISOString(),session.duration_minutes,{sharedMeeting:shared,topic:shared?undefined:session.title});
     }catch(error){
       await client.query('ROLLBACK');
-      const messages={
-        permissions:'Zoom refuse la modification. Vérifiez le droit meeting:update:meeting:admin (ou meeting:write:admin) de l’application Zoom, puis réactivez-la si nécessaire.',
-        authentication:'La connexion à Zoom a échoué. Vérifiez la configuration OAuth Zoom côté serveur.',
-        missing_meeting:'La réunion associée est introuvable sur Zoom. Vérifiez cette réunion avant de reporter la séance.',
-        rate_limit:'Zoom limite les modifications pour le moment. Réessayez plus tard.',
-        network:'Impossible de joindre Zoom ou délai dépassé. Vérifiez aussi l’horaire sur Zoom avant de réessayer.',
-      };
-      const reason=Object.hasOwn(messages,error.reason)?error.reason:'provider_rejected';
-      console.warn(JSON.stringify({service:'live-sessions',event:'reschedule_zoom_failed',sessionId:session.id,reason,httpStatus:Number.isInteger(error.httpStatus)?error.httpStatus:undefined,zoomCode:Number.isInteger(error.zoomCode)?error.zoomCode:undefined}));
-      return res.status(reason==='rate_limit'?429:502).json({error:(messages[reason]||'Zoom a refusé le report. Consultez le diagnostic reschedule_zoom_failed dans les logs serveur.')+' Aucun changement enregistré sur Synta.'});
+      return refuseZoomChange(res,error,session.id,'reschedule_zoom_failed');
     }}
 
     await client.query('COMMIT');
     console.info(JSON.stringify({service:'live-sessions',event:'rescheduled',sessionId:session.id,adminId:req.user.id,notified:notifications.rowCount}));
-    return res.json({success:true,notified:notifications.rowCount});
+    return res.json({success:true,notified:notifications.rowCount,zoom:!session.zoom_meeting_id?'none':shared?'shared':'updated'});
   }catch(error){if(client)await client.query('ROLLBACK').catch(()=>{});console.error('Session reschedule failed:',error.code??error.name);return res.status(500).json({error:'Impossible de reporter la séance. Actualisez puis réessayez.'});}
   finally{client?.release();}
 });
 
-// Edit completed replay/session presentation without changing Zoom or recording identity.
+// Edit session presentation. An upcoming session's new title is also sent to Zoom; finished sessions never touch Zoom
+// or the recording identity.
 router.patch('/:sessionId/details', requireAdmin, rejectFreeSession, async (req,res)=>{
   const {title,courseId,courseIds,startTime,durationMinutes,description=''}=req.body || {};
   const hasCourses=courseId!==undefined||courseIds!==undefined;
@@ -274,7 +281,7 @@ router.patch('/:sessionId/details', requireAdmin, rejectFreeSession, async (req,
   let client;
   try{
     client=await pool.connect();await client.query('BEGIN');
-    const result=await client.query('SELECT course_id,offer_id,zoom_meeting_id,status,scheduled_at,duration_minutes,audience_student_ids'+(liveFeatures.multiAudience?',access_policy':'')+(hasExtendedLiveAccess()?',granted_student_ids,additional_offer_ids':'')+' FROM live_sessions WHERE id=$1 FOR UPDATE',[req.params.sessionId]);
+    const result=await client.query('SELECT course_id,offer_id,title,zoom_meeting_id,status,scheduled_at,duration_minutes,audience_student_ids'+(liveFeatures.multiAudience?',access_policy':'')+(hasExtendedLiveAccess()?',granted_student_ids,additional_offer_ids':'')+' FROM live_sessions WHERE id=$1 FOR UPDATE',[req.params.sessionId]);
     const session=result.rows[0];
     if(!session){await client.query('ROLLBACK');return res.status(404).json({error:'Séance introuvable.'});}
     const started=new Date(session.scheduled_at).getTime()<=Date.now();
@@ -320,7 +327,21 @@ router.patch('/:sessionId/details', requireAdmin, rejectFreeSession, async (req,
     const primary=multi?null:hasCourses?(selectedCourses.includes(session.course_id)?session.course_id:selectedCourses[0]||null):session.course_id;
     await client.query('UPDATE live_sessions SET title=$2,course_id=$3,scheduled_at=$4,duration_minutes=$5,description=$6 WHERE id=$1',
       [req.params.sessionId,title.trim(),primary,startTime,durationMinutes,description.trim()||null]);
-    await client.query('COMMIT');return res.json({success:true});
+    let zoom='unchanged';
+    if(!started&&session.zoom_meeting_id&&title.trim()!==session.title){
+      // Sessions created together share one Zoom meeting, so one topic: it follows the next upcoming session.
+      const meeting=(await client.query(`SELECT COUNT(*)>1 AS shared,
+          (ARRAY_AGG(id ORDER BY scheduled_at) FILTER (WHERE status='scheduled' AND scheduled_at>NOW()))[1] AS next_id
+        FROM live_sessions WHERE zoom_meeting_id=$1`,[session.zoom_meeting_id])).rows[0];
+      zoom=!meeting.shared?'updated':meeting.next_id===req.params.sessionId.toLowerCase()?'series_updated':'series_later';
+      if(zoom!=='series_later'){try{
+        await rescheduleZoomMeeting(session.zoom_meeting_id,new Date(session.scheduled_at).toISOString(),session.duration_minutes,{sharedMeeting:meeting.shared===true,topic:title.trim()});
+      }catch(error){
+        await client.query('ROLLBACK');
+        return refuseZoomChange(res,error,req.params.sessionId,'rename_zoom_failed');
+      }}
+    }
+    await client.query('COMMIT');return res.json({success:true,zoom});
   }catch(error){if(client)await client.query('ROLLBACK').catch(()=>{});console.error('Error editing replay details:',error.code??error.name);return res.status(500).json({error:'Impossible de modifier la séance.'});}
   finally{client?.release();}
 });

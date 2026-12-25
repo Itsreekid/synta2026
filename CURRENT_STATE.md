@@ -1,3 +1,7 @@
+## 2026-12-25 — Session title and date changes reach Zoom
+
+Renaming an upcoming session now renames its Zoom meeting, and rescheduling sends the date and current title. If Zoom refuses, nothing is saved on Synta. Sessions created together share one Zoom meeting without a fixed date: rescheduling one changes nothing on Zoom, and the Zoom title follows the next upcoming session only. The admin message states which case applied. Single-date free-session campaigns also send a new title. Finished sessions never change Zoom. No migration.
+
 ## 2026-12-25 — Student popup, offer picker and visible installments
 
 « Fiche élève » replaces « Détails de l'étudiant » (`public/admin/js/student-details.js`, `public/admin/css/student-details.css`). It shows the wallet, one total still owed (old debt plus installments), each tranche with its state, and a single offer dropdown. Unconfirmed drafts are no longer listed. Every active offer is either selectable or listed with the reason it is not (`services/admin-offer-options.js`). Cause of the missing offers: editing an offer stores `installment_max = 1`, which none of the old lists accepted. The sign-in link is created and copied in one click. The student wallet shows every tranche, and opens the top-up form with the missing amount when the balance is too low. The admin can agree any first payment with a family; students keep the offer's minimum. On « Mon portefeuille », each offer now shows the amount left, a progress bar per tranche, dated steps and an in-card payment confirmation.

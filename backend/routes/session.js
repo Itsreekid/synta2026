@@ -687,8 +687,10 @@ export async function syncCampaignZoom(db, campaignId, zoom = { createZoomMeetin
       );
       notified = notifications.rowCount;
       if (current.zoom_meeting_id) {
-        await zoom.rescheduleZoomMeeting(current.zoom_meeting_id, new Date(campaign.scheduled_at).toISOString(), campaign.duration_minutes);
+        await zoom.rescheduleZoomMeeting(current.zoom_meeting_id, new Date(campaign.scheduled_at).toISOString(), campaign.duration_minutes, { topic: title });
       }
+    } else if (current.zoom_meeting_id && current.title !== title && new Date(campaign.scheduled_at).getTime() > Date.now()) {
+      await zoom.rescheduleZoomMeeting(current.zoom_meeting_id, new Date(campaign.scheduled_at).toISOString(), campaign.duration_minutes, { topic: title });
     }
     await client.query("COMMIT");
     return { status: timeChanged ? "rescheduled" : "updated", liveSessionId: current.id, notified };

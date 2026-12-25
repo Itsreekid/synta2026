@@ -1585,6 +1585,7 @@ test("password reset email matches the verification design and escapes user data
  if(['BEGIN','COMMIT','ROLLBACK'].includes(sql))return {rows:[]};
  if(sql.startsWith('SELECT course_id,offer_id'))return {rows:[session]};
  if(sql.startsWith('UPDATE live_sessions SET title=')){saved=args;return {rows:[]};}
+ if(sql.startsWith('SELECT COUNT(*)>1 AS shared'))return {rows:[{shared:false,next_id:DATES[0]}]};
  throw Error(sql);
  };
  const call=await loadRoute('live',{'../config/db.js':{default:{query,connect:async()=>({query,release(){}})}},'@aws-sdk/client-s3':{GetObjectCommand:class{}},'../config/r2.js':{r2Client:{},R2_BUCKET:'test'},'../utils/r2Utils.js':{createR2UploadUrl(){},generateSignedUrl(){}},'../utils/zoomClient.js':{rescheduleZoomMeeting(){},createZoomMeeting(){},deleteZoomMeeting(){},getZoomPastInstances(){},getZoomOccurrenceRecordings(){}}});

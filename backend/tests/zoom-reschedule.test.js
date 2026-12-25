@@ -18,6 +18,10 @@ test('rescheduling uses write-only PATCH and classifies safe errors without expo
  await rescheduleZoomMeeting('123','2030-01-01T19:30:00Z',90);
  assert.equal(requests.length,2);assert.equal(requests[1].options.method,'PATCH');
  assert.deepEqual(JSON.parse(requests[1].options.body),{start_time:'2030-01-01T19:30:00Z',duration:90,timezone:'Africa/Tunis'});
+ await rescheduleZoomMeeting('123','2030-01-01T19:30:00Z',90,{topic:'Matrices'});
+ assert.deepEqual(JSON.parse(requests.at(-1).options.body),{topic:'Matrices',start_time:'2030-01-01T19:30:00Z',duration:90,timezone:'Africa/Tunis'});
+ await rescheduleZoomMeeting('123','2030-01-01T19:30:00Z',90,{sharedMeeting:true,topic:'x'.repeat(300)});
+ assert.deepEqual(JSON.parse(requests.at(-1).options.body),{topic:'x'.repeat(200)},'a shared meeting has no date to change');
  for(const [http,zoom,reason]of [[403,4711,'permissions'],[401,124,'permissions'],[404,3001,'missing_meeting'],[429,0,'rate_limit'],[400,0,'provider_rejected']]){
  status=http;code=zoom;await assert.rejects(rescheduleZoomMeeting('123','2030-01-01T19:30:00Z',90),error=>{assert.equal(error.reason,reason);assert.equal(error.httpStatus,http);assert.ok(!error.message.includes('SECRET'));return true;});
  }

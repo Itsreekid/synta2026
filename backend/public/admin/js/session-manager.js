@@ -383,7 +383,7 @@
             try{
                 const response=await fetch(API+'/api/live/'+encodeURIComponent(session.id)+'/reschedule',{method:'PATCH',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({startTime:input.value+':00+01:00',expectedStartTime:session.scheduled_at})});
                 const data=await response.json();if(!response.ok)throw new Error(data.error||'Report impossible.');
-                await loadSessions();window.sessionManagerNotice('Séance reportée. '+data.notified+' étudiant(s) notifié(s).','success');
+                await loadSessions();window.sessionManagerNotice('Séance reportée. '+data.notified+' étudiant(s) notifié(s).'+({updated:' La date est aussi changée sur Zoom.',shared:' Cette série utilise une seule réunion Zoom sans date fixe : il n’y a pas de date à changer sur Zoom et le lien reste le même.'}[data.zoom]||''),'success');
             }catch(error){panel.querySelector('[data-error]').textContent=error.message;controls.forEach(c=>c.disabled=false);}
         };
         input.focus();
@@ -450,7 +450,7 @@
             try{
                 const response=await fetch(`${API}/api/live/${encodeURIComponent(session.id)}/details`,{method:'PATCH',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
                 const data=await response.json();if(!response.ok)throw new Error(data.error||'Enregistrement impossible.');
-                await loadSessions();window.sessionManagerNotice('Modifications enregistrées.','success');
+                await loadSessions();window.sessionManagerNotice('Modifications enregistrées.'+({updated:' Le titre est aussi changé sur Zoom.',series_updated:' Le titre est aussi changé sur Zoom, pour la réunion partagée par toute la série.',series_later:' Zoom garde le titre de la prochaine séance, car toute la série partage une seule réunion.'}[data.zoom]||''),'success');
             }catch(error){panel.querySelector('[data-edit-error]').textContent=error.message;controls.forEach(control=>control.disabled=false);}
         };
         input('title').focus();

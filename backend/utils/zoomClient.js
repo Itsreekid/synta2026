@@ -193,9 +193,14 @@ function checkZoomReadCooldown(){
 }
 
 // Shared no-fixed-time meetings use the platform's individual session dates.
+// They have no date on Zoom, so only their topic can be updated.
 // A scheduled meeting needs only the existing write permission, not a GET/read scope.
-export async function rescheduleZoomMeeting(meetingId,startTime,durationMinutes,{sharedMeeting=false}={}){
-  if(sharedMeeting)return;
+export async function rescheduleZoomMeeting(meetingId,startTime,durationMinutes,{sharedMeeting=false,topic}={}){
+  if(sharedMeeting&&!topic)return;
+  const changes={
+    ...(topic?{topic:topic.slice(0,200)}:{}), // Zoom refuses topics over 200 characters.
+    ...(sharedMeeting?{}:{start_time:startTime,duration:durationMinutes,timezone:'Africa/Tunis'}),
+  };
   let token;
   try{token=await getZoomAccessToken();}catch{throw rescheduleError('authentication');}
   let response;
@@ -203,7 +208,7 @@ export async function rescheduleZoomMeeting(meetingId,startTime,durationMinutes,
     response=await fetch('https://api.zoom.us/v2/meetings/'+encodeURIComponent(meetingId),{
       method:'PATCH',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
       signal:AbortSignal.timeout(10000),redirect:'error',
-      body:JSON.stringify({start_time:startTime,duration:durationMinutes,timezone:'Africa/Tunis'}),
+      body:JSON.stringify(changes),
     });
   }catch{throw rescheduleError('network');}
   if(response.ok)return;
