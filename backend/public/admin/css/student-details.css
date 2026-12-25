@@ -1,0 +1,121 @@
+/* « Fiche élève » popup (pages/students.html). Everything is scoped to #studentDetailsModal. */
+#studentDetailsModal .modal-content {
+    display: flex;
+    flex-direction: column;
+    max-width: 720px;
+    padding: 0;
+    overflow: hidden;
+    color: #18384a;
+}
+#studentDetailsModal [hidden] { display: none !important; }
+#studentDetailsModal .sd-head,
+#studentDetailsModal .sd-foot {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 14px 24px;
+}
+#studentDetailsModal .sd-head { background: #012b40; color: #fff; }
+#studentDetailsModal .sd-head h2 { flex: 1; min-width: 0; margin: 0; font-size: 1.25rem; color: inherit; overflow-wrap: anywhere; }
+#studentDetailsModal .sd-head button { min-height: 44px; }
+#studentDetailsModal .sd-head #generateTokenBtn { background: #fff; color: #012b40; white-space: nowrap; }
+#studentDetailsModal .sd-head [data-close] { flex: none; width: 44px; border: 0; background: #16465c; color: #fff; font-size: 1.5rem; line-height: 1; }
+#studentDetailsModal .sd-foot { justify-content: flex-start; border-top: 1px solid #ccdce5; background: #f5f8fa; }
+
+#studentDetailsModal .sd-foot .btn { min-height: 44px; border: 1px solid #a9c0cd; background: #fff; color: #18384a; }
+
+#studentDetailsStatus { flex: none; margin: 0; padding: 10px 24px; background: #fdecea; color: #9b1c10; font-weight: 700; }
+#studentDetailsStatus[data-tone="ok"] { background: #e1f5ea; color: #0b5c37; }
+#studentDetailsStatus:empty { display: none; }
+
+#studentDetailsContent { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 24px 24px; }
+#studentDetailsContent .sd-loading { margin: 48px auto; }
+#studentDetailsContent h3 { margin: 26px 0 10px; font-size: 1.05rem; color: #012b40; }
+#studentDetailsContent .sd-profile { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; color: #476174; overflow-wrap: anywhere; }
+#studentDetailsContent .sd-notice { margin: 12px 0 0; padding: 10px 14px; border-radius: 8px; background: #fff3e2; color: #853c06; }
+#studentDetailsContent .sd-line { margin: 6px 0; color: #476174; line-height: 1.5; }
+#studentDetailsContent .sd-line strong { color: #18384a; }
+
+#studentDetailsContent .sd-totals { display: grid; grid-template-columns: 1fr 1fr; margin: 16px 0 0; border: 1px solid #ccdce5; border-radius: 10px; }
+#studentDetailsContent .sd-totals > div { padding: 12px 16px; }
+#studentDetailsContent .sd-totals > div + div { border-left: 1px solid #ccdce5; }
+#studentDetailsContent .sd-totals dt { color: #476174; font-size: .9rem; }
+#studentDetailsContent .sd-totals dd { margin: 2px 0 0; font-size: 1.45rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+#studentDetailsContent .is-due dd { color: #a8480a; }
+#studentDetailsContent .is-late dd { color: #b42318; }
+
+#studentDetailsContent .sd-card { padding: 16px; margin-top: 10px; border: 1px solid #ccdce5; border-radius: 12px; }
+#studentDetailsContent .sd-card header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+#studentDetailsContent .sd-card h4 { margin: 0; font-size: 1.05rem; line-height: 1.4; overflow-wrap: anywhere; }
+#studentDetailsContent .sd-chip { flex: none; padding: 3px 10px; border-radius: 99px; background: #e9eff3; color: #40596a; font-size: .82rem; font-weight: 700; }
+#studentDetailsContent .sd-chip--ok { background: #dcf3e6; color: #0b5c37; }
+#studentDetailsContent .sd-chip--warn { background: #fff0db; color: #853c06; }
+#studentDetailsContent .sd-chip--bad { background: #fde4e1; color: #a21b10; }
+
+/* The installment rail: one column per tranche, filled as money arrives. */
+#studentDetailsContent .sd-rail { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin: 14px 0; padding: 0; list-style: none; }
+#studentDetailsContent .sd-rail li { display: grid; gap: 2px; align-content: start; }
+#studentDetailsContent .sd-rail strong { font-size: .9rem; font-weight: 500; color: #476174; }
+#studentDetailsContent .sd-rail small { color: #476174; font-size: .82rem; line-height: 1.35; }
+#studentDetailsContent .sd-rail-amount { font-size: 1.1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+#studentDetailsContent .sd-bar { height: 10px; margin-bottom: 6px; border-radius: 5px; background: #dde7ed; overflow: hidden; }
+#studentDetailsContent .sd-bar span { display: block; height: 100%; background: #148a55; }
+#studentDetailsContent .is-late .sd-bar { background: #f3b4ad; }
+#studentDetailsContent .is-late small { color: #a21b10; font-weight: 700; }
+#studentDetailsContent .is-paid small { color: #0b5c37; font-weight: 700; }
+
+#studentDetailsContent summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700; }
+#studentDetailsContent summary::-webkit-details-marker { display: none; }
+#studentDetailsContent .sd-action > summary { justify-content: center; border-radius: 9px; background: #b54c08; color: #fff; }
+#studentDetailsContent .sd-action[open] > summary { background: #f3e4d9; color: #7c3406; }
+#studentDetailsContent .sd-more > summary { gap: 8px; margin-top: 4px; color: #0a5a75; }
+#studentDetailsContent .sd-more > summary::before { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+#studentDetailsContent .sd-more[open] > summary::before { transform: rotate(45deg); }
+
+#studentDetailsContent form { margin-top: 12px; }
+#studentDetailsContent .sd-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+#studentDetailsContent .sd-wide { grid-column: 1 / -1; }
+#studentDetailsContent label { margin: 0; font-size: .92rem; }
+#studentDetailsContent :is(input:not([type="checkbox"]), select) {
+    display: block; width: 100%; min-height: 44px; margin-top: 5px; padding: 8px 11px; box-sizing: border-box;
+    border: 1px solid #a9c0cd; border-radius: 8px; background: #fff; color: #18384a; font: inherit; font-size: 1rem;
+}
+#studentDetailsContent .sd-check { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+#studentDetailsContent .sd-check input { flex: none; width: 20px; height: 20px; margin: 0; padding: 0; accent-color: #b54c08; }
+#studentDetailsContent form > .btn { width: 100%; min-height: 46px; font: inherit; font-weight: 700; }
+#studentDetailsContent .btn:not(.btn-primary) { border: 1px solid #a9c0cd; background: #fff; color: #18384a; }
+#studentDetailsContent .btn.sd-danger, #studentDetailsModal .sd-foot .sd-danger { border: 1px solid #e3a49d; background: #fff; color: #a21b10; }
+#studentDetailsContent [data-revoke] { margin-top: 14px; min-height: 44px; font-family: inherit; }
+
+#studentDetailsContent .sd-choices { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+#studentDetailsContent .sd-choices button { flex: 1 1 130px; min-height: 56px; padding: 7px 12px; border: 1px solid #a9c0cd; border-radius: 9px; background: #fff; color: #18384a; font: inherit; text-align: left; cursor: pointer; }
+#studentDetailsContent .sd-choices b { display: block; font-variant-numeric: tabular-nums; }
+#studentDetailsContent .sd-choices [aria-pressed="true"] { border-color: #b54c08; background: #fff3e8; box-shadow: inset 0 0 0 1px #b54c08; }
+
+#studentDetailsContent :is(.sd-payments, .sd-owned, .sd-blocked) { margin: 0; padding: 0; list-style: none; }
+#studentDetailsContent .sd-payments > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 8px 0; border-bottom: 1px solid #e1eaef; }
+#studentDetailsContent .sd-payments span { flex: 1; min-width: 180px; overflow-wrap: anywhere; }
+#studentDetailsContent .sd-payments small { display: block; color: #a21b10; }
+#studentDetailsContent .is-cancelled strong { text-decoration: line-through; color: #6b8292; }
+#studentDetailsContent .sd-link { min-height: 44px; padding: 0 6px; border: 0; background: none; color: #a21b10; font: inherit; text-decoration: underline; cursor: pointer; }
+#studentDetailsContent .sd-reason { flex-basis: 100%; margin: 0 0 8px; padding: 12px; border-radius: 8px; background: #fdf1ef; }
+#studentDetailsContent .sd-reason p { margin: 0 0 10px; line-height: 1.5; }
+#studentDetailsContent .sd-reason label { margin-bottom: 10px; }
+
+#studentDetailsContent .sd-owned li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; margin-top: 10px; border: 1px solid #ccdce5; border-radius: 12px; overflow-wrap: anywhere; }
+#studentDetailsContent .sd-blocked li { display: grid; gap: 2px; padding: 8px 0; border-bottom: 1px solid #e1eaef; }
+#studentDetailsContent .sd-blocked span { color: #476174; }
+#studentDetailsContent .sd-picker { font-weight: 700; }
+#studentDetailsModal .sd-copy-field { position: fixed; opacity: 0; pointer-events: none; }
+
+@media (max-width: 560px) {
+    #studentDetailsModal .sd-head { flex-wrap: wrap; }
+    #studentDetailsModal .sd-head #generateTokenBtn { order: 3; flex-basis: 100%; }
+    #studentDetailsModal :is(.sd-head, .sd-foot) { padding-inline: 16px; }
+    #studentDetailsStatus { padding-inline: 16px; }
+    #studentDetailsContent { padding-inline: 16px; }
+    #studentDetailsContent .sd-grid { grid-template-columns: minmax(0, 1fr); }
+    #studentDetailsModal .sd-foot button { flex: 1; }
+}

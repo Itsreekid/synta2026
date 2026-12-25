@@ -501,6 +501,9 @@ Two roles exist: `user` (student) and `admin`.
 | Behavior | Status | Evidence |
 |----------|--------|----------|
 | Admin can enroll student with partial payment (tranche) | ✅ | `POST /api/admin/student/:id/enroll-partial` |
+| An admin chooses the first payment freely; a student must respect the offer's minimum | ✅ 2026-12-25 (owner decision) | Any amount above 0 and up to the price, below or above the minimum, on every offer type, with up to 3 payments on annual offers. The price does not change: the rest stays owed and is split equally over the later installments. Student routes ignore a custom amount and refuse an admin quote. |
+| An unconfirmed installment draft follows the offer's current terms | ✅ 2026-12-25 | Refreshed when the admin selects the offer again (`createInstallment`). It holds no money or access. Confirmed arrangements keep their snapshot. |
+| An active offer an admin cannot give to a student is shown with its reason | ✅ 2026-12-25 | `services/admin-offer-options.js`: class or section, sale dates, no course, already owned, feature disabled. |
 | Remaining amount is tracked as `debt` on the user | ✅ | `users.debt` field |
 | Admin can mark an external payment (cash, etc.) | ✅ | `isExternal` flag |
 | Admin can collect debt payments | ✅ | `POST /api/admin/student/:id/pay-debt` |

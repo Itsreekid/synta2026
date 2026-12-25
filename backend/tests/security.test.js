@@ -55,6 +55,7 @@ async function loadRoute(name, doubles, env = {}) {
     "../utils/courseImages.js": courseImages,
     "../services/receipt-checkout.js": await import("../services/receipt-checkout.js"),
     "../services/timed-offers.js": timedOffers,
+    "../services/admin-offer-options.js": await import("../services/admin-offer-options.js"),
     "../services/free-campaigns.js": freeCampaigns,
     "../services/learner-onboarding.js": onboarding,
     "../services/free-session-funnel.js": {funnelReady:async()=>false,claimRegistration:async()=>null,bindGuestRegistration:async()=>false},

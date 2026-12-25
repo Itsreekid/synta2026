@@ -528,10 +528,10 @@
 }
 
 .offer-purchase {
-    padding: 1rem;
+    padding: 1.1rem;
     border: 1px solid var(--wallet-line);
     border-radius: 14px;
-    background: #fbfdff;
+    background: var(--wallet-card);
 }
 
 .offer-purchase-top {
@@ -566,55 +566,115 @@
 .offer-status.is-danger { background: var(--wallet-red-soft); color: #991b1b; }
 
 .offer-purchase-meta {
-    margin: 0.45rem 0 0;
+    display: grid;
+    gap: 0.15rem;
+    margin: 0.85rem 0 0;
     color: var(--wallet-muted);
     font-size: 0.86rem;
-    line-height: 1.55;
+    line-height: 1.5;
     overflow-wrap: anywhere;
 }
 
-.offer-tranches {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-    margin: 0.7rem 0 0;
-    padding: 0.6rem 0.75rem;
-    border-radius: 10px;
+/* What is left to pay, then one bar cut into the real installments. */
+.offer-progress { margin-top: 0.9rem; }
+.offer-progress p { margin: 0; color: var(--wallet-body); font-size: 0.92rem; }
+.offer-progress-left strong {
+    display: block;
+    color: var(--wallet-navy);
+    font-size: 1.75rem;
+    font-weight: 800;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+}
+.offer-progress-bar { display: flex; gap: 4px; margin: 0.6rem 0 0.4rem; }
+.offer-progress-part {
+    flex: 1 1 0;
+    height: 12px;
+    border-radius: 4px;
+    background: #dfe7ee;
+    overflow: hidden;
+}
+.offer-progress-part:first-child { border-radius: 8px 4px 4px 8px; }
+.offer-progress-part:last-child { border-radius: 4px 8px 8px 4px; }
+.offer-progress-part:only-child { border-radius: 8px; }
+.offer-progress-part > span { display: block; height: 100%; background: var(--wallet-green); }
+
+/* Installment steps, joined by a line that turns green once paid. */
+.offer-tranches { margin: 1rem 0 0; padding: 0; list-style: none; }
+.offer-tranches li {
+    position: relative;
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 0.75rem;
+    padding: 0.5rem 0;
+}
+.offer-tranches li:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: calc(0.5rem + 32px);
+    bottom: -0.5rem;
+    left: 15px;
+    width: 2px;
+    background: var(--wallet-line);
+}
+.offer-tranches li.is-paid:not(:last-child)::after { background: var(--wallet-green); }
+.offer-step-mark {
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: 32px;
+    height: 32px;
+    border: 2px solid #c3d0da;
+    border-radius: 50%;
     background: var(--wallet-card);
     color: var(--wallet-body);
-    font-size: 0.86rem;
-    list-style: none;
-}
-
-.offer-tranches li {
-    overflow-wrap: anywhere;
-}
-
-.offer-pay-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 44px;
-    margin-top: 0.75rem;
-    padding: 0.55rem 1rem;
-    border: 1.5px solid var(--wallet-orange);
-    border-radius: 12px;
-    background: var(--wallet-orange-soft);
-    color: var(--wallet-orange-dark);
-    font: inherit;
     font-size: 0.9rem;
+    font-weight: 800;
+}
+.offer-step-text strong { display: block; color: var(--wallet-navy); font-size: 0.95rem; }
+.offer-step-text small { color: var(--wallet-muted); font-size: 0.84rem; line-height: 1.4; }
+.offer-step-amount { line-height: 32px; color: var(--wallet-navy); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.offer-tranches .is-paid .offer-step-mark { border-color: var(--wallet-green); background: var(--wallet-green); color: #fff; }
+.offer-tranches .is-paid small { color: #065f46; }
+.offer-tranches .is-paid .offer-step-amount { color: var(--wallet-muted); font-weight: 500; }
+.offer-tranches .is-next .offer-step-mark { border-color: var(--wallet-orange-dark); background: var(--wallet-orange-soft); color: var(--wallet-orange-dark); }
+.offer-tranches .is-late .offer-step-mark { border-color: var(--wallet-red); background: var(--wallet-red-soft); color: #991b1b; }
+.offer-tranches .is-late small { color: #991b1b; font-weight: 700; }
+
+.offer-pay { margin-top: 0.9rem; }
+.offer-pay-button,
+.offer-pay-cancel {
+    width: 100%;
+    min-height: 48px;
+    padding: 0.6rem 1rem;
+    border: 1.5px solid var(--wallet-orange-dark);
+    border-radius: 12px;
+    background: var(--wallet-orange-dark);
+    color: #fff;
+    font: inherit;
+    font-size: 0.98rem;
     font-weight: 800;
     cursor: pointer;
 }
+.offer-pay-button:hover:not(:disabled) { background: #994208; }
+.offer-pay-cancel { border-color: var(--wallet-line); background: var(--wallet-card); color: var(--wallet-navy); }
+.offer-pay-button:focus-visible,
+.offer-pay-cancel:focus-visible { outline: 3px solid #087b9a; outline-offset: 2px; }
+.offer-pay :disabled { opacity: 0.6; cursor: default; }
+.offer-pay-hint { margin: 0.6rem 0 0; color: var(--wallet-body); font-size: 0.88rem; line-height: 1.5; }
+.offer-pay-hint:empty,
+.offer-pay-error:empty { display: none; }
+.offer-pay-confirm { padding: 0.9rem; border: 1px solid var(--wallet-orange-line); border-radius: 12px; background: var(--wallet-orange-soft); }
+.offer-pay-confirm p { margin: 0 0 0.75rem; color: var(--wallet-text); line-height: 1.5; }
+.offer-pay-confirm .offer-pay-error { color: #991b1b; font-weight: 700; }
+.offer-pay-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 0.6rem; }
+.offer-pay-actions button { padding-inline: 0.4rem; }
 
-.offer-pay-button:hover:not(:disabled) {
-    background: var(--wallet-orange);
-    color: #ffffff;
-}
-
-.offer-pay-button:disabled {
-    opacity: 0.6;
-    cursor: default;
+@media (min-width: 700px) {
+    .offer-pay-button, .offer-pay-cancel { width: auto; min-width: 240px; }
+    .offer-pay-actions { display: flex; }
+    .offer-pay-actions .offer-pay-cancel { min-width: 120px; }
 }
 
 #offer-purchases-status {

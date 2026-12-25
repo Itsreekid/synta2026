@@ -220,13 +220,17 @@ export async function createInstallment(db, userId, offerId, actor) {
     if (!matchesOfferTarget(selected, user)) fail(403, "Offre indisponible pour ce profil.");
     if (selected.access_mode !== 'monthly' && selected.installment_max != null) fail(409, "Utilisez le parcours de paiement configuré pour cette offre.");
     const minimum = initialArrangementAmount(selected);
-    if (!minimum) fail(409, "Cette offre ne prévoit pas de paiement en tranches.");
+    if (!(Number(minimum) > 0)) fail(409, "Définissez d’abord le prix de cette offre.");
+    // A draft holds no money or access: reopening it always takes the offer's current terms. Keeping the old
+    // ones made every later confirmation fail with « Les conditions de l’offre ont changé ».
     const { rows: [draft] } = await client.query(
       `INSERT INTO offer_installment_arrangements
        (user_id,offer_id,quoted_price,required_initial_payment,quoted_access_mode,quoted_academic_year_start,quoted_cutoff_date,created_by)
        VALUES($1,$2,$3,$4,$5,$6,$7,$8)
        ON CONFLICT(user_id,offer_id) WHERE grant_id IS NULL AND cancelled_at IS NULL
-       DO UPDATE SET user_id=EXCLUDED.user_id
+       DO UPDATE SET quoted_price=EXCLUDED.quoted_price,required_initial_payment=EXCLUDED.required_initial_payment,
+         quoted_access_mode=EXCLUDED.quoted_access_mode,quoted_academic_year_start=EXCLUDED.quoted_academic_year_start,
+         quoted_cutoff_date=EXCLUDED.quoted_cutoff_date
        RETURNING id,quoted_price,required_initial_payment`,
       [userId, offerId, selected.fixed_price, minimum, selected.access_mode,
         selected.academic_year_start, selected.access_cutoff_date, actor]);
@@ -235,7 +239,8 @@ export async function createInstallment(db, userId, offerId, actor) {
 }
 function initialArrangementAmount(offer) {
   if (offer.access_mode === 'monthly' && (offer.installment_max === 1 || !offer.minimum_initial_payment)) return offer.fixed_price;
-  return offer.minimum_initial_payment;
+  // No first-installment amount configured: the offer is paid in full.
+  return offer.minimum_initial_payment ?? offer.fixed_price;
 }
 function paymentInput(input) {
   const paid = amount(input.amount);
@@ -282,7 +287,7 @@ export async function recordPayment(db, id, input, fingerprint, transactionId, p
      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)
      ON CONFLICT (lower(external_receipt_reference)) WHERE external_receipt_reference IS NOT NULL DO NOTHING RETURNING id`,
     [id, input.requestId, fingerprint, transactionId, paid, input.source, actor, input.paidOn ?? null, input.receiptReference ?? null]);
-  if (!payment) fail(409, "Cette référence de paiement a déjà été enregistrée.");
+  if (!payment) fail(409, "Cette référence de paiement a déjà été enregistrée, même si ce paiement a été annulé. Laissez la référence vide ou ajoutez « -2 » à la fin.");
   if (input.receiptImage) {
     await db.query("UPDATE transactions SET receipt_url=$1 WHERE id=$2", [input.receiptImage, transactionId]);
   }
@@ -341,9 +346,10 @@ export async function confirmInstallment(db, userId, id, actor, input) {
     if (selected.fixed_price !== draft.quoted_price || initialArrangementAmount(selected) !== draft.required_initial_payment ||
         selected.access_mode !== draft.quoted_access_mode || selected.academic_year_start !== draft.quoted_academic_year_start ||
         selected.access_cutoff_date !== draft.cutoff) fail(409, "Les conditions de l’offre ont changé.");
-    const { rows: [validation] } = await client.query(
-      "SELECT $1::numeric BETWEEN $2::numeric AND $3::numeric AS valid", [paid, draft.required_initial_payment, draft.quoted_price]);
-    if (!validation.valid) fail(400, "Montant inférieur au minimum ou supérieur au prix.");
+    // Admin-only path: the admin may accept less than the offer's first payment. required_initial_payment keeps
+    // the normal amount, so an exception stays visible in the records. paymentInput() already refuses 0.
+    const { rows: [validation] } = await client.query("SELECT $1::numeric <= $2::numeric AS valid", [paid, draft.quoted_price]);
+    if (!validation.valid) fail(400, "Montant supérieur au prix de l’offre.");
     const period = await windowFor(client, userId, selected, false, input.coverageStart || null);
     const { transactionId } = await charge(client, user, paid, input.source, "Première tranche : " + selected.title);
     const grant = await writeGrant(client, user, selected, period, paid, input.requestId, fingerprint, actor);

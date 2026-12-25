@@ -1,7 +1,8 @@
 import { completeCheckout } from "../services/receipt-checkout.js";
 import { dashboardTheme, dashboardThemes } from "../services/dashboard-theme.js";
-import { saveUpgradePolicy, customInstallmentPlans } from "../services/offer-upgrades.js";
-import { offerTerms, UUID } from "../services/timed-offers.js";
+import { saveUpgradePolicy, customInstallmentPlans, upgradesEnabled } from "../services/offer-upgrades.js";
+import { offerTerms, timedSalesEnabled, UUID } from "../services/timed-offers.js";
+import { adminOfferOptions } from "../services/admin-offer-options.js";
 import { randomUUID } from "node:crypto";
 import express from "express";
 import { adminPlanning, adminOverviewActivity } from "../services/admin-planning.js";
@@ -454,12 +455,14 @@ router.get("/api/admin/student/:id", requireAdmin, async (req, res) => {
 
     const student = studentRes.rows[0];
     const catalog = await pool.query(`SELECT id,title,fixed_price,access_mode,minimum_initial_payment,installment_max,upgrades_enabled,target_classes,target_branches,
+      COALESCE(valid_from > NOW(), false) AS upcoming, COALESCE(valid_until <= NOW(), false) AS ended,
       EXISTS (SELECT 1 FROM offer_courses oc WHERE oc.offer_id = offers.id) AS has_linked_courses
-      FROM offers WHERE is_active AND (valid_from IS NULL OR valid_from <= NOW())
-      AND (valid_until IS NULL OR valid_until > NOW()) ORDER BY fixed_price, created_at DESC`);
+      FROM offers WHERE is_active ORDER BY created_at DESC`);
+    const options = adminOfferOptions(catalog.rows, student, new Set(offersRes.rows.map(offer => offer.id)),
+      { timedSales: timedSalesEnabled(), upgrades: upgradesEnabled() });
     const deactivationAvailable = await accountDeactivationReady(pool).catch(() => false);
     return res.json({ success: true, student, offers: offersRes.rows, deactivationAvailable,
-      eligibleOffers: catalog.rows.filter(offer => matchesOfferTarget(offer, student)) });
+      eligibleOffers: options.eligible, unavailableOffers: options.unavailable });
   } catch (err) {
     console.error("Error fetching student details:", err.message);
     return res.status(500).json({ success: false, error: "Internal server error" });
@@ -570,10 +573,6 @@ router.post("/api/admin/student/:id/enroll-partial", requireAdmin, async (req, r
     if (!matchesOfferTarget(offer, userResult.rows[0])) {
       await client.query("ROLLBACK");
       return res.status(403).json({ success: false, error: "Offre indisponible pour ce profil." });
-    }
-    if (offer.installment_max === 1) {
-      await client.query("ROLLBACK");
-      return res.status(409).json({ success: false, error: "Cette offre exige un paiement intégral." });
     }
     if (offer.access_mode) {
       await client.query("ROLLBACK");

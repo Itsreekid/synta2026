@@ -244,7 +244,7 @@ test("timed offers on disposable PostgreSQL", { skip: !process.env.BUGI_QA_POSTG
       assert.equal(await balance(learner), "239.80");
       const initial = { amount: "10.10", source: "external", externalConfirmed: true, requestId: randomUUID() };
       await assert.rejects(confirmInstallment(db, second, draft.id, admin, initial), { status: 404 });
-      await assert.rejects(confirmInstallment(db, learner, draft.id, admin, { ...initial, amount: "10.09" }), { status: 400 });
+      for (const amount of ["0.00", "9999.00"]) await assert.rejects(confirmInstallment(db, learner, draft.id, admin, { ...initial, amount }), { status: 400 });
       const confirmed = await Promise.all([1, 2].map(() => confirmInstallment(db, learner, draft.id, admin, initial)));
       assert.equal(confirmed[0].grantId, confirmed[1].grantId);
       const saved = (await db.query(`SELECT g.granted_by,g.granted_at,
@@ -705,14 +705,15 @@ test("timed offers on disposable PostgreSQL", { skip: !process.env.BUGI_QA_POSTG
                 }
                 await open("/admin/pages/students.html", token(admin, "admin"), 390);
                 await evaluate(`void openStudentDetailsModal(${JSON.stringify(testStudent)})`);
-                const draftForm = "document.querySelector('#studentDetailsContent form:has([name=offerId])')";
-                const paymentForm = "document.querySelector('#studentDetailsContent form:has([name=coverageStart])')";
-                async function createDraft(id) {
-                  await until(() => evaluate("Boolean(" + draftForm + ")"), "installment form");
-                  await evaluate(`(() => { const f=${draftForm}; f.elements.offerId.value=${JSON.stringify(id)}; f.requestSubmit(); })()`);
-                  await until(() => evaluate("Boolean(" + paymentForm + ")"), "draft confirmation");
+                const picker = "document.querySelector('[data-offer-picker]')";
+                const paymentForm = "document.querySelector('#studentDetailsContent .sd-offer-form form')";
+                async function chooseOffer(id) {
+                  await until(() => evaluate("Boolean(" + picker + ")"), "offer picker");
+                  await evaluate(`(() => { const p=${picker}; p.value=${JSON.stringify(id)}; p.dispatchEvent(new Event('change')); })()`);
+                  await until(() => evaluate("Boolean(" + paymentForm + ")"), "offer payment form");
                 }
-                await createDraft(historic);
+                await chooseOffer(historic);
+                assert.equal(await count("SELECT count(*) FROM offer_installment_arrangements WHERE user_id=$1", [testStudent]), 0, "choosing an offer saves nothing");
                 assert.equal(await count("SELECT count(*) FROM offer_access_grants WHERE user_id=$1", [testStudent]), 0);
                 async function enterPayment() {
                   await evaluate(`(() => {
@@ -730,15 +731,19 @@ test("timed offers on disposable PostgreSQL", { skip: !process.env.BUGI_QA_POSTG
                 await enterPayment();
                 await until(() => evaluate("document.querySelector('#studentDetailsContent').textContent.includes('browser-fixture-receipt')"), "historical receipt");
                 assert.match(await evaluate("document.querySelector('#studentDetailsContent').textContent"), /En retard/);
-                await createDraft(duplicate);
+                await chooseOffer(duplicate);
                 await enterPayment();
-                await until(() => evaluate("document.querySelector('#studentDetailsContent').textContent.includes('référence de paiement a déjà été enregistrée')"), "duplicate receipt validation");
-                await evaluate("[...document.querySelectorAll('#studentDetailsContent button')].find(b=>b.textContent==='Contrepasser').click()");
-                await until(() => evaluate("document.querySelector('#studentDetailsContent').textContent.includes('Contrepassé')"), "audited reversal");
+                await until(() => evaluate("document.querySelector('#studentDetailsStatus').textContent.includes('référence de paiement a déjà été enregistrée')"), "duplicate receipt validation");
+                await evaluate(`openStudentDetailsModal(${JSON.stringify(testStudent)}).then(() => true)`);
+                assert.equal(await evaluate("document.querySelectorAll('[data-arrangement]').length"), 1, "an unfinished draft is never listed");
+                const reversal = "document.querySelector('[data-reversal]')";
+                assert.equal(await evaluate(`(() => { const f=${reversal}; f.hidden=false; f.elements.reason.value='150'; f.elements.reason.dispatchEvent(new Event('input')); return f.checkValidity(); })()`), false, "an amount is not a reason");
+                await evaluate(`(() => { const f=${reversal}; f.elements.reason.value='Synthetic reversal'; f.elements.reason.dispatchEvent(new Event('input')); f.requestSubmit(); })()`);
+                await until(() => evaluate("document.querySelector('#studentDetailsContent').textContent.includes('Paiement annulé : Synthetic reversal')"), "audited reversal");
                 assert.equal(await balance(testStudent), "300.00");
                 await open("/admin/pages/students.html", token(admin, "admin"), 1280);
                 await evaluate(`void openStudentDetailsModal(${JSON.stringify(testStudent)})`);
-                await until(() => evaluate("document.querySelector('#studentDetailsContent').textContent.includes('Contrepassé')"), "desktop reversal history");
+                await until(() => evaluate("document.querySelector('#studentDetailsContent').textContent.includes('Paiement annulé')"), "desktop reversal history");
                 process.env.TIMED_OFFER_SALES_ENABLED = "false";
                 try {
                   await open("/app/offers", studentToken, 390);
@@ -827,6 +832,8 @@ test("timed offers on disposable PostgreSQL", { skip: !process.env.BUGI_QA_POSTG
                       const pay = "[...document.querySelectorAll('#offer-purchases-list button')].find(b=>b.textContent.includes('146.67 DT'))";
                       await until(() => evaluate(`Boolean(${pay})`), "next wallet installment");
                       await evaluate(`${pay}.click()`);
+                      assert.equal(await balance(id), "153.33", "nothing is paid before confirming");
+                      await evaluate("document.querySelector('[data-confirm-pay]').click()");
                       await until(async () => (await balance(id)) === "6.66", "wallet installment debit");
                     }
                   }

@@ -69,6 +69,26 @@ export function installmentBreakdown(price, count, minimum, credit, custom = nul
   };
 }
 
+// An admin may agree any first payment with a family, below or above the offer's minimum. The price does not
+// change: what is left is shared equally between the later installments.
+export function agreedBreakdown(price, count, credit, initial) {
+  const total = cents(price);
+  const applied = cents(credit);
+  const dueNow = cents(initial);
+  const first = applied + dueNow;
+  const rest = total - first;
+  if (!Number.isInteger(count) || count < 1 || count > 3) fail(400, "Nombre de tranches invalide.");
+  if (first <= 0) fail(400, "Indiquez un premier paiement supérieur à 0 DT.");
+  if (rest < 0) fail(400, "Le premier paiement dépasse le prix de l’offre.");
+  if (rest && count === 1) fail(400, "Il restera " + decimal(rest) + " DT : choisissez 2 ou 3 paiements.");
+  if (rest && rest < count - 1) fail(400, "Le reste est trop petit pour ce nombre de paiements.");
+  const later = rest ? Array.from({ length: count - 1 }, (_, i) => Math.floor(rest / (count - 1)) + Number(i < rest % (count - 1))) : [];
+  return {
+    dueNow: decimal(dueNow), remaining: decimal(rest),
+    schedule: [{ amount: decimal(first), remaining: "0.00" }, ...later.map(value => ({ amount: decimal(value), remaining: decimal(value) }))]
+  };
+}
+
 async function sourceEvidence(db, userId, sourceId, targetId) {
   const { rows: [rule] } = await db.query(`
     SELECT r.allow_partial FROM offer_upgrade_rules r JOIN offers o ON o.id=r.source_offer_id
@@ -109,7 +129,8 @@ async function sourceEvidence(db, userId, sourceId, targetId) {
     credit: decimal(rows.reduce((sum, row) => sum + cents(row.amount), 0)) };
 }
 
-export async function calculate(db, user, targetId, sourceId, count) {
+// `admin` is set only by the admin routes: { initial } is the agreed first payment, or null for the offer's own rule.
+export async function calculate(db, user, targetId, sourceId, count, admin = null) {
   if (typeof targetId !== "string" || !UUID.test(targetId) ||
       (sourceId !== null && (typeof sourceId !== "string" || !UUID.test(sourceId) || sourceId === targetId))) {
     fail(400, "Offre invalide.");
@@ -117,32 +138,39 @@ export async function calculate(db, user, targetId, sourceId, count) {
   await db.query("SELECT id FROM offers WHERE id=ANY($1::uuid[]) ORDER BY id FOR SHARE", [sourceId ? [targetId, sourceId] : [targetId]]);
   const selected = await offer(db, targetId);
   if (selected.access_mode !== "academic_year" || (sourceId && !selected.upgrades_enabled) ||
-      (!sourceId && selected.installment_max == null)) fail(409, "Option indisponible pour cette offre.");
+      (!sourceId && !admin && selected.installment_max == null)) fail(409, "Option indisponible pour cette offre.");
   if (!matchesOfferTarget(selected, user)) fail(403, "Offre indisponible pour ce profil.");
-  if (!Number.isInteger(count) || count < 1 || count > (selected.installment_max ?? 1)) fail(400, "Nombre de tranches invalide.");
+  if (!Number.isInteger(count) || count < 1 || count > (admin ? 3 : selected.installment_max ?? 1)) fail(400, "Nombre de tranches invalide.");
   const period = await windowFor(db, user.id, selected, false);
   const evidence = sourceId ? await sourceEvidence(db, user.id, sourceId, targetId) : { credit: "0.00", debt: "0.00", rows: [] };
-  const breakdown = installmentBreakdown(selected.fixed_price, count, selected.minimum_initial_payment, evidence.credit, selected.installment_custom_amounts?.[count]);
+  const agreed = admin?.initial != null;
+  const breakdown = agreed ? agreedBreakdown(selected.fixed_price, count, evidence.credit, admin.initial)
+    : installmentBreakdown(selected.fixed_price, count, selected.minimum_initial_payment, evidence.credit, selected.installment_custom_amounts?.[count]);
   const { rows: [clock] } = await db.query(
     "SELECT ($1::timestamptz AT TIME ZONE 'Africa/Tunis')::date::text AS today", [period.starts_at]);
-  const dates=installmentDates(clock.today,selected.access_cutoff_date,count,selected.installment_deadline_mode||'automatic',selected.installment_due_offsets);
+  const parts=breakdown.schedule.length;
+  // An admin can use more payments than the offer allows: no manual dates exist for those, so they are automatic.
+  const mode=parts>(selected.installment_max??1)?'automatic':selected.installment_deadline_mode||'automatic';
+  const dates=installmentDates(clock.today,selected.access_cutoff_date,parts,mode,selected.installment_due_offsets);
   const schedule=breakdown.schedule.map((entry,index)=>({...entry,dueDate:dates[index]}));
   const details = { ...breakdown, schedule, price: selected.fixed_price, credit: evidence.credit,
     sourceDebt: evidence.debt, academicYear: selected.academic_year_start, cutoff: selected.access_cutoff_date,
     expires_at: period.expires_at.toISOString() };
   const fingerprint = digest([details, selected.courses, evidence.grantId, evidence.rows,selected.installment_custom_amounts,selected.installment_deadline_mode,selected.installment_due_offsets,selected.minimum_initial_payment]);
-  return { selected, period, evidence, details, fingerprint };
+  return { selected, period, evidence, details, fingerprint, agreed };
 }
 
-export async function quoteOfferUpgrade(db, userId, input) {
+export async function quoteOfferUpgrade(db, userId, input, isAdmin = false) {
   if (!upgradesEnabled()) fail(503, "Paiement par tranches et surclassement indisponibles.");
   const { targetId, sourceId = null, count } = input;
+  // Students always follow the offer's minimum: an amount sent by a student is ignored.
+  const admin = isAdmin ? { initial: input.initialAmount ? amount(input.initialAmount) : null } : null;
   return transaction(db, async client => {
     const user = await student(client, userId);
-    const { details, fingerprint, period } = await calculate(client, user, targetId, sourceId, count);
+    const { details, fingerprint, period } = await calculate(client, user, targetId, sourceId, count, admin);
     const requestId = randomUUID();
     const text = Buffer.from(JSON.stringify({ kind: "offer-upgrade", userId, targetId, sourceId, count,
-      requestId, fingerprint, deadline: Date.now() + 300000 })).toString("base64url");
+      requestId, fingerprint, ...(admin && { admin }), deadline: Date.now() + 300000 })).toString("base64url");
     const remainingMinutes = Math.ceil((period.expires_at - period.starts_at) / 60000);
     return { ...details, remainingMinutes, requestId, quote: text + "." + signature(text) };
   });
@@ -151,6 +179,7 @@ export async function quoteOfferUpgrade(db, userId, input) {
 export async function confirmOfferUpgrade(db, userId, input, adminId = null) {
   const token = readQuote(input.quote);
   if (token.kind !== "offer-upgrade" || token.userId !== userId || token.requestId !== input.requestId) fail(400, "Devis invalide.");
+  if (token.admin && !adminId) fail(403, "Ce devis est réservé à l’administration.");
   if (input.source != null && input.source !== "wallet" && !(adminId && input.source === "external")) {
     fail(400, "Source de paiement invalide.");
   }
@@ -169,7 +198,7 @@ export async function confirmOfferUpgrade(db, userId, input, adminId = null) {
     }
     if (!upgradesEnabled()) fail(503, "Paiement par tranches et surclassement indisponibles.");
     if (Date.now() >= token.deadline) fail(409, "Devis expiré.");
-    const data = await calculate(client, user, token.targetId, token.sourceId, token.count);
+    const data = await calculate(client, user, token.targetId, token.sourceId, token.count, adminId ? token.admin ?? null : null);
     const { details } = data;
     if (data.fingerprint !== token.fingerprint) fail(409, "Les conditions ont changé. Demandez un nouveau devis.");
     if (cents(details.sourceDebt) && input.acceptSourceDebt !== true) fail(400, "Confirmez les deux soldes restant à payer.");
@@ -196,7 +225,7 @@ export async function applyUpgrade(client, user, token, data, fingerprint, admin
         VALUES($1,$2,$3,$4,$5)`, [confirmation.id, evidence.grantId, item.installment ? null : item.id, item.installment ? item.id : null, item.amount]);
     }
     const grant = await writeGrant(client, user, selected, period, null, input.requestId, fingerprint, adminId, confirmation.id);
-    const threshold = decimal(cents(details.schedule[0].amount) > (selected.minimum_initial_payment ? cents(selected.minimum_initial_payment) : 0)
+    const threshold = data.agreed ? details.schedule[0].amount : decimal(cents(details.schedule[0].amount) > (selected.minimum_initial_payment ? cents(selected.minimum_initial_payment) : 0)
       ? cents(details.schedule[0].amount) : cents(selected.minimum_initial_payment));
     const next = details.schedule.find(row => cents(row.remaining) > 0)?.dueDate ?? null;
     const { rows: [arrangement] } = await client.query(`

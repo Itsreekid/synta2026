@@ -39,6 +39,9 @@
 .offer-checkout-terms { font-size: .86rem; color: #52677a; }
 .offer-checkout-schedule { padding-inline-start: 1.3rem; font-size: .9rem; }
 .offer-checkout-check { display: flex; align-items: baseline; gap: .4rem; }
+.offer-checkout-admin { display: grid; gap: .7rem; margin: 1rem 0 0; padding: .9rem; border: 1px solid #dbe5ed; border-radius: 9px; }
+.offer-checkout-admin legend { padding: 0 .3rem; font-weight: 700; }
+.offer-checkout-dialog .offer-checkout-check input { width: 20px; height: 20px; flex: none; padding: 0; }
 .offer-checkout-footer { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .55rem; border-top: 1px solid #dbe5ed; background: #fff; }
 .offer-checkout-footer button[type=submit] { background: #f97316; border-color: #f97316; color: #062c40; }
 @media (max-width: 520px) {

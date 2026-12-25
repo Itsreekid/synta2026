@@ -26,6 +26,9 @@
                         <select name="source"><option value="">Sans utiliser de crédit</option></select>
                     </label>
                     <label>Nombre de paiements <select name="count"></select></label>
+                    <label data-initial-field hidden>Premier paiement convenu (DT)
+                        <input name="initialAmount" type="number" inputmode="decimal" min="0.01" step="0.01" disabled>
+                    </label>
                 </div>
                 <p class="offer-checkout-status" role="status"></p><div data-quote></div>
             </div>
@@ -43,7 +46,7 @@
         const refresh = form.querySelector('[data-reset]');
         form.querySelector('h2').textContent = offer.title;
         form.querySelector('[data-close]').onclick = () => dialog.close();
-        for (let count = 1; count <= (offer.installment_max || 1); count++) {
+        for (let count = 1; count <= (adminStudentId ? 3 : offer.installment_max || 1); count++) {
             form.elements.count.add(new Option(count === 1 ? '1 paiement · intégral' : count + ' paiements', String(count)));
         }
         dialog.showModal();
@@ -59,6 +62,21 @@
         refresh.onclick = reset;
         form.elements.source.onchange = reset;
         form.elements.count.onchange = reset;
+        if (adminStudentId) {
+            // The admin may agree any first payment; an empty field keeps the offer's normal amount.
+            const initial = form.elements.initialAmount;
+            form.querySelector('[data-initial-field]').hidden = false;
+            initial.disabled = false;
+            initial.max = offer.fixed_price;
+            initial.placeholder = Number(offer.minimum_initial_payment) > 0
+                ? 'Minimum habituel : ' + offer.minimum_initial_payment : 'Montant habituel de l’offre';
+            initial.oninput = () => {
+                reset();
+                const count = form.elements.count;
+                if (count.value === '1' && Number(initial.value) > 0 && Number(initial.value) < Number(offer.fixed_price) &&
+                    !count.options[1].disabled) count.value = '2';
+            };
+        }
         form.onsubmit = async event => {
             event.preventDefault();
             if (submit.disabled) return;
@@ -77,17 +95,19 @@
                     await request(root + '/confirm', {
                         quote: currentQuote.quote, requestId: currentQuote.requestId,
                         acceptSourceDebt: form.elements.acceptDebt?.checked === true,
-                        ...(adminStudentId && Number(currentQuote.dueNow) > 0 && { source: 'external',
-                            externalConfirmed: form.elements.verified.checked, paidOn: form.elements.paidOn.value,
-                            receiptReference: form.elements.receipt.value })
+                        ...(adminStudentId && Number(currentQuote.dueNow) > 0 && (form.elements.paidWith.value === 'wallet'
+                            ? { source: 'wallet' }
+                            : { source: 'external', externalConfirmed: form.elements.verified.checked,
+                                paidOn: form.elements.paidOn.value, receiptReference: form.elements.receipt.value }))
                     });
                     dialog.close();
-                    if (adminStudentId) await window.openStudentDetailsModal(adminStudentId);
+                    if (adminStudentId) await window.openStudentDetailsModal(adminStudentId, 'Offre ajoutée. L’élève y a accès.');
                     else window.location.href = '/app/paiement';
                     return;
                 }
                 currentQuote = await request(root + '/quote', { targetId: offer.id,
-                    sourceId: form.elements.source.value || null, count: Number(form.elements.count.value) });
+                    sourceId: form.elements.source.value || null, count: Number(form.elements.count.value),
+                    ...(adminStudentId && form.elements.initialAmount.value && { initialAmount: form.elements.initialAmount.value }) });
                 const q = currentQuote;
                 const summary = document.createElement('div');
                 summary.className = 'offer-checkout-totals';
@@ -137,13 +157,24 @@
                 }
                 if (adminStudentId && Number(q.dueNow) > 0) {
                     const external = document.createElement('fieldset');
-                    external.innerHTML = '<legend>Paiement externe</legend><label>Date réelle <input name="paidOn" type="date" required></label><br>' +
-                        '<label>Référence <input name="receipt" minlength="3" maxlength="120" required></label><br>' +
-                        '<label><input name="verified" type="checkbox" required> Paiement vérifié</label>';
+                    external.className = 'offer-checkout-admin';
+                    external.innerHTML = '<legend>Premier paiement</legend>' +
+                        '<label>Payé avec <select name="paidWith"><option value="external">Espèces, D17 ou virement</option>' +
+                        '<option value="wallet">Portefeuille de l’élève</option></select></label>' +
+                        '<label data-external>Date du paiement <input name="paidOn" type="date" required></label>' +
+                        '<label data-external>Référence <input name="receipt" minlength="3" maxlength="120" required placeholder="N° du reçu ou du virement"></label>' +
+                        '<label data-external class="offer-checkout-check"><input name="verified" type="checkbox" required> J’ai bien reçu cet argent</label>';
                     quoteArea.append(external);
+                    const { paidWith, paidOn } = form.elements;
+                    paidOn.value = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Africa/Tunis' }).format(new Date());
+                    if (balance != null) paidWith.options[1].text += ' (' + Number(balance).toFixed(2) + ' DT)';
+                    paidWith.onchange = () => external.querySelectorAll('[data-external]').forEach(field => {
+                        field.hidden = paidWith.value === 'wallet';
+                        field.querySelector('input').disabled = field.hidden;
+                    });
                 }
                 submit.textContent = needsDeposit() ? 'Payer par reçu' : q.dueNow === '0.00' ? 'Confirmer sans paiement' :
-                    adminStudentId ? 'Confirmer le paiement externe' : 'Confirmer et payer ' + q.dueNow + ' DT';
+                    adminStudentId ? 'Enregistrer ' + q.dueNow + ' DT et donner l’accès' : 'Confirmer et payer ' + q.dueNow + ' DT';
                 refresh.hidden = false;
             } catch (error) {
                 if(error.code==='FULL_PAYMENT_REQUIRED'){

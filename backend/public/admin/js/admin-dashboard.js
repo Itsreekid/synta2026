@@ -131,11 +131,13 @@ const AdminDashboard = {
     async generateLoginToken(id) {
         try {
             const response = await fetch(`/api/admin/student/${id}/generate-token`, { method: 'POST' });
-            if (!response.ok) throw new Error('Failed to generate token');
-            return await response.json();
+            const data = await response.json().catch(() => ({}));
+            // The server explains why in French (for example a deactivated account).
+            if (!response.ok) return { success: false, error: data.error || 'Le lien n’a pas pu être créé.' };
+            return data;
         } catch (error) {
             console.error(error);
-            return { success: false, error: error.message };
+            return { success: false, error: 'Connexion interrompue. Réessayez.' };
         }
     },
 

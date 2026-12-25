@@ -86,7 +86,8 @@ router.get("/api/purchase/offer/history", authApiMiddleware, reply(async req => 
     `WITH history AS (
      SELECT p.id,o.title,p.amount,p.status,p.created_at,g.access_mode,g.starts_at,g.expires_at,g.revoked_at,
             initial.external_paid_on::text, reversal.recorded_at AS payment_reversed_at,
-            NULL::numeric AS upgrade_credit,NULL::numeric AS installment_remaining,NULL::json AS schedule,NULL::uuid AS arrangement_id
+            NULL::numeric AS upgrade_credit,NULLIF(a.quoted_price-a.paid_total-a.credit_total,0) AS installment_remaining,NULL::json AS schedule,NULL::uuid AS arrangement_id,
+            a.quoted_price AS installment_total,a.next_due_date::text AS next_due_date
      FROM payments p JOIN offers o ON o.id=p.offer_id LEFT JOIN offer_access_grants g ON g.payment_id=p.id
      LEFT JOIN offer_installment_arrangements a ON a.grant_id=g.id
      LEFT JOIN LATERAL (SELECT ip.id,ip.external_paid_on FROM offer_installment_payments ip
@@ -96,8 +97,8 @@ router.get("/api/purchase/offer/history", authApiMiddleware, reply(async req => 
      UNION ALL
      SELECT u.id,o.title,a.paid_total,'scheduled_offer',u.confirmed_at,g.access_mode,g.starts_at,g.expires_at,g.revoked_at,
             NULL,NULL,a.credit_total,a.quoted_price-a.paid_total-a.credit_total,
-            (SELECT json_agg(json_build_object('position',s.position,'remaining',s.remaining::text,'dueDate',s.due_date) ORDER BY s.position)
-              FROM offer_installment_schedule_balances s WHERE s.arrangement_id=a.id),a.id
+            (SELECT json_agg(json_build_object('position',s.position,'amount',s.amount::text,'remaining',s.remaining::text,'dueDate',s.due_date) ORDER BY s.position)
+              FROM offer_installment_schedule_balances s WHERE s.arrangement_id=a.id),a.id,a.quoted_price,a.next_due_date::text
      FROM offer_upgrade_confirmations u JOIN offers o ON o.id=u.target_offer_id
      JOIN offer_access_grants g ON g.upgrade_confirmation_id=u.id
      JOIN offer_installment_arrangements a ON a.grant_id=g.id WHERE u.user_id=$1
@@ -113,7 +114,7 @@ router.get("/api/admin/student/:id/offer-upgrade/:targetId/sources", requireAdmi
   upgradeSources(req.params.targetId, req.params.id)
 ));
 router.post("/api/admin/student/:id/offer-upgrade/quote", requireAdmin, reply(req =>
-  quoteOfferUpgrade(pool, req.params.id, req.body ?? {})
+  quoteOfferUpgrade(pool, req.params.id, req.body ?? {}, true)
 ));
 router.post("/api/admin/student/:id/offer-upgrade/confirm", requireAdmin, reply(req =>
   confirmOfferUpgrade(pool, req.params.id, req.body ?? {}, req.user.id)
@@ -127,7 +128,7 @@ router.get(arrangements, requireAdmin, reply(async req => {
       a.credit_total, CASE WHEN a.grant_id IS NOT NULL THEN a.quoted_price-a.paid_total-a.credit_total END AS remaining,
       a.next_due_date::text, g.starts_at, g.expires_at, g.revoked_at,
       (g.revoked_at IS NULL AND g.expires_at > NOW()) AS can_revoke_access,
-      COALESCE((SELECT json_agg(json_build_object('position',s.position,'remaining',s.remaining::text,'dueDate',s.due_date) ORDER BY s.position)
+      COALESCE((SELECT json_agg(json_build_object('position',s.position,'amount',s.amount::text,'remaining',s.remaining::text,'dueDate',s.due_date) ORDER BY s.position)
         FROM offer_installment_schedule_balances s WHERE s.arrangement_id=a.id), '[]'::json) AS schedule,
       COALESCE((SELECT json_agg(json_build_object('id',c.id,'amount',c.amount::text,'sourceTitle',source.title,
         'correctedAt',r.recorded_at,'reason',r.reason) ORDER BY c.id)
