@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gestion des Séances — Admin</title>
-    <link rel="stylesheet" href="/admin/css/session-manager.css?v=4">
+    <link rel="stylesheet" href="/admin/css/session-manager.css?v=7">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
@@ -720,7 +720,8 @@ async function recordingAction(url, options, success) {
         if (cleanup && cleanup.moved !== cleanup.selected) {
             showToast(`Replay publié. Corbeille Zoom : ${cleanup.moved}/${cleanup.selected} confirmé(s). Vérifiez les autres fichiers sur Zoom.`, 'error');
         } else {
-            showToast(cleanup ? `Replay publié. ${cleanup.moved} fichier(s) dans la corbeille Zoom.` : success, 'success');
+            const kept = cleanup?.kept ? ` ${cleanup.kept} fichier(s) gardé(s) sur Zoom : voir « Nettoyer Zoom ».` : '';
+            showToast(cleanup ? `Replay publié. ${cleanup.moved} fichier(s) dans la corbeille Zoom.${kept}` : success, 'success');
         }
         await loadSessions();
     } catch (error) { showToast(error.message, 'error'); }
@@ -749,7 +750,7 @@ function retryRecording(importId) {
 }
 
 function deleteRecording(importId) {
-    if (!confirm('Placer ce segment dans la Corbeille ? Il restera récupérable pendant au moins 48 heures. L’original reste sur Zoom.')) return;
+    if (!confirm('Placer ce segment dans la Corbeille ? Il restera récupérable pendant au moins 48 heures. Si Zoom a déjà été nettoyé, l’original n’y est plus.')) return;
     recordingAction(`${API}/api/live/admin/recordings/${encodeURIComponent(importId)}`, { method: 'DELETE' }, 'Segment placé dans la Corbeille pendant au moins 48 heures.');
 }
 
@@ -986,6 +987,7 @@ function renderCard(s, status) {
         </div>
         <div class="session-actions">
             ${hostBtn}
+            ${status !== 'completed' ? `<button class="btn-secondary session-icon-action" data-remind-session aria-label="Envoyer un rappel par e-mail" title="Envoyer un rappel par e-mail" onclick="openSessionManager('${s.id}',this,true)"><i class="fas fa-envelope" aria-hidden="true"></i></button>` : ''}
             <button class="btn-secondary session-icon-action" data-manage-session aria-label="Gérer la séance" title="Gérer la séance" onclick="openSessionManager('${s.id}',this)"><i class="fas fa-cog" aria-hidden="true"></i></button>
             <button class="btn-danger session-icon-action" data-delete-session aria-label="Supprimer la séance" title="Supprimer la séance" onclick="deleteSession('${s.id}')"><i class="fas fa-trash" aria-hidden="true"></i></button>
             ${status !== 'completed' && hasUpcomingSibling ? `<button class="btn-secondary" onclick="deleteSession('${s.id}', true)">Annuler la série</button>` : ''}
@@ -1365,7 +1367,7 @@ function escT(str) {
 <script src="/admin/js/recording-ui.js?v=1"></script>
 <script src="/js/replay-player.js?v=4"></script>
 <script src="/admin/js/free-replay-picker.js?v=1"></script>
-<script src="/admin/js/session-manager.js?v=16"></script>
+<script src="/admin/js/session-manager.js?v=19"></script>
 <script src="/admin/js/historical-replay.js?v=4"></script>
 </body>
 </html>

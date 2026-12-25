@@ -1191,6 +1191,15 @@ function allowRecordingRecovery(req,res,next) {
   if(++item.count>10)return res.status(429).json({error:'Trop de recherches. Réessayez dans une minute.'});
   recoveryRequests.set(req.user.id,item);next();
 }
+// Cleaning one replay takes two calls (list, confirm); its own limit lets the admin clean several in a row.
+const cleanupRequests = new Map();
+function allowZoomCleanup(req, res, next) {
+  const now = Date.now();
+  let item = cleanupRequests.get(req.user.id);
+  if (!item || item.until < now) cleanupRequests.set(req.user.id, item = { until: now + 60000, count: 0 });
+  if (++item.count > 30) return res.status(429).json({ error: 'Trop de nettoyages. Réessayez dans une minute.' });
+  next();
+}
 const validOccurrence = value => typeof value==='string' && value.length>0 && value.length<=512 && !/^\d+$/.test(value);
 
 // Discovery is read-only. Only the explicitly selected file IDs are queued later.
@@ -1381,9 +1390,67 @@ router.post("/admin/recordings/publish", requireAdmin, requireRecordingsTable, a
   }
 });
 
+// « Nettoyer Zoom »: the occurrence behind the session's published replay, or null.
+async function publishedOccurrence(sessionId) {
+  const { rows: [row] } = await pool.query(
+    `SELECT p.zoom_meeting_uuid AS uuid FROM live_sessions s
+     JOIN zoom_recording_imports p ON p.live_session_id = s.id AND p.status = 'published' AND p.object_key = s.replay_url
+     WHERE s.id = $1 AND s.status <> 'cancelled' LIMIT 1`, [sessionId]);
+  return row?.uuid || null;
+}
+function refuseCleanup(res, error, sessionId) {
+  recordingLog('zoom_cleanup_failed', { sessionId, status: error.status, error: error.code || error.name });
+  if (error.status === 429) return res.status(429).json({ error: 'Zoom limite les demandes pour le moment. Réessayez plus tard.' });
+  return res.status(502).json({ error: 'Impossible de lire les enregistrements sur Zoom. Réessayez.' });
+}
+
+/**
+ * POST /api/live/admin/recordings/zoom-cleanup/preview — ADMIN ONLY, read-only
+ * Lists the Zoom files of the published replay: what would move to the Zoom trash and what stays, with the reason.
+ */
+router.post("/admin/recordings/zoom-cleanup/preview", requireAdmin, requireRecordingsTable, allowZoomCleanup, async (req, res) => {
+  const { sessionId } = req.body || {};
+  if (!uuidPattern.test(sessionId || "")) return res.status(400).json({ error: "Séance invalide." });
+  try {
+    const uuid = await publishedOccurrence(sessionId);
+    if (!uuid) return res.status(409).json({ error: "Publiez d’abord un enregistrement Zoom pour cette séance." });
+    const { files } = await recordingWorker.zoomCleanup.preview(pool, sessionId, uuid);
+    res.json({ enabled: recordingWorker.zoomCleanup.enabled(),
+      files: files.map(({ id, type, start, size, saved, move, reason }) => ({ id, type, start, size, saved, move, reason })) });
+  } catch (error) {
+    if (error.status === 404) return res.json({ enabled: recordingWorker.zoomCleanup.enabled(), files: [] });
+    refuseCleanup(res, error, sessionId);
+  }
+});
+
+/**
+ * POST /api/live/admin/recordings/zoom-cleanup — ADMIN ONLY
+ * Body: { sessionId, fileIds } — moves the confirmed files to the Zoom trash. Every file is checked again first.
+ */
+router.post("/admin/recordings/zoom-cleanup", requireAdmin, requireRecordingsTable, allowZoomCleanup, async (req, res) => {
+  const { sessionId, fileIds } = req.body || {};
+  if (!uuidPattern.test(sessionId || "") || !Array.isArray(fileIds) || !fileIds.length || fileIds.length > 200
+      || fileIds.some(id => typeof id !== "string")) return res.status(400).json({ error: "Choisissez les fichiers à nettoyer." });
+  if (!recordingWorker.zoomCleanup.enabled()) return res.status(409).json({ error: "Le nettoyage de Zoom est désactivé." });
+  let client;
+  try {
+    const uuid = await publishedOccurrence(sessionId);
+    if (!uuid) return res.status(409).json({ error: "Publiez d’abord un enregistrement Zoom pour cette séance." });
+    client = await pool.connect();
+    const result = await recordingWorker.zoomCleanup.run(client, sessionId, uuid, fileIds);
+    discovery.invalidate(sessionId);
+    recordingLog('zoom_cleanup', { sessionId, adminId: req.user.id, moved: result.moved, selected: result.selected });
+    res.json({ success: true, moved: result.moved, requested: fileIds.length });
+  } catch (error) {
+    refuseCleanup(res, error, sessionId);
+  } finally {
+    client?.release();
+  }
+});
+
 /**
  * DELETE /api/live/admin/recordings/:importId — ADMIN ONLY
- * Deletes an unpublished segment from R2 only. The Zoom cloud recording is kept,
+ * Deletes an unpublished segment from R2 only. This never touches Zoom (its original may already be in the Zoom trash),
  * and the row stays so the same Zoom file is never imported again.
  */
 router.delete("/admin/recordings/:importId", requireAdmin, requireRecordingsTable, async (req, res) => {

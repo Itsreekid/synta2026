@@ -343,6 +343,8 @@ test("timed offers on disposable PostgreSQL", { skip: !process.env.BUGI_QA_POSTG
           },
           body: JSON.stringify(body)
         });
+      const paymentEmails = await import("../services/payment-emails.js");
+      const mails = [];
       try {
         const offerId = await makeOffer("monthly");
         const quotePath = "/api/purchase/offer/quote";
@@ -378,6 +380,49 @@ test("timed offers on disposable PostgreSQL", { skip: !process.env.BUGI_QA_POSTG
         assert.ok((await (await call(history, { id: learner })).json()).purchases.some(p => p.title === edit.title && p.expires_at));
         assert.ok((await (await call(history, { id: second })).json()).purchases.every(p => p.title !== edit.title));
         assert.equal((await call("/api/purchase/offer", { id: second, body: { offerId: legacy } })).status, 204);
+        await httpTest.test("sales are confirmed by e-mail once, only to a confirmed address, and never block the payment", async () => {
+          assert.equal(mails.length, 0, "nothing is e-mailed outside production");
+          let broken = false;
+          paymentEmails.setPaymentEmailSender(async (mail, key) => { mails.push({ ...mail, key }); if (broken) throw new Error("synthetic outage"); });
+          const settle = () => new Promise(resolve => setTimeout(resolve, 250));
+          const buyer = await user("mail-buyer");
+          await db.query("UPDATE users SET balance=100, email_verified=true, name='Amira <b>Test</b>' WHERE id=$1", [buyer]);
+          const monthlyId = await makeOffer("monthly");
+          const buy = requestFor(monthlyId, await createOfferQuote(db, buyer, monthlyId));
+          for (let i = 0; i < 2; i++) assert.equal((await call("/api/purchase/offer", { id: buyer, body: buy })).status, 200);
+          await settle();
+          assert.equal(mails.length, 1, "a repeated request sends no second e-mail");
+          assert.match(mails[0].subject, /Ton accès est ouvert : Synthetic timed/);
+          assert.match(mails[0].text, /Montant reçu : 30,10 DT\nReste à payer : Rien/);
+          assert.match(mails[0].text, /Accès jusqu’au : .+ inclus/);
+          assert.match(mails[0].html, /Coucou Amira,/);
+
+          const annualId = await makeOffer("academic_year", "10.10");
+          const base = `/api/admin/student/${buyer}/installment-arrangements`;
+          const asAdmin = body => ({ id: admin, role: "admin", body });
+          const draft = await createInstallment(db, buyer, annualId, admin);
+          const pay = amount => ({ amount, source: "external", externalConfirmed: true, requestId: randomUUID() });
+          assert.equal((await call(`${base}/${draft.id}/confirm`, asAdmin(pay("10.10")))).status, 200);
+          await settle();
+          assert.match(mails[1].text, /Montant reçu : 10,10 DT\nReste à payer : 20 DT/);
+          assert.equal((await call(`${base}/${draft.id}/payments`, asAdmin(pay("15.00")))).status, 200);
+          await settle();
+          assert.match(mails[2].subject, /Paiement reçu : 15 DT/); assert.match(mails[2].text, /Reste à payer : 5 DT/);
+          const old = { ...pay("1.00"), paidOn: "2024-01-05", receiptReference: "old-mail-test" };
+          assert.equal((await call(`${base}/${draft.id}/payments`, asAdmin(old))).status, 200);
+          await settle();
+          assert.equal(mails.length, 3, "an old payment recorded later sends nothing");
+          broken = true;
+          assert.equal((await call(`${base}/${draft.id}/payments`, asAdmin(pay("1.00")))).status, 200, "an e-mail outage does not affect the payment");
+          await settle();
+          broken = false;
+          await db.query("UPDATE users SET email_verified=false WHERE id=$1", [buyer]);
+          assert.equal((await call(`${base}/${draft.id}/payments`, asAdmin(pay("3.00")))).status, 200);
+          await settle();
+          assert.equal(mails.length, 4, "no e-mail to an unconfirmed address");
+          assert.equal(new Set(mails.map(mail => mail.key)).size, 4);
+          paymentEmails.setPaymentEmailSender(null);
+        });
         await httpTest.test("a course added to a timed offer after purchase opens for existing buyers only", async () => {
           const added = await call("/api/admin/courses", { id: admin, role: "admin",
             body: { title: "Added after purchase", price: 0, is_published: true, offers_ids: [offerId] } });

@@ -1,4 +1,5 @@
 import { completeLegacyPurchase } from "../services/receipt-checkout.js";
+import { sendPaymentEmail } from "../services/payment-emails.js";
 // =====================================================
 // PURCHASE API ROUTES
 // =====================================================
@@ -168,6 +169,7 @@ router.post("/offer", authApiMiddleware, activeAccount, verifiedEmail, async (re
 
     const debit = await completeLegacyPurchase(client, userId, offer, offerId);
     await client.query("COMMIT");
+    void sendPaymentEmail(pool, userId, { legacyOfferId: offerId });
     return res.json({ success: true, message: "Offer purchased successfully", newBalance: Number(debit.rows[0].balance) });
   } catch (error) {
     if (client) await client.query("ROLLBACK").catch(() => {});

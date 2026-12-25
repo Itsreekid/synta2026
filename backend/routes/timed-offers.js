@@ -8,6 +8,7 @@ import {
   UUID, createOfferQuote, buyTimedOffer, createInstallment, confirmInstallment,
   collectInstallment, changeInstallmentDeadline, reverseInstallmentPayment, revokeInstallmentAccess
 } from "../services/timed-offers.js";
+import { sendPaymentEmail } from "../services/payment-emails.js";
 import { calendarSuggestions } from "../services/offer-calendar.js";
 import { suggestInstallments } from "../services/offer-installment-advisor.js";
 import { quoteOfferUpgrade, confirmOfferUpgrade, saveUpgradePolicy, correctUpgradeClaim, upgradesEnabled } from "../services/offer-upgrades.js";
@@ -30,6 +31,15 @@ const reply = work => async (req, res) => {
     return res.status(500).json({ success: false, error: "Opération indisponible." });
   }
 };
+// Confirms a NEW sale to the student by e-mail, after it is saved. Not awaited: it never delays or fails the payment.
+const withEmail = (studentId, work) => async req => {
+  const result = await work(req);
+  if (!result.alreadyPurchased && !result.alreadyConfirmed && !result.alreadyRecorded) {
+    void sendPaymentEmail(pool, studentId(req), result.paymentId ? { installmentPaymentId: result.paymentId } : { grantId: result.grantId });
+  }
+  return result;
+};
+const self = req => req.user.id, target = req => req.params.id;
 
 router.post("/api/purchase/offer/quote", authApiMiddleware, activeAccount, quoteLimit, reply(req =>
   createOfferQuote(pool, req.user.id, req.body?.offerId)
@@ -53,13 +63,13 @@ router.get("/api/purchase/offer-upgrade/:targetId/sources", authApiMiddleware, r
 router.post("/api/purchase/offer-upgrade/quote", authApiMiddleware, activeAccount, quoteLimit, reply(req =>
   quoteOfferUpgrade(pool, req.user.id, req.body ?? {})
 ));
-router.post("/api/purchase/offer-upgrade/confirm", authApiMiddleware, activeAccount, verifiedEmail, reply(req =>
+router.post("/api/purchase/offer-upgrade/confirm", authApiMiddleware, activeAccount, verifiedEmail, reply(withEmail(self, req =>
   confirmOfferUpgrade(pool, req.user.id, req.body ?? {})
-));
-router.post("/api/purchase/offer-installments/:arrangementId/pay", authApiMiddleware, activeAccount, verifiedEmail, reply(req =>
+)));
+router.post("/api/purchase/offer-installments/:arrangementId/pay", authApiMiddleware, activeAccount, verifiedEmail, reply(withEmail(self, req =>
   collectInstallment(pool, req.user.id, req.params.arrangementId, req.user.id,
     { amount: req.body?.amount, position: req.body?.position, requestId: req.body?.requestId, source: "wallet" }, true)
-));
+)));
 router.get("/api/admin/offers/:offerId/upgrade-policy", requireAdmin, reply(async req => {
   if (!UUID.test(req.params.offerId)) return { policy: null, sources: [] };
   const [policy, sources] = await Promise.all([
@@ -75,7 +85,7 @@ router.put("/api/admin/offers/:offerId/upgrade-policy", requireAdmin, reply(req 
 ));
 router.post("/api/purchase/offer", (req, _res, next) =>
   req.body?.quote != null || req.body?.requestId != null ? next() : next("route"),
-authApiMiddleware, activeAccount, verifiedEmail, reply(req => buyTimedOffer(pool, req.user.id, req.body)));
+authApiMiddleware, activeAccount, verifiedEmail, reply(withEmail(self, req => buyTimedOffer(pool, req.user.id, req.body))));
 
 router.get("/api/purchase/offer/history", authApiMiddleware, reply(async req => {
   const before = req.query.before;
@@ -116,9 +126,9 @@ router.get("/api/admin/student/:id/offer-upgrade/:targetId/sources", requireAdmi
 router.post("/api/admin/student/:id/offer-upgrade/quote", requireAdmin, reply(req =>
   quoteOfferUpgrade(pool, req.params.id, req.body ?? {}, true)
 ));
-router.post("/api/admin/student/:id/offer-upgrade/confirm", requireAdmin, reply(req =>
+router.post("/api/admin/student/:id/offer-upgrade/confirm", requireAdmin, reply(withEmail(target, req =>
   confirmOfferUpgrade(pool, req.params.id, req.body ?? {}, req.user.id)
-));
+)));
 router.post("/api/admin/student/:id/offer-upgrade/claims/:claimId/correction", requireAdmin, reply(req =>
   correctUpgradeClaim(pool, req.params.id, req.params.claimId, req.user.id, req.body ?? {})
 ));
@@ -154,12 +164,12 @@ router.get(arrangements, requireAdmin, reply(async req => {
 router.post(arrangements, requireAdmin, reply(req =>
   createInstallment(pool, req.params.id, req.body?.offerId, req.user.id)
 ));
-router.post(arrangements + "/:arrangementId/confirm", requireAdmin, reply(req =>
+router.post(arrangements + "/:arrangementId/confirm", requireAdmin, reply(withEmail(target, req =>
   confirmInstallment(pool, req.params.id, req.params.arrangementId, req.user.id, req.body ?? {})
-));
-router.post(arrangements + "/:arrangementId/payments", requireAdmin, reply(req =>
+)));
+router.post(arrangements + "/:arrangementId/payments", requireAdmin, reply(withEmail(target, req =>
   collectInstallment(pool, req.params.id, req.params.arrangementId, req.user.id, req.body ?? {})
-));
+)));
 router.post(arrangements + "/:arrangementId/payments/:paymentId/reversal", requireAdmin, reply(req =>
   reverseInstallmentPayment(pool, req.params.id, req.params.arrangementId, req.params.paymentId, req.user.id, req.body ?? {})
 ));

@@ -9,7 +9,7 @@ import { EventEmitter } from 'node:events';
 import { queueRecordingEvent,processNextRecording,createRecordingWorker } from '../services/zoom-recordings.js';
 import { settleRecording,resolveOccurrence,requestRecordingDeletion,restoreRecording,processNextDeletion } from '../services/recording-jobs.js';
 import { createRecordingDiscovery } from '../services/recording-discovery.js';
-import { trashPublishedFiles } from '../services/zoom-published-trash.js';
+import { planZoomCleanup, runZoomCleanup, trashPublishedFiles } from '../services/zoom-published-trash.js';
 import { validatedDestination,isPublicAddress,downloadRecording } from '../utils/recording-download.js';
 import { detectLiveFeatures,recordingDiagnostics,recordingImportsEnabled } from '../services/live-features.js';
 
@@ -171,6 +171,38 @@ test('recording reliability on disposable PostgreSQL',{skip:!process.env.BUGI_QA
         assert.equal((await storage.head(part.object_key)).ContentLength,4);
         assert.equal((await row('first')).status,'published');
       } finally {client.release();}
+    });
+    await t.test('Zoom cleanup takes audio, chat and other views, and always keeps a video without a verified copy',async()=>{
+      const sid=await session('cleanup'),uuid='cleanup-uuid',late='2030-01-01T18:40:00Z';
+      const data=event('cleanup',uuid,'clean-1');const [video]=data.object.recording_files;
+      await queueRecordingEvent(db,data);while(await processNextRecording(db,deps));
+      const saved=await row('clean-1');
+      const file=(id,file_type,extra={})=>({...video,id,file_type,...extra});
+      let files=[video,file('gallery','MP4',{recording_type:'gallery_view'}),file('audio','M4A'),file('chat','CHAT',{recording_start:'2030-01-01T18:03:00Z'}),
+        file('transcript','TRANSCRIPT',{status:'processing'}),{file_type:'TIMELINE',recording_start:video.recording_start},file('unsaved','MP4',{recording_start:late}),file('unsaved-audio','M4A',{recording_start:late})];
+      const calls=[],cleanup={recordings:async()=>({id:'cleanup',uuid,recording_files:files}),storage,trash:async(_,id)=>{calls.push(id);}};
+      const plan=async()=>Object.fromEntries((await planZoomCleanup(db,sid,uuid,cleanup)).files.map(item=>[item.id,item.move||item.reason]));
+      assert.ok(Object.values(await plan()).every(value=>value!==true),'nothing leaves Zoom before publication');
+      await db.query("UPDATE zoom_recording_imports SET status='published' WHERE id=$1",[saved.id]);
+      await db.query('UPDATE live_sessions SET replay_url=$1 WHERE id=$2',[saved.object_key,sid]);
+      assert.deepEqual(await plan(),{'clean-1':true,gallery:true,audio:true,chat:'not_saved',transcript:'processing',null:'no_id',unsaved:'not_saved','unsaved-audio':'not_saved'});
+      const client=await db.connect();
+      try{
+        assert.deepEqual(await runZoomCleanup(client,sid,uuid,cleanup,['audio','unsaved']),{moved:1,selected:1,kept:7},'only confirmed files, never an unsaved video');
+        assert.deepEqual(calls,['audio']);calls.length=0;
+        files=files.filter(item=>!['audio','unsaved','unsaved-audio','transcript'].includes(item.id));
+        assert.deepEqual(await trashPublishedFiles(client,sid,uuid,[saved],cleanup),{moved:3,selected:3,kept:1},'chat follows once every video is saved');
+        assert.deepEqual(calls,['clean-1','gallery','chat']);calls.length=0;
+        files=[file('audio-2','M4A'),file('audio-3','M4A')];
+        const limited={...cleanup,trash:async()=>{calls.push('try');throw Object.assign(new Error('slow down'),{status:429});}};
+        assert.deepEqual(await runZoomCleanup(client,sid,uuid,limited),{moved:0,selected:2,kept:0});assert.equal(calls.length,1,'stops when Zoom asks to slow down');
+        const gone={...cleanup,recordings:async()=>{throw Object.assign(new Error('none'),{status:404});}};
+        assert.deepEqual(await trashPublishedFiles(client,sid,uuid,[saved],gone),{moved:0,selected:0,kept:0});
+        // A copy moved to Synta's own trash no longer counts as a backup.
+        await db.query('UPDATE zoom_recording_imports SET delete_requested_at=NOW() WHERE id=$1',[saved.id]);
+        assert.equal((await runZoomCleanup(client,sid,uuid,cleanup)).selected,0);
+      }finally{client.release();}
+      assert.equal((await storage.head(saved.object_key)).ContentLength,4,'the Synta copy is untouched');
     });
     await t.test('ambiguous occurrence requires explicit resolution without changing existing associations',async()=>{
       const first=await session('ambiguous');await session('ambiguous');await queueRecordingEvent(db,event('ambiguous','occ-ambiguous','ambiguous-file'));

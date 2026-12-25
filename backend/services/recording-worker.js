@@ -1,7 +1,7 @@
 import pool from "../config/db.js";
 import { createRecordingWorker } from "./zoom-recordings.js";
 import { openZoomRecordingDownload, getZoomOccurrenceRecordings, trashZoomRecordingFile } from "../utils/zoomClient.js";
-import { trashPublishedFiles } from './zoom-published-trash.js';
+import { planZoomCleanup, runZoomCleanup, trashPublishedFiles } from './zoom-published-trash.js';
 import { recordingImportsEnabled } from './live-features.js';
 import {
   abortR2MultipartUpload, completeR2MultipartUpload, createR2MultipartUpload,
@@ -22,9 +22,17 @@ export const recordingWorker = createRecordingWorker(pool, {
   storage: recordingStorage,
 }, { enabled: recordingImportsEnabled });
 
+const cleanupDeps = { recordings: getZoomOccurrenceRecordings, trash: trashZoomRecordingFile, storage: recordingStorage };
+const cleanupEnabled = () => recordingImportsEnabled() && process.env.ZOOM_TRASH_AFTER_PUBLISH_ENABLED === 'true';
+
 recordingWorker.afterPublication = async (client, sessionId, uuid, chosen) => {
-  if (!recordingImportsEnabled() || process.env.ZOOM_TRASH_AFTER_PUBLISH_ENABLED !== 'true') return;
-  return trashPublishedFiles(client, sessionId, uuid, chosen, {
-    recordings: getZoomOccurrenceRecordings, trash: trashZoomRecordingFile, storage: recordingStorage
-  });
+  if (!cleanupEnabled()) return;
+  return trashPublishedFiles(client, sessionId, uuid, chosen, cleanupDeps);
+};
+
+// « Nettoyer Zoom » on one published session: list first, then move the confirmed files.
+recordingWorker.zoomCleanup = {
+  enabled: cleanupEnabled,
+  preview: (db, sessionId, uuid) => planZoomCleanup(db, sessionId, uuid, cleanupDeps),
+  run: (client, sessionId, uuid, fileIds) => runZoomCleanup(client, sessionId, uuid, cleanupDeps, fileIds),
 };

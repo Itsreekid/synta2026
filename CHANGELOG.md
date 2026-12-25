@@ -1,3 +1,15 @@
+## 2026-12-25 — Payment e-mails and reminder button on each session row
+
+New offers (wallet, approved receipt, first installment, upgrade, admin sale) and later installments or debt payments now send the student a confirmation in the shared Synta e-mail design (amount, rest to pay, next installment, access end). Called after commit from purchase.js, timed-offers.js and admin-api.js; payment logic unchanged. Production only, confirmed addresses only. The quiz confirmation e-mail now uses the same design. Each session row that is not over has an envelope button that opens the reminder. No migration. Tested with a fake sender only.
+
+## 2026-12-25 — Reminder e-mail for a live session
+
+« Envoyer un rappel » in the admin session popup e-mails every active student who can open the session and has confirmed their e-mail: title, course, date, Tunis time, optional message, Bugi, button to the calendar. The admin sees the student list and the e-mail first. Sent through Resend in groups of 100; each sending is recorded in admin_audit_log, and one stopped by the quota resumes with the remaining students. No migration, no new environment variable. Tested with a fake sender only. Manual only: nothing is sent when a session is created. Next: send one real reminder to a test account and check the Resend plan's daily limit.
+
+## 2026-12-25 — Zoom cleanup covers every file of a published session
+
+With ZOOM_TRASH_AFTER_PUBLISH_ENABLED=true, publishing now also moves other views, audio, chat and subtitles to the Zoom trash, not only the chosen video. « Nettoyer Zoom » in the session popup does the same for one already published Zoom replay: it lists the files first and moves only the confirmed ones. A video without a verified copy on Synta always stays on Zoom. Still off by default, no migration, tested with a fake Zoom only. Next: enable it on one disposable recording and check the Zoom trash.
+
 ## 2026-12-25 — Session title and date changes reach Zoom
 
 Renaming an upcoming session now renames its Zoom meeting, and rescheduling sends the date and current title. If Zoom refuses, nothing is saved on Synta. Sessions created together share one Zoom meeting without a fixed date: rescheduling one changes nothing on Zoom, and the Zoom title follows the next upcoming session only. The admin message states which case applied. Single-date free-session campaigns also send a new title. Finished sessions never change Zoom. No migration.

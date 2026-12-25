@@ -108,6 +108,71 @@ test('occurrence cards, segment summaries and compact trash work at phone and de
     }finally{await new Promise(resolve=>fixture.server.close(resolve));}
 });
 
+test('session reminder shows recipients and the e-mail before sending',{skip:!process.env.TIMED_QA_CHROME,timeout:60000},async()=>{
+    const fixture=await createSessionManagerFixture();
+    fixture.sessions[0].scheduled_at=new Date(Date.now()+3*86400000).toISOString();fixture.sessions[0].title='Révision Python : les fonctions';
+    try{
+        await withTimedOfferBrowser(process.env.TIMED_QA_CHROME,'http://127.0.0.1:'+fixture.server.address().port,async({open,evaluate,until,errors,screenshot})=>{
+            const sends=()=>fixture.calls.filter(call=>call.method==='POST'&&call.path.endsWith('/reminder'));
+            for(const width of [360,1440]){
+                const before=sends().length;
+                await open('/admin/pages/sessions.html','synthetic-admin',width);await until(()=>evaluate('allSessions.length===3'),'sessions');
+                await evaluate(`openSessionManager('${fixture.singleId}')`);await until(()=>evaluate("!document.querySelector('[data-refresh]').disabled"),'past session');
+                assert.equal(await evaluate("document.querySelector('[data-remind]').getClientRects().length"),0,'hidden once the session is over');
+                await evaluate("document.querySelector('[data-close]').click()");
+                assert.equal(await evaluate("document.querySelectorAll('[data-remind-session]').length"),1,'only on the row of the session that is not over');
+                assert.ok(await evaluate("document.documentElement.scrollWidth<=innerWidth+1"));
+                if(process.env.SESSION_MANAGER_SCREENSHOTS)await screenshot(process.env.SESSION_MANAGER_SCREENSHOTS+'-row-'+width+'.png');
+                await evaluate(`document.querySelector('#card-${fixture.emptyId} [data-remind-session]').click()`);await until(()=>evaluate("Boolean(document.querySelector('[data-send-reminder]'))"),'reminder ready');
+                assert.match(await evaluate("document.querySelector('.session-reminder').textContent"),/2 élèves recevront cet e-mail\. 1 élève sans e-mail confirmé/);
+                assert.equal(await evaluate("document.querySelectorAll('.session-reminder li b').length"),0);
+                assert.deepEqual(await evaluate("[...document.querySelectorAll('.session-reminder button,[data-remind]')].filter(button=>button.getBoundingClientRect().height<43.9).map(button=>button.textContent+' '+button.getBoundingClientRect().height)"),[]);
+                await evaluate("document.querySelector('.session-reminder textarea').value='Apportez l’exercice 3.'");
+                if(process.env.SESSION_MANAGER_SCREENSHOTS)await screenshot(process.env.SESSION_MANAGER_SCREENSHOTS+'-reminder-'+width+'.png');
+                await evaluate("document.querySelector('.session-reminder [data-preview]').open=true");
+                await until(()=>evaluate("(()=>{const d=document.querySelector('.session-reminder iframe').contentDocument;return d.images.length===2&&[...d.images].every(i=>i.naturalWidth>0)})()"),'e-mail images');
+                assert.ok(await evaluate("document.querySelector('.session-manager-body').scrollWidth<=document.querySelector('.session-manager-body').clientWidth+1"));
+                assert.equal(sends().length,before,'opening it sends nothing');
+                await evaluate("document.querySelector('[data-send-reminder]').click()");
+                await until(()=>evaluate("document.querySelector('.session-manager-notice').textContent==='Rappel envoyé à 2 élèves.'"),'sent');
+                assert.equal(sends().length,before+1);assert.equal(sends().at(-1).body.note,'Apportez l’exercice 3.');
+            }
+            assert.deepEqual(errors,[]);
+        });
+    }finally{await new Promise(resolve=>fixture.server.close(resolve));}
+});
+
+test('Zoom cleanup lists files first, then moves only the confirmed ones',{skip:!process.env.TIMED_QA_CHROME,timeout:60000},async()=>{
+    const fixture=await createSessionManagerFixture();
+    try{
+        await withTimedOfferBrowser(process.env.TIMED_QA_CHROME,'http://127.0.0.1:'+fixture.server.address().port,async({open,evaluate,until,errors,screenshot})=>{
+            const runs=()=>fixture.calls.filter(call=>call.path==='/live/admin/recordings/zoom-cleanup');
+            const show=async(width,id)=>{await open('/admin/pages/sessions.html','synthetic-admin',width);await until(()=>evaluate('allSessions.length===3'),'sessions');
+                await evaluate(`openSessionManager('${id}')`);await until(()=>evaluate("!document.querySelector('[data-refresh]').disabled"),'manager ready');};
+            for(const width of [360,1440]){
+                const before=runs().length;
+                await show(width,fixture.emptyId);assert.equal(await evaluate("Boolean(document.querySelector('[data-clean-zoom]'))"),false,'only for a published Zoom replay');
+                await show(width,fixture.singleId);
+                await evaluate("document.querySelector('[data-clean-zoom]').click()");await until(()=>evaluate("Boolean(document.querySelector('[data-confirm-cleanup]'))"),'list shown');
+                assert.equal(await evaluate("document.querySelectorAll('[data-move] li').length+'/'+document.querySelectorAll('[data-keep] li').length"),'4/1');
+                assert.match(await evaluate("document.querySelector('[data-keep]').textContent"),/Pas de copie vérifiée sur Synta/);
+                assert.equal(runs().length,before,'the list moves nothing');
+                assert.ok(await evaluate("document.querySelector('.session-manager-body').scrollWidth<=document.querySelector('.session-manager-body').clientWidth+1"));
+                assert.ok(await evaluate("document.querySelector('[data-confirm-cleanup]').getBoundingClientRect().height>=44"));
+                await evaluate("document.querySelector('[data-zoom-cleanup]').scrollIntoView({block:'center'})");
+                if(process.env.SESSION_MANAGER_SCREENSHOTS)await screenshot(process.env.SESSION_MANAGER_SCREENSHOTS+'-cleanup-'+width+'.png');
+                await evaluate("document.querySelector('[data-confirm-cleanup]').click()");
+                await until(()=>evaluate("document.querySelector('.session-manager-notice').textContent.includes('4 fichiers dans la corbeille Zoom')"),'result shown');
+                assert.deepEqual(runs().at(-1).body.fileIds,['video','gallery','audio','chat']);
+            }
+            fixture.setCleanupEnabled(false);const before=runs().length;
+            await evaluate("document.querySelector('[data-clean-zoom]').click()");await until(()=>evaluate("document.querySelector('[data-zoom-cleanup]')?.textContent.includes('désactivé')"),'disabled explained');
+            assert.equal(await evaluate("Boolean(document.querySelector('[data-confirm-cleanup]'))"),false);assert.equal(runs().length,before);
+            assert.deepEqual(errors,[]);
+        });
+    }finally{await new Promise(resolve=>fixture.server.close(resolve));}
+});
+
 test('recording recovery and accurate feature errors at mobile and desktop widths',{
     skip:!process.env.TIMED_QA_CHROME,timeout:60000,
 },async()=>{

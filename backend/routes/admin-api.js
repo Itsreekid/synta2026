@@ -1,4 +1,5 @@
 import { completeCheckout } from "../services/receipt-checkout.js";
+import { sendPaymentEmail } from "../services/payment-emails.js";
 import { dashboardTheme, dashboardThemes } from "../services/dashboard-theme.js";
 import { saveUpgradePolicy, customInstallmentPlans, upgradesEnabled } from "../services/offer-upgrades.js";
 import { offerTerms, timedSalesEnabled, UUID } from "../services/timed-offers.js";
@@ -625,6 +626,7 @@ router.post("/api/admin/student/:id/enroll-partial", requireAdmin, async (req, r
     }
 
     await client.query("COMMIT");
+    void sendPaymentEmail(pool, userId, { legacyOfferId: offerId });
     return res.json({ success: true, newDebt: debtAmount });
   } catch (err) {
     await client?.query("ROLLBACK").catch(() => {});
@@ -677,12 +679,13 @@ router.post("/api/admin/student/:id/pay-debt", requireAdmin, async (req, res) =>
       await client.query(`UPDATE users SET debt = debt - $1 WHERE id = $2`, [paid, userId]);
     }
 
-    await client.query(
-      `INSERT INTO transactions (user_id, amount, type, status, description, created_at) VALUES ($1, $2, 'purchase', 'completed', $3, NOW())`,
+    const ledger = await client.query(
+      `INSERT INTO transactions (user_id, amount, type, status, description, created_at) VALUES ($1, $2, 'purchase', 'completed', $3, NOW()) RETURNING id`,
       [userId, paid, isExternal ? `Paiement externe du reste de la dette` : `Paiement du reste de la dette`]
     );
 
     await client.query("COMMIT");
+    void sendPaymentEmail(pool, userId, { debt: { transactionId: ledger.rows?.[0]?.id, amount: paid, remaining: debt - paid } });
     return res.json({ success: true });
   } catch (err) {
     await client?.query("ROLLBACK").catch(() => {});
@@ -1587,6 +1590,7 @@ router.post("/api/admin/payments/:id/confirm", requireAdmin, async (req, res) =>
     const finalBal = await client.query(`SELECT balance FROM users WHERE id = $1`, [tx.user_id]);
     await client.query("COMMIT");
 
+    if (purchasedOffer) void sendPaymentEmail(pool, tx.user_id, { receiptTransactionId: tx.id });
     console.log(`[admin/payments] Confirmed ${tx.id} (${amount} DT) for user ${tx.user_id} by ${req.user?.id}`);
     return res.json({ success: true, purchasedOffer, newBalance: finalBal.rows[0]?.balance });
   } catch (err) {

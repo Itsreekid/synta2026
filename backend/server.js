@@ -42,6 +42,7 @@ import practiceEnsembleRoutes from "./routes/practice-ensemble-api.js";
 import adminSocialApiRoutes from "./routes/admin-social-api.js";
 import academicRequestRoutes from "./routes/academic-requests.js";
 import adminStudentActivityRoutes from "./routes/admin-student-activity.js";
+import adminSessionReminderRoutes from "./routes/admin-session-reminder.js";
 import adminStudentNotesRoutes from "./routes/admin-student-notes.js";
 import adminCourseCategoryRoutes from "./routes/admin-course-categories.js";
 import adminStudioRoutes from "./routes/admin-studio.js";
@@ -235,6 +236,8 @@ app.use(adminSocialApiRoutes);
 app.use(academicRequestRoutes);
 // Admin « Activité de l'étudiant » popup (read-only)
 app.use(adminStudentActivityRoutes);
+// Admin « Envoyer un rappel » : reminder e-mail for one live session
+app.use(adminSessionReminderRoutes);
 // Admin « Notes d'appel » per student (private, migration 202612110001)
 app.use(adminStudentNotesRoutes);
 // Admin academic subjects / training categories (« Public cible » of a course)

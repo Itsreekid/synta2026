@@ -92,6 +92,23 @@ html.session-manager-open { overflow: hidden; }
 .zoom-publish-actions small { color:#687d8d; font-size:.75rem; }
 .session-manager [data-recovery] { display:flex; flex-direction:column; align-items:stretch; gap:.8rem; }
 .session-manager [data-recovery] > button { align-self:flex-start; width:auto; }
+.zoom-section-heading > div { flex:1 1 240px; }
+.session-reminder { display:flex; flex-direction:column; gap:.8rem; margin-bottom:1.2rem; padding:1rem; border:1px solid #cfe3ec; border-radius:12px; background:#f6fbfd; }
+.session-manager .session-reminder button,.session-manager .session-manager-footer [data-remind] { min-height:44px; }
+.session-reminder h3,.session-reminder p { margin:0; }
+.session-reminder p,.session-reminder summary,.session-reminder li { font-size:.88rem; color:#425b6b; overflow-wrap:anywhere; }
+.session-reminder label { font-size:.88rem; font-weight:700; }
+.session-reminder textarea { width:100%; box-sizing:border-box; min-height:76px; padding:.7rem; border:1px solid #ccd9e3; border-radius:10px; font:inherit; resize:vertical; }
+.session-reminder summary { min-height:44px; display:flex; align-items:center; cursor:pointer; font-weight:700; }
+.session-reminder ul { max-height:180px; overflow:auto; margin:0; padding-left:1.2rem; }
+.session-reminder iframe { display:block; width:100%; height:520px; border:1px solid #dce5ec; border-radius:10px; background:#f8fafc; }
+.zoom-cleanup { display:flex; flex-direction:column; gap:.75rem; padding:1rem; border:1px solid #e2e8f0; border-radius:10px; }
+.zoom-cleanup h4 { margin:0; font-size:.92rem; }
+.zoom-cleanup p { margin:0; font-size:.85rem; color:#526878; overflow-wrap:anywhere; }
+.zoom-cleanup ul { list-style:none; margin:0; padding:0; }
+.zoom-cleanup li { display:flex; flex-wrap:wrap; gap:.15rem .75rem; padding:.5rem 0; border-top:1px solid #eef2f7; font-size:.85rem; }
+.zoom-cleanup li span { margin-left:auto; color:#526878; }
+.zoom-cleanup li small { flex-basis:100%; color:#9a3412; }
 .zoom-trash { padding-top:.7rem; border-top:1px solid #e2e8f0; }
 .zoom-trash > summary { width:fit-content; min-height:44px; cursor:pointer; display:flex; align-items:center; gap:.55rem; color:#667c8d; font-size:.84rem; list-style:none; }
 .zoom-trash > summary::after { content:'⌄'; margin-left:.3rem; }

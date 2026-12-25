@@ -173,6 +173,49 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
       const result=await response.json();assert.equal(response.status,201,JSON.stringify(result));return result.sessions[0].id;
     };
     await db.query(await readFile(new URL('../../database/migrations/202611050001_create_notifications.sql',import.meta.url),'utf8'));
+    await t.test('session reminder e-mail: admin only, right students, no Zoom link, no accidental double sending', async () => {
+      process.env.DATABASE_URL ||= 'postgres://synthetic@127.0.0.1:1/unused'; // default pool never used: db is injected
+      const { createAdminSessionReminderRouter } = await import('../routes/admin-session-reminder.js');
+      const batches=[];let fail=null;
+      const mailApp=express();mailApp.use(express.json(),cookieParser());
+      mailApp.use(createAdminSessionReminderRouter({db,sendBatch:async(messages,key)=>{if(fail&&batches.length>=fail.after)throw Object.assign(new Error('x'),{status:fail.status});batches.push({messages,key});return {refused:0};}}));
+      const mailServer=mailApp.listen(0,'127.0.0.1');await once(mailServer,'listening');
+      try{
+        const call=async(id,user=admin,body)=>{const response=await fetch('http://127.0.0.1:'+mailServer.address().port+'/api/admin/sessions/'+id+'/reminder',{method:body?'POST':'GET',headers:{...(user?{cookie:'synta_access='+token(user)}:{}),'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});return {status:response.status,...await response.json()};};
+        const unconfirmed=await makeUser('Unconfirmed');await db.query('UPDATE users SET email_verified=false WHERE id=$1',[unconfirmed]);
+        const at=new Date(Date.now()+86400000);
+        const quiet=await course('Cours du rappel');
+        const id=await schedule({title:'Révision <b>Python</b>',startTime:at.toISOString(),courseIds:[quiet],grantedStudentIds:[guest]});
+        await db.query("UPDATE live_sessions SET granted_student_ids=$2,zoom_join_url='https://zoom.us/j/secret-join',zoom_start_url='https://zoom.us/s/secret-host' WHERE id=$1",[id,[guest,unconfirmed]]);
+        assert.equal((await call(id,guest)).status,403);assert.equal((await call(id,guest,{scheduledAt:at})).status,403);
+        assert.equal((await call('nope')).status,400);assert.equal((await call(randomUUID())).status,404);
+        const preview=await call(id);
+        assert.deepEqual(preview.recipients,['Guest']);assert.equal(preview.unconfirmed,1);assert.equal(preview.last,null);assert.equal(batches.length,0,'the preview sends nothing');
+        assert.equal((await call(id,admin,{scheduledAt:new Date(0),lastId:null})).status,409);
+        assert.equal((await call(id,admin,{scheduledAt:at,note:'x'.repeat(501)})).status,400);assert.equal(batches.length,0);
+        const sent=await call(id,admin,{scheduledAt:preview.scheduledAt,lastId:null,note:'Apportez <i>le livre</i>\nMerci'});
+        assert.deepEqual([sent.status,sent.sent,sent.remaining],[200,1,0]);
+        const [mail]=batches[0].messages;
+        assert.equal(mail.to,'Guest@example.invalid');
+        for(const part of [mail.html,mail.text])assert.doesNotMatch(part,/zoom\.us|secret/);
+        assert.match(mail.html,/Révision &lt;b&gt;Python&lt;\/b&gt;/);assert.match(mail.html,/&lt;i&gt;le livre&lt;\/i&gt;<br>Merci/);assert.match(mail.html,/\/app\/calendar/);assert.match(mail.text,/Cours : Cours du rappel/);
+        assert.equal((await call(id,admin,{scheduledAt:at,lastId:null})).status,409,'an old window cannot send twice');assert.equal(batches.length,1);
+        const again=await call(id);assert.equal(again.last.sent,1);
+        assert.equal((await call(id,admin,{scheduledAt:at,lastId:again.last.id})).status,200);assert.notEqual(batches[1].key,batches[0].key);
+        // 101 students: the second group fails, then the next sending reaches only the remaining student.
+        const many=(await db.query("INSERT INTO users(email,password_hash,name,role,email_verified) SELECT 'bulk'||n||'@example.invalid','synthetic','Bulk '||n,'user',true FROM generate_series(1,101) n RETURNING id")).rows.map(row=>row.id);
+        await db.query('UPDATE live_sessions SET granted_student_ids=$2 WHERE id=$1',[id,many]);
+        let last=(await call(id)).last.id;fail={after:0,status:429};
+        assert.equal((await call(id,admin,{scheduledAt:at,lastId:last})).status,429);assert.equal((await call(id)).last.id,last,'nothing recorded when nothing was sent');
+        batches.length=0;fail={after:1,status:429};
+        const partial=await call(id,admin,{scheduledAt:at,lastId:last});assert.deepEqual([partial.sent,partial.remaining],[100,1]);
+        fail=null;const rest=await call(id);assert.equal(rest.resuming,true);assert.equal(rest.recipients.length,1);
+        assert.equal((await call(id,admin,{scheduledAt:at,lastId:rest.last.id})).sent,1);
+        assert.equal(new Set(batches.flatMap(batch=>batch.messages.map(message=>message.to))).size,101);assert.deepEqual(batches.map(batch=>batch.messages.length),[100,1]);
+        await db.query("UPDATE live_sessions SET status='completed' WHERE id=$1",[id]);assert.equal((await call(id)).status,409);
+        await db.query('DELETE FROM live_sessions WHERE id=$1',[id]);await db.query('DELETE FROM courses WHERE id=$1',[quiet]);await db.query('DELETE FROM users WHERE id=ANY($1)',[[...many,unconfirmed]]);
+      }finally{await new Promise(resolve=>mailServer.close(resolve));}
+    });
     await t.test('finished private replay sharing allows playback only, and revocation removes it', async () => {
       const id = randomUUID();
       const key = 'live-replays/' + id + '/approved.mp4';
@@ -536,6 +579,18 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
       assert.equal(publishedResponse.status,200);
       assert.deepEqual((await publishedResponse.json()).zoomTrash,{moved:0,selected:2});
       assert.deepEqual(publishedChecks,[[ids,ids]]);
+      const cleanupRuns=[];let cleanupOn=false;
+      worker.zoomCleanup={enabled:()=>cleanupOn,preview:async()=>({files:[{id:'zoom-1',type:'M4A',start:null,size:5,saved:false,move:true,reason:null,copyId:'internal'}]}),
+        run:async(client,sessionId,uuid,fileIds)=>{cleanupRuns.push([sessionId,[...fileIds]]);return {moved:1,selected:1,kept:0};}};
+      const cleanup=(body,user=admin,path='')=>request('/api/live/admin/recordings/zoom-cleanup'+path,user,body);
+      assert.equal((await cleanup({sessionId:sid},guest,'/preview')).status,403);assert.equal((await cleanup({sessionId:sid,fileIds:['zoom-1']},guest)).status,403);
+      assert.equal((await cleanup({sessionId:randomUUID()},admin,'/preview')).status,409,'no published Zoom replay');
+      assert.deepEqual(await(await cleanup({sessionId:sid},admin,'/preview')).json(),{enabled:false,files:[{id:'zoom-1',type:'M4A',start:null,size:5,saved:false,move:true,reason:null}]});
+      assert.equal((await cleanup({sessionId:sid,fileIds:['zoom-1']})).status,409,'refused while switched off');assert.equal(cleanupRuns.length,0);
+      cleanupOn=true;
+      assert.equal((await cleanup({sessionId:sid,fileIds:[]})).status,400);
+      assert.deepEqual(await(await cleanup({sessionId:sid,fileIds:['zoom-1']})).json(),{success:true,moved:1,requested:1});assert.deepEqual(cleanupRuns,[[sid,['zoom-1']]]);
+      delete worker.zoomCleanup;
       assert.equal((await request('/api/live/admin/recordings/trash?sessionId='+sid,guest)).status,403);
       assert.equal((await request('/api/live/admin/recordings/'+ids[0]+'/restore',guest,{})).status,403);
       assert.equal((await request('/api/live/admin/recordings/publish',admin,{sessionId:sid,importIds:[ids[0]]})).status,200);

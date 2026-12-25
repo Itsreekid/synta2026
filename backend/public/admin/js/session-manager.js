@@ -17,7 +17,7 @@
             <section id="manager-resources" class="session-manager-panel" role="tabpanel" aria-labelledby="manager-tab-resources"></section>
             <section id="manager-details" class="session-manager-panel" role="tabpanel" aria-labelledby="manager-tab-details"></section>
         </div>
-        <footer class="session-manager-footer"><button type="button" class="btn-secondary" data-refresh>Actualiser</button><button type="button" class="btn-secondary" data-close>Fermer</button></footer>`;
+        <footer class="session-manager-footer"><button type="button" class="btn-secondary" data-refresh>Actualiser</button><button type="button" class="btn-primary" data-remind hidden>Envoyer un rappel</button><button type="button" class="btn-secondary" data-close>Fermer</button></footer>`;
     document.body.append(dialog);
     const notice = dialog.querySelector('[role=status]');
     const tabs = [...dialog.querySelectorAll('[role=tab]')];
@@ -91,7 +91,8 @@
             ${preview ? `<a class="btn-secondary" href="${preview}" target="_blank" rel="noopener noreferrer">Voir le replay publié</a>` : '<p>Ajoutez un enregistrement ou un lien pour cette séance.</p>'}</div>
             <div class="session-manager-actions"><button type="button" class="btn-secondary" data-upload>Téléverser le replay</button><button type="button" class="btn-secondary" data-external>Lien externe</button></div>
             <div class="zoom-section-heading"><div><h3>Enregistrements Zoom</h3><p>Choisir un enregistrement, puis ses parties à importer ou publier.</p></div>
-            ${session.zoom_meeting_id && liveFeatures.recordingDiagnostics?.status === 'ready' ? '<button type="button" class="btn-secondary" data-recover><i class="fas fa-search" aria-hidden="true"></i> Rechercher sur Zoom</button>' : ''}</div>
+            ${session.zoom_meeting_id && liveFeatures.recordingDiagnostics?.status === 'ready' ? '<button type="button" class="btn-secondary" data-recover><i class="fas fa-search" aria-hidden="true"></i> Rechercher sur Zoom</button>' : ''}
+            ${session.replay_source==='zoom' && liveFeatures.recordingDiagnostics?.status === 'ready' ? '<button type="button" class="btn-secondary" data-clean-zoom><i class="fas fa-broom" aria-hidden="true"></i> Nettoyer Zoom</button>' : ''}</div>
             ${featuresLoadError ? '<p class="session-manager-empty">'+RecordingUI.esc(featuresLoadError)+'</p>' : '<p class="zoom-readiness">'+RecordingUI.esc(RECORDING_DIAGNOSTICS[liveFeatures.recordingDiagnostics?.status] || (liveFeatures.recordings ? 'Enregistrements disponibles pour révision.' : RECORDING_DIAGNOSTICS.missing_migration))+'</p>'}
             ${!liveFeatures.recordings || featuresLoadError ? '' : recordingsLoadError ? '<p class="session-manager-empty">Impossible de charger les segments. Utilisez Actualiser pour réessayer.</p>' : !segments.length ? '<p class="session-manager-empty">Aucun segment importé pour cette séance.</p>' : '<input class="session-manager-search" type="search" aria-label="Rechercher un segment" placeholder="Rechercher un segment…"><div class="zoom-recording-list session-manager-list" id="recordings-'+session.id+'">'+recordingGroups(session,segments)+'</div><p data-no-results hidden>Aucun segment correspondant.</p>'+ (segments.some(recording=>['needs_review','published'].includes(recording.status))?'<div class="zoom-publish-actions"><button type="button" class="btn-primary" data-publish>Publier la sélection</button><small>Visible aux étudiants uniquement après publication.</small></div>':'')}
             ${liveFeatures.recordingDiagnostics?.schema === 'ready' || ['ready','disabled'].includes(liveFeatures.recordingDiagnostics?.status) ? '<details class="zoom-trash" data-trash><summary><i class="fas fa-trash" aria-hidden="true"></i> Corbeille <span data-trash-count>…</span></summary><div data-trash-list class="zoom-trash-list"></div></details>' : ''}`;
@@ -176,6 +177,8 @@
         };
         const recover = panel.querySelector('[data-recover]');
         if(recover) recover.onclick=()=>openRecovery(panel,session);
+        const clean=panel.querySelector('[data-clean-zoom]');
+        if(clean)clean.onclick=()=>openZoomCleanup(panel,session);
         const trash=panel.querySelector('[data-trash]');if(trash){trash.open=Boolean(trashOpen);void openTrash(panel,session);}
         const publish = panel.querySelector('[data-publish]');
         if (publish) publish.onclick = () => publishRecordings(session.id);
@@ -255,6 +258,46 @@
         };
         form.onsubmit=event=>{event.preventDefault();void search(input.value.trim());};
         panel.querySelector('.zoom-section-heading').after(form);void search('');
+    }
+    const zoomFileNames={M4A:'Audio',CHAT:'Discussion',TRANSCRIPT:'Transcription',CC:'Sous-titres',TIMELINE:'Repères',SUMMARY:'Résumé',CSV:'Sondages'};
+    const zoomKeepReasons={not_saved:'Pas de copie vérifiée sur Synta',processing:'Zoom prépare encore ce fichier',no_id:'Zoom ne permet pas de le supprimer séparément'};
+    // Shows what would leave Zoom before anything moves.
+    async function openZoomCleanup(panel,session){
+        panel.querySelector('[data-zoom-cleanup]')?.remove();
+        const button=panel.querySelector('[data-clean-zoom]'),box=document.createElement('section');
+        box.className='zoom-cleanup';box.dataset.zoomCleanup='';box.innerHTML='<p role="status" aria-live="polite">Lecture des fichiers sur Zoom…</p>';
+        panel.querySelector('.zoom-section-heading').after(box);button.disabled=true;
+        const status=box.querySelector('[role=status]');
+        try{
+            const data=await recordingRequest('zoom-cleanup/preview',{sessionId:session.id});
+            const move=data.files.filter(file=>file.move),keep=data.files.filter(file=>!file.move);
+            const count=n=>n+' fichier'+(n>1?'s':'');
+            const line=file=>'<li><strong>'+RecordingUI.esc(file.type==='MP4'?(file.saved||file.reason?'Vidéo':'Autre vue de la vidéo'):zoomFileNames[file.type]||file.type||'Fichier')+'</strong><span>'
+                +(file.start?RecordingUI.clock(file.start):'')+(file.size?' ('+RecordingUI.esc(RecordingUI.size(file.size))+')':'')+'</span>'+(file.reason?'<small>'+zoomKeepReasons[file.reason]+'</small>':'')+'</li>';
+            const total=move.reduce((sum,file)=>sum+(file.size||0),0);
+            status.textContent=!data.files.length?'Zoom n’a plus aucun fichier pour cette séance.':!move.length?'Rien à nettoyer pour le moment.':'Le replay reste sur Synta. Ces fichiers iront dans la corbeille Zoom, où vous pourrez les récupérer pendant un temps limité.';
+            if(move.length)box.insertAdjacentHTML('beforeend','<h4>À nettoyer : '+count(move.length)+(total?', '+RecordingUI.esc(RecordingUI.size(total)):'')+'</h4><ul data-move>'+move.map(line).join('')+'</ul>');
+            if(keep.length)box.insertAdjacentHTML('beforeend','<h4>Restent sur Zoom : '+count(keep.length)+'</h4><ul data-keep>'+keep.map(line).join('')+'</ul>');
+            const actions=document.createElement('div');actions.className='session-manager-actions';
+            const close=document.createElement('button');close.type='button';close.className='btn-secondary';close.textContent=move.length&&data.enabled?'Annuler':'Fermer';close.onclick=()=>box.remove();
+            if(move.length&&data.enabled){
+                const confirmButton=document.createElement('button');confirmButton.type='button';confirmButton.className='btn-primary';confirmButton.dataset.confirmCleanup='';confirmButton.textContent='Mettre '+count(move.length)+' dans la corbeille Zoom';
+                confirmButton.onclick=async()=>{
+                    confirmButton.disabled=close.disabled=true;status.textContent='Nettoyage en cours…';
+                    try{
+                        const result=await recordingRequest('zoom-cleanup',{sessionId:session.id,fileIds:move.map(file=>file.id)});
+                        const done=result.moved===result.requested;
+                        window.sessionManagerNotice(done?count(result.moved)+' dans la corbeille Zoom.':result.moved+' sur '+count(result.requested)+' dans la corbeille Zoom. Réessayez pour les autres, ou vérifiez la permission de suppression de l’application Zoom.',done?'success':'error');
+                        box.remove();
+                    }catch(error){status.textContent=error.message;confirmButton.disabled=close.disabled=false;}
+                };
+                actions.append(confirmButton);
+            }else if(move.length){
+                box.insertAdjacentHTML('beforeend','<p>Le nettoyage est désactivé. Pour l’activer : corbeille Zoom active, permission de suppression ajoutée à l’application Zoom, puis ZOOM_TRASH_AFTER_PUBLISH_ENABLED=true dans Coolify.</p>');
+            }
+            actions.append(close);box.append(actions);
+        }catch(error){status.textContent=error.message;}
+        finally{button.disabled=false;}
     }
     const trashRequests=new Map();
     async function openTrash(panel,session){
@@ -455,11 +498,78 @@
         };
         input('title').focus();
     }
+    // « Envoyer un rappel »: shows who gets the e-mail and what it looks like; sends only after confirmation.
+    const remindButton = dialog.querySelector('[data-remind]');
+    async function openReminder() {
+        const id = sessionId, url = API + '/api/admin/sessions/' + encodeURIComponent(id) + '/reminder';
+        const box = document.createElement('section');
+        box.className = 'session-reminder';
+        box.innerHTML = '<h3>Envoyer un rappel</h3><p role="status" aria-live="polite">Préparation du rappel…</p>';
+        dialog.querySelector('.session-reminder')?.remove();
+        dialog.querySelector('.session-manager-body').prepend(box);
+        box.scrollIntoView({ block:'nearest' });
+        const status = box.querySelector('[role=status]');
+        const students = n => n + ' élève' + (n > 1 ? 's' : '');
+        const call = async options => {
+            const response = await fetch(url, { credentials:'include', ...options });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(data.error || 'Action impossible. Réessayez.');
+            return data;
+        };
+        const actions = document.createElement('div');
+        actions.className = 'session-manager-actions';
+        const close = document.createElement('button');
+        close.type = 'button'; close.className = 'btn-secondary'; close.textContent = 'Annuler';
+        close.onclick = () => { box.remove(); remindButton.focus(); };
+        actions.append(close);
+        try {
+            const data = await call();
+            const count = data.recipients.length;
+            status.textContent = (count ? students(count) + (data.resuming ? ' n’ont pas encore reçu ce rappel.' : ' recevront cet e-mail.') : 'Aucun élève à prévenir pour cette séance.')
+                + (data.unconfirmed ? ' ' + students(data.unconfirmed) + ' sans e-mail confirmé : pas de rappel.' : '');
+            if (data.last) {
+                const last = document.createElement('p');
+                last.textContent = 'Dernier rappel : ' + new Date(data.last.at).toLocaleString('fr-FR', { timeZone:'Africa/Tunis', dateStyle:'long', timeStyle:'short' }) + ', ' + students(data.last.sent) + '.';
+                status.after(last);
+            }
+            if (count) {
+                box.insertAdjacentHTML('beforeend', '<details><summary>Voir les élèves</summary><ul></ul></details><div><label for="session-reminder-note">Message pour les élèves (facultatif)</label><textarea id="session-reminder-note" maxlength="500" dir="auto" placeholder="Exemple : apportez l’exercice 3."></textarea></div><details data-preview><summary>Voir l’e-mail</summary><p></p><iframe title="Aperçu de l’e-mail" sandbox="allow-same-origin"></iframe></details>');
+                box.querySelector('ul').append(...data.recipients.map(name => Object.assign(document.createElement('li'), { textContent:name || 'Sans nom' })));
+                box.querySelector('[data-preview] p').textContent = 'Objet : ' + data.subject;
+                box.querySelector('iframe').srcdoc = data.html;
+                const send = document.createElement('button');
+                send.type = 'button'; send.className = 'btn-primary'; send.dataset.sendReminder = '';
+                send.textContent = (data.last && !data.resuming ? 'Renvoyer à ' : 'Envoyer à ') + students(count);
+                send.onclick = async () => {
+                    send.disabled = close.disabled = true;
+                    status.textContent = 'Envoi en cours…';
+                    try {
+                        const result = await call({ method:'POST', headers:{ 'Content-Type':'application/json' },
+                            body:JSON.stringify({ scheduledAt:data.scheduledAt, lastId:data.last?.id ?? null, note:box.querySelector('textarea').value }) });
+                        if (sessionId === id) window.sessionManagerNotice('Rappel envoyé à ' + students(result.sent) + '.'
+                            + (result.refused ? ' ' + students(result.refused) + ' : adresse refusée.' : '')
+                            + (result.remaining ? ' Il reste ' + students(result.remaining) + ' : rouvrez le rappel plus tard pour continuer.' : ''), result.remaining || result.refused ? 'error' : 'success');
+                        box.remove();
+                    } catch (error) {
+                        status.textContent = error.message;
+                        send.disabled = close.disabled = false;
+                    }
+                };
+                actions.prepend(send);
+            }
+        } catch (error) {
+            status.textContent = error.message;
+        }
+        box.append(actions);
+    }
+    remindButton.onclick = openReminder;
     window.refreshSessionManager = () => {
         if (!dialog.open) return;
         const session = allSessions.find(item=>item.id===sessionId);
         if (!session) { notice.textContent='Cette séance est indisponible. Fermez puis actualisez la liste.';return; }
         dialog.querySelector('h2').textContent = session.title;
+        remindButton.hidden = ['cancelled','completed'].includes(session.status)
+            || Date.now() >= new Date(session.scheduled_at).getTime() + Number(session.duration_minutes || 60)*60000;
         renderReplays(session);
         renderResources(session);
         renderDetails(session);
@@ -479,12 +589,13 @@
         button.disabled = false;
     }
     dialog.querySelector('[data-refresh]').onclick = refresh;
-    window.openSessionManager = (id, trigger) => {
+    window.openSessionManager = (id, trigger, remind = false) => {
         sessionId=id;opener=trigger;selectedTab='replays';notice.textContent='';
+        remindButton.hidden=true;dialog.querySelector('.session-reminder')?.remove();
         dialog.showModal();
         document.documentElement.classList.add('session-manager-open');
         window.refreshSessionManager();
         dialog.querySelector('.session-manager-close').focus();
-        void refresh();
+        void refresh().then(() => { if (remind && dialog.open && sessionId === id && !remindButton.hidden) openReminder(); });
     };
 })();
