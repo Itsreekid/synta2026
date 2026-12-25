@@ -4,6 +4,7 @@ import { saveLearnerProfile } from './learner-onboarding.js';
 import { savedLearnerFields } from '../utils/learnerProfile.js';
 import { liveSessionAccess } from '../utils/offerAccess.js';
 import { campaignAudienceMatches, campaignPublicPolicy, publishedCampaignOccurrence } from './free-campaigns.js';
+import { prepareCancellation, sendCancellationEmails } from './session-cancellation.js';
 
 const digest = value => createHash('sha256').update(value).digest('hex');
 const tokenName = campaignId => 'synta_free_' + campaignId.replaceAll('-', '');
@@ -373,7 +374,8 @@ export async function createOccurrence(db, campaignId, actorId, input, zoom) {
 
 export async function changeOccurrence(db, campaignId, sessionId, actorId, input, zoom, accessPredicate) {
   if (!UUID.test(sessionId) || !['rescheduled', 'cancelled'].includes(input.action)) fail(400, 'Modification invalide.');
-  return transaction(db, async client => {
+  let cancellation = null;
+  const result = await transaction(db, async client => {
     await client.query('SELECT id FROM free_sessions WHERE id=$1 FOR UPDATE',[campaignId]);
     const prior = (await client.query('SELECT * FROM live_sessions WHERE id=$1 AND free_session_id=$2 FOR UPDATE', [sessionId, campaignId])).rows[0];
     if (!prior) fail(404, 'Séance introuvable.');
@@ -391,6 +393,8 @@ export async function changeOccurrence(db, campaignId, sessionId, actorId, input
           AND EXISTS(SELECT 1 FROM live_sessions ls WHERE ls.id=$1 AND ${accessPredicate('u.id')})`,
       [sessionId, 'La séance « ' + prior.title + ' » est reportée au ' + formatted + '.', input.startTime]);
     } else {
+      // Read who is registered before the reservations are cancelled.
+      cancellation = await prepareCancellation(client, [sessionId], accessPredicate);
       if (prior.zoom_meeting_id) await zoom.deleteZoomMeeting(prior.zoom_meeting_id);
       await client.query("UPDATE live_sessions SET status='cancelled' WHERE id=$1", [sessionId]);
       await client.query("UPDATE free_session_reservations SET status='cancelled',cancelled_at=now() WHERE live_session_id=$1 AND status='reserved'",[sessionId]);
@@ -401,4 +405,6 @@ export async function changeOccurrence(db, campaignId, sessionId, actorId, input
       VALUES($1,$2,$3,$4,$5)`, [sessionId, actorId, input.action, JSON.stringify(before), JSON.stringify(after)]);
     return { success: true };
   });
+  if (cancellation) void sendCancellationEmails(cancellation); // after COMMIT; never throws
+  return result;
 }

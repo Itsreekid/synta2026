@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gestion des Séances — Admin</title>
-    <link rel="stylesheet" href="/admin/css/session-manager.css?v=7">
+    <link rel="stylesheet" href="/admin/css/session-manager.css?v=8">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
@@ -989,7 +989,7 @@ function renderCard(s, status) {
             ${hostBtn}
             ${status !== 'completed' ? `<button class="btn-secondary session-icon-action" data-remind-session aria-label="Envoyer un rappel par e-mail" title="Envoyer un rappel par e-mail" onclick="openSessionManager('${s.id}',this,true)"><i class="fas fa-envelope" aria-hidden="true"></i></button>` : ''}
             <button class="btn-secondary session-icon-action" data-manage-session aria-label="Gérer la séance" title="Gérer la séance" onclick="openSessionManager('${s.id}',this)"><i class="fas fa-cog" aria-hidden="true"></i></button>
-            <button class="btn-danger session-icon-action" data-delete-session aria-label="Supprimer la séance" title="Supprimer la séance" onclick="deleteSession('${s.id}')"><i class="fas fa-trash" aria-hidden="true"></i></button>
+            <button class="btn-danger session-icon-action" data-delete-session aria-label="${status !== 'completed' ? 'Annuler la séance' : 'Supprimer la séance'}" title="${status !== 'completed' ? 'Annuler la séance' : 'Supprimer la séance'}" onclick="deleteSession('${s.id}')"><i class="fas fa-trash" aria-hidden="true"></i></button>
             ${status !== 'completed' && hasUpcomingSibling ? `<button class="btn-secondary" onclick="deleteSession('${s.id}', true)">Annuler la série</button>` : ''}
         </div>
     </div>`;
@@ -1283,17 +1283,60 @@ async function createSession() {
 }
 
 // ── Delete Session ─────────────────────────────────────────────────────
+// A session that has not finished is cancelled through this window; resolves to null when the admin keeps it.
+function askCancellation(session, series) {
+    return new Promise(resolve => {
+        const dialog = document.createElement('dialog');
+        dialog.className = 'session-cancel';
+        dialog.setAttribute('aria-labelledby', 'session-cancel-title');
+        dialog.innerHTML = `<form method="dialog">
+            <h2 id="session-cancel-title">${series ? 'Annuler la série ?' : 'Annuler la séance ?'}</h2>
+            <p dir="auto"><strong>${escT(session?.title || 'Séance')}</strong></p>
+            <p>${series ? 'Toutes les dates restantes seront retirées du calendrier et de Zoom.' : 'Elle sera retirée du calendrier des élèves.'}</p>
+            <label class="session-cancel-check"><input type="checkbox" name="notify" checked> <span>Prévenir les élèves par e-mail et sur la plateforme</span></label>
+            <div data-note><label for="session-cancel-note">Message pour les élèves (facultatif)</label>
+            <textarea id="session-cancel-note" name="note" maxlength="500" placeholder="Ex. : on se retrouve lundi à la même heure."></textarea></div>
+            <div class="session-cancel-actions"><button type="submit" value="keep" class="btn-secondary">Garder</button>
+            <button type="submit" value="cancel" class="btn-danger" data-confirm-cancel>${series ? 'Annuler la série' : 'Annuler la séance'}</button></div></form>`;
+        const { notify, note } = dialog.querySelector('form').elements;
+        notify.addEventListener('change', () => { dialog.querySelector('[data-note]').hidden = !notify.checked; });
+        dialog.addEventListener('close', () => {
+            resolve(dialog.returnValue === 'cancel' ? { notify: notify.checked, note: notify.checked ? note.value : '' } : null);
+            dialog.remove();
+        });
+        document.body.append(dialog);
+        dialog.showModal();
+    });
+}
+
+function cancellationToast(series, result) {
+    const plural = (count, one, many) => `${count} ${count > 1 ? many : one}`;
+    let text = series ? 'Série annulée.' : 'Séance annulée.';
+    if (result.notified === undefined) return showToast(text, 'success');
+    if (!result.notified) return showToast(text + ' Aucun élève à prévenir.', 'success');
+    text += ` ${plural(result.notified, 'élève prévenu', 'élèves prévenus')} sur la plateforme, ${result.emailed || 0} par e-mail.`;
+    if (result.emailFailed) text += ` ${plural(result.emailFailed, 'e-mail non envoyé', 'e-mails non envoyés')}.`;
+    showToast(text, result.emailFailed ? 'error' : 'success');
+}
+
 async function deleteSession(sessionId, series = false) {
-    const message = series ? 'Annuler toutes les séances restantes de cette série ?' : 'Supprimer cette séance et retirer son replay et ses ressources de la plateforme ? Les fichiers d’origine dans Drive et R2 seront conservés.';
-    if (!confirm(message)) return;
+    const session = allSessions.find(item => item.id === sessionId);
+    const upcoming = series || (session && sessionStatus(session, Date.now()) !== 'completed');
+    const choice = upcoming ? await askCancellation(session, series) : null;
+    if (upcoming && !choice) return;
+    const message = 'Supprimer cette séance et retirer son replay et ses ressources de la plateforme ? Les fichiers d’origine dans Drive et R2 seront conservés.';
+    if (!upcoming && !confirm(message)) return;
 
     try {
         const res = await fetch(`${API}/api/live/${sessionId}${series ? '?series=true' : ''}`, {
             method: 'DELETE',
             credentials: 'include',
+            ...(choice && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(choice) }),
         });
-        if (!res.ok) { const d = await res.json(); throw new Error(d.error); }
-        showToast(series ? 'Série annulée.' : 'Séance et replay retirés du calendrier et des cours.', 'success');
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        if (upcoming) cancellationToast(series, data);
+        else showToast('Séance et replay retirés du calendrier et des cours.', 'success');
         await loadSessions();
         return true;
     } catch (e) {

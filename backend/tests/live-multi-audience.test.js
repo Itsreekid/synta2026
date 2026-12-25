@@ -136,6 +136,7 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
       // Live attendance log is not exercised here; premium discovery is the real module (same offerAccess instance).
       '../services/live-attendance.js':{recordLiveActivity:()=>{}},
       '../services/live-discovery.js':liveDiscovery,
+      '../services/session-cancellation.js':await import('../services/session-cancellation.js'),
       // Learning XP (content.js, 2026-12-07): flags off, legacy lesson payload; covered by learning-xp.test.js.
       '../services/learning/flags.js':{learningFeatureFor:()=>false,xpReadySafe:async()=>false},
       '../services/learning/lesson-quiz.js':{publicQuizContent:content=>content},
@@ -173,6 +174,47 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
       const result=await response.json();assert.equal(response.status,201,JSON.stringify(result));return result.sessions[0].id;
     };
     await db.query(await readFile(new URL('../../database/migrations/202611050001_create_notifications.sql',import.meta.url),'utf8'));
+    await t.test('cancelling a session tells the right students once, and only when the admin asks', async () => {
+      const {setCancellationEmailSender}=await import('../services/session-cancellation.js');
+      const mails=[],deletesBefore=zoomDeletes;let broken=false;
+      setCancellationEmailSender(async messages=>{if(broken)throw new Error('synthetic outage');mails.push(...messages);return {refused:0};});
+      const unconfirmed=await makeUser('Cancel unconfirmed');await db.query('UPDATE users SET email_verified=false WHERE id=$1',[unconfirmed]);
+      const quiet=await course('Cours annulation');
+      const make=async(days,title='Révision <b>Python</b>')=>{const id=await schedule({title,startTime:new Date(Date.now()+days*86400000).toISOString(),courseIds:[quiet],grantedStudentIds:[guest]});await db.query('UPDATE live_sessions SET granted_student_ids=$2,zoom_meeting_id=$3 WHERE id=$1',[id,[guest,unconfirmed],'cancel-'+id]);return id;};
+      const cancel=async(id,body,user=admin,query='')=>{const response=await request('/api/live/'+id+query,user,body,'DELETE');return {status:response.status,...await response.json()};};
+      const notices=async()=>(await db.query("SELECT user_id,title,message FROM notifications WHERE title LIKE 'Séance%annulée%' ORDER BY user_id")).rows;
+      try{
+        const silent=await make(2);assert.equal((await cancel(silent,{notify:false})).status,200);
+        assert.equal(mails.length,0);assert.equal((await notices()).length,0,'unticked: nobody is told');
+
+        const id=await make(3);
+        assert.equal((await cancel(id,{notify:true},guest)).status,403);
+        assert.equal((await cancel(id,{notify:true,note:'x'.repeat(501)})).status,400);
+        const done=await cancel(id,{notify:true,note:'On se retrouve <i>lundi</i>.'});
+        assert.deepEqual([done.status,done.notified,done.emailed,done.emailFailed],[200,2,1,0]);
+        assert.equal(mails.length,1);assert.equal(mails[0].to,'Guest@example.invalid');
+        assert.match(mails[0].subject,/^Séance annulée : Révision <b>Python<\/b>, /);
+        assert.match(mails[0].html,/Révision &lt;b&gt;Python/);assert.match(mails[0].html,/On se retrouve &lt;i&gt;lundi/);
+        assert.doesNotMatch(mails[0].html+mails[0].text,/zoom/i);
+        const told=await notices();assert.deepEqual(told.map(row=>row.user_id).sort(),[guest,unconfirmed].sort());assert.match(told[0].message,/est annulée\. On se retrouve/);
+        assert.equal((await cancel(id,{notify:true})).status,200);assert.equal(mails.length,1,'cancelling twice writes once');
+
+        const old=await make(4);await db.query("UPDATE live_sessions SET scheduled_at=NOW()-interval '2 days' WHERE id=$1",[old]);
+        assert.equal((await cancel(old,{notify:true})).notified,0,'a finished session writes to nobody');assert.equal(mails.length,1);
+
+        const first=await make(5,'Série A'),second=await make(6,'Série A');await db.query("UPDATE live_sessions SET zoom_meeting_id='cancel-series' WHERE id=ANY($1)",[[first,second]]);
+        const series=await cancel(first,{notify:true},admin,'?series=true');
+        assert.equal(series.cancelledIds.length,2);assert.equal(mails.length,2,'one e-mail for the whole series');assert.equal(mails[1].text.match(/Annulée : Série A/g).length,2);
+
+        broken=true;const outage=await cancel(await make(7),{notify:true});
+        assert.deepEqual([outage.status,outage.notified,outage.emailed,outage.emailFailed],[200,2,0,1],'a mail outage does not block the cancellation');
+      }finally{
+        setCancellationEmailSender(null);zoomDeletes=deletesBefore;
+        await db.query("DELETE FROM notifications WHERE title LIKE 'Séance%annulée%'");
+        await db.query('DELETE FROM live_sessions WHERE id IN (SELECT session_id FROM live_session_courses WHERE course_id=$1)',[quiet]);
+        await db.query('DELETE FROM courses WHERE id=$1',[quiet]);await db.query('DELETE FROM users WHERE id=$1',[unconfirmed]);
+      }
+    });
     await t.test('session reminder e-mail: admin only, right students, no Zoom link, no accidental double sending', async () => {
       process.env.DATABASE_URL ||= 'postgres://synthetic@127.0.0.1:1/unused'; // default pool never used: db is injected
       const { createAdminSessionReminderRouter } = await import('../routes/admin-session-reminder.js');

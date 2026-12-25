@@ -2,7 +2,7 @@
 // EMAIL SERVICE — Resend integration
 // backend/services/email.js
 //
-// Verification, password-reset, password-changed, placement, live-session reminder and payment emails.
+// Verification, password-reset, password-changed, placement, live-session reminder, session-cancelled and payment emails.
 // All email logic is isolated here so routes stay thin.
 // =====================================================
 import { Resend } from "resend";
@@ -183,6 +183,9 @@ const detailsTable = (rows, labelWidth, marginBottom = 28) => `
               </table>
             </td></tr>
           </table>`;
+// The admin's own message, under the details.
+const noteHtml = message => `
+          <p dir="auto" style="margin:0 0 28px;color:#013047;font-size:14px;line-height:23px;text-align:left;word-break:break-word">${escapeEmailHtml(message).replace(/\r?\n/g, "<br>")}</p>`;
 
 /**
  * « Ton offre est active » (kind "purchase") or « Paiement reçu » (kind "installment").
@@ -240,8 +243,7 @@ export function buildSessionReminderEmail({ name, session, note = "" }) {
   const url = new URL("/app/calendar", BASE_URL).href;
   const message = note.trim();
   const rows = [["Séance", title], ["Cours", session.course_title], ["Date", longDay(start)], ["Heure", hours]].filter(([, value]) => value);
-  const detailsHtml = `${detailsTable(rows, 64, message ? 18 : 28)}${message ? `
-          <p dir="auto" style="margin:0 0 28px;color:#013047;font-size:14px;line-height:23px;text-align:left;word-break:break-word">${escapeEmailHtml(message).replace(/\r?\n/g, "<br>")}</p>` : ""}`;
+  const detailsHtml = `${detailsTable(rows, 64, message ? 18 : 28)}${message ? noteHtml(message) : ""}`;
   const html = renderEmailLayout({
     title: "Rappel de ta séance",
     preheader: `${title}, ${shortDay(start)} à ${clock(start)}. Bugi t’attend !`,
@@ -256,6 +258,44 @@ export function buildSessionReminderEmail({ name, session, note = "" }) {
   });
   const text = `Coucou ${name?.trim().split(/\s+/)[0] || "toi"},\n\nC’est Bugi ! Je passe te rappeler ta séance en direct.\n\n${rows.map(([label, value]) => `${label} : ${value}`).join("\n")}\n${message ? `\n${message}\n` : ""}\nVoir ma séance : ${url}\nLe bouton pour rejoindre s’ouvre 5 minutes avant le début.\n\nBesoin d’aide ? contact@syntaacademy.tn`;
   return { subject: `Rappel : ${title.slice(0, 120)}, ${shortDay(start)} à ${clock(start)}`, html, text };
+}
+
+/** « lundi 28 décembre à 19:00 », Tunis time. */
+export const sessionMoment = session => `${shortDay(new Date(session.scheduled_at))} à ${clock(new Date(session.scheduled_at))}`;
+
+/**
+ * « Séance annulée » for one session, or one e-mail listing every cancelled date of a series.
+ * @returns {{ subject: string, html: string, text: string }}
+ */
+export function buildSessionCancelledEmail({ name, sessions, note = "" }) {
+  const many = sessions.length > 1;
+  const clean = session => String(session.title).replace(/\s+/g, " ").trim();
+  const title = clean(sessions[0]);
+  const url = new URL("/app/calendar", BASE_URL).href;
+  const message = note.trim();
+  const start = new Date(sessions[0].scheduled_at);
+  const end = new Date(start.getTime() + Number(sessions[0].duration_minutes || 60) * 60000);
+  const rows = many
+    ? [...sessions.slice(0, 12).map(session => ["Annulée", `${clean(session)}, ${sessionMoment(session)}`]),
+      ...(sessions.length > 12 ? [["Et aussi", `${sessions.length - 12} autres dates`]] : [])]
+    : [["Séance", title], ["Date", longDay(start)], ["Heure", `${clock(start)} à ${clock(end)} (heure de Tunis)`]];
+  const intro = many
+    ? "C’est Bugi ! Ces séances en direct n’auront pas lieu. Pas besoin de te connecter à ces dates."
+    : "C’est Bugi ! Cette séance en direct n’aura pas lieu. Pas besoin de te connecter ce jour-là.";
+  const html = renderEmailLayout({
+    title: many ? "Séances annulées" : "Séance annulée",
+    preheader: many ? `${sessions.length} séances n’auront pas lieu.` : `${title}, ${sessionMoment(sessions[0])}, n’aura pas lieu.`,
+    imageHtml: bugiHtml(),
+    headingHtml: many ? "Séances<br>annulées" : "Séance<br>annulée",
+    greetingHtml: `Coucou ${firstNameOf(name)},`,
+    introHtml: intro,
+    detailsHtml: `${detailsTable(rows, 64, message ? 18 : 28)}${message ? noteHtml(message) : ""}`,
+    button: { url, label: "Voir mon calendrier" },
+    noteHtml: "Tes autres séances restent dans ton calendrier.",
+    footerHtml: "Tu reçois cet e-mail parce que tu avais accès à cette séance sur Synta Academy.",
+  });
+  const text = `Coucou ${name?.trim().split(/\s+/)[0] || "toi"},\n\n${intro}\n\n${rows.map(([label, value]) => `${label} : ${value}`).join("\n")}\n${message ? `\n${message}\n` : ""}\nVoir mon calendrier : ${url}\n\nBesoin d’aide ? contact@syntaacademy.tn`;
+  return { subject: many ? `${sessions.length} séances annulées, à partir du ${sessionMoment(sessions[0])}` : `Séance annulée : ${title.slice(0, 120)}, ${sessionMoment(sessions[0])}`, html, text };
 }
 
 /**

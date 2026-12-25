@@ -108,6 +108,36 @@ test('occurrence cards, segment summaries and compact trash work at phone and de
     }finally{await new Promise(resolve=>fixture.server.close(resolve));}
 });
 
+test('cancelling an upcoming session asks first and can tell the students',{skip:!process.env.TIMED_QA_CHROME,timeout:60000},async()=>{
+    const fixture=await createSessionManagerFixture();
+    fixture.sessions[0].scheduled_at=new Date(Date.now()+3*86400000).toISOString();fixture.sessions[0].title='Révision <b>Python</b>';
+    try{
+        await withTimedOfferBrowser(process.env.TIMED_QA_CHROME,'http://127.0.0.1:'+fixture.server.address().port,async({open,evaluate,until,errors,screenshot})=>{
+            const cancels=()=>fixture.calls.filter(call=>call.method==='DELETE');
+            const trash=`document.querySelector('#card-${fixture.emptyId} [data-delete-session]').click()`;
+            for(const width of [1440,360]){
+                await open('/admin/pages/sessions.html','synthetic-admin',width);await until(()=>evaluate('allSessions.length===3'),'sessions');
+                await evaluate(trash);await until(()=>evaluate("document.querySelector('.session-cancel')?.open===true"),'cancel window');
+                assert.equal(await evaluate("document.querySelector('.session-cancel [name=notify]').checked"),true);
+                assert.equal(await evaluate("document.querySelectorAll('.session-cancel strong b').length"),0);
+                assert.deepEqual(await evaluate("[...document.querySelectorAll('.session-cancel button,.session-cancel-check')].filter(e=>e.getBoundingClientRect().height<43.9).map(e=>e.textContent)"),[]);
+                assert.ok(await evaluate("document.querySelector('.session-cancel').scrollWidth<=document.querySelector('.session-cancel').clientWidth+1"));
+                if(process.env.SESSION_MANAGER_SCREENSHOTS)await screenshot(process.env.SESSION_MANAGER_SCREENSHOTS+'-cancel-'+width+'.png');
+                await evaluate("document.querySelector('.session-cancel [name=notify]').click()");
+                assert.equal(await evaluate("document.querySelector('.session-cancel [data-note]').getClientRects().length"),0,'no message when nobody is told');
+                await evaluate("document.querySelector('.session-cancel [value=keep]').click()");await until(()=>evaluate("!document.querySelector('.session-cancel')"),'window closed');
+                assert.equal(cancels().length,0,'keeping the session changes nothing');
+            }
+            await evaluate(trash);await until(()=>evaluate("Boolean(document.querySelector('.session-cancel'))"),'reopened');
+            await evaluate("document.querySelector('.session-cancel textarea').value='On se retrouve lundi.';document.querySelector('[data-confirm-cancel]').click()");
+            await until(()=>evaluate(`!document.getElementById('card-${fixture.emptyId}')`),'row removed');
+            assert.deepEqual(cancels().map(call=>call.body),[{notify:true,note:'On se retrouve lundi.'}]);
+            assert.match(await evaluate('document.body.textContent'),/Séance annulée\. 3 élèves prévenus sur la plateforme, 2 par e-mail\./);
+            assert.deepEqual(errors,[]);
+        });
+    }finally{await new Promise(resolve=>fixture.server.close(resolve));}
+});
+
 test('session reminder shows recipients and the e-mail before sending',{skip:!process.env.TIMED_QA_CHROME,timeout:60000},async()=>{
     const fixture=await createSessionManagerFixture();
     fixture.sessions[0].scheduled_at=new Date(Date.now()+3*86400000).toISOString();fixture.sessions[0].title='Révision Python : les fonctions';

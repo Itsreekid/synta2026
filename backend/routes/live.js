@@ -19,6 +19,7 @@ import { touchStudentActivity } from "../services/activity.js";
 import { recordLiveActivity } from "../services/live-attendance.js";
 import { discoverLiveSessions } from "../services/live-discovery.js";
 import { recordingStorage, recordingWorker } from "../services/recording-worker.js";
+import { CANCEL_NOTE_MAX, prepareCancellation, sendCancellationEmails } from "../services/session-cancellation.js";
 
 import { lockOccurrence, queueRecordingEvent, resolveOccurrence, requestRecordingDeletion, restoreRecording, recordingLog } from '../services/recording-jobs.js';
 import { createRecordingDiscovery } from '../services/recording-discovery.js';
@@ -901,11 +902,16 @@ async function scheduleMultipleAudiences(req, res) {
 
 /**
  * DELETE /api/live/:sessionId — ADMIN ONLY
+ * Body { notify: true, note } tells the students who had access (platform notification + e-mail).
  */
 router.delete("/:sessionId", requireAdmin, rejectFreeSession, async (req, res) => {
   const { sessionId } = req.params;
   const wholeSeries = req.query.series === "true";
+  const { notify = false, note = "" } = req.body || {};
   if (!uuidPattern.test(sessionId)) return res.status(400).json({ error: "Séance invalide." });
+  if (typeof note !== "string" || note.length > CANCEL_NOTE_MAX) {
+    return res.status(400).json({ error: `Le message ne doit pas dépasser ${CANCEL_NOTE_MAX} caractères.` });
+  }
   let client;
   try {
     client = await pool.connect();
@@ -932,6 +938,9 @@ router.delete("/:sessionId", requireAdmin, rejectFreeSession, async (req, res) =
       [meetingId, sessionId]
     ) : { rows: [] };
 
+    const cancelIds = wholeSeries ? [sessionId, ...siblings.rows.map(row => row.id)] : [sessionId];
+    // Before the status changes (access is lost with it) and before Zoom (a refusal rolls everything back).
+    const cancellation = notify === true ? await prepareCancellation(client, cancelIds, liveSessionAccess, note) : null;
     const ended=new Date(result.rows[0].scheduled_at).getTime()+Number(result.rows[0].duration_minutes)*60000<=Date.now();
     // Hiding an old replay must not depend on Zoom or delete its original cloud meeting.
     if (meetingId && (wholeSeries || !siblings.rows.length) && (!ended || wholeSeries)) {
@@ -945,10 +954,14 @@ router.delete("/:sessionId", requireAdmin, rejectFreeSession, async (req, res) =
 
     const cancelled = await client.query(
       "UPDATE live_sessions SET status = 'cancelled' WHERE id = ANY($1::uuid[]) RETURNING id",
-      [wholeSeries ? [sessionId, ...siblings.rows.map(row => row.id)] : [sessionId]]
+      [cancelIds]
     );
     await client.query("COMMIT");
-    res.json({ success: true, cancelledIds: cancelled.rows.map(row => row.id) });
+    client.release();
+    client = null; // sending e-mails must not hold a database connection
+    const mail = cancellation ? await sendCancellationEmails(cancellation) : null;
+    res.json({ success: true, cancelledIds: cancelled.rows.map(row => row.id),
+      ...(mail && { notified: cancellation.students.length, ...mail }) });
   } catch (error) {
     if (client) await client.query("ROLLBACK").catch(() => {});
     console.error("Error cancelling live session:", error.code);

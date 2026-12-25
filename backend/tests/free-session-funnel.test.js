@@ -292,6 +292,7 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
       assert.equal(zoomUpdates.length, 1);
       assert.equal((await db.query('SELECT count(*)::int AS n FROM notifications WHERE user_id=$1', [created.id])).rows[0].n, 1);
       assert.equal((await call(changePath, adminJar, { action: 'cancelled', expectedStartTime: changedTime }, 'PATCH')).status, 200);
+      assert.equal((await db.query("SELECT count(*)::int AS n FROM notifications WHERE user_id=$1 AND title='Séance annulée'", [created.id])).rows[0].n, 1);
       assert.equal((await call('/api/live/session/' + two.id, userJar)).status, 404);
       assert.equal((await db.query('SELECT count(*)::int AS n FROM free_session_occurrence_events WHERE live_session_id=$1', [two.id])).rows[0].n, 3);
       await assert.rejects(db.query("UPDATE free_session_occurrence_events SET event_type='created' WHERE live_session_id=$1", [two.id]), { code: '23514' });

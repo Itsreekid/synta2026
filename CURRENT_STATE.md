@@ -1,3 +1,7 @@
+## 2026-12-25 — Cancelled sessions tell the students
+
+Cancelling a session or series that is not over opens a window with « Prévenir les élèves » ticked and an optional message: students who had access get a platform notification, and an e-mail (shared Synta design) if their address is confirmed. `DELETE /api/live/:id` accepts `{ notify, note }`. Free-session dates cancelled in « Configuration de la Session » always tell the registered students. New `services/session-cancellation.js`. A mail outage never undoes a cancellation. No migration. Tested with a fake sender only.
+
 ## 2026-12-25 — Payment e-mails and reminder button on each session row
 
 New offers (wallet, approved receipt, first installment, upgrade, admin sale) and later installments or debt payments now send the student a confirmation in the shared Synta e-mail design (amount, rest to pay, next installment, access end). Called after commit from purchase.js, timed-offers.js and admin-api.js; payment logic unchanged. Production only, confirmed addresses only. The quiz confirmation e-mail now uses the same design. Each session row that is not over has an envelope button that opens the reminder. No migration. Tested with a fake sender only.

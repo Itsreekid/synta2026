@@ -93,6 +93,17 @@ html.session-manager-open { overflow: hidden; }
 .session-manager [data-recovery] { display:flex; flex-direction:column; align-items:stretch; gap:.8rem; }
 .session-manager [data-recovery] > button { align-self:flex-start; width:auto; }
 .zoom-section-heading > div { flex:1 1 240px; }
+.session-cancel { box-sizing:border-box; width:min(460px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow:auto; margin:auto; padding:1.4rem; border:0; border-radius:16px; color:#1e3448; }
+.session-cancel::backdrop { background:rgba(1,48,71,.55); }
+.session-cancel h2 { margin:0 0 .6rem; font-size:1.2rem; }
+.session-cancel p { margin:0 0 .6rem; font-size:.92rem; color:#425b6b; overflow-wrap:anywhere; }
+.session-cancel-check { display:flex; align-items:center; gap:.7rem; min-height:44px; font-weight:700; font-size:.92rem; cursor:pointer; }
+.session-cancel-check input { flex:none; width:20px; height:20px; accent-color:#08758b; }
+.session-cancel [data-note] label { display:block; margin:.5rem 0 .35rem; font-size:.88rem; font-weight:700; }
+.session-cancel textarea { width:100%; box-sizing:border-box; min-height:76px; padding:.7rem; border:1px solid #ccd9e3; border-radius:10px; font:inherit; resize:vertical; }
+.session-cancel-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:.6rem; margin-top:1.1rem; }
+.session-cancel .session-cancel-actions button { min-height:44px; padding:.6rem 1.1rem; }
+.session-cancel :is(button,input,textarea):focus-visible { outline:2px solid #08758b; outline-offset:2px; }
 .session-reminder { display:flex; flex-direction:column; gap:.8rem; margin-bottom:1.2rem; padding:1rem; border:1px solid #cfe3ec; border-radius:12px; background:#f6fbfd; }
 .session-manager .session-reminder button,.session-manager .session-manager-footer [data-remind] { min-height:44px; }
 .session-reminder h3,.session-reminder p { margin:0; }

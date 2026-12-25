@@ -211,7 +211,7 @@
                     input.setAttribute('aria-label','Nouvelle date');
                     input.style.cssText='max-width:240px;display:inline-block;margin:8px';
                     card.append(input);
-                    for(const [action,label]of [['rescheduled','Reporter et notifier'],['cancelled','Annuler cette date']]){
+                    for(const [action,label]of [['rescheduled','Reporter et notifier'],['cancelled','Annuler et notifier']]){
                         const button=document.createElement('button');
                         button.type='button';
                         button.className='btn';

@@ -102,7 +102,7 @@ export async function createSessionManagerFixture({ extraCourses = [], freeRepla
     app.delete('/api/live/:id',(req,res)=>{
         const index=sessions.findIndex(item=>item.id===req.params.id);
         if(index<0)return res.sendStatus(404);
-        sessions.splice(index,1);res.json({success:true,cancelledIds:[req.params.id]});
+        sessions.splice(index,1);res.json({success:true,cancelledIds:[req.params.id],...(req.body?.notify?{notified:3,emailed:2,emailFailed:0}:{})});
     });
     app.use(express.static(fileURLToPath(new URL('../../public',import.meta.url))));
     const server=app.listen(0,'127.0.0.1');await once(server,'listening');
