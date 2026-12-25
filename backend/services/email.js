@@ -2,7 +2,7 @@
 // EMAIL SERVICE — Resend integration
 // backend/services/email.js
 //
-// Verification, password-reset, password-changed, placement, live-session reminder, session-cancelled and payment emails.
+// Verification, password-reset, password-changed, placement, live-session reminder, session cancelled/postponed and payment emails.
 // All email logic is isolated here so routes stay thin.
 // =====================================================
 import { Resend } from "resend";
@@ -296,6 +296,34 @@ export function buildSessionCancelledEmail({ name, sessions, note = "" }) {
   });
   const text = `Coucou ${name?.trim().split(/\s+/)[0] || "toi"},\n\n${intro}\n\n${rows.map(([label, value]) => `${label} : ${value}`).join("\n")}\n${message ? `\n${message}\n` : ""}\nVoir mon calendrier : ${url}\n\nBesoin d’aide ? contact@syntaacademy.tn`;
   return { subject: many ? `${sessions.length} séances annulées, à partir du ${sessionMoment(sessions[0])}` : `Séance annulée : ${title.slice(0, 120)}, ${sessionMoment(sessions[0])}`, html, text };
+}
+
+/**
+ * « Séance reportée » with the old and the new date.
+ * @returns {{ subject: string, html: string, text: string }}
+ */
+export function buildSessionPostponedEmail({ name, session, from, to }) {
+  const title = String(session.title).replace(/\s+/g, " ").trim();
+  const start = new Date(to);
+  const end = new Date(start.getTime() + Number(session.duration_minutes || 60) * 60000);
+  const url = new URL("/app/calendar", BASE_URL).href;
+  const rows = [["Séance", title], ["Nouvelle date", longDay(start)], ["Heure", `${clock(start)} à ${clock(end)} (heure de Tunis)`],
+    ["Ancienne date", sessionMoment({ scheduled_at: from })]];
+  const intro = "C’est Bugi ! Ta séance en direct change de date. Note bien la nouvelle, je t’attends.";
+  const html = renderEmailLayout({
+    title: "Séance reportée",
+    preheader: `${title} : nouvelle date, ${sessionMoment({ scheduled_at: to })}.`,
+    imageHtml: bugiHtml(),
+    headingHtml: "Nouvelle date<br>pour ta séance",
+    greetingHtml: `Coucou ${firstNameOf(name)},`,
+    introHtml: intro,
+    detailsHtml: detailsTable(rows, 96),
+    button: { url, label: "Voir ma séance" },
+    noteHtml: "Le bouton pour rejoindre s’ouvre 5 minutes avant le début.",
+    footerHtml: "Tu reçois cet e-mail parce que tu as accès à cette séance sur Synta Academy.",
+  });
+  const text = `Coucou ${name?.trim().split(/\s+/)[0] || "toi"},\n\n${intro}\n\n${rows.map(([label, value]) => `${label} : ${value}`).join("\n")}\n\nVoir ma séance : ${url}\nLe bouton pour rejoindre s’ouvre 5 minutes avant le début.\n\nBesoin d’aide ? contact@syntaacademy.tn`;
+  return { subject: `Séance reportée : ${title.slice(0, 120)}, ${sessionMoment({ scheduled_at: to })}`, html, text };
 }
 
 /**

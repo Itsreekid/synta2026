@@ -19,7 +19,7 @@ import { touchStudentActivity } from "../services/activity.js";
 import { recordLiveActivity } from "../services/live-attendance.js";
 import { discoverLiveSessions } from "../services/live-discovery.js";
 import { recordingStorage, recordingWorker } from "../services/recording-worker.js";
-import { CANCEL_NOTE_MAX, prepareCancellation, sendCancellationEmails } from "../services/session-cancellation.js";
+import { CANCEL_NOTE_MAX, prepareCancellation, sendCancellationEmails, sendRescheduleEmails, sessionStudents } from "../services/session-changes.js";
 
 import { lockOccurrence, queueRecordingEvent, resolveOccurrence, requestRecordingDeletion, restoreRecording, recordingLog } from '../services/recording-jobs.js';
 import { createRecordingDiscovery } from '../services/recording-discovery.js';
@@ -229,7 +229,7 @@ function refuseZoomChange(res,error,sessionId,event){
   return res.status(reason==='rate_limit'?429:502).json({error:(messages[reason]||'Zoom a refusé la modification. Consultez le diagnostic '+event+' dans les logs serveur.')+' Aucun changement enregistré sur Synta.'});
 }
 
-// Reschedule one upcoming session and notify each currently entitled student once.
+// Reschedule one upcoming session and notify each currently entitled student once (platform notification + e-mail).
 router.patch('/:sessionId/reschedule',requireAdmin,rejectFreeSession,async(req,res)=>{
   const {startTime,expectedStartTime}=req.body||{};
   if(!uuidPattern.test(req.params.sessionId)||typeof startTime!=='string'||!Number.isFinite(Date.parse(startTime))||Date.parse(startTime)<=Date.now()||!Number.isFinite(Date.parse(expectedStartTime))||Object.keys(req.body||{}).some(key=>!['startTime','expectedStartTime'].includes(key)))return res.status(400).json({error:'Choisissez une date future valide.'});
@@ -251,6 +251,7 @@ router.patch('/:sessionId/reschedule',requireAdmin,rejectFreeSession,async(req,r
     const notifications=await client.query(`INSERT INTO notifications(user_id,title,message,type,link${popupReady?',popup_session_id,popup_scheduled_at':''})
       SELECT u.id,$2,$3,'info','/app/calendar'${popupReady?',$1::uuid,$4::timestamptz':''} FROM users u
       WHERE u.role='user' AND EXISTS(SELECT 1 FROM live_sessions ls WHERE ls.id=$1 AND ${liveSessionAccess('u.id')})`,[session.id,'Séance reportée',message,...(popupReady?[startTime]:[])]);
+    const students=await sessionStudents(client,[session.id],liveSessionAccess);
     const shared=session.shared_meeting===true;
     if(session.zoom_meeting_id){try{
       await rescheduleZoomMeeting(session.zoom_meeting_id,new Date(startTime).toISOString(),session.duration_minutes,{sharedMeeting:shared,topic:shared?undefined:session.title});
@@ -261,7 +262,9 @@ router.patch('/:sessionId/reschedule',requireAdmin,rejectFreeSession,async(req,r
 
     await client.query('COMMIT');
     console.info(JSON.stringify({service:'live-sessions',event:'rescheduled',sessionId:session.id,adminId:req.user.id,notified:notifications.rowCount}));
-    return res.json({success:true,notified:notifications.rowCount,zoom:!session.zoom_meeting_id?'none':shared?'shared':'updated'});
+    client.release();client=null; // sending e-mails must not hold a database connection
+    const mail=await sendRescheduleEmails({session,from:session.scheduled_at,to:startTime,students});
+    return res.json({success:true,notified:notifications.rowCount,...mail,zoom:!session.zoom_meeting_id?'none':shared?'shared':'updated'});
   }catch(error){if(client)await client.query('ROLLBACK').catch(()=>{});console.error('Session reschedule failed:',error.code??error.name);return res.status(500).json({error:'Impossible de reporter la séance. Actualisez puis réessayez.'});}
   finally{client?.release();}
 });

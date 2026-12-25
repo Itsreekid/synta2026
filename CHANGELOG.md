@@ -1,6 +1,10 @@
+## 2026-12-25 — Postponed sessions also send an e-mail
+
+« Reporter la séance » and « Reporter et notifier » (free sessions) now e-mail the students who have access, with the new and old dates, besides the existing notification. Sent after commit, once per change; a mail outage never undoes it. `services/session-cancellation.js` is now `services/session-changes.js` and covers both changes. No migration. Tested with a fake sender only.
+
 ## 2026-12-25 — Cancelled sessions tell the students
 
-Cancelling a session or series that is not over opens a window with « Prévenir les élèves » ticked and an optional message: students who had access get a platform notification, and an e-mail (shared Synta design) if their address is confirmed. `DELETE /api/live/:id` accepts `{ notify, note }`. Free-session dates cancelled in « Configuration de la Session » always tell the registered students. New `services/session-cancellation.js`. A mail outage never undoes a cancellation. No migration. Tested with a fake sender only.
+Cancelling a session or series that is not over opens a window with « Prévenir les élèves » ticked and an optional message: students who had access get a platform notification, and an e-mail (shared Synta design) if their address is confirmed. `DELETE /api/live/:id` accepts `{ notify, note }`. Free-session dates cancelled in « Configuration de la Session » always tell the registered students. New `services/session-changes.js` (first named session-cancellation.js). A mail outage never undoes a cancellation. No migration. Tested with a fake sender only.
 
 ## 2026-12-25 — Payment e-mails and reminder button on each session row
 

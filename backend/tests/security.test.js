@@ -55,7 +55,7 @@ async function loadRoute(name, doubles, env = {}) {
     "../utils/courseImages.js": courseImages,
     "../services/receipt-checkout.js": await import("../services/receipt-checkout.js"),
     "../services/payment-emails.js": { sendPaymentEmail: async () => {} }, // covered by timed-offers.test.js
-    "../services/session-cancellation.js": { CANCEL_NOTE_MAX: 500, prepareCancellation: async () => ({ students: [] }), sendCancellationEmails: async () => ({}) }, // covered by live-multi-audience.test.js
+    "../services/session-changes.js": { CANCEL_NOTE_MAX: 500, prepareCancellation: async () => ({ students: [] }), sendCancellationEmails: async () => ({}), sessionStudents: async () => [], sendRescheduleEmails: async () => ({}) }, // covered by live-multi-audience.test.js
     "../services/timed-offers.js": timedOffers,
     "../services/admin-offer-options.js": await import("../services/admin-offer-options.js"),
     "../services/free-campaigns.js": freeCampaigns,

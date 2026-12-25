@@ -136,7 +136,7 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
       // Live attendance log is not exercised here; premium discovery is the real module (same offerAccess instance).
       '../services/live-attendance.js':{recordLiveActivity:()=>{}},
       '../services/live-discovery.js':liveDiscovery,
-      '../services/session-cancellation.js':await import('../services/session-cancellation.js'),
+      '../services/session-changes.js':await import('../services/session-changes.js'),
       // Learning XP (content.js, 2026-12-07): flags off, legacy lesson payload; covered by learning-xp.test.js.
       '../services/learning/flags.js':{learningFeatureFor:()=>false,xpReadySafe:async()=>false},
       '../services/learning/lesson-quiz.js':{publicQuizContent:content=>content},
@@ -175,9 +175,9 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
     };
     await db.query(await readFile(new URL('../../database/migrations/202611050001_create_notifications.sql',import.meta.url),'utf8'));
     await t.test('cancelling a session tells the right students once, and only when the admin asks', async () => {
-      const {setCancellationEmailSender}=await import('../services/session-cancellation.js');
+      const {setSessionEmailSender}=await import('../services/session-changes.js');
       const mails=[],deletesBefore=zoomDeletes;let broken=false;
-      setCancellationEmailSender(async messages=>{if(broken)throw new Error('synthetic outage');mails.push(...messages);return {refused:0};});
+      setSessionEmailSender(async messages=>{if(broken)throw new Error('synthetic outage');mails.push(...messages);return {refused:0};});
       const unconfirmed=await makeUser('Cancel unconfirmed');await db.query('UPDATE users SET email_verified=false WHERE id=$1',[unconfirmed]);
       const quiet=await course('Cours annulation');
       const make=async(days,title='Révision <b>Python</b>')=>{const id=await schedule({title,startTime:new Date(Date.now()+days*86400000).toISOString(),courseIds:[quiet],grantedStudentIds:[guest]});await db.query('UPDATE live_sessions SET granted_student_ids=$2,zoom_meeting_id=$3 WHERE id=$1',[id,[guest,unconfirmed],'cancel-'+id]);return id;};
@@ -209,7 +209,7 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
         broken=true;const outage=await cancel(await make(7),{notify:true});
         assert.deepEqual([outage.status,outage.notified,outage.emailed,outage.emailFailed],[200,2,0,1],'a mail outage does not block the cancellation');
       }finally{
-        setCancellationEmailSender(null);zoomDeletes=deletesBefore;
+        setSessionEmailSender(null);zoomDeletes=deletesBefore;
         await db.query("DELETE FROM notifications WHERE title LIKE 'Séance%annulée%'");
         await db.query('DELETE FROM live_sessions WHERE id IN (SELECT session_id FROM live_session_courses WHERE course_id=$1)',[quiet]);
         await db.query('DELETE FROM courses WHERE id=$1',[quiet]);await db.query('DELETE FROM users WHERE id=$1',[unconfirmed]);
@@ -347,6 +347,8 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
       });
     });
     await t.test('reschedule authorizes, rejects stale changes and atomically notifies eligible students once',async()=>{
+      const {setSessionEmailSender}=await import('../services/session-changes.js');
+      const mails=[];let broken=false;setSessionEmailSender(async messages=>{if(broken)throw new Error('synthetic outage');mails.push(...messages);return {refused:0};});
       const id=await schedule({courseIds:[c1,c2],offerIds:[o1],grantedStudentIds:[guest]});
       const old=(await db.query('SELECT scheduled_at FROM live_sessions WHERE id=$1',[id])).rows[0].scheduled_at.toISOString();
       const body={expectedStartTime:old,startTime:new Date(Date.now()+86400000).toISOString()};
@@ -356,9 +358,17 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
       assert.equal((await request('/api/live/'+id+'/reschedule',admin,body,'PATCH')).status,502);
       assert.equal((await db.query('SELECT scheduled_at FROM live_sessions WHERE id=$1',[id])).rows[0].scheduled_at.toISOString(),old);
       assert.equal((await db.query('SELECT count(*)::int n FROM notifications')).rows[0].n,0);
+      assert.equal(mails.length,0,'nothing is e-mailed when Zoom refuses');
       failReschedule=false;
+      const moved=await(await request('/api/live/'+id+'/reschedule',admin,body,'PATCH')).json();
+      assert.deepEqual([moved.notified,moved.emailed,moved.emailFailed],[3,3,0]);
       assert.equal((await request('/api/live/'+id+'/reschedule',admin,body,'PATCH')).status,200);
-      assert.equal((await request('/api/live/'+id+'/reschedule',admin,body,'PATCH')).status,200);
+      assert.equal(mails.length,3,'the same change is e-mailed once');assert.equal(new Set(mails.map(mail=>mail.to)).size,3);
+      const day=value=>new Date(value).toLocaleDateString('fr-FR',{timeZone:'Africa/Tunis',day:'numeric',month:'long'});
+      assert.match(mails[0].subject,/^Séance reportée : /);
+      assert.ok(mails[0].text.split('Nouvelle date : ')[1].split('\n')[0].includes(day(body.startTime)));
+      assert.ok(mails[0].text.split('Ancienne date : ')[1].split('\n')[0].includes(day(old)));
+      assert.doesNotMatch(mails[0].html+mails[0].text,/zoom/i);
       const notices=(await db.query('SELECT user_id,message FROM notifications')).rows;
       assert.deepEqual(notices.map(r=>r.user_id).sort(),[buyer,enrolled,guest].sort());
       assert.ok(notices.every(r=>r.message.includes('est reportée au')&&!r.message.includes('heure de Tunis')));
@@ -376,7 +386,10 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
 
       assert.equal((await request('/api/live/'+id+'/reschedule',admin,{...body,startTime:new Date(Date.now()+172800000).toISOString()},'PATCH')).status,409);
       const nextTime=new Date(Date.now()+259200000).toISOString();
-      assert.equal((await request('/api/live/'+id+'/reschedule',admin,{expectedStartTime:body.startTime,startTime:nextTime},'PATCH')).status,200);
+      broken=true;
+      const outage=await request('/api/live/'+id+'/reschedule',admin,{expectedStartTime:body.startTime,startTime:nextTime},'PATCH');
+      assert.equal(outage.status,200,'a mail outage does not block the change');assert.equal((await outage.json()).emailFailed,3);
+      setSessionEmailSender(null);
       const renewed=(await(await request('/api/user/notifications/important',guest)).json()).notifications;
       assert.equal(renewed.length,1);assert.notEqual(renewed[0].id,notice.id);
       assert.equal((await(await request('/api/user/notifications/important',enrolled)).json()).notifications.length,1,'superseded popup suppressed');

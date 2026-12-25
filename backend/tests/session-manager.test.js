@@ -128,6 +128,14 @@ test('cancelling an upcoming session asks first and can tell the students',{skip
                 await evaluate("document.querySelector('.session-cancel [value=keep]').click()");await until(()=>evaluate("!document.querySelector('.session-cancel')"),'window closed');
                 assert.equal(cancels().length,0,'keeping the session changes nothing');
             }
+            fixture.sessions[0].status='scheduled';await open('/admin/pages/sessions.html','synthetic-admin',360);await until(()=>evaluate('allSessions.length===3'),'sessions again');
+            await evaluate(`openSessionManager('${fixture.emptyId}')`);await until(()=>evaluate("!document.querySelector('[data-refresh]').disabled&&Boolean(document.querySelector('[data-reschedule]'))"),'postpone button');
+            await evaluate("document.querySelector('[data-tab=details]').click();document.querySelector('[data-reschedule]').click()");
+            assert.match(await evaluate("document.getElementById('manager-details').textContent"),/une notification et un e-mail avec la nouvelle date/);
+            await evaluate("document.querySelector('#manager-details form').requestSubmit()");
+            await until(()=>evaluate("document.querySelector('.session-manager-notice').textContent.includes('Séance reportée')"),'postponed');
+            assert.match(await evaluate("document.querySelector('.session-manager-notice').textContent"),/3 étudiant\(s\) notifié\(s\) sur la plateforme, 2 par e-mail\. 1 e-mail\(s\) non envoyé\(s\)\./);
+            await evaluate("document.querySelector('[data-close]').click()");
             await evaluate(trash);await until(()=>evaluate("Boolean(document.querySelector('.session-cancel'))"),'reopened');
             await evaluate("document.querySelector('.session-cancel textarea').value='On se retrouve lundi.';document.querySelector('[data-confirm-cancel]').click()");
             await until(()=>evaluate(`!document.getElementById('card-${fixture.emptyId}')`),'row removed');

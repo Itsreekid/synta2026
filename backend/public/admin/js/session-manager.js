@@ -417,7 +417,7 @@
 
     function reschedule(session){
         const panel=document.getElementById('manager-details');
-        panel.innerHTML='<form class="session-details-form"><h3>Reporter la séance</h3><p data-old-date></p><div class="form-group"><label for="session-new-date">Nouvelle date et heure</label><input type="datetime-local" id="session-new-date" required></div><p>Les étudiants ayant accès à cette séance recevront une notification avec la nouvelle date. Les autres séances restent inchangées.</p><div class="session-manager-actions"><button type="submit" class="btn-primary">Confirmer le report et notifier</button><button type="button" class="btn-secondary" data-cancel>Annuler</button></div><p role="alert" data-error></p></form>';
+        panel.innerHTML='<form class="session-details-form"><h3>Reporter la séance</h3><p data-old-date></p><div class="form-group"><label for="session-new-date">Nouvelle date et heure</label><input type="datetime-local" id="session-new-date" required></div><p>Les étudiants ayant accès à cette séance recevront une notification et un e-mail avec la nouvelle date. Les autres séances restent inchangées.</p><div class="session-manager-actions"><button type="submit" class="btn-primary">Confirmer le report et notifier</button><button type="button" class="btn-secondary" data-cancel>Annuler</button></div><p role="alert" data-error></p></form>';
         panel.querySelector('[data-old-date]').textContent='Actuellement : '+new Date(session.scheduled_at).toLocaleString('fr-FR',{timeZone:'Africa/Tunis',dateStyle:'full',timeStyle:'short'});
         const input=panel.querySelector('input');input.value=new Date(new Date(session.scheduled_at).getTime()+3600000).toISOString().slice(0,16);
         panel.querySelector('[data-cancel]').onclick=()=>renderDetails(session);
@@ -426,7 +426,7 @@
             try{
                 const response=await fetch(API+'/api/live/'+encodeURIComponent(session.id)+'/reschedule',{method:'PATCH',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({startTime:input.value+':00+01:00',expectedStartTime:session.scheduled_at})});
                 const data=await response.json();if(!response.ok)throw new Error(data.error||'Report impossible.');
-                await loadSessions();window.sessionManagerNotice('Séance reportée. '+data.notified+' étudiant(s) notifié(s).'+({updated:' La date est aussi changée sur Zoom.',shared:' Cette série utilise une seule réunion Zoom sans date fixe : il n’y a pas de date à changer sur Zoom et le lien reste le même.'}[data.zoom]||''),'success');
+                await loadSessions();window.sessionManagerNotice('Séance reportée. '+data.notified+' étudiant(s) notifié(s) sur la plateforme, '+(data.emailed||0)+' par e-mail.'+(data.emailFailed?' '+data.emailFailed+' e-mail(s) non envoyé(s).':'')+({updated:' La date est aussi changée sur Zoom.',shared:' Cette série utilise une seule réunion Zoom sans date fixe : il n’y a pas de date à changer sur Zoom et le lien reste le même.'}[data.zoom]||''),'success');
             }catch(error){panel.querySelector('[data-error]').textContent=error.message;controls.forEach(c=>c.disabled=false);}
         };
         input.focus();

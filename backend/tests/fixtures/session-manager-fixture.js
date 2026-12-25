@@ -99,6 +99,10 @@ export async function createSessionManagerFixture({ extraCourses = [], freeRepla
         session.replay_source=req.body.replayKey?'upload':'external';session.replay_preview_url=session.replay_url;
         res.json({success:true,replay_url:session.replay_url});
     });
+    app.patch('/api/live/:id/reschedule',(req,res)=>{
+        sessions.find(item=>item.id===req.params.id).scheduled_at=new Date(req.body.startTime).toISOString();
+        res.json({success:true,notified:3,emailed:2,emailFailed:1,zoom:'updated'});
+    });
     app.delete('/api/live/:id',(req,res)=>{
         const index=sessions.findIndex(item=>item.id===req.params.id);
         if(index<0)return res.sendStatus(404);
