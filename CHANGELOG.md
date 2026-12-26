@@ -1,4 +1,4 @@
-## 2026-12-26 — Cadeau du Nouvel An (local, not deployed, migration held)
+## 2026-12-26 — Cadeau du Nouvel An (migration approved, off by default)
 
 A yearly pop-up on /dashboard: Bugi, fireworks drawing the year, a box to open. Each student opens it once per season and gets XP (100 by default) and a permanent badge « Nouvel An 2027 » in Mes succès. Paying students read a thank-you; free students get « Voir les offres ». No discount and no free session (owner decision). Closed without opening, it stays as a button on the dashboard until the end date. Admin → Gamification → Cadeau du Nouvel An: on/off, dates, XP and message per class and status, preview, results.
 

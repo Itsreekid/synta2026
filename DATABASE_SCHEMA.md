@@ -1,6 +1,6 @@
-## New Year gift — held migration 202612260001 (not applied)
+## New Year gift — migration 202612260001 (approved 2026-12-26)
 
-`202612260001_new_year_gift.sql` (`database/pending-migrations/`):
+`202612260001_new_year_gift.sql` (`database/migrations/`):
 
 - `new_year_gift_settings`: one row (`singleton` PK), `enabled` (default false), `starts_on`, `ends_on`, `contents` JSONB `{class: {free|paid: {xp, message}}}`, `updated_by` → users SET NULL, `updated_at`.
 - `new_year_gift_openings`: PK (`user_id` → users CASCADE, `season`), `class`, `paying`, `seen_at`, `opened_at` (NULL = not opened), `xp`.
