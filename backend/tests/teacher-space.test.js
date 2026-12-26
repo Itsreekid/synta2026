@@ -352,12 +352,27 @@ test("espace enseignant", { skip: !process.env.BUGI_QA_POSTGRES_PORT, timeout: 2
       await db.query("DELETE FROM live_sessions WHERE id = ANY($1)", [[mine, foreign, live]]);
     });
 
+    await t.test("finishes their own started session only", async () => {
+      const [live, soon, foreign] = [await session(algo, "Commencée", -0.01), await session(algo, "Pas encore", 42), await session(english, "Autre prof", -0.01)];
+      const finish = (who, id) => api(who, "PATCH", `/api/live/${id}/finish`);
+      const flags = async id => (await api(teacher, "GET", "/api/teacher/sessions")).body.sessions.find(row => row.id === id);
+      assert.deepEqual([(await flags(live)).can_finish, (await flags(soon)).can_finish], [true, false]);
+      for (const [who, id] of [[teacher, soon], [teacher, foreign], [other, live], [student, live]]) assert.equal((await finish(who, id)).status, 403);
+      const done = await finish(teacher, live);
+      assert.equal(done.status, 200, done.text);
+      const after = await flags(live);
+      assert.deepEqual([after.status, after.ended, after.can_finish, after.can_host], ["completed", true, false, false]);
+      assert.equal((await one("SELECT status FROM live_sessions WHERE id=$1", [foreign])).status, "scheduled");
+      await db.query("DELETE FROM live_sessions WHERE id = ANY($1)", [[live, soon, foreign]]);
+    });
+
     if (process.env.TIMED_QA_CHROME) await t.test("the two screens work on phone and desktop", async () => {
       const { withTimedOfferBrowser } = await import("./timed-offer-browser.js");
       const { id: sorting } = await one("SELECT id FROM live_sessions WHERE title='Tri par insertion' AND status='scheduled' LIMIT 1");
       for (const [index, name] of ["Série 4 : les tris.pdf", "tri_insertion.py", "Correction.pdf", "Rappel de cours.pdf", "donnees.csv", "Exercice 2.pdf"].entries()) {
         await db.query("INSERT INTO learning_resources(title,file_name,content_type,file_size,object_key,live_session_id) VALUES($1,$1,'application/octet-stream',$2,$3,$4)", [name, 40000 + index * 900000, "resources/" + randomUUID(), sorting]);
       }
+      await session(algo, "Les boucles", -0.01);
       await withTimedOfferBrowser(process.env.TIMED_QA_CHROME, origin, async ({ open, evaluate, until, errors, screenshot }) => {
         const shoot = async label => { if (shots) await screenshot(`${shots}/${label}.png`); };
         const fits = async label => assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), label + " scrolls sideways");
@@ -419,6 +434,9 @@ test("espace enseignant", { skip: !process.env.BUGI_QA_POSTGRES_PORT, timeout: 2
           f.title.value = 'Séance depuis la page'; f.date.value = '${inDays(20).slice(0, 10)}'; f.time.value = '18:30'; document.getElementById('session-submit').click()`);
         await until(() => evaluate("document.getElementById('session-list').textContent.includes('Séance depuis la page')"), "session created");
         assert.equal((await one("SELECT to_char(scheduled_at AT TIME ZONE 'Africa/Tunis','HH24:MI') AS at FROM live_sessions WHERE title='Séance depuis la page'")).at, "18:30");
+        assert.equal(await evaluate("document.querySelectorAll('.agenda .stop').length"), 1, "only the started session can be finished");
+        await evaluate("window.confirm = () => true; document.querySelector('.agenda .stop').click()");
+        await until(() => evaluate("!document.querySelector('.agenda .stop') && !document.getElementById('session-list').textContent.includes('Les boucles')"), "finished from the card");
         // Renaming, then cancelling, from the pop-up.
         const manage = title => evaluate(`[...document.querySelectorAll('.agenda > li')].find(item => item.querySelector('h2').textContent === '${title}').querySelector('.actions button').click(); document.getElementById('tab-details').click()`);
         await manage("Séance depuis la page");

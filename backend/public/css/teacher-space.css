@@ -38,6 +38,8 @@ h1 { font-size: 1.75rem; letter-spacing: -.015em; }
 .primary:hover, .dialog-actions .primary:hover { background: #923c06; }
 button:disabled { opacity: .55; cursor: default; }
 .danger { color: var(--red); }
+.stop { gap: .5rem; }
+.stop::before { content: ''; width: .75rem; height: .75rem; border-radius: 3px; background: currentColor; }
 
 /* Sessions: same tabs and cards as the admin's « Gestion des séances » */
 .filters { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
@@ -111,6 +113,7 @@ dialog :is(input, select, textarea) { width: 100%; min-width: 0; min-height: 46p
     .tabs a { flex: 1; justify-content: center; }
     .sessions { padding-top: 1.25rem; }
     .agenda > li { flex-direction: column; align-items: stretch; padding: 1.1rem; }
+    .agenda .actions { flex-wrap: wrap; }
     .agenda .actions > * { flex: 1 1 auto; white-space: nowrap; }
     .filters { gap: .35rem; }
     .filters button { flex: 1 1 auto; justify-content: center; padding: .4rem .7rem; font-size: .92rem; }

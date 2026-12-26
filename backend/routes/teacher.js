@@ -145,6 +145,9 @@ export function createTeacherRouter({ db = pool, signUrl = generateSignedUrl, st
     grantTeacherRequest(req);
     return next();
   }));
+  // Marks the session finished on Synta; the teacher ends the Zoom meeting itself in Zoom.
+  router.patch("/api/live/:sessionId/finish", allow(async req =>
+    (await sessionAccess(db, req.user.id, req.params.sessionId)).finish || "Seule une séance commencée peut être terminée."));
   // Title and description only: the time and the course sent to the shared handler are the ones already stored.
   router.patch("/api/live/:sessionId/details", asTeacher(async (req, res, next) => {
     const { title, description = "" } = req.body || {};

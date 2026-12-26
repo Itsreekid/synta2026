@@ -84,7 +84,7 @@
             el('div', {}, el('h2', { dir: 'auto', textContent: session.title }),
                 el('ul', { className: 'chips' }, chip(label, 'state ' + tone), chip(dayName.format(start)),
                     chip(hour.format(start) + ', ' + duration(session.duration_minutes)), ...session.courses.map(title => chip(title)))),
-            el('div', { className: 'actions' }, session.can_host && open, manage));
+            el('div', { className: 'actions' }, session.can_host && open, session.can_finish && button('Terminer', event => finish(session, event.currentTarget), 'plain danger stop'), manage));
     }
 
     function render() {
@@ -114,6 +114,16 @@
             courses = own.data;
             render();
         } catch (error) { $('sessions-status').textContent = error.message; }
+    }
+
+    async function finish(session, trigger) {
+        if (!confirm('Terminer « ' + session.title + ' » sur Synta ? Terminez d’abord la réunion pour tous dans Zoom. Vous ne pourrez plus relancer cette séance.')) return;
+        trigger.disabled = true;
+        try {
+            await request('/api/live/' + session.id + '/finish', 'PATCH');
+            toast('Séance terminée. Le replay sera dans « À traiter » dès que Zoom l’aura envoyé.');
+        } catch (error) { toast(error.message, true); }
+        await load();
     }
 
     async function addFiles(session, trigger) {
