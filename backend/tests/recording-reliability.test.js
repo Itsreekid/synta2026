@@ -55,6 +55,23 @@ test('Zoom metadata uses exact encoded occurrence UUID and rejects latest-meetin
   await assert.rejects(module.namespace.trashZoomRecordingFile(uuid,'../'));
   returnedUuid='other';await assert.rejects(module.namespace.getZoomOccurrenceRecordings(uuid),/mismatch/);
 });
+test('a missing Zoom delete permission is recognised, and seen again once it is added',async()=>{
+  let scope='cloud_recording:read:recording:admin',tokens=0,now=1e12,deletion={status:400,json:async()=>({code:4711,message:'secret detail'})};
+  class Clock extends Date{static now(){return now;}}
+  const context=vm.createContext({console:{log(){}},Buffer,AbortSignal,Date:Clock,process:{env:{ZOOM_ACCOUNT_ID:'synthetic',ZOOM_CLIENT_ID:'synthetic',ZOOM_CLIENT_SECRET:'synthetic'}},
+    fetch:async url=>url.includes('/oauth/token')?(tokens++,{ok:true,json:async()=>({access_token:'t'+tokens,expires_in:3600,scope})}):deletion});
+  const module=new vm.SourceTextModule(await readFile(new URL('../utils/zoomClient.js',import.meta.url),'utf8'),{context});
+  await module.link(()=>new vm.SyntheticModule(['downloadRecording'],function(){this.setExport('downloadRecording',async()=>{});},{context}));await module.evaluate();
+  const {zoomCanTrashRecordings,trashZoomRecordingFile}=module.namespace;
+  assert.equal(await zoomCanTrashRecordings(),false);assert.equal(await zoomCanTrashRecordings(),false);assert.equal(tokens,1,'no new token for each replay listed');
+  await assert.rejects(trashZoomRecordingFile('uuid==','file'),error=>error.reason==='permissions'&&error.zoomCode===4711&&!error.message.includes('secret'));
+  scope+=' cloud_recording:delete:recording_file:admin';now+=30000;
+  assert.equal(await zoomCanTrashRecordings(),true,'the new permission works without a redeploy');
+  deletion={status:404,json:async()=>({code:3301})};
+  await assert.rejects(trashZoomRecordingFile('uuid==','file'),error=>error.reason==='provider'&&error.zoomCode===3301);
+  deletion={status:204};await trashZoomRecordingFile('uuid==','file');
+  scope='';now+=4e6;assert.equal(await zoomCanTrashRecordings(),null,'unknown when Zoom lists nothing');
+});
 test('manual past-instance discovery honors Zoom Retry-After without polling',async()=>{
   let calls=0;
   const context=vm.createContext({console,Buffer,AbortSignal,process:{env:{ZOOM_ACCOUNT_ID:'synthetic',ZOOM_CLIENT_ID:'synthetic',ZOOM_CLIENT_SECRET:'synthetic'}},
@@ -195,7 +212,10 @@ test('recording reliability on disposable PostgreSQL',{skip:!process.env.BUGI_QA
         assert.deepEqual(calls,['clean-1','gallery','chat']);calls.length=0;
         files=[file('audio-2','M4A'),file('audio-3','M4A')];
         const limited={...cleanup,trash:async()=>{calls.push('try');throw Object.assign(new Error('slow down'),{status:429});}};
-        assert.deepEqual(await runZoomCleanup(client,sid,uuid,limited),{moved:0,selected:2,kept:0});assert.equal(calls.length,1,'stops when Zoom asks to slow down');
+        assert.deepEqual(await runZoomCleanup(client,sid,uuid,limited),{moved:0,selected:2,kept:0,problem:{reason:'rate_limit'}});assert.equal(calls.length,1,'stops when Zoom asks to slow down');
+        calls.length=0;
+        const refused={...cleanup,trash:async()=>{calls.push('try');throw Object.assign(new Error('scope'),{status:400,reason:'permissions',zoomCode:4711});}};
+        assert.deepEqual(await runZoomCleanup(client,sid,uuid,refused),{moved:0,selected:2,kept:0,problem:{reason:'permissions',code:4711}});assert.equal(calls.length,1,'one refusal for a missing permission is enough');
         const gone={...cleanup,recordings:async()=>{throw Object.assign(new Error('none'),{status:404});}};
         assert.deepEqual(await trashPublishedFiles(client,sid,uuid,[saved],gone),{moved:0,selected:0,kept:0});
         // A copy moved to Synta's own trash no longer counts as a backup.

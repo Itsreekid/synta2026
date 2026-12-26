@@ -79,15 +79,18 @@ export async function runZoomCleanup(client, sessionId, uuid, { recordings, tras
       // Short lock per file: check the copy and the live replay again, serialized with replacement and deletion.
       const { rows: [copy] } = await client.query(verifiedCopies + ' AND r.id=$4 FOR UPDATE OF s,r,o NOWAIT',
         [sessionId, uuid, meetingId, file.copyId]);
-      if (!copy || !await isStored(storage, copy)) throw new Error('Copy not confirmed');
+      if (!copy || !await isStored(storage, copy)) throw Object.assign(new Error('Copy not confirmed'), { reason: 'copy' });
       await trash(uuid, file.id);
       result.moved++;
       recordingLog('zoom_file_trashed', { sessionId, importId: file.copyId, type: file.type });
       await client.query('COMMIT');
     } catch (error) {
       await client.query('ROLLBACK');
-      recordingLog('zoom_trash_unconfirmed', { sessionId, importId: file.copyId, type: file.type, status: error.status });
-      if (error.status === 429) break; // Zoom asked to slow down: the rest stays for a later click.
+      recordingLog('zoom_trash_unconfirmed', { sessionId, importId: file.copyId, type: file.type, status: error.status, zoomCode: error.zoomCode });
+      const reason = error.reason || (error.status === 429 ? 'rate_limit' : 'other');
+      result.problem ??= { reason, ...(error.zoomCode ? { code: error.zoomCode } : {}) };
+      // Zoom asked to slow down, or refuses every file: the rest stays for a later click.
+      if (reason === 'rate_limit' || reason === 'permissions') break;
     }
   }
   return result;

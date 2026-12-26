@@ -43,15 +43,15 @@ export async function createSessionManagerFixture({ extraCourses = [], freeRepla
         {id:'audio',type:'M4A',start:'2026-01-01T18:00:00Z',size:52428800,saved:false,move:true,reason:null},
         {id:'chat',type:'CHAT',start:'2026-01-01T18:00:00Z',size:2048,saved:false,move:true,reason:null},
         {id:'second',type:'MP4',start:'2026-01-01T19:10:00Z',size:104857600,saved:false,move:false,reason:'not_saved'}];
-    let cleanupEnabled=true;
+    let cleanupEnabled=true,cleanupPermitted=true,cleanupProblem=null;
     app.get('/api/admin/sessions/:id/reminder',(req,res)=>{
         const session=sessions.find(item=>item.id===req.params.id);
         const {subject,html}=buildSessionReminderEmail({name:'Amira Ben Salah',session:{...session,course_title:session.course.title}});
         res.json({scheduledAt:session.scheduled_at,recipients:['Amira Ben Salah','Youssef <b>Trabelsi</b>'],unconfirmed:1,resuming:false,last:null,subject,html:html.replaceAll('https://syntaacademy.tn/source','/source')});
     });
     app.post('/api/admin/sessions/:id/reminder',(req,res)=>res.json({success:true,sent:2,refused:0,remaining:0}));
-    app.post('/api/live/admin/recordings/zoom-cleanup/preview',(req,res)=>res.json({enabled:cleanupEnabled,files:zoomFiles}));
-    app.post('/api/live/admin/recordings/zoom-cleanup',(req,res)=>res.json({success:true,moved:req.body.fileIds.length,requested:req.body.fileIds.length}));
+    app.post('/api/live/admin/recordings/zoom-cleanup/preview',(req,res)=>res.json({enabled:cleanupEnabled,permitted:cleanupPermitted,files:zoomFiles}));
+    app.post('/api/live/admin/recordings/zoom-cleanup',(req,res)=>res.json({success:true,moved:cleanupProblem?0:req.body.fileIds.length,requested:req.body.fileIds.length,...(cleanupProblem?{problem:cleanupProblem}:{})}));
     app.post('/api/live/admin/recordings/recover',(req,res)=>res.json({success:true,queued:1}));
     app.get('/api/live/admin/recordings/trash',(req,res)=>res.json(recordings.filter(row=>row.live_session_id===req.query.sessionId&&row.delete_requested_at).map(row=>({...row,restorable:true,purge_after:new Date(Date.now()+48*3600000).toISOString()}))));
     app.post('/api/live/admin/recordings/:id/restore',(req,res)=>{recordings.find(row=>row.id===req.params.id).delete_requested_at=null;res.json({success:true});});
@@ -110,5 +110,5 @@ export async function createSessionManagerFixture({ extraCourses = [], freeRepla
     });
     app.use(express.static(fileURLToPath(new URL('../../public',import.meta.url))));
     const server=app.listen(0,'127.0.0.1');await once(server,'listening');
-    return {server,calls,sessions,recordings,emptyId,singleId,multiId,setMultiAudience(value){multiAudience=value;},setDiscoveryMode(value){discoveryMode=value;},setRecordingsFailure(value){failRecordings=value;},setFeaturesFailure(value){failFeatures=value;},setImportStatus(value){importStatus=value;},setCleanupEnabled(value){cleanupEnabled=value;}};
+    return {server,calls,sessions,recordings,emptyId,singleId,multiId,setMultiAudience(value){multiAudience=value;},setDiscoveryMode(value){discoveryMode=value;},setRecordingsFailure(value){failRecordings=value;},setFeaturesFailure(value){failFeatures=value;},setImportStatus(value){importStatus=value;},setCleanupEnabled(value){cleanupEnabled=value;},setCleanupPermitted(value){cleanupPermitted=value;},setCleanupProblem(value){cleanupProblem=value;}};
 }

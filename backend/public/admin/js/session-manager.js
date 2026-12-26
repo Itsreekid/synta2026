@@ -259,8 +259,6 @@
         form.onsubmit=event=>{event.preventDefault();void search(input.value.trim());};
         panel.querySelector('.zoom-section-heading').after(form);void search('');
     }
-    const zoomFileNames={M4A:'Audio',CHAT:'Discussion',TRANSCRIPT:'Transcription',CC:'Sous-titres',TIMELINE:'Repères',SUMMARY:'Résumé',CSV:'Sondages'};
-    const zoomKeepReasons={not_saved:'Pas de copie vérifiée sur Synta',processing:'Zoom prépare encore ce fichier',no_id:'Zoom ne permet pas de le supprimer séparément'};
     // Shows what would leave Zoom before anything moves.
     async function openZoomCleanup(panel,session){
         panel.querySelector('[data-zoom-cleanup]')?.remove();
@@ -271,27 +269,27 @@
         try{
             const data=await recordingRequest('zoom-cleanup/preview',{sessionId:session.id});
             const move=data.files.filter(file=>file.move),keep=data.files.filter(file=>!file.move);
-            const count=n=>n+' fichier'+(n>1?'s':'');
-            const line=file=>'<li><strong>'+RecordingUI.esc(file.type==='MP4'?(file.saved||file.reason?'Vidéo':'Autre vue de la vidéo'):zoomFileNames[file.type]||file.type||'Fichier')+'</strong><span>'
-                +(file.start?RecordingUI.clock(file.start):'')+(file.size?' ('+RecordingUI.esc(RecordingUI.size(file.size))+')':'')+'</span>'+(file.reason?'<small>'+zoomKeepReasons[file.reason]+'</small>':'')+'</li>';
+            const {count,zoomFile:line}=RecordingUI,ready=data.enabled&&data.permitted!==false;
             const total=move.reduce((sum,file)=>sum+(file.size||0),0);
             status.textContent=!data.files.length?'Zoom n’a plus aucun fichier pour cette séance.':!move.length?'Rien à nettoyer pour le moment.':'Le replay reste sur Synta. Ces fichiers iront dans la corbeille Zoom, où vous pourrez les récupérer pendant un temps limité.';
             if(move.length)box.insertAdjacentHTML('beforeend','<h4>À nettoyer : '+count(move.length)+(total?', '+RecordingUI.esc(RecordingUI.size(total)):'')+'</h4><ul data-move>'+move.map(line).join('')+'</ul>');
             if(keep.length)box.insertAdjacentHTML('beforeend','<h4>Restent sur Zoom : '+count(keep.length)+'</h4><ul data-keep>'+keep.map(line).join('')+'</ul>');
             const actions=document.createElement('div');actions.className='session-manager-actions';
-            const close=document.createElement('button');close.type='button';close.className='btn-secondary';close.textContent=move.length&&data.enabled?'Annuler':'Fermer';close.onclick=()=>box.remove();
-            if(move.length&&data.enabled){
+            const close=document.createElement('button');close.type='button';close.className='btn-secondary';close.textContent=move.length&&ready?'Annuler':'Fermer';close.onclick=()=>box.remove();
+            if(move.length&&ready){
                 const confirmButton=document.createElement('button');confirmButton.type='button';confirmButton.className='btn-primary';confirmButton.dataset.confirmCleanup='';confirmButton.textContent='Mettre '+count(move.length)+' dans la corbeille Zoom';
                 confirmButton.onclick=async()=>{
                     confirmButton.disabled=close.disabled=true;status.textContent='Nettoyage en cours…';
                     try{
                         const result=await recordingRequest('zoom-cleanup',{sessionId:session.id,fileIds:move.map(file=>file.id)});
                         const done=result.moved===result.requested;
-                        window.sessionManagerNotice(done?count(result.moved)+' dans la corbeille Zoom.':result.moved+' sur '+count(result.requested)+' dans la corbeille Zoom. Réessayez pour les autres, ou vérifiez la permission de suppression de l’application Zoom.',done?'success':'error');
+                        window.sessionManagerNotice(done?count(result.moved)+' dans la corbeille Zoom.':result.moved+' sur '+count(result.requested)+' dans la corbeille Zoom. '+RecordingUI.zoomProblem(result.problem),done?'success':'error');
                         box.remove();
                     }catch(error){status.textContent=error.message;confirmButton.disabled=close.disabled=false;}
                 };
                 actions.append(confirmButton);
+            }else if(move.length&&data.enabled){
+                box.insertAdjacentHTML('beforeend',RecordingUI.zoomPermissionHelp);
             }else if(move.length){
                 box.insertAdjacentHTML('beforeend','<p>Le nettoyage est désactivé. Pour l’activer : corbeille Zoom active, permission de suppression ajoutée à l’application Zoom, puis ZOOM_TRASH_AFTER_PUBLISH_ENABLED=true dans Coolify.</p>');
             }

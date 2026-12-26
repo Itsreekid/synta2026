@@ -635,16 +635,17 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
       assert.deepEqual((await publishedResponse.json()).zoomTrash,{moved:0,selected:2});
       assert.deepEqual(publishedChecks,[[ids,ids]]);
       const cleanupRuns=[];let cleanupOn=false;
-      worker.zoomCleanup={enabled:()=>cleanupOn,preview:async()=>({files:[{id:'zoom-1',type:'M4A',start:null,size:5,saved:false,move:true,reason:null,copyId:'internal'}]}),
-        run:async(client,sessionId,uuid,fileIds)=>{cleanupRuns.push([sessionId,[...fileIds]]);return {moved:1,selected:1,kept:0};}};
+      worker.zoomCleanup={enabled:()=>cleanupOn,permitted:async()=>false,preview:async()=>({files:[{id:'zoom-1',type:'M4A',start:null,size:5,saved:false,move:true,reason:null,copyId:'internal'}]}),
+        run:async(client,sessionId,uuid,fileIds)=>{cleanupRuns.push([sessionId,[...fileIds]]);return cleanupRuns.length>1?{moved:0,selected:1,kept:0,problem:{reason:'permissions',code:4711}}:{moved:1,selected:1,kept:0};}};
       const cleanup=(body,user=admin,path='')=>request('/api/live/admin/recordings/zoom-cleanup'+path,user,body);
       assert.equal((await cleanup({sessionId:sid},guest,'/preview')).status,403);assert.equal((await cleanup({sessionId:sid,fileIds:['zoom-1']},guest)).status,403);
       assert.equal((await cleanup({sessionId:randomUUID()},admin,'/preview')).status,409,'no published Zoom replay');
-      assert.deepEqual(await(await cleanup({sessionId:sid},admin,'/preview')).json(),{enabled:false,files:[{id:'zoom-1',type:'M4A',start:null,size:5,saved:false,move:true,reason:null}]});
+      assert.deepEqual(await(await cleanup({sessionId:sid},admin,'/preview')).json(),{enabled:false,permitted:false,files:[{id:'zoom-1',type:'M4A',start:null,size:5,saved:false,move:true,reason:null}]});
       assert.equal((await cleanup({sessionId:sid,fileIds:['zoom-1']})).status,409,'refused while switched off');assert.equal(cleanupRuns.length,0);
       cleanupOn=true;
       assert.equal((await cleanup({sessionId:sid,fileIds:[]})).status,400);
       assert.deepEqual(await(await cleanup({sessionId:sid,fileIds:['zoom-1']})).json(),{success:true,moved:1,requested:1});assert.deepEqual(cleanupRuns,[[sid,['zoom-1']]]);
+      assert.deepEqual(await(await cleanup({sessionId:sid,fileIds:['zoom-1']})).json(),{success:true,moved:0,requested:1,problem:{reason:'permissions',code:4711}},'the admin learns why');
       delete worker.zoomCleanup;
       assert.equal((await request('/api/live/admin/recordings/trash?sessionId='+sid,guest)).status,403);
       assert.equal((await request('/api/live/admin/recordings/'+ids[0]+'/restore',guest,{})).status,403);

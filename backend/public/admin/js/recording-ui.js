@@ -51,5 +51,22 @@
             ${file.last_error||file.type&&!views[file.type]?`<details class="zoom-advanced"><summary>Détails techniques</summary>${file.last_error?`<p>${esc(file.last_error)}</p>`:''}${file.type?`<p>${esc(file.type)}</p>`:''}</details>`:''}
         </article>`;
     }
-    window.RecordingUI={esc,number,duration,size,date,clock,normalize,summary,segment,timezone};
+    const count = n => n+' fichier'+(n>1?'s':'');
+    const zoomFileNames={M4A:'Audio',CHAT:'Discussion',TRANSCRIPT:'Transcription',CC:'Sous-titres',TIMELINE:'Repères',SUMMARY:'Résumé',CSV:'Sondages'};
+    const zoomKeepReasons={not_saved:'Pas de copie vérifiée sur Synta',processing:'Zoom prépare encore ce fichier',no_id:'Zoom ne permet pas de le supprimer séparément'};
+    const zoomFile = file => '<li><strong>'+esc(file.type==='MP4'?(file.saved||file.reason?'Vidéo':'Autre vue de la vidéo'):zoomFileNames[file.type]||file.type||'Fichier')+'</strong><span>'
+        +(file.start?clock(file.start):'')+(file.size?' ('+esc(size(file.size))+')':'')+'</span>'+(file.reason?'<small>'+zoomKeepReasons[file.reason]+'</small>':'')+'</li>';
+    // Why Zoom kept a file, in words the admin can act on.
+    const zoomProblem = problem => ({
+        permissions:'L’application Zoom de Synta n’a pas la permission de supprimer des enregistrements. « Nettoyer Zoom », en haut de la page, montre comment l’ajouter.',
+        rate_limit:'Zoom limite les demandes pour le moment. Réessayez dans quelques minutes.',
+        copy:'La copie sur Synta n’a pas pu être vérifiée, le fichier reste donc sur Zoom.',
+        provider:'Zoom a refusé la demande'+(problem?.code?' (code '+Number(problem.code)+')':'')+'.',
+    })[problem?.reason] || 'Zoom n’a pas répondu. Réessayez.';
+    const zoomPermissionHelp = `<div class="zoom-permission"><h3>Il manque une permission sur Zoom</h3>
+        <p>L’application Zoom de Synta peut lire les enregistrements, pas les supprimer. À faire une seule fois, avec le compte Zoom principal :</p>
+        <ol><li>Ouvrez <a href="https://marketplace.zoom.us/user/build" target="_blank" rel="noopener noreferrer">marketplace.zoom.us</a>, puis « Manage » et l’application de Synta.</li>
+        <li>Dans « Scopes », cliquez sur « Add Scopes » et cherchez <code>cloud_recording:delete:recording_file:admin</code>.</li>
+        <li>Cochez-la, enregistrez, puis revenez ici et relancez la vérification.</li></ol></div>`;
+    window.RecordingUI={count,zoomFile,zoomProblem,zoomPermissionHelp,esc,number,duration,size,date,clock,normalize,summary,segment,timezone};
 })();

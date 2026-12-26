@@ -211,6 +211,46 @@ test('Zoom cleanup lists files first, then moves only the confirmed ones',{skip:
     }finally{await new Promise(resolve=>fixture.server.close(resolve));}
 });
 
+test('« Nettoyer Zoom » on the page checks every published Zoom replay and explains a missing permission',{skip:!process.env.TIMED_QA_CHROME,timeout:60000},async()=>{
+    const fixture=await createSessionManagerFixture();
+    Object.assign(fixture.sessions[2],{replay_url:'live-replays/multi.mp4',replay_source:'zoom'});
+    try{
+        await withTimedOfferBrowser(process.env.TIMED_QA_CHROME,'http://127.0.0.1:'+fixture.server.address().port,async({open,evaluate,until,errors,screenshot})=>{
+            const runs=()=>fixture.calls.filter(call=>call.path==='/live/admin/recordings/zoom-cleanup');
+            const shot=async name=>{if(process.env.SESSION_MANAGER_SCREENSHOTS)await screenshot(process.env.SESSION_MANAGER_SCREENSHOTS+'-clean-all-'+name+'.png');};
+            const start=async()=>{await evaluate("document.querySelector('[data-clean-all-zoom]').click()");await until(()=>evaluate("Boolean(document.querySelector('.zoom-clean-all [data-done]'))"),'scan finished');};
+            for(const width of [360,1440]){
+                fixture.setCleanupPermitted(true);fixture.setCleanupProblem(null);
+                await open('/admin/pages/sessions.html','synthetic-admin',width);await until(()=>evaluate('allSessions.length===3'),'sessions');
+                assert.equal(await evaluate("document.querySelector('[data-clean-all-zoom]').nextElementSibling.textContent.trim()"),'Nouvelle Séance','just left of the add button');
+                assert.ok(await evaluate("document.documentElement.scrollWidth<=innerWidth+1"));await shot('page-'+width);
+                const before=runs().length;await start();
+                assert.equal(await evaluate("document.querySelectorAll('.zoom-clean-list>li').length"),2,'only published Zoom replays');
+                assert.equal(await evaluate("document.querySelectorAll('.zoom-clean-list strong b').length"),0);assert.equal(runs().length,before,'the check moves nothing');
+                assert.equal(await evaluate("document.querySelector('[data-clean-all-confirm]').textContent"),'Mettre 8 fichiers dans la corbeille Zoom');
+                assert.ok(await evaluate("document.querySelector('.zoom-clean-all').scrollWidth<=document.querySelector('.zoom-clean-all').clientWidth+1"));
+                assert.deepEqual(await evaluate("[...document.querySelectorAll('.zoom-clean-all button')].filter(b=>b.getBoundingClientRect().height<43.9).map(b=>b.textContent)"),[]);
+                await shot(String(width));
+                await evaluate("document.querySelectorAll('.zoom-clean-list input')[1].click()");
+                assert.equal(await evaluate("document.querySelector('[data-clean-all-confirm]').textContent"),'Mettre 4 fichiers dans la corbeille Zoom');
+                await evaluate("document.querySelector('[data-clean-all-confirm]').click()");
+                await until(()=>evaluate("document.querySelector('.zoom-clean-all [role=status]').textContent.includes('4 fichiers dans la corbeille Zoom')"),'cleaned');
+                assert.equal(runs().length,before+1);assert.deepEqual(runs().at(-1).body.fileIds,['video','gallery','audio','chat'],'the unsaved video stays');
+                await evaluate("document.querySelector('.zoom-clean-all [data-close-clean]').click()");await until(()=>evaluate("!document.querySelector('.zoom-clean-all')"),'closed');
+                fixture.setCleanupPermitted(false);await start();
+                assert.match(await evaluate("document.querySelector('.zoom-clean-all').textContent"),/cloud_recording:delete:recording_file:admin/);
+                assert.equal(await evaluate("Boolean(document.querySelector('[data-clean-all-confirm]'))"),false);await shot('permission-'+width);
+                // Permission unknown before, refused by Zoom at the first file: stop there.
+                fixture.setCleanupPermitted(null);fixture.setCleanupProblem({reason:'permissions',code:4711});const refused=runs().length;
+                await evaluate("document.querySelector('[data-rescan]').click()");await until(()=>evaluate("Boolean(document.querySelector('[data-clean-all-confirm]'))"),'checked again');
+                await evaluate("document.querySelector('[data-clean-all-confirm]').click()");await until(()=>evaluate("Boolean(document.querySelector('.zoom-permission'))"),'explained');
+                assert.equal(runs().length,refused+1,'one refusal is enough');
+            }
+            assert.deepEqual(errors,[]);
+        });
+    }finally{await new Promise(resolve=>fixture.server.close(resolve));}
+});
+
 test('recording recovery and accurate feature errors at mobile and desktop widths',{
     skip:!process.env.TIMED_QA_CHROME,timeout:60000,
 },async()=>{

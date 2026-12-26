@@ -12,6 +12,8 @@ import { downloadRecording } from './recording-download.js';
 
 let _cachedToken = null;
 let _tokenExpiresAt = 0;
+let _tokenIssuedAt = 0;
+let _tokenScopes = null; // null when Zoom does not list them
 
 /**
  * Get a valid Zoom access token, using a cached one if still valid.
@@ -50,6 +52,8 @@ export async function getZoomAccessToken() {
   const data = await response.json();
   _cachedToken = data.access_token;
   _tokenExpiresAt = Date.now() + data.expires_in * 1000; // expires_in is seconds (3600)
+  _tokenIssuedAt = Date.now();
+  _tokenScopes = typeof data.scope === 'string' && data.scope ? data.scope.split(/[\s,]+/) : null;
 
   console.log('[Zoom] New access token acquired, expires in', data.expires_in, 'seconds');
   return _cachedToken;
@@ -148,6 +152,18 @@ function occurrencePath(uuid) {
   return 'https://api.zoom.us/v2/meetings/'+encoded+'/recordings';
 }
 
+const trashScopes=/^(cloud_recording:delete:recording_file|recording:write)(:admin|:master)?$/;
+// May the Zoom app move recording files to the trash? null when Zoom does not say.
+// A permission added on Zoom only appears in a new token, so a refusal is checked again with a fresh one.
+export async function zoomCanTrashRecordings() {
+  const allowed=()=>_tokenScopes&&_tokenScopes.some(scope=>trashScopes.test(scope));
+  try {
+    await getZoomAccessToken();
+    if(allowed()===false&&Date.now()-_tokenIssuedAt>20_000){_cachedToken=null;await getZoomAccessToken();}
+    return allowed();
+  } catch { return null; }
+}
+
 export async function trashZoomRecordingFile(uuid,fileId) {
   checkZoomReadCooldown();
   if(typeof fileId!=='string'||! /^[a-zA-Z0-9_-]{1,128}$/.test(fileId))throw new Error('Invalid recording ID');
@@ -155,7 +171,14 @@ export async function trashZoomRecordingFile(uuid,fileId) {
     method:'DELETE', redirect:'error', signal:AbortSignal.timeout(8000),
     headers:{Authorization:'Bearer '+await getZoomAccessToken()}
   });
-  if(response.status!==204)throw zoomReadError(response);
+  if(response.status===204)return;
+  const problem=await response.json().catch(()=>({}));
+  const error=zoomReadError(response);
+  if(Number.isInteger(problem.code))error.zoomCode=problem.code;
+  // Zoom answers 400 with code 4711 when the app lacks the scope.
+  error.reason=response.status===429?'rate_limit':[401,403].includes(response.status)||problem.code===4711?'permissions':'provider';
+  if(error.reason==='permissions')_cachedToken=null;
+  throw error;
 }
 
 export async function getZoomOccurrenceRecordings(uuid) {

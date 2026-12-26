@@ -120,6 +120,25 @@ html.session-manager-open { overflow: hidden; }
 .zoom-cleanup li { display:flex; flex-wrap:wrap; gap:.15rem .75rem; padding:.5rem 0; border-top:1px solid #eef2f7; font-size:.85rem; }
 .zoom-cleanup li span { margin-left:auto; color:#526878; }
 .zoom-cleanup li small { flex-basis:100%; color:#9a3412; }
+.zoom-clean-all { width:min(640px,calc(100vw - 24px)); }
+.zoom-clean-all progress { width:100%; height:8px; accent-color:#08758b; }
+.zoom-clean-list { list-style:none; margin:.4rem 0 0; padding:0; }
+.zoom-clean-list > li { padding:.35rem 0; border-top:1px solid #e2e8f0; }
+.zoom-clean-list label { display:flex; align-items:center; gap:.8rem; min-height:52px; cursor:pointer; }
+.zoom-clean-list label input { flex:none; width:22px; height:22px; accent-color:#08758b; }
+.zoom-clean-list label > span { flex:1; min-width:0; overflow-wrap:anywhere; }
+.zoom-clean-list label small { display:block; margin-top:.15rem; color:#526878; font-size:.82rem; }
+.zoom-clean-list label b { flex:none; font-size:.88rem; font-variant-numeric:tabular-nums; }
+.zoom-clean-list summary { min-height:44px; padding:.7rem 0 .7rem calc(22px + .8rem); box-sizing:border-box; color:#425b6b; font-size:.84rem; cursor:pointer; }
+.zoom-clean-list .zoom-cleanup { margin-bottom:.6rem; }
+.zoom-clean-all summary:focus-visible,.zoom-permission a:focus-visible { outline:2px solid #08758b; outline-offset:2px; }
+.zoom-permission { margin:.4rem 0 .9rem; padding:1rem; border-radius:10px; background:#fff4e8; color:#5b3410; }
+.zoom-permission h3 { margin:0 0 .4rem; font-size:1rem; }
+.zoom-permission p,.zoom-cleanup .zoom-permission p,.session-cancel .zoom-permission p { margin:0; font-size:.88rem; color:inherit; }
+.zoom-permission ol { margin:.5rem 0 0; padding-left:1.2rem; }
+.zoom-permission li { margin:.35rem 0; font-size:.88rem; }
+.zoom-permission code { overflow-wrap:anywhere; user-select:all; font-weight:700; }
+.zoom-permission a { color:#075f72; font-weight:700; }
 .zoom-trash { padding-top:.7rem; border-top:1px solid #e2e8f0; }
 .zoom-trash > summary { width:fit-content; min-height:44px; cursor:pointer; display:flex; align-items:center; gap:.55rem; color:#667c8d; font-size:.84rem; list-style:none; }
 .zoom-trash > summary::after { content:'⌄'; margin-left:.3rem; }

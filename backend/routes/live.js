@@ -1207,13 +1207,13 @@ function allowRecordingRecovery(req,res,next) {
   if(++item.count>10)return res.status(429).json({error:'Trop de recherches. Réessayez dans une minute.'});
   recoveryRequests.set(req.user.id,item);next();
 }
-// Cleaning one replay takes two calls (list, confirm); its own limit lets the admin clean several in a row.
+// Cleaning one replay takes two calls (list, confirm), and « Nettoyer Zoom » on the page lists every published replay.
 const cleanupRequests = new Map();
 function allowZoomCleanup(req, res, next) {
   const now = Date.now();
   let item = cleanupRequests.get(req.user.id);
   if (!item || item.until < now) cleanupRequests.set(req.user.id, item = { until: now + 60000, count: 0 });
-  if (++item.count > 30) return res.status(429).json({ error: 'Trop de nettoyages. Réessayez dans une minute.' });
+  if (++item.count > 150) return res.status(429).json({ error: 'Trop de demandes. Réessayez dans une minute.' });
   next();
 }
 const validOccurrence = value => typeof value==='string' && value.length>0 && value.length<=512 && !/^\d+$/.test(value);
@@ -1431,7 +1431,7 @@ router.post("/admin/recordings/zoom-cleanup/preview", requireAdmin, requireRecor
     const uuid = await publishedOccurrence(sessionId);
     if (!uuid) return res.status(409).json({ error: "Publiez d’abord un enregistrement Zoom pour cette séance." });
     const { files } = await recordingWorker.zoomCleanup.preview(pool, sessionId, uuid);
-    res.json({ enabled: recordingWorker.zoomCleanup.enabled(),
+    res.json({ enabled: recordingWorker.zoomCleanup.enabled(), permitted: await recordingWorker.zoomCleanup.permitted(),
       files: files.map(({ id, type, start, size, saved, move, reason }) => ({ id, type, start, size, saved, move, reason })) });
   } catch (error) {
     if (error.status === 404) return res.json({ enabled: recordingWorker.zoomCleanup.enabled(), files: [] });
@@ -1456,7 +1456,7 @@ router.post("/admin/recordings/zoom-cleanup", requireAdmin, requireRecordingsTab
     const result = await recordingWorker.zoomCleanup.run(client, sessionId, uuid, fileIds);
     discovery.invalidate(sessionId);
     recordingLog('zoom_cleanup', { sessionId, adminId: req.user.id, moved: result.moved, selected: result.selected });
-    res.json({ success: true, moved: result.moved, requested: fileIds.length });
+    res.json({ success: true, moved: result.moved, requested: fileIds.length, ...(result.problem ? { problem: result.problem } : {}) });
   } catch (error) {
     refuseCleanup(res, error, sessionId);
   } finally {

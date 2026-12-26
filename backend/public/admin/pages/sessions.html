@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gestion des Séances — Admin</title>
-    <link rel="stylesheet" href="/admin/css/session-manager.css?v=8">
+    <link rel="stylesheet" href="/admin/css/session-manager.css?v=9">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
@@ -159,6 +159,7 @@
         .page-header h1 { margin-inline-end:auto; }
         .page-header .btn-secondary { min-height:44px; display:inline-flex; align-items:center; gap:.45rem; }
         .page-header .btn-primary { min-height:44px; }
+        .page-header [hidden] { display:none; }
         @media(max-width:600px) {
             body.admin-sessions .page-header { padding:1rem; margin-bottom:0; }
             body.admin-sessions .page-header h1 { flex:1 1 100%; font-size:1.2rem; }
@@ -293,6 +294,7 @@
 <div class="page-header">
     <h1><i class="fas fa-video"></i> Gestion des Séances Live</h1>
     <button class="btn-secondary" type="button" onclick="openHistoricalReplay(this)"><i class="fas fa-plus" aria-hidden="true"></i> Ajouter un replay</button>
+    <button class="btn-secondary" type="button" data-clean-all-zoom hidden><i class="fas fa-broom" aria-hidden="true"></i> Nettoyer Zoom</button>
     <button class="btn-primary" onclick="openCreateModal()">
         <i class="fas fa-plus"></i> Nouvelle Séance
     </button>
@@ -580,6 +582,7 @@ async function loadFeatures() {
         const features = await res.json();
         if(!features || typeof features.recordings !== 'boolean') throw new Error('Réponse API invalide.');
         liveFeatures = features;
+        document.querySelector('[data-clean-all-zoom]').hidden = features.recordingDiagnostics?.status !== 'ready';
     } catch { featuresLoadError = 'Impossible de vérifier les imports : erreur API ou réseau. Réessayez avec Actualiser.'; }
     document.getElementById('granted-group').hidden = !liveFeatures.extendedAccess;
     document.getElementById('multi-audience').hidden = !liveFeatures.multiAudience;
@@ -718,7 +721,7 @@ async function recordingAction(url, options, success) {
         if (!res.ok) throw new Error(data.error || 'Action impossible');
         const cleanup = data.zoomTrash;
         if (cleanup && cleanup.moved !== cleanup.selected) {
-            showToast(`Replay publié. Corbeille Zoom : ${cleanup.moved}/${cleanup.selected} confirmé(s). Vérifiez les autres fichiers sur Zoom.`, 'error');
+            showToast(`Replay publié. Corbeille Zoom : ${cleanup.moved}/${cleanup.selected} fichier(s). ${RecordingUI.zoomProblem(cleanup.problem)}`, 'error');
         } else {
             const kept = cleanup?.kept ? ` ${cleanup.kept} fichier(s) gardé(s) sur Zoom : voir « Nettoyer Zoom ».` : '';
             showToast(cleanup ? `Replay publié. ${cleanup.moved} fichier(s) dans la corbeille Zoom.${kept}` : success, 'success');
@@ -1407,10 +1410,11 @@ function escT(str) {
     return d.innerHTML;
 }
 </script>
-<script src="/admin/js/recording-ui.js?v=1"></script>
+<script src="/admin/js/recording-ui.js?v=2"></script>
 <script src="/js/replay-player.js?v=4"></script>
 <script src="/admin/js/free-replay-picker.js?v=1"></script>
-<script src="/admin/js/session-manager.js?v=20"></script>
+<script src="/admin/js/session-manager.js?v=21"></script>
+<script src="/admin/js/zoom-cleanup.js?v=1"></script>
 <script src="/admin/js/historical-replay.js?v=4"></script>
 </body>
 </html>

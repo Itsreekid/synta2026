@@ -1,6 +1,6 @@
 import pool from "../config/db.js";
 import { createRecordingWorker } from "./zoom-recordings.js";
-import { openZoomRecordingDownload, getZoomOccurrenceRecordings, trashZoomRecordingFile } from "../utils/zoomClient.js";
+import { openZoomRecordingDownload, getZoomOccurrenceRecordings, trashZoomRecordingFile, zoomCanTrashRecordings } from "../utils/zoomClient.js";
 import { planZoomCleanup, runZoomCleanup, trashPublishedFiles } from './zoom-published-trash.js';
 import { recordingImportsEnabled } from './live-features.js';
 import {
@@ -33,6 +33,7 @@ recordingWorker.afterPublication = async (client, sessionId, uuid, chosen) => {
 // « Nettoyer Zoom » on one published session: list first, then move the confirmed files.
 recordingWorker.zoomCleanup = {
   enabled: cleanupEnabled,
+  permitted: zoomCanTrashRecordings,
   preview: (db, sessionId, uuid) => planZoomCleanup(db, sessionId, uuid, cleanupDeps),
   run: (client, sessionId, uuid, fileIds) => runZoomCleanup(client, sessionId, uuid, cleanupDeps, fileIds),
 };
