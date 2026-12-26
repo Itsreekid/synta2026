@@ -44,18 +44,25 @@ export async function lessonAccess(db, teacherId, lessonId) {
 const sessionCourses = () => `(SELECT ls.course_id AS id WHERE ls.course_id IS NOT NULL
   ${liveFeatures.multiAudience ? "UNION SELECT sc.course_id FROM live_session_courses sc WHERE sc.session_id = ls.id" : ""})`;
 
+// A free session has no course: it belongs to the teacher chosen by the admin on its campaign (migration 202612260003),
+// for every date of that campaign. Its dates, title and classes stay with the administration.
+const isFree = () => liveFeatures.freeSessions ? "ls.free_session_id IS NOT NULL" : "FALSE";
+const freeTeacher = () => liveFeatures.freeSessions
+  ? "EXISTS (SELECT 1 FROM free_sessions fs WHERE fs.id = ls.free_session_id AND to_jsonb(fs)->>'teacher_id' = $1::uuid::text)" : "FALSE";
+
 // Sessions reserved for an offer or for chosen students are arranged by the administration.
-const plainAudience = () => `(ls.offer_id IS NULL AND ls.audience_student_ids IS NULL
+const plainAudience = () => `(NOT (${isFree()}) AND ls.offer_id IS NULL AND ls.audience_student_ids IS NULL
   AND COALESCE(to_jsonb(ls)->>'additional_offer_ids', '[]') = '[]' AND COALESCE(to_jsonb(ls)->>'granted_student_ids', '[]') = '[]'
   ${liveFeatures.multiAudience ? "AND NOT EXISTS (SELECT 1 FROM live_session_offers so WHERE so.session_id = ls.id)" : ""})`;
 
 const sessionColumns = () => `
-  (SELECT COUNT(*) FROM ${sessionCourses()} x JOIN teacher_courses tc ON tc.course_id = x.id AND tc.teacher_id = $1)::int AS mine,
-  (SELECT COUNT(*) FROM ${sessionCourses()} x)::int AS total,
+  CASE WHEN ${isFree()} THEN (${freeTeacher()})::int
+    ELSE (SELECT COUNT(*) FROM ${sessionCourses()} x JOIN teacher_courses tc ON tc.course_id = x.id AND tc.teacher_id = $1)::int END AS mine,
+  CASE WHEN ${isFree()} THEN 1 ELSE (SELECT COUNT(*) FROM ${sessionCourses()} x)::int END AS total,
   ${plainAudience()} AS plain,
   ls.scheduled_at > NOW() AS upcoming,
   ls.status = 'completed' OR ls.scheduled_at + ls.duration_minutes * INTERVAL '1 minute' <= NOW() AS ended`;
-const visibleSession = "ls.status <> 'cancelled' AND to_jsonb(ls)->>'free_session_id' IS NULL";
+const visibleSession = "ls.status <> 'cancelled'";
 
 /** see: replay and files; edit: files; host: open the Zoom room; manage: postpone or cancel; publish: choose the replay;
  *  rename: title and description, before or after the session; finish: a session that has started. */
@@ -111,22 +118,37 @@ export async function teacherCourses(db, teacherId) {
      FROM teacher_courses tc JOIN courses c ON c.id = tc.course_id WHERE tc.teacher_id = $1 ORDER BY c.title`, [teacherId])).rows;
 }
 
-/** Sessions of the teacher's courses, newest first. Never selects a Zoom link, an offer or a student. */
+/** Free session of a date: its campaign, its classes as { class, branch } and the number of bookings, never who booked. */
+const freeColumns = () => liveFeatures.freeSessions ? `
+  (SELECT json_build_object('id', fs.id, 'title', fs.title, 'reserved', ${liveFeatures.freeReservations
+    ? "(SELECT COUNT(*) FROM free_session_reservations r WHERE r.live_session_id = ls.id AND r.status = 'reserved')" : "0"},
+    'paused', COALESCE((to_jsonb(ls)->>'free_session_paused')::boolean, false),
+    'groups', COALESCE(NULLIF(to_jsonb(fs)->'target_groups', 'null'), jsonb_build_array(jsonb_build_object('class', fs.target_class,
+      'branches', COALESCE(NULLIF(to_jsonb(fs)->'target_branches', 'null'), to_jsonb(array_remove(ARRAY[fs.target_branch], NULL)))))))
+   FROM free_sessions fs WHERE fs.id = ls.free_session_id)` : "NULL::json";
+const freeSession = campaign => {
+  if (!campaign) return null;
+  const { groups, ...free } = campaign;
+  return { ...free, audiences: groups.filter(group => group.class)
+    .flatMap(group => group.branches.length ? group.branches.map(branch => ({ class: group.class, branch })) : [{ class: group.class, branch: null }]) };
+};
+
+/** Sessions of the teacher's courses and free sessions, newest first. Never selects a Zoom link, an offer or a student. */
 export async function teacherSessions(db, teacherId) {
   const { rows } = await db.query(
     `SELECT * FROM (
        SELECT ls.id, ls.title, ls.description, ls.scheduled_at, ls.duration_minutes, ls.status,
               ls.replay_url IS NOT NULL AS has_replay, ls.zoom_start_url IS NOT NULL AS has_room,
               ${liveFeatures.recordingsTable ? `(SELECT COUNT(*) FROM zoom_recording_imports z WHERE z.live_session_id = ls.id
-                AND z.status <> 'discarded' AND z.delete_requested_at IS NULL)::int` : "0"} AS recordings, ${sessionColumns()},
+                AND z.status <> 'discarded' AND z.delete_requested_at IS NULL)::int` : "0"} AS recordings, ${sessionColumns()}, ${freeColumns()} AS campaign,
               ARRAY(SELECT x.id FROM ${sessionCourses()} x JOIN teacher_courses tc ON tc.course_id = x.id AND tc.teacher_id = $1 ORDER BY x.id) AS course_ids,
               COALESCE((SELECT json_agg(json_build_object('id', r.id, 'file_name', r.file_name, 'file_size', r.file_size) ORDER BY r.created_at)
                         FROM learning_resources r WHERE r.live_session_id = ls.id), '[]') AS files
        FROM live_sessions ls WHERE ${visibleSession}
      ) s WHERE s.mine > 0 ORDER BY s.scheduled_at DESC LIMIT 300`, [teacherId]);
-  return rows.map(({ mine, total, plain, upcoming, has_room, ...session }) => {
+  return rows.map(({ mine, total, plain, upcoming, has_room, campaign, ...session }) => {
     const rights = sessionRights({ mine, total, plain, upcoming, ended: session.ended, status: session.status });
-    return { ...session, can_host: rights.host && has_room, can_finish: rights.finish, can_manage: rights.manage, can_rename: rights.rename, can_edit_files: rights.edit,
+    return { ...session, free: freeSession(campaign), can_host: rights.host && has_room, can_finish: rights.finish, can_manage: rights.manage, can_rename: rights.rename, can_edit_files: rights.edit,
       can_publish: rights.publish && session.recordings > 0 };
   });
 }

@@ -546,7 +546,7 @@ const adminHandler = handler => async (req, res) => {
 export function validateCampaign(body) {
   const b = body || {};
   const allowed = ["slug", "title", "description", "subject", "target_class", "target_branch", "target_branches", "target_groups",
-    "scheduled_at", "duration_minutes", "is_active", "is_default"];
+    "scheduled_at", "duration_minutes", "is_active", "is_default", "teacher_id"];
   if (Object.keys(b).some(key => !allowed.includes(key))) return { error: "Champ inconnu." };
   const slug = typeof b.slug === "string" ? b.slug.trim().toLowerCase() : "";
   if (!SLUG_PATTERN.test(slug) || slug.length < 2 || slug.length > 60) {
@@ -588,12 +588,14 @@ export function validateCampaign(body) {
   }
   if (b.is_active !== undefined && typeof b.is_active !== "boolean") return { error: "Statut invalide." };
   if (b.is_default !== undefined && typeof b.is_default !== "boolean") return { error: "Statut invalide." };
+  if (b.teacher_id != null && !uuidPattern.test(b.teacher_id)) return { error: "Enseignant invalide." };
   return {
     value: {
       slug, title, description, subject, target_class: targetClass, target_branch: targetBranch,
       target_branches: selected, target_groups: groups,
       scheduled_at: scheduledAt, duration_minutes: duration,
       is_active: b.is_active !== false, is_default: b.is_default === true,
+      teacher_id: b.teacher_id, // undefined = unchanged, null = no teacher
     },
   };
 }
@@ -712,6 +714,7 @@ async function campaignList(db, id = null) {
     `SELECT f.id, f.slug, f.title, f.description, f.subject, f.target_class, f.target_branch,
             to_jsonb(f)->'target_branches' AS target_branches, to_jsonb(f)->'target_groups' AS target_groups,
             f.scheduled_at, f.duration_minutes, f.is_active, f.is_default, f.created_at, f.updated_at,
+            to_jsonb(f)->>'teacher_id' AS teacher_id,
             ls.id AS live_session_id, ls.scheduled_at AS live_scheduled_at, ls.duration_minutes AS live_duration_minutes,
             ls.status AS live_status, ls.free_session_paused, ls.zoom_meeting_id IS NOT NULL AS has_zoom,
             (SELECT COUNT(*)::int FROM session_registrations r WHERE r.free_session_id = f.id AND NOT r.account_activated) AS pending_count,
@@ -735,6 +738,15 @@ async function campaignList(db, id = null) {
         && row.live_duration_minutes === row.duration_minutes
       : !row.live_session_id,
   }));
+}
+
+/** Accounts offered in the « Enseignant » menu, or null until migration 202612260003 is applied. */
+async function campaignTeachers(db) {
+  const { rows: [column] } = await db.query(`SELECT 1 FROM information_schema.columns
+    WHERE table_schema = current_schema() AND table_name = 'free_sessions' AND column_name = 'teacher_id'`);
+  if (!column) return null;
+  return (await db.query(`SELECT u.id, u.name, to_jsonb(u)->>'deactivated_at' IS NULL AS active
+    FROM users u WHERE u.role = 'teacher' ORDER BY u.name, u.id`)).rows;
 }
 
 async function saveCampaign(req, res, id) {
@@ -793,6 +805,14 @@ async function saveCampaign(req, res, id) {
     if (value.target_groups) {
       await client.query('UPDATE free_sessions SET target_groups=$2::jsonb WHERE id=$1',[campaignId,JSON.stringify(value.target_groups)]);
     }
+    if (value.teacher_id !== undefined) {
+      const teachers = await campaignTeachers(client);
+      if (value.teacher_id && !teachers?.some(teacher => teacher.id === value.teacher_id.toLowerCase())) {
+        await client.query("ROLLBACK");
+        return res.status(teachers ? 400 : 503).json({ error: teachers ? "Cet enseignant n’existe plus. Actualise la page." : "Le choix de l’enseignant attend sa migration." });
+      }
+      if (teachers) await client.query("UPDATE free_sessions SET teacher_id = $2 WHERE id = $1", [campaignId, value.teacher_id]);
+    }
     await client.query("COMMIT");
   } catch (err) {
     await client.query("ROLLBACK").catch(() => {});
@@ -825,7 +845,7 @@ async function publishFormDate(db, campaignId, zoom) {
 
 router.get("/admin/campaigns", requireAdmin, adminHandler(async (req, res) => {
   res.set("Cache-Control", "no-store");
-  return res.json({ campaigns: await campaignList(pool) });
+  return res.json({ campaigns: await campaignList(pool), teachers: await campaignTeachers(pool) });
 }));
 
 router.post("/admin/campaigns", requireAdmin, requireJson, adminHandler((req, res) => saveCampaign(req, res, null)));

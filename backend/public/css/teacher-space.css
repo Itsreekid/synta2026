@@ -54,8 +54,9 @@ button:disabled { opacity: .55; cursor: default; }
 .agenda > .is-live { border-color: #7cc79b; }
 #course-filter { min-width: 0; max-width: 100%; min-height: 46px; margin-left: auto; padding: .4rem .9rem; border: 1px solid #9fb8c5; border-radius: 12px; background: #fff; }
 .course-group + .course-group { margin-top: 2rem; }
-.course-group > h2 { margin-bottom: .75rem; font-size: 1.15rem; overflow-wrap: anywhere; }
+.course-group > h2 { margin-bottom: .75rem; font-size: 1.15rem; line-height: 1.8; overflow-wrap: anywhere; }
 .class-name { display: inline-block; margin-right: .35rem; padding: .1rem .6rem; border-radius: 8px; background: #cfe6ee; color: #0a4a5e; }
+.class-name.is-free { background: #cdeed9; color: #14532d; }
 .agenda h3 { margin: 0 0 .6rem; font-size: 1.1rem; overflow-wrap: anywhere; }
 .agenda > li > div:first-child { min-width: 0; }
 .agenda .actions { flex: none; flex-wrap: nowrap; }

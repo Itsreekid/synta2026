@@ -96,6 +96,7 @@ test("espace enseignant", { skip: !process.env.BUGI_QA_POSTGRES_PORT, timeout: 2
     // Same order as server.js.
     app.use((await import("../routes/teacher.js")).createTeacherRouter({ db, signUrl: async key => "https://files.invalid/" + key }));
     app.use("/api/live", (await import("../routes/live.js")).default);
+    app.use("/api/session", (await import("../routes/session.js")).default);
     app.use((await import("../routes/auth-api.js")).default);
     app.use((await import("../routes/admin-studio.js")).createAdminStudioRouter(db));
     app.use((await import("../routes/admin-teachers.js")).createAdminTeachersRouter(db));
@@ -495,6 +496,89 @@ test("espace enseignant", { skip: !process.env.BUGI_QA_POSTGRES_PORT, timeout: 2
       await db.query("DELETE FROM live_sessions WHERE course_id = ANY($1)", [twins]);
       await db.query("DELETE FROM modules WHERE id=$1", [chapter]);
       await db.query("DELETE FROM courses WHERE id = ANY($1)", [twins]);
+    });
+
+    await t.test("free sessions: the chosen teacher gets every date, old campaigns included", async () => {
+      const path = "/api/session/admin/campaigns";
+      const details = { slug: "decouverte-algo", title: "Découverte Algorithme", target_class: "3eme", target_branches: ["informatique", "mathematiques"], duration_minutes: 60, is_active: true, is_default: false };
+      const listed = async who => (await api(who, "GET", "/api/teacher/sessions")).body.sessions.filter(row => row.free);
+      assert.deepEqual((await api(admin, "GET", path)).body.teachers.map(row => row.id).sort(), [teacher, other].sort());
+      assert.equal((await api(teacher, "GET", path)).status, 403);
+      assert.equal((await api(admin, "POST", path, { ...details, teacher_id: student })).status, 400, "only a teacher account");
+      assert.equal((await api(admin, "POST", path, { ...details, teacher_id: "x" })).status, 400);
+      const made = await api(admin, "POST", path, { ...details, scheduled_at: inDays(40), teacher_id: teacher });
+      assert.equal(made.status, 201, made.text);
+      const id = made.body.campaign.id, first = made.body.zoom.liveSessionId;
+      assert.equal(made.body.campaign.teacher_id, teacher);
+      const later = await session(null, "Séance gratuite · date suivante", 47, { free_session_id: id });
+      await db.query("INSERT INTO free_session_reservations(live_session_id,user_id) VALUES($1,$2)", [later, student]);
+
+      const mineNow = await listed(teacher);
+      assert.deepEqual(mineNow.map(row => row.id).sort(), [first, later].sort(), "a date added later is included");
+      assert.deepEqual(mineNow[0].free.audiences, [{ class: "3eme", branch: "informatique" }, { class: "3eme", branch: "mathematiques" }]);
+      assert.equal(mineNow.find(row => row.id === later).free.reserved, 1);
+      const text = JSON.stringify(mineNow);
+      assert.ok(!text.includes(START_URL) && !text.includes(student) && !text.includes("student@"), "no host link, no student");
+      assert.ok(mineNow.every(row => row.can_host && row.can_edit_files && !row.can_manage && !row.can_rename && !row.can_finish));
+      assert.deepEqual(await listed(other), []);
+      assert.equal((await api(teacher, "GET", "/enseignant/seances/" + first + "/lancer")).status, 303);
+      assert.equal((await api(other, "GET", "/enseignant/seances/" + first + "/lancer")).status, 404);
+      await refused(teacher, [
+        ["PATCH", "/api/live/" + first + "/reschedule", { startTime: inDays(50) }],
+        ["PATCH", "/api/live/" + first + "/details", { title: "x" }],
+        ["PATCH", "/api/live/" + first + "/finish"],
+        ["DELETE", "/api/live/" + first],
+        ["PUT", path + "/" + id, details],
+        ["GET", path + "/" + id + "/students"],
+      ]);
+
+      await db.query("UPDATE live_sessions SET scheduled_at = NOW() - INTERVAL '5 minutes' WHERE id = $1", [later]);
+      await refused(other, [["PATCH", "/api/live/" + later + "/finish"]]);
+      assert.equal((await api(teacher, "PATCH", "/api/live/" + later + "/finish")).status, 200);
+      assert.equal((await listed(teacher)).find(row => row.id === later).ended, true);
+
+      // An older browser page that does not send the field keeps the teacher; null removes them; another one replaces them.
+      const saved = { ...details, scheduled_at: made.body.campaign.scheduled_at };
+      assert.equal((await api(admin, "PUT", path + "/" + id, saved)).body.campaign.teacher_id, teacher);
+      assert.equal((await api(admin, "PUT", path + "/" + id, { ...saved, teacher_id: other })).status, 200);
+      assert.deepEqual([(await listed(teacher)).length, (await listed(other)).length], [0, 2]);
+      assert.equal((await api(teacher, "GET", "/enseignant/seances/" + first + "/lancer")).status, 404);
+      assert.equal((await api(admin, "PUT", path + "/" + id, { ...saved, teacher_id: null })).body.campaign.teacher_id, null);
+      assert.deepEqual(await listed(other), []);
+
+      // An old, closed campaign: reactivated with a new date and a teacher.
+      const old = (await one("INSERT INTO free_sessions(slug,title,scheduled_at,is_active) VALUES('ancienne','Ancienne séance',NOW() - INTERVAL '60 days',false) RETURNING id")).id;
+      await session(null, "Séance gratuite · Ancienne séance", -60, { free_session_id: old, status: "completed" });
+      const revived = await api(admin, "PUT", path + "/" + old, { slug: "ancienne", title: "Ancienne séance", is_active: true, is_default: false, duration_minutes: 60, scheduled_at: inDays(44), teacher_id: teacher });
+      assert.equal(revived.status, 200, revived.text);
+      assert.deepEqual([revived.body.zoom.status, revived.body.campaign.is_active, revived.body.campaign.teacher_id], ["created", true, teacher]);
+      assert.deepEqual((await listed(teacher)).map(row => row.ended), [false, true], "the new date and the past one");
+      assert.equal((await api(admin, "PUT", path + "/" + id, { ...saved, teacher_id: teacher })).status, 200);
+
+      if (process.env.TIMED_QA_CHROME) {
+        const { withTimedOfferBrowser } = await import("./timed-offer-browser.js");
+        await withTimedOfferBrowser(process.env.TIMED_QA_CHROME, origin, async ({ open, evaluate, until, errors, screenshot }) => {
+          for (const width of [360, 1440]) {
+            await open("/enseignant", token(teacher, "teacher"), width);
+            await until(() => evaluate("document.querySelectorAll('.class-name.is-free').length === 2"), "free groups");
+            const heads = await evaluate("[...document.querySelectorAll('.course-group > h2')].map(item => item.textContent)");
+            assert.ok(heads.includes("Gratuite 3ème Info + 3ème Math Découverte Algorithme") && heads.includes("Gratuite Toutes les classes Ancienne séance"), heads.join(" | "));
+            assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth + 1"));
+            await evaluate(`{ const select = document.getElementById('course-filter'); select.value = '${id}'; select.dispatchEvent(new Event('change')); }`);
+            assert.equal(await evaluate("document.querySelectorAll('.agenda h3').length"), 1);
+            if (shots) await screenshot(`${shots}/free-${width}.png`);
+            await open("/admin/pages/free-session.html", token(admin, "admin"), width);
+            await until(() => evaluate(`Boolean(document.querySelector('.campaign[data-id="${id}"] [data-edit]'))`), "campaigns");
+            await evaluate(`document.querySelector('.campaign[data-id="${id}"] [data-edit]').click()`);
+            assert.deepEqual(await evaluate("[document.getElementById('c-teacher').value, document.getElementById('c-teacher-wrap').hidden]"), [teacher, false]);
+            await evaluate("document.getElementById('c-teacher').scrollIntoView({ block: 'center' })");
+            if (shots) await screenshot(`${shots}/free-admin-${width}.png`);
+          }
+          await evaluate("document.getElementById('c-teacher').value = ''; document.getElementById('btnSaveCampaign').click()");
+          await until(async () => (await one("SELECT teacher_id FROM free_sessions WHERE id=$1", [id])).teacher_id === null, "removed from the form");
+          assert.deepEqual(errors.filter(message => !/Failed to load resource|ERR_/.test(message)), []);
+        });
+      }
     });
 
     await t.test("changes by the admin apply at once", async () => {

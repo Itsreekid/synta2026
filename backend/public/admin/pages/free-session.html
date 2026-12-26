@@ -250,6 +250,11 @@
                     <input type="number" id="c-duration" min="15" max="480" step="5" value="60">
                 </div>
             </div>
+            <div class="input-group" id="c-teacher-wrap" hidden>
+                <label for="c-teacher">Enseignant (facultatif)</label>
+                <select id="c-teacher" aria-describedby="c-teacher-hint"></select>
+                <small class="muted" id="c-teacher-hint">Toutes les dates de cette séance, même celles ajoutées plus tard, apparaissent dans son espace. Tu peux le changer ou le retirer à tout moment.</small>
+            </div>
             <div class="check-row">
                 <label><input type="checkbox" id="c-active" checked> Active (lien ouvert aux étudiants)</label>
                 <label><input type="checkbox" id="c-default"> Séance par défaut (/session)</label>
@@ -409,10 +414,20 @@
         }
 
         // --- Campaigns ---
+        let teachers = null; // null: the « Enseignant » menu is not available yet
+        const teacherName = id => teachers?.find(teacher => teacher.id === id)?.name;
+        function fillTeachers(selected) {
+            const field = document.getElementById('c-teacher');
+            document.getElementById('c-teacher-wrap').hidden = !teachers;
+            field.replaceChildren(new Option('Aucun enseignant', ''), ...(teachers || []).filter(teacher => teacher.active || teacher.id === selected)
+                .map(teacher => new Option(teacher.name + (teacher.active ? '' : ' (accès désactivé)'), teacher.id)));
+            field.value = selected || '';
+        }
         async function fetchCampaigns() {
             try {
                 const data = await api('/api/session/admin/campaigns');
                 campaigns = data.campaigns || [];
+                teachers = data.teachers || null;
                 if (!campaigns.some(c => c.id === selectedId)) selectedId = campaigns[0]?.id || null;
                 renderCampaigns();
                 await selectCampaign(selectedId);
@@ -448,6 +463,7 @@
                             <span class="pill pill-target">${adminText(c.subject)}</span>
                             ${(c.target_groups || [{class:c.target_class,branches:c.target_branches || (c.target_branch?[c.target_branch]:[])}]).map(g=>
                                 `<span class="pill pill-target">${adminText(CLASS_LABELS[g.class] || 'Toutes les classes')} · ${adminText(g.branches.map(b=>BRANCH_LABELS[b]||b).join(', ') || 'Toutes les sections')}</span>`).join('')}
+                            ${teacherName(c.teacher_id) ? `<span class="pill pill-target"><i class="fas fa-chalkboard-user"></i> ${adminText(teacherName(c.teacher_id))}</span>` : ''}
                             ${zoomStatus(c)}
                         </div>
                         <div class="campaign-actions">
@@ -590,6 +606,7 @@
             chooseSections(campaign?.target_branches || (campaign?.target_branch ? [campaign.target_branch] : []));
             document.getElementById('c-date').value = toTunisInput(campaign?.scheduled_at);
             document.getElementById('c-duration').value = campaign?.duration_minutes || 60;
+            fillTeachers(campaign?.teacher_id);
             document.getElementById('c-active').checked = campaign ? campaign.is_active : true;
             document.getElementById('c-default').checked = campaign ? campaign.is_default : !campaigns.length;
             document.getElementById('c-default').disabled = Boolean(campaign?.is_default);
@@ -635,6 +652,7 @@
                 duration_minutes: parseInt(document.getElementById('c-duration').value, 10),
                 is_active: document.getElementById('c-active').checked,
                 is_default: document.getElementById('c-default').checked,
+                ...(teachers && { teacher_id: document.getElementById('c-teacher').value || null }),
             };
             btn.disabled = true;
             btn.textContent = 'Enregistrement...';
@@ -644,7 +662,7 @@
                 closeCampaignModal();
                 selectedId = data.campaign?.id || selectedId;
                 await fetchCampaigns();
-                reportZoom(data.zoom);
+                reportZoom(data.zoom, true);
             } catch (e) {
                 errorBox.textContent = e.message;
                 errorBox.style.display = 'block';
@@ -654,14 +672,14 @@
             }
         }
 
-        function reportZoom(zoom) {
+        function reportZoom(zoom, saved = false) {
             const messages = {
                 created: 'Séance enregistrée. Réunion Zoom créée.',
                 rescheduled: 'Séance enregistrée. Réunion Zoom reportée' + (zoom?.notified ? ` (${zoom.notified} étudiant(s) prévenu(s))` : '') + '.',
                 cancelled: 'Séance enregistrée. Réunion Zoom annulée.',
             };
             if (zoom?.error) {
-                showToast(zoom.error, true);
+                showToast((saved ? 'Séance enregistrée. ' : '') + zoom.error, true);
                 const card = document.querySelector(`.campaign[data-id="${CSS.escape(selectedId || '')}"] [data-zoom-error]`);
                 if (card) { card.textContent = zoom.error; card.hidden = false; }
             } else {

@@ -81,31 +81,41 @@
         return el('li', { className: tone },
             el('div', {}, el('h3', { dir: 'auto', textContent: session.title }),
                 el('ul', { className: 'chips' }, chip(label, 'state ' + tone), chip(dayName.format(start)),
-                    chip(hour.format(start) + ', ' + duration(session.duration_minutes)))),
+                    chip(hour.format(start) + ', ' + duration(session.duration_minutes)),
+                    session.free?.reserved > 0 && chip(session.free.reserved + (session.free.reserved > 1 ? ' réservations' : ' réservation')),
+                    session.free?.paused && !session.ended && chip('Masquée aux élèves'))),
             el('div', { className: 'actions' }, session.can_host && launch(session), session.can_finish && button('Terminer', event => finish(session, event.currentTarget), 'plain danger stop'), manage));
     }
 
     // Sessions are grouped by class and course: the same course name can exist in several classes.
-    const coursesOf = session => courses.filter(course => session.course_ids.includes(course.id));
+    // A free session has no course: its campaign takes that place, with its own classes.
+    function freeCourse({ id, title, audiences }) {
+        const group = audiences.length ? CourseLabels.describe({ audience_type: 'academic', audiences }, []).classText : 'Toutes les classes';
+        return { id, title, group, free: true, label: 'Séance gratuite, ' + group + ' — ' + title };
+    }
+    const coursesOf = session => session.free ? [freeCourse(session.free)] : courses.filter(course => session.course_ids.includes(course.id));
+    const groupKey = session => session.free ? session.free.id : String(session.course_ids);
     const courseText = session => coursesOf(session).map(course => course.label).join(', ');
     function groups(list) {
         const byCourse = new Map(); // in the order of the list: the course of the next session comes first
-        for (const session of list) byCourse.set(String(session.course_ids), [...(byCourse.get(String(session.course_ids)) || []), session]);
+        for (const session of list) byCourse.set(groupKey(session), [...(byCourse.get(groupKey(session)) || []), session]);
         return [...byCourse.values()].map(items => {
             const own = coursesOf(items[0]);
             return el('section', { className: 'course-group' },
-                el('h2', { dir: 'auto' }, ...own.flatMap((course, index) => [index > 0 && ' + ', el('span', { className: 'class-name', textContent: course.group }), ' ' + course.title]).filter(Boolean)),
+                el('h2', { dir: 'auto' }, ...own.flatMap((course, index) => [index > 0 && ' + ', course.free && el('span', { className: 'class-name is-free', textContent: 'Gratuite' }), course.free && ' ', el('span', { className: 'class-name', textContent: course.group }), ' ' + course.title]).filter(Boolean)),
                 el('ul', { className: 'agenda' }, ...items.map(card)));
         });
     }
 
     function render() {
         const select = $('course-filter');
-        const picked = courses.some(course => course.id === select.value) ? select.value : '';
-        select.replaceChildren(new Option('Tous mes cours', ''), ...courses.map(course => new Option(course.label, course.id)));
+        const free = new Map(sessions.filter(session => session.free).map(session => [session.free.id, freeCourse(session.free)]));
+        const choices = [...courses, ...free.values()];
+        const picked = choices.some(course => course.id === select.value) ? select.value : '';
+        select.replaceChildren(new Option('Tous mes cours', ''), ...choices.map(course => new Option(course.label, course.id)));
         select.value = picked;
-        select.hidden = courses.length < 2;
-        const shown = sessions.filter(session => !picked || session.course_ids.includes(picked));
+        select.hidden = choices.length < 2;
+        const shown = sessions.filter(session => !picked || coursesOf(session).some(course => course.id === picked));
         for (const item of document.querySelectorAll('[data-filter]')) {
             const [matches] = filters[item.dataset.filter];
             const count = shown.filter(matches).length;
@@ -116,7 +126,7 @@
         const list = shown.filter(matches);
         if (filter === 'upcoming') list.reverse(); // the next one first
         $('session-list').replaceChildren(...groups(list));
-        $('sessions-status').textContent = !courses.length ? 'Aucun cours ne vous est attribué pour le moment. Contactez l’équipe Synta.' : list.length ? '' : empty;
+        $('sessions-status').textContent = !choices.length ? 'Aucun cours ne vous est attribué pour le moment. Contactez l’équipe Synta.' : list.length ? '' : empty;
         $('new-session').disabled = !courses.length;
         if (manager.open) {
             const current = sessions.find(session => session.id === managed.id);
@@ -179,7 +189,7 @@
         $('session-error').textContent = '';
         for (const field of form.querySelectorAll('[data-only]')) field.hidden = !field.dataset.only.split(' ').includes(mode);
         form.elements.courseId.replaceChildren(...courses.map(course => new Option(course.label, course.id)));
-        if ($('course-filter').value) form.elements.courseId.value = $('course-filter').value;
+        if (courses.some(course => course.id === $('course-filter').value)) form.elements.courseId.value = $('course-filter').value;
         const local = date => new Date(date.getTime() + 3600000).toISOString(); // Tunis is always UTC+1
         form.elements.date.min = local(new Date()).slice(0, 10);
         if (mode === 'postpone') {
@@ -281,7 +291,7 @@
             const fact = (term, value) => [el('dt', { textContent: term }), el('dd', { textContent: value })];
             const facts = el('dl', {}, ...fact('Date', dayName.format(start) + ' à ' + hour.format(start)), ...fact('Durée', duration(session.duration_minutes)), ...fact('Cours', courseText(session)));
             if (!session.can_rename) return [facts, session.description && el('p', { className: 'about', dir: 'auto', textContent: session.description }),
-                note(isLive(session) ? 'Le titre et la description seront modifiables après la séance.' : 'Cette séance est gérée par l’administration.')];
+                note(session.free ? 'La date, le titre et les classes d’une séance gratuite sont gérés par l’administration.' : isLive(session) ? 'Le titre et la description seront modifiables après la séance.' : 'Cette séance est gérée par l’administration.')];
             const title = el('input', { maxLength: 200, required: true, value: session.title, autocomplete: 'off', dir: 'auto' });
             const description = el('textarea', { rows: 4, maxLength: 2000, value: session.description || '', dir: 'auto' });
             const error = el('p', { className: 'error', role: 'alert' });

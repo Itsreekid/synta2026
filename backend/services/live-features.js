@@ -80,6 +80,7 @@ export async function detectLiveFeatures(pool) {
   setReplayCourseSharing(liveFeatures.replayCourseSharing);
   if(row.reservation_column&&!row.free_reservations)throw new Error('Free-session reservation schema incomplete');
   setFreeReservationAccess(Boolean(row.reservation_column&&row.free_reservations));
+  liveFeatures.freeReservations = Boolean(row.free_reservations);
   liveFeatures.freeSessions = Boolean(row.free_sessions);
   setFreeSessionAccess(liveFeatures.freeSessions);
   return { ...liveFeatures };

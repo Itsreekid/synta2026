@@ -1,3 +1,7 @@
+## 2026-12-26 — A teacher for a free session
+
+« Nouvelle séance gratuite » and « Modifier » have an optional « Enseignant » menu, also for old campaigns. The chosen teacher gets every date of the campaign in « Mes séances », labelled « Gratuite » with its classes. Migration `202612260003_free_session_teacher.sql` (one nullable column), approved by the owner; applied by the next deploy. Until then the menu stays hidden.
+
 ## 2026-12-26 — Teacher sessions look like the admin's
 
 « Mes séances »: cards with status, tabs À venir / À traiter / Replays publiés, and one « Gérer la séance » pop-up (Replays, Ressources, Détails). New for teachers: change the title and description of their own sessions (`PATCH /api/live/:id/details`, time and course always taken from the database) and download a PDF (`?download`). « Terminer » on a started session marks it finished on Synta (`PATCH /api/live/:id/finish`); the Zoom meeting is ended in Zoom. Sessions and chapters are grouped by class and course, with a course filter. No migration.
