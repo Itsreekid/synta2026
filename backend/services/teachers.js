@@ -119,8 +119,7 @@ export async function teacherSessions(db, teacherId) {
               ls.replay_url IS NOT NULL AS has_replay, ls.zoom_start_url IS NOT NULL AS has_room,
               ${liveFeatures.recordingsTable ? `(SELECT COUNT(*) FROM zoom_recording_imports z WHERE z.live_session_id = ls.id
                 AND z.status <> 'discarded' AND z.delete_requested_at IS NULL)::int` : "0"} AS recordings, ${sessionColumns()},
-              ARRAY(SELECT c.title FROM ${sessionCourses()} x JOIN teacher_courses tc ON tc.course_id = x.id AND tc.teacher_id = $1
-                    JOIN courses c ON c.id = x.id ORDER BY c.title) AS courses,
+              ARRAY(SELECT x.id FROM ${sessionCourses()} x JOIN teacher_courses tc ON tc.course_id = x.id AND tc.teacher_id = $1 ORDER BY x.id) AS course_ids,
               COALESCE((SELECT json_agg(json_build_object('id', r.id, 'file_name', r.file_name, 'file_size', r.file_size) ORDER BY r.created_at)
                         FROM learning_resources r WHERE r.live_session_id = ls.id), '[]') AS files
        FROM live_sessions ls WHERE ${visibleSession}

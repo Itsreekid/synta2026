@@ -316,6 +316,7 @@ Three roles exist: `user` (student), `teacher` and `admin`.
 | A chapter also used in a course that is not theirs is read-only for a teacher | ✅ | `services/teachers.js` |
 | A teacher publishes the Zoom replay of their own past sessions after watching it (owner request 2026-12-26); unmatched recordings, deletion, retry, course sharing and Zoom cleanup stay with the admin | ✅ | `routes/teacher.js`, `tests/teacher-space.test.js` |
 | « Mes séances » uses the admin's cards, tabs and « Gérer la séance » pop-up, limited to replay, resources, title and description, postpone, cancel, and « Terminer » once started (owner request 2026-12-26) | ✅ | Course, offers, students, reminder e-mails, deletion of recordings and Zoom cleanup are not shown and stay refused by the server |
+| Everywhere in the teacher space and in « Enseignants », a course is shown with its class (« Bac Info — Algorithme »), taken from its « Public cible »; sessions and chapters are grouped by class and course (owner request 2026-12-26) | ✅ | `public/admin/js/course-labels.js` `byClass`; a course without « Public cible » shows « Classe à définir » |
 | Teachers never access payments, offers, prices, course publication, free previews or students | ✅ | `tests/teacher-space.test.js` |
 | Sessions reserved for an offer or chosen students can be hosted, not moved or cancelled, by the teacher | ✅ | `services/teachers.js` |
 | No `parent` role exists | ✅ (gap) | — |

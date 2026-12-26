@@ -9,10 +9,11 @@
     <link rel="icon" href="/source/logoweb.png" type="image/png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/css/teacher-space.css?v=5">
+    <link rel="stylesheet" href="/css/teacher-space.css?v=6">
     <script defer src="/js/authentication.js"></script>
+    <script defer src="/admin/js/course-labels.js?v=4"></script>
     <script defer src="/admin/js/lesson-tools.js?v=5"></script>
-    <script defer src="/js/teacher-space.js?v=5"></script>
+    <script defer src="/js/teacher-space.js?v=6"></script>
 </head>
 <body>
     <a class="skip-link" href="#content">Aller au contenu</a>
@@ -35,9 +36,10 @@
                 <button type="button" data-filter="upcoming" aria-pressed="true">À venir</button>
                 <button type="button" data-filter="todo" aria-pressed="false">À traiter</button>
                 <button type="button" data-filter="published" aria-pressed="false">Replays publiés</button>
+                <select id="course-filter" aria-label="Classe et cours" hidden></select>
             </div>
             <p id="sessions-status" class="note" role="status">Chargement…</p>
-            <ul class="agenda" id="session-list"></ul>
+            <div id="session-list"></div>
         </section>
         <%# Synta Studio in teacher mode; loaded the first time the tab opens. %>
         <iframe id="view-cours" title="Mes cours" data-src="/admin/pages/studio.html?teacher=1" hidden></iframe>

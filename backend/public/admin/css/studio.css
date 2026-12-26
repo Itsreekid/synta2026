@@ -318,6 +318,9 @@
 .is-locked :is(#rename-chapter, #delete-chapter, #new-lesson, .lesson-tools, .quiz-row button, .lesson-part > button, .chip-remove) { display: none; }
 .chapter-group { padding: .9rem .75rem .35rem; color: var(--admin-muted); font-size: .84rem; font-weight: 600; }
 .chapter-group:first-child { padding-top: .2rem; }
+.is-teacher .chapter-group { color: #0a4a5e; font-size: .95rem; font-weight: 700; overflow-wrap: anywhere; }
+.is-teacher .chapter-group:not(:first-child) { margin-top: .6rem; border-top: 1px solid #d5e2e9; }
+.chapter-none { padding: .2rem .75rem .6rem; color: var(--admin-muted); font-size: .88rem; }
 .chapter-locked { max-width: 70ch; margin: .6rem 0 0; padding: .7rem .9rem; border-radius: 10px; background: #fff4e0; color: #7a4a05; font-size: .88rem; }
 .chapter-locked[hidden] { display: none; }
 .open-link { color: #0b6a85; font-weight: 600; text-underline-offset: 3px; }

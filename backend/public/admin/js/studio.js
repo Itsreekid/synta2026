@@ -124,7 +124,8 @@
                 }
                 return item;
             });
-            return rows.length && courses.length > 1 ? [node('li', course.label, 'chapter-group'), ...rows] : rows;
+            if (!rows.length && (filtered || !chapters.length)) return [];
+            return [node('li', course.label, 'chapter-group'), ...(rows.length ? rows : [node('li', 'Aucun chapitre pour le moment.', 'chapter-none')])];
         });
     }
     let movingChapter = false;
@@ -161,10 +162,8 @@
                 teacher ? { data: [] } : request('/api/admin/offers').catch(() => ({ data: [] }))
             ]);
             const offers = offerData.data || [];
-            courses = (data.data || []).map(course => {
+            courses = teacher ? CourseLabels.byClass(data.data || []).map(course => ({ ...course, id: String(course.id), kind: 'course' })) : (data.data || []).map(course => {
                 const info = CourseLabels.describe(course, offers);
-                if (teacher) return { id: String(course.id), title: course.title, kind: 'course', rank: info.rank, classText: info.classText,
-                    label: course.title + (info.classText ? ' — ' + info.classText : '') };
                 const label = info.kind === 'course'
                     ? course.title + ' — ' + (info.classText || 'classe à définir')
                     : course.title + (info.unclassified ? ' (public à classer)' : '');

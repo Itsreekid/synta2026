@@ -21,7 +21,7 @@
 
     function render() {
         $('teachers').replaceChildren(...teachers.map(teacher => {
-            const names = courses.filter(course => teacher.course_ids.includes(course.id)).map(course => course.title);
+            const names = courses.filter(course => teacher.course_ids.includes(course.id)).map(course => course.label);
             return el('li', {},
                 el('div', {}, el('h2', {}, teacher.name, !teacher.active && el('span', { className: 'state', textContent: 'Accès désactivé' })),
                     el('p', { className: 'note', textContent: teacher.email }),
@@ -36,6 +36,7 @@
 
     async function load() {
         ({ teachers, courses } = await request());
+        courses = CourseLabels.byClass(courses); // the same title can exist in several classes
         $('status').textContent = '';
         render();
     }
@@ -51,11 +52,9 @@
         $('email-hint').textContent = teacher ? 'L’adresse ne se modifie pas.' : 'Elle sert à se connecter.';
         $('password-label').textContent = teacher ? 'Nouveau mot de passe (facultatif)' : 'Mot de passe';
         $('password-hint').textContent = teacher ? 'S’il change, l’enseignant est déconnecté partout.' : '8 caractères minimum. Transmettez-le à l’enseignant.';
-        $('courses').replaceChildren(...courses.map(course => {
-            const level = CourseLabels.describe(course, []).classText;
-            return el('label', {}, el('input', { type: 'checkbox', value: course.id, checked: Boolean(teacher?.course_ids.includes(course.id)) }),
-                el('span', {}, course.title, el('small', { textContent: [level, course.is_published ? '' : 'non publié'].filter(Boolean).join(', ') })));
-        }));
+        $('courses').replaceChildren(...courses.map(course =>
+            el('label', {}, el('input', { type: 'checkbox', value: course.id, checked: Boolean(teacher?.course_ids.includes(course.id)) }),
+                el('span', {}, course.title, el('small', { textContent: course.group + (course.is_published ? '' : ', non publié') })))));
         form.hidden = false;
         form.scrollIntoView({ block: 'start' });
         form.elements.name.focus();

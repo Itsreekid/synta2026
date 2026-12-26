@@ -400,7 +400,7 @@ test("espace enseignant", { skip: !process.env.BUGI_QA_POSTGRES_PORT, timeout: 2
           await new Promise(resolve => setTimeout(resolve, 150));
           await evaluate("history.back()");
           await until(() => evaluate("!document.getElementById('manager').open"), "back closes the manager");
-          await evaluate(`document.querySelector('[data-filter=todo]').click(); [...document.querySelectorAll('.agenda li')].find(item => item.querySelector('h2')?.textContent === 'Les matrices').querySelector('.actions button').click()`);
+          await evaluate(`document.querySelector('[data-filter=todo]').click(); [...document.querySelectorAll('.agenda li')].find(item => item.querySelector('h3')?.textContent === 'Les matrices').querySelector('.actions button').click()`);
           await until(() => evaluate("document.querySelectorAll('#recordings video').length === 2"), "recordings listed");
           assert.equal(await evaluate("document.getElementById('replay-submit').disabled"), true, "nothing is ticked for the teacher when there are several parts");
           await fits("replay " + width); await shoot("replay-" + width);
@@ -438,13 +438,13 @@ test("espace enseignant", { skip: !process.env.BUGI_QA_POSTGRES_PORT, timeout: 2
         await evaluate("window.confirm = () => true; document.querySelector('.agenda .stop').click()");
         await until(() => evaluate("!document.querySelector('.agenda .stop') && !document.getElementById('session-list').textContent.includes('Les boucles')"), "finished from the card");
         // Renaming, then cancelling, from the pop-up.
-        const manage = title => evaluate(`[...document.querySelectorAll('.agenda > li')].find(item => item.querySelector('h2').textContent === '${title}').querySelector('.actions button').click(); document.getElementById('tab-details').click()`);
+        const manage = title => evaluate(`[...document.querySelectorAll('.agenda > li')].find(item => item.querySelector('h3').textContent === '${title}').querySelector('.actions button').click(); document.getElementById('tab-details').click()`);
         await manage("Séance depuis la page");
         await evaluate("document.querySelector('#manager-panel input').value = 'Titre corrigé'; document.querySelector('#manager-panel [type=submit]').click()");
         await until(() => evaluate("document.getElementById('manager-title').textContent === 'Titre corrigé'"), "renamed");
         await evaluate("[...document.querySelectorAll('#manager-panel button')].find(item => item.textContent === 'Annuler la séance').click(); document.getElementById('session-submit').click()");
         await until(() => evaluate("!document.querySelector('dialog[open]') && !document.getElementById('session-list').textContent.includes('Titre corrigé')"), "cancelled, everything closed");
-        await evaluate(`document.querySelector('[data-filter=todo]').click(); [...document.querySelectorAll('.agenda li')].find(item => item.querySelector('h2')?.textContent === 'Les matrices').querySelector('.actions button').click()`);
+        await evaluate(`document.querySelector('[data-filter=todo]').click(); [...document.querySelectorAll('.agenda li')].find(item => item.querySelector('h3')?.textContent === 'Les matrices').querySelector('.actions button').click()`);
         await until(() => evaluate("document.querySelectorAll('#recordings input').length === 2"), "recordings ready");
         await evaluate("document.querySelector('#recordings input').click(); document.getElementById('replay-submit').click()");
         await until(() => evaluate("document.querySelector('#manager-panel .published') && document.getElementById('replay-submit')?.textContent === 'Remplacer le replay'"), "replay published from the page");
@@ -452,6 +452,49 @@ test("espace enseignant", { skip: !process.env.BUGI_QA_POSTGRES_PORT, timeout: 2
         const real = errors.filter(message => !/Failed to load resource|ERR_/.test(message));
         assert.deepEqual(real, []);
       });
+    });
+
+    if (process.env.TIMED_QA_CHROME) await t.test("same course name in two classes: grouped and named by class", async () => {
+      const { withTimedOfferBrowser } = await import("./timed-offer-browser.js");
+      const twins = [];
+      for (const [level, title] of [["3eme", "Boucles 3ème"], ["bac", "Récursivité Bac"]]) {
+        const id = await course("Algorithme");
+        twins.push(id);
+        await db.query("UPDATE courses SET audience_type='academic' WHERE id=$1", [id]);
+        await db.query("INSERT INTO course_audiences(course_id,class,branch) VALUES($1,$2,'informatique')", [id, level]);
+        await db.query("INSERT INTO teacher_courses(teacher_id,course_id) VALUES($1,$2)", [other, id]);
+        await session(id, title, level === "3eme" ? 12 : 11); await session(id, title + " (suite)", 20);
+      }
+      const chapter = (await one("INSERT INTO modules(course_id,title) VALUES($1,'Introduction') RETURNING id", [twins[1]])).id;
+      await db.query("INSERT INTO course_modules(course_id,module_id) VALUES($1,$2) ON CONFLICT DO NOTHING", [twins[1], chapter]);
+      await withTimedOfferBrowser(process.env.TIMED_QA_CHROME, origin, async ({ open, evaluate, until, errors, screenshot }) => {
+        for (const width of [360, 1440]) {
+          await open("/enseignant", token(other, "teacher"), width);
+          await until(() => evaluate("document.querySelectorAll('.course-group').length >= 2"), "groups");
+          const heads = await evaluate("[...document.querySelectorAll('.course-group > h2')].map(item => item.textContent)");
+          assert.ok(heads.indexOf("Bac Info Algorithme") >= 0 && heads.indexOf("Bac Info Algorithme") < heads.indexOf("3ème Info Algorithme"), heads.join(" | "));
+          assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth + 1"));
+          if (shots) await screenshot(`${shots}/classes-${width}.png`);
+          await evaluate(`{ const select = document.getElementById('course-filter'); select.value = '${twins[0]}'; select.dispatchEvent(new Event('change')); document.getElementById('new-session').click(); }`);
+          assert.deepEqual(await evaluate("[...document.querySelectorAll('.agenda h3')].map(item => item.textContent)"), ["Boucles 3ème", "Boucles 3ème (suite)"]);
+          assert.equal(await evaluate("document.querySelector('[data-filter=upcoming] span').textContent"), "2");
+          assert.equal(await evaluate("document.getElementById('session-form').elements.courseId.selectedOptions[0].textContent"), "3ème Info — Algorithme");
+          await evaluate("history.back()");
+          await until(() => evaluate("!document.getElementById('session-dialog').open"), "closed");
+          await evaluate("location.hash = '#cours'");
+          const frame = "document.getElementById('view-cours').contentDocument";
+          await until(() => evaluate(`[...${frame}.querySelectorAll('.chapter-group')].map(item => item.textContent).join('|').includes('3ème Info — Algorithme')`), "chapters by class");
+          if (shots) await screenshot(`${shots}/classes-cours-${width}.png`);
+        }
+        await open("/admin/pages/teachers.html", token(admin, "admin"), 1440);
+        await until(() => evaluate("document.getElementById('teachers').textContent.includes('Bac Info — Algorithme')"), "admin list names the class");
+        await evaluate("[...document.querySelectorAll('#teachers li')].find(item => item.textContent.includes('3ème Info')).querySelector('button').click()");
+        if (shots) await screenshot(`${shots}/classes-admin.png`);
+        assert.deepEqual(errors.filter(message => !/Failed to load resource|ERR_/.test(message)), []);
+      });
+      await db.query("DELETE FROM live_sessions WHERE course_id = ANY($1)", [twins]);
+      await db.query("DELETE FROM modules WHERE id=$1", [chapter]);
+      await db.query("DELETE FROM courses WHERE id = ANY($1)", [twins]);
     });
 
     await t.test("changes by the admin apply at once", async () => {

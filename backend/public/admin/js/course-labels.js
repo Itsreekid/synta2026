@@ -34,5 +34,14 @@ window.CourseLabels = (() => {
         return { kind: 'course', classText: branchText ? classText + ' · ' + branchText : classText, rank: rank(classes[0]) };
     }
 
-    return { describe };
+    /** Courses ordered by class then title, each with its class and a full label: « Bac Info — Algorithme ». */
+    function byClass(courses) {
+        return courses.map(course => {
+            const info = describe(course, []);
+            const group = info.classText || (info.unclassified ? 'Classe à définir' : 'Formation');
+            return { ...course, rank: info.rank, group, label: group + ' — ' + course.title };
+        }).sort((a, b) => a.rank - b.rank || a.label.localeCompare(b.label, 'fr'));
+    }
+
+    return { describe, byClass };
 })();
