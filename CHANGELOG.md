@@ -1,4 +1,4 @@
-## 2026-12-26 — Espace enseignant (migration held, not deployed)
+## 2026-12-26 — Espace enseignant (migration approved)
 
 A teacher account (`users.role = 'teacher'`) has its own space at /enseignant with two tabs. « Mes séances »: next session, list, create (single or weekly, Zoom room created automatically), start as host, postpone, cancel, files, replay. « Mes cours »: Synta Studio in teacher mode (chapters and their order, lessons, videos, mini-défis, files). The admin creates the account and ticks its courses in the new page Étudiants et enseignants → Enseignants (password, deactivation, audit log).
 

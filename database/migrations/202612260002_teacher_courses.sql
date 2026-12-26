@@ -1,4 +1,4 @@
--- HELD — needs the owner's approval before it moves to database/migrations/.
+-- Approved by the owner on 2026-12-26.
 -- « Espace enseignant »: which courses each teacher account may manage (services/teachers.js).
 -- A teacher is a users row with role = 'teacher' (users.role is free TEXT: no change to the users table).
 -- Additive and repeatable: no existing row changes. Until it is applied the feature answers 503 and stays hidden.

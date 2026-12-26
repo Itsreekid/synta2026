@@ -1,14 +1,14 @@
-## 2026-12-26 — Espace enseignant (migration held, not deployed)
+## 2026-12-26 — Espace enseignant (migration approved)
 
 A teacher account (`users.role = 'teacher'`) has its own space at /enseignant with two tabs. « Mes séances »: next session, list, create (single or weekly, Zoom room created automatically), start as host, postpone, cancel, files, replay. « Mes cours »: Synta Studio in teacher mode (chapters and their order, lessons, videos, mini-défis, files). The admin creates the account and ticks its courses in the new page Étudiants et enseignants → Enseignants (password, deactivation, audit log).
 
 A teacher reaches only the courses ticked for them. Payments, offers, prices, publication, « aperçu gratuit », students, recordings and settings stay closed. A chapter also used in another course is read-only.
 
-- Held for the owner's approval: `database/pending-migrations/202612260002_teacher_courses.sql` (one new table). Until it moves to `migrations/`, the menu item is hidden and every teacher endpoint is closed.
+- `database/migrations/202612260002_teacher_courses.sql` (one new table), approved by the owner on 2026-12-26; applied by the next deploy. Before it, the menu item is hidden and every teacher endpoint is closed.
 - Synta has one Zoom account: the teacher starts the room as that account's host, and Zoom cannot run two rooms at once. A teacher cannot pick a time already taken by another Synta session.
 - Tests: `teacher-space.test.js` 10/10 on disposable PostgreSQL with a fake Zoom (screens at 360 and 1440 px). Not tried with a real Zoom room, a real R2 upload or a real phone.
 - Known older failures, unchanged: course-catalog, production-readiness (3), session-manager (1).
-- Next: owner approves the migration, creates the algorithm course and the teacher's account.
+- Next: owner creates the algorithm course and the teacher's account.
 
 ## 2026-12-26 — « Nettoyer Zoom » for every live at once (committed, not deployed)
 

@@ -312,7 +312,7 @@ Three roles exist: `user` (student), `teacher` and `admin`.
 | Default role on registration is `user` | ✅ | `auth-api.js`: INSERT with role='user' |
 | Admin access is granted by an authorized operator | ✅ | Set the account role directly in PostgreSQL or configure `ADMIN_EMAILS`. |
 | Admin can be set via `ADMIN_EMAILS` env var | ✅ | `requireAdmin.js` |
-| A teacher manages the content and live sessions of their assigned courses only; accounts and courses are set by the admin | ✅ (migration held) | `routes/teacher.js`, `routes/admin-teachers.js` |
+| A teacher manages the content and live sessions of their assigned courses only; accounts and courses are set by the admin | ✅ | `routes/teacher.js`, `routes/admin-teachers.js` |
 | A chapter also used in a course that is not theirs is read-only for a teacher | ✅ | `services/teachers.js` |
 | Teachers never access payments, offers, prices, publication, free previews, students or recordings | ✅ | `tests/teacher-space.test.js` |
 | Sessions reserved for an offer or chosen students can be hosted, not moved or cancelled, by the teacher | ✅ | `services/teachers.js` |

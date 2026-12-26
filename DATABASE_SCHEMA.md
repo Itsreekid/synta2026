@@ -1,6 +1,6 @@
-## Teachers — migration 202612260002 (HELD, waiting for the owner's approval)
+## Teachers — migration 202612260002 (approved 2026-12-26)
 
-`202612260002_teacher_courses.sql` (`database/pending-migrations/`): `teacher_courses` = PK (`teacher_id` → users CASCADE, `course_id` → courses CASCADE), `assigned_by` → users SET NULL, `created_at`; index on `course_id`. A teacher is a `users` row with `role = 'teacher'` (`users.role` is free text: no change to that table).
+`202612260002_teacher_courses.sql` (`database/migrations/`): `teacher_courses` = PK (`teacher_id` → users CASCADE, `course_id` → courses CASCADE), `assigned_by` → users SET NULL, `created_at`; index on `course_id`. A teacher is a `users` row with `role = 'teacher'` (`users.role` is free text: no change to that table).
 
 ## New Year gift — migration 202612260001 (approved 2026-12-26)
 
