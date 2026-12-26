@@ -305,17 +305,20 @@ Course descriptions preserve their stored text. Cards show normalized plain text
 > Offer access remains course-based through `offer_courses` and enrollments. Reusing a module does not change payment or entitlement rules.
 
 ### BR-01: User Roles
-Two roles exist: `user` (student) and `admin`.
+Three roles exist: `user` (student), `teacher` and `admin`.
 
 | Behavior | Status | Evidence |
 |----------|--------|----------|
 | Default role on registration is `user` | ✅ | `auth-api.js`: INSERT with role='user' |
 | Admin access is granted by an authorized operator | ✅ | Set the account role directly in PostgreSQL or configure `ADMIN_EMAILS`. |
 | Admin can be set via `ADMIN_EMAILS` env var | ✅ | `requireAdmin.js` |
-| No `instructor` role exists | ✅ (gap) | No evidence of instructor distinction |
+| A teacher manages the content and live sessions of their assigned courses only; accounts and courses are set by the admin | ✅ (migration held) | `routes/teacher.js`, `routes/admin-teachers.js` |
+| A chapter also used in a course that is not theirs is read-only for a teacher | ✅ | `services/teachers.js` |
+| Teachers never access payments, offers, prices, publication, free previews, students or recordings | ✅ | `tests/teacher-space.test.js` |
+| Sessions reserved for an offer or chosen students can be hosted, not moved or cancelled, by the teacher | ✅ | `services/teachers.js` |
 | No `parent` role exists | ✅ (gap) | — |
 
-> ❓ **NEEDS CLARIFICATION:** Should instructors have their own role and dashboard? Currently all content management is done by the single admin.
+> Answered by the owner on 2026-12-26: teachers have their own role and space (/enseignant).
 
 ---
 
@@ -681,7 +684,7 @@ Two roles exist: `user` (student) and `admin`.
 | BQ-04 | What happens to enrolled students when a course is deleted? (Currently CASCADE deletes enrollments) | HIGH |
 | BQ-05 | Should session replay URLs be automatically set via Zoom webhooks? | ANSWERED 2026-11-20 — yes, see BR-19 |
 | BQ-06 | Should students see their `debt` amount in their wallet? | MEDIUM |
-| BQ-07 | Should there be an instructor role separate from admin? | MEDIUM |
+| BQ-07 | Should there be an instructor role separate from admin? | ANSWERED 2026-12-26 — yes, see BR-01 |
 | BQ-08 | Is the `payments` table (offer-level) still needed, or is `transactions` the canonical ledger? | MEDIUM |
 | BQ-09 | Should `user_weak_topics` be auto-populated via a trigger or background job? | MEDIUM |
 | BQ-10 | What happens when a student's enrollment expires? Do they lose access immediately? | HIGH |

@@ -248,11 +248,11 @@
                     const user = result.user;
                     const role = user.role || 'student';
 
-                    if (role === 'admin') {
+                    if (role === 'admin' || role === 'teacher') {
                         message.className = 'message success';
                         message.textContent = 'Connexion réussie ! Redirection...';
                         setTimeout(() => {
-                            window.location.href = '/admin/dashboard.html';
+                            window.location.href = role === 'admin' ? '/admin/dashboard.html' : '/enseignant';
                         }, 1000);
                     } else {
                         // Not an admin: clear the session without redirecting away from this message.

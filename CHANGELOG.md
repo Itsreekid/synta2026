@@ -1,3 +1,9 @@
+## 2026-12-26 — Espace enseignant (migration held, not deployed)
+
+A teacher account (`users.role = 'teacher'`) has its own space at /enseignant with two tabs. « Mes séances »: next session, list, create (single or weekly, Zoom room created automatically), start as host, postpone, cancel, files, replay. « Mes cours »: Synta Studio in teacher mode (chapters and their order, lessons, videos, mini-défis, files). The admin creates the account and ticks its courses in the new page Étudiants et enseignants → Enseignants (password, deactivation, audit log).
+
+A teacher reaches only the courses ticked for them. Payments, offers, prices, publication, « aperçu gratuit », students, recordings and settings stay closed. A chapter also used in another course is read-only.
+
 ## 2026-12-26 — « Nettoyer Zoom » for every live at once (committed, not deployed)
 
 Gestion des Séances Live has a « Nettoyer Zoom » button left of « Nouvelle Séance ». It checks every published Zoom replay (read-only), lists what is still on Zoom, and moves the ticked replays' files to the recoverable Zoom trash after one confirmation. Same per-file rules as before; unpublished lives are never touched. New `public/admin/js/zoom-cleanup.js`; it uses the two existing zoom-cleanup endpoints, which now also return `permitted` and `problem`.

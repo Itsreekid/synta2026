@@ -37,28 +37,35 @@ async function presentTables(db, names) {
   return new Set(rows.map(row => row.name));
 }
 
-export async function studioChapters(db) {
+// Teacher view (routes/teacher.js): only their own courses are named; « locked » = another course also uses the chapter.
+const teacherCourse = param => `EXISTS (SELECT 1 FROM teacher_courses tc WHERE tc.teacher_id = ${param} AND tc.course_id = cm.course_id)`;
+const lockedColumn = param => `EXISTS (SELECT 1 FROM course_modules cm WHERE cm.module_id = m.id AND NOT ${teacherCourse(param)}) AS locked,`;
+
+export async function studioChapters(db, { teacherId = null } = {}) {
   const { rows } = await db.query(
-    `SELECT m.id, m.title, m.description,
-            COALESCE((SELECT json_agg(json_build_object('id', c.id, 'title', c.title, 'is_published', c.is_published)
-                                      ORDER BY c.title)
-                      FROM course_modules cm JOIN courses c ON c.id = cm.course_id WHERE cm.module_id = m.id), '[]') AS courses,
+    `SELECT m.id, m.title, m.description, ${teacherId ? lockedColumn("$1") : ""}
+            COALESCE((SELECT json_agg(json_build_object('id', c.id, 'title', c.title, 'is_published', c.is_published,
+                                                        'order_index', cm.order_index) ORDER BY c.title)
+                      FROM course_modules cm JOIN courses c ON c.id = cm.course_id
+                      WHERE cm.module_id = m.id ${teacherId ? "AND " + teacherCourse("$1") : ""}), '[]') AS courses,
             COUNT(l.id) FILTER (WHERE l.type = 'video')::int AS videos,
             COUNT(l.id) FILTER (WHERE l.type = 'pdf' OR (l.type <> 'quiz' AND l.pdf_key IS NOT NULL))::int AS documents,
             COUNT(l.id) FILTER (WHERE l.type = 'quiz')::int AS quizzes,
             (SELECT COUNT(*) FROM learning_resources r JOIN lessons rl ON rl.id = r.lesson_id
              WHERE rl.module_id = m.id)::int AS files
      FROM modules m LEFT JOIN lessons l ON l.module_id = m.id
-     GROUP BY m.id ORDER BY m.title`);
+     ${teacherId ? `WHERE EXISTS (SELECT 1 FROM course_modules cm WHERE cm.module_id = m.id AND ${teacherCourse("$1")})` : ""}
+     GROUP BY m.id ORDER BY m.title`, teacherId ? [teacherId] : []);
   return rows;
 }
 
-export async function studioChapter(db, moduleId) {
+export async function studioChapter(db, moduleId, { teacherId = null } = {}) {
   const { rows: [chapter] } = await db.query(
-    `SELECT m.id, m.title, m.description,
+    `SELECT m.id, m.title, m.description, ${teacherId ? lockedColumn("$2") : ""}
             COALESCE((SELECT json_agg(json_build_object('id', c.id, 'title', c.title, 'is_published', c.is_published,
                                                         'order_index', cm.order_index) ORDER BY c.title)
-                      FROM course_modules cm JOIN courses c ON c.id = cm.course_id WHERE cm.module_id = m.id), '[]') AS courses,
+                      FROM course_modules cm JOIN courses c ON c.id = cm.course_id
+                      WHERE cm.module_id = m.id ${teacherId ? "AND " + teacherCourse("$2") : ""}), '[]') AS courses,
             COALESCE((SELECT json_agg(json_build_object(
                 'id', l.id, 'title', l.title, 'description', l.description, 'type', l.type, 'duration', l.duration, 'order_index', l.order_index,
                 'content', CASE WHEN l.type = 'quiz' THEN l.content END,
@@ -70,8 +77,10 @@ export async function studioChapter(db, moduleId) {
                                                                          'file_size', r.file_size) ORDER BY r.created_at)
                                        FROM learning_resources r WHERE r.lesson_id = l.id), '[]'::json)
               ) ORDER BY l.order_index, l.title) FROM lessons l WHERE l.module_id = m.id), '[]') AS lessons
-     FROM modules m WHERE m.id = $1`, [moduleId]);
+     FROM modules m WHERE m.id = $1`, teacherId ? [moduleId, teacherId] : [moduleId]);
   if (!chapter) return null;
+  // Practice activities and other sessions belong to courses, not to this chapter: not part of the teacher view.
+  if (teacherId) return { ...chapter, activities: null, sessions: [] };
 
   const courseIds = chapter.courses.map(course => course.id);
   const tables = await presentTables(db, ["learning_activities", "learning_activity_courses", "live_session_courses"]);

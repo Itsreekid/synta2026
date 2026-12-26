@@ -9,17 +9,17 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link rel="stylesheet" href="/admin/admin.css">
     <link rel="stylesheet" href="/admin/css/lesson-tools.css?v=5">
-    <link rel="stylesheet" href="/admin/css/studio.css?v=4">
+    <link rel="stylesheet" href="/admin/css/studio.css?v=5">
     <script defer src="/admin/js/course-labels.js?v=3"></script>
     <script defer src="/admin/js/lesson-tools.js?v=5"></script>
-    <script defer src="/admin/js/studio.js?v=4"></script>
+    <script defer src="/admin/js/studio.js?v=5"></script>
 </head>
 <body class="admin-page admin-studio">
     <div class="studio" data-view="list">
         <aside class="studio-list" aria-labelledby="studio-list-heading">
             <div class="studio-list-head">
                 <h1 id="studio-list-heading">Synta Studio</h1>
-                <p>Un chapitre, tout son contenu, tous ses cours.</p>
+                <p id="studio-list-intro">Un chapitre, tout son contenu, tous ses cours.</p>
             </div>
             <div class="studio-list-tools">
                 <label class="visually-hidden" for="chapter-search">Rechercher un chapitre</label>
@@ -55,6 +55,7 @@
                         <button type="button" id="delete-chapter" class="studio-ghost danger"><i class="fas fa-trash" aria-hidden="true"></i> Supprimer</button>
                     </div>
                     <p id="chapter-description" class="chapter-description"></p>
+                    <p id="chapter-locked" class="chapter-locked" hidden>Ce chapitre est aussi utilisé dans un autre cours. Vous pouvez le consulter ; seule l’administration peut le modifier.</p>
                 </header>
 
                 <section class="studio-card courses-card" aria-labelledby="courses-heading">
@@ -85,7 +86,7 @@
                     <ol id="lesson-list" class="lesson-list"></ol>
                 </section>
 
-                <section aria-labelledby="course-content-heading" class="content-block">
+                <section aria-labelledby="course-content-heading" class="content-block course-level">
                     <div class="card-head">
                         <h3 id="course-content-heading">Dans les cours associés</h3>
                     </div>

@@ -4,6 +4,9 @@
     const $ = id => document.getElementById(id);
     const root = document.querySelector('.studio');
     const dateFormat = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeZone: 'Africa/Tunis' });
+    // « Espace enseignant » embeds this page with ?teacher=1: own courses only, without offers, activities or course links.
+    const teacher = new URLSearchParams(location.search).has('teacher');
+    const pageUrl = id => '?' + new URLSearchParams({ ...(teacher && { teacher: 1 }), ...(id && { chapter: id }) });
     let chapters = [];
     let courses = [];
     let current = null;
@@ -56,7 +59,7 @@
         const list = $('chapter-list');
         const visible = chapters.filter(chapter => !query || (chapter.title + ' ' + chapter.courses.map(courseLabel).join(' '))
             .toLocaleLowerCase('fr').includes(query));
-        list.replaceChildren(...visible.map(chapter => {
+        const row = chapter => {
             const item = node('li');
             const button = node('button', undefined, 'chapter-item');
             button.type = 'button';
@@ -78,6 +81,9 @@
             button.append(title, node('span', counts, 'chapter-counts'), courseLine);
             button.addEventListener('click', () => openChapter(chapter.id, true));
             const actions = node('div', undefined, 'chapter-actions');
+            item.className = 'chapter-row';
+            item.append(button, actions);
+            if (teacher) return item; // teacherList() adds the order buttons
             const rename = node('button', undefined, 'studio-icon');
             rename.type = 'button';
             rename.title = 'Renommer';
@@ -91,13 +97,51 @@
             remove.append(icon('fa-trash'));
             remove.addEventListener('click', () => deleteChapter(chapter));
             actions.append(rename, remove);
-            item.className = 'chapter-row';
-            item.append(button, actions);
             return item;
-        }));
+        };
+        list.replaceChildren(...(teacher ? teacherList(visible, row, Boolean(query)) : visible.map(row)));
         $('list-status').textContent = !chapters.length
-            ? 'Aucun chapitre. Créez le premier avec « Nouveau chapitre ».'
+            ? teacher && !courses.length ? 'Aucun cours ne vous est attribué pour le moment. Contactez l’équipe Synta.'
+                : 'Aucun chapitre. Créez le premier avec « Nouveau chapitre ».'
             : visible.length ? '' : 'Aucun chapitre ne correspond à cette recherche.';
+    }
+
+    // Teacher list: chapters in the order students see them, course by course, with buttons to change that order.
+    const placeIn = (chapter, courseId) => chapter.courses.find(course => String(course.id) === courseId);
+    const chaptersOf = courseId => chapters.filter(chapter => placeIn(chapter, courseId))
+        .sort((a, b) => placeIn(a, courseId).order_index - placeIn(b, courseId).order_index || a.title.localeCompare(b.title, 'fr'));
+    function teacherList(visible, row, filtered) {
+        return courses.flatMap(course => {
+            const ordered = chaptersOf(course.id);
+            const rows = ordered.filter(chapter => visible.includes(chapter)).map(chapter => {
+                const item = row(chapter);
+                if (filtered || ordered.length < 2) return item;
+                const index = ordered.indexOf(chapter);
+                for (const [step, iconName, label] of [[-1, 'fa-arrow-up', 'Monter'], [1, 'fa-arrow-down', 'Descendre']]) {
+                    const move = button('', iconName, 'studio-icon', () => moveChapter(course.id, ordered, index, step), label + ' « ' + chapter.title + ' »');
+                    move.disabled = !ordered[index + step];
+                    item.lastChild.append(move);
+                }
+                return item;
+            });
+            return rows.length && courses.length > 1 ? [node('li', course.label, 'chapter-group'), ...rows] : rows;
+        });
+    }
+    let movingChapter = false;
+    async function moveChapter(courseId, ordered, index, step) {
+        if (movingChapter) return;
+        movingChapter = true;
+        [ordered[index], ordered[index + step]] = [ordered[index + step], ordered[index]];
+        try {
+            for (const [position, chapter] of ordered.entries()) {
+                if (placeIn(chapter, courseId).order_index === position) continue;
+                await request(`/api/admin/courses/${encodeURIComponent(courseId)}/modules/${encodeURIComponent(chapter.id)}`,
+                    { method: 'PATCH', body: JSON.stringify({ orderIndex: position }) });
+            }
+            toast('Ordre enregistré.');
+        } catch (error) { toast(error.message, 'error'); }
+        movingChapter = false;
+        await loadChapters();
     }
 
     async function loadChapters() {
@@ -114,11 +158,13 @@
         try {
             const [data, offerData] = await Promise.all([
                 request('/api/admin/courses'),
-                request('/api/admin/offers').catch(() => ({ data: [] }))
+                teacher ? { data: [] } : request('/api/admin/offers').catch(() => ({ data: [] }))
             ]);
             const offers = offerData.data || [];
             courses = (data.data || []).map(course => {
                 const info = CourseLabels.describe(course, offers);
+                if (teacher) return { id: String(course.id), title: course.title, kind: 'course', rank: info.rank, classText: info.classText,
+                    label: course.title + (info.classText ? ' — ' + info.classText : '') };
                 const label = info.kind === 'course'
                     ? course.title + ' — ' + (info.classText || 'classe à définir')
                     : course.title + (info.unclassified ? ' (public à classer)' : '');
@@ -127,6 +173,7 @@
         } catch { courses = []; }
         const form = $('new-chapter-form');
         fillCoursePickers(form.elements.courseId, form.elements.formationId, new Set());
+        if (teacher && courses.length === 1) form.elements.courseId.value = courses[0].id;
         renderList(); // chapter rows show course labels with their class
     }
     const courseLabel = course => courses.find(item => item.id === String(course.id))?.label || course.title;
@@ -210,6 +257,9 @@
         $('chapter-title').textContent = chapter.title;
         $('chapter-title').dir = 'auto';
         $('chapter-description').textContent = chapter.description || '';
+        const locked = teacher && chapter.locked;
+        root.classList.toggle('is-locked', locked);
+        $('chapter-locked').hidden = !locked;
 
         // Linked courses and the shared-chapter tree
         const linked = chapter.courses;
@@ -351,6 +401,16 @@
         return item;
     }
 
+    // Teachers open their videos and files from here (admins use the student preview).
+    function openLink(text, url) {
+        if (!teacher) return node('span', text);
+        const link = node('a', text, 'open-link');
+        link.href = url;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        return link;
+    }
+
     function quizRow(quiz) {
         const row = node('li', undefined, 'quiz-row');
         const name = node('span', quiz.title, 'quiz-name');
@@ -381,6 +441,7 @@
         const facts = [lesson.type === 'video' ? 'Vidéo' : 'Document', minutes(Number(lesson.duration) || 0)].filter(Boolean).join(', ');
         const meta = node('span', facts, 'lesson-meta');
         if (lesson.type === 'video' && !lesson.has_video) meta.append(node('span', 'Vidéo manquante', 'warn'));
+        if (teacher && lesson.type === 'video' && lesson.has_video) meta.append(openLink('Voir la vidéo', '/api/teacher/lessons/' + encodeURIComponent(lesson.id) + '/video'));
         if (lesson.is_preview) meta.append(node('span', 'Gratuite', 'free'));
         heading.append(title, meta);
         const tools = node('div', undefined, 'lesson-tools');
@@ -411,12 +472,12 @@
         const fileList = node('ul', undefined, 'file-chips');
         if (lesson.has_document) {
             const chip = node('li', undefined, 'file-chip');
-            chip.append(icon('fa-file-pdf'), node('span', 'Document du cours'));
+            chip.append(icon('fa-file-pdf'), openLink('Document du cours', '/api/teacher/lessons/' + encodeURIComponent(lesson.id) + '/document'));
             fileList.append(chip);
         }
         fileList.append(...lesson.resources.map(resource => {
             const chip = node('li', undefined, 'file-chip');
-            const name = node('span', resource.file_name || resource.title);
+            const name = openLink(resource.file_name || resource.title, '/api/teacher/resources/' + encodeURIComponent(resource.id));
             name.dir = 'auto';
             chip.append(icon(fileIcon(resource.file_name)), name, node('small', fileSize(Number(resource.file_size))),
                 button('', 'fa-xmark', 'chip-remove', () => deleteResource(resource), 'Supprimer ' + (resource.file_name || resource.title)));
@@ -749,7 +810,7 @@
 
     async function openChapter(id, push) {
         root.dataset.view = 'detail';
-        if (push) history.pushState({ chapter: id }, '', '?chapter=' + encodeURIComponent(id));
+        if (push) history.pushState({ chapter: id }, '', pageUrl(id));
         $('chapter-title').textContent = 'Chargement…';
         try {
             renderChapter((await request('/api/admin/studio/chapters/' + encodeURIComponent(id))).chapter);
@@ -832,7 +893,7 @@
                 current = null;
                 $('chapter-view').hidden = true;
                 $('workspace-empty').hidden = false;
-                if (new URLSearchParams(location.search).get('chapter')) history.replaceState(null, '', location.pathname);
+                if (new URLSearchParams(location.search).get('chapter')) history.replaceState(null, '', teacher ? pageUrl() : location.pathname);
                 root.dataset.view = 'list';
             }
             await loadChapters();
@@ -850,7 +911,7 @@
     $('new-chapter').addEventListener('click', () => {
         form.hidden = !form.hidden;
         if (!form.hidden) {
-            if (!courses.length) toast('Créez d’abord un cours dans Gestion des cours.', 'error');
+            if (!courses.length) toast(teacher ? 'Aucun cours ne vous est attribué pour le moment.' : 'Créez d’abord un cours dans Gestion des cours.', 'error');
             form.elements.title.focus();
         }
     });
@@ -866,6 +927,7 @@
             created = await linkToCourse(firstId, { title });
             if (secondId) await linkToCourse(secondId, { moduleId: created.moduleId });
             form.reset();
+            if (teacher && courses.length === 1) form.elements.courseId.value = courses[0].id;
             form.hidden = true;
             toast('Chapitre créé.');
         } catch (error) { toast(error.message, 'error'); }
@@ -914,8 +976,14 @@
         if (id) openChapter(id, false); else showList();
     });
 
+    if (teacher) {
+        document.body.classList.add('is-teacher');
+        $('studio-list-heading').textContent = 'Mes cours';
+        $('studio-list-intro').textContent = 'Vos chapitres, dans l’ordre vu par les élèves.';
+    }
+
     (async () => {
-        const meta = request('/api/admin/learning/meta')
+        const meta = teacher ? null : request('/api/admin/learning/meta')
             .then(data => { learningTypes = (data.types || []).map(type => type.type); })
             .catch(() => {});
         await Promise.all([loadChapters(), loadCourses(), meta]);

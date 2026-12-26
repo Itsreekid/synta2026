@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Enseignants — Admin</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/admin/admin.css">
+    <style>
+        body { max-width: 62rem; margin: 0 auto; padding: clamp(1rem, 2.4vw, 2rem); font: 400 1rem/1.5 'Inter', system-ui, sans-serif; }
+        [hidden] { display: none !important; }
+        button, input { font: inherit; }
+        h1, h2, p { margin: 0; color: var(--admin-navy); }
+        h1 { font-size: 1.6rem; }
+        .head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; }
+        .head p, .note { max-width: 65ch; color: var(--admin-muted); font-size: .92rem; }
+        button { min-height: 44px; padding: .4rem 1rem; border: 1px solid var(--admin-line); border-radius: 10px; background: #fff; color: var(--admin-navy); font-weight: 600; cursor: pointer; }
+        button:hover { background: #f1f7fa; }
+        button.primary { border-color: #b54c08; background: #b54c08; color: #fff; }
+        button.primary:hover { background: #923c06; }
+        button.danger { color: #b42318; }
+        button:disabled { opacity: .55; cursor: default; }
+        form { display: grid; gap: 1.1rem; margin-bottom: 1.75rem; padding: 1.4rem; border-radius: 16px; background: #fff; box-shadow: var(--admin-shadow); }
+        form h2 { font-size: 1.2rem; }
+        .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem; }
+        .fields label { display: grid; align-content: start; gap: .35rem; font-size: .9rem; font-weight: 600; }
+        .fields input, #course-search { width: 100%; min-height: 46px; padding: .5rem .75rem; border: 1px solid #9fb8c5; border-radius: 10px; background: #fff; font-weight: 400; }
+        .fields small { color: var(--admin-muted); font-weight: 400; }
+        fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+        legend { margin-bottom: .5rem; padding: 0; font-size: .9rem; font-weight: 600; }
+        .courses { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 0 1rem; max-height: 19rem; margin-top: .5rem; overflow: auto; }
+        .courses label { display: flex; align-items: center; gap: .65rem; min-height: 48px; padding: .3rem .4rem; border-radius: 8px; cursor: pointer; }
+        .courses label:has(:checked) { background: #eaf5fa; }
+        .courses input { flex: none; width: 1.2rem; height: 1.2rem; accent-color: #087b9a; }
+        .courses span { min-width: 0; line-height: 1.3; overflow-wrap: anywhere; }
+        .courses small { display: block; color: var(--admin-muted); }
+        .actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+        .error { color: #b42318; font-weight: 600; }
+        .error:empty { display: none; }
+        ul { margin: 0; padding: 0; list-style: none; }
+        #teachers > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .6rem 1.5rem; align-items: center; padding: 1.1rem 0; border-top: 1px solid var(--admin-line); }
+        #teachers h2 { font-size: 1.05rem; }
+        #teachers p { overflow-wrap: anywhere; }
+        .state { margin-left: .5rem; color: #b42318; font-size: .85rem; font-weight: 600; }
+        #status:empty { display: none; }
+        @media (max-width: 640px) { #teachers > li { grid-template-columns: minmax(0, 1fr); } }
+    </style>
+</head>
+<body class="admin-page">
+    <header class="head">
+        <div>
+            <h1>Enseignants</h1>
+            <p>Un enseignant voit seulement les cours cochés ici : chapitres, leçons, fichiers et séances. Il ne voit ni les paiements, ni les offres, ni les étudiants.</p>
+        </div>
+        <button type="button" class="primary" id="add">Ajouter un enseignant</button>
+    </header>
+
+    <form id="editor" hidden novalidate>
+        <h2 id="editor-title"></h2>
+        <div class="fields">
+            <label>Nom<input name="name" maxlength="100" autocomplete="off"></label>
+            <label>Adresse e-mail<input name="email" type="email" maxlength="254" autocomplete="off"><small id="email-hint"></small></label>
+            <label><span id="password-label"></span><input name="password" type="text" autocomplete="off" spellcheck="false" autocapitalize="none"><small id="password-hint"></small></label>
+        </div>
+        <fieldset>
+            <legend>Ses cours</legend>
+            <input type="search" id="course-search" placeholder="Rechercher un cours" aria-label="Rechercher un cours">
+            <div class="courses" id="courses"></div>
+        </fieldset>
+        <p class="error" id="error" role="alert"></p>
+        <div class="actions"><button type="submit" class="primary" id="save">Enregistrer</button><button type="button" id="close">Fermer</button></div>
+    </form>
+
+    <p id="status" class="note" role="status">Chargement…</p>
+    <ul id="teachers"></ul>
+
+    <script src="/admin/js/course-labels.js?v=3"></script>
+    <script src="/admin/js/teachers.js?v=1"></script>
+</body>
+</html>

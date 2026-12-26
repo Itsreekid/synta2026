@@ -172,11 +172,15 @@
                 <li class="nav-group" data-nav-group="etudiants">
                     <button type="button" class="nav-group-toggle" aria-expanded="false" aria-controls="nav-group-etudiants">
                         <div class="nav-icon"><i class="fas fa-users"></i></div>
-                        <span class="nav-group-label">Étudiants</span>
+                        <span class="nav-group-label">Étudiants et enseignants</span>
                     </button>
                     <ul class="nav-sub" id="nav-group-etudiants" hidden>
                         <li><a href="#" onclick="loadAdminPage('students')" id="nav-students">
                                 <span class="nav-text">Liste des étudiants</span>
+                            </a></li>
+                        <!-- Shown once the teacher migration (202612260002) is applied. -->
+                        <li id="nav-teachers-item" hidden><a href="#" onclick="loadAdminPage('teachers')" id="nav-teachers">
+                                <span class="nav-text">Enseignants</span>
                             </a></li>
                         <!-- Shown only when the server enables Camarades moderation (SOCIAL_MODERATION_ENABLED / SOCIAL_ENABLED). -->
                         <li id="nav-moderation-item" hidden><a href="#" onclick="loadAdminPage('moderation')" id="nav-moderation">
@@ -259,6 +263,9 @@
                     .catch(() => {});
                 fetch('/api/admin/new-year-gift', { credentials: 'same-origin' })
                     .then(response => { if (response.ok) showNavItems('nav-new-year-gift-item'); })
+                    .catch(() => {});
+                fetch('/api/admin/teachers', { credentials: 'same-origin' })
+                    .then(response => { if (response.ok) showNavItems('nav-teachers-item'); })
                     .catch(() => {});
                 fetch('/api/admin/social/reports?limit=1', { credentials: 'same-origin' })
                     .then(response => { if (response.ok || response.status === 503) showNavItems('nav-moderation-item'); })

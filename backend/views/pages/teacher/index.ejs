@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="light">
+    <meta name="robots" content="noindex">
+    <title>Espace enseignant · Synta Academy</title>
+    <link rel="icon" href="/source/logoweb.png" type="image/png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/teacher-space.css?v=1">
+    <script defer src="/js/authentication.js"></script>
+    <script defer src="/admin/js/lesson-tools.js?v=5"></script>
+    <script defer src="/js/teacher-space.js?v=1"></script>
+</head>
+<body>
+    <a class="skip-link" href="#content">Aller au contenu</a>
+    <header class="bar">
+        <span class="brand"><img src="/source/logo.webp" alt="Synta Academy" width="52" height="48"><strong>Espace enseignant</strong></span>
+        <nav class="tabs" aria-label="Espace enseignant">
+            <a href="#seances" data-tab="seances">Mes séances</a>
+            <a href="#cours" data-tab="cours">Mes cours</a>
+        </nav>
+        <div class="account"><span class="account-name" dir="auto"><%= name %></span><button type="button" id="sign-out">Se déconnecter</button></div>
+    </header>
+
+    <main id="content" tabindex="-1">
+        <section id="view-seances" class="sessions" aria-labelledby="sessions-title">
+            <div class="sessions-head">
+                <h1 id="sessions-title">Mes séances</h1>
+                <button type="button" class="primary" id="new-session">Nouvelle séance</button>
+            </div>
+            <p id="sessions-status" class="note" role="status">Chargement…</p>
+            <div id="next-session"></div>
+            <section id="upcoming" hidden aria-labelledby="upcoming-title"><h2 id="upcoming-title">À venir</h2><ul class="agenda"></ul></section>
+            <section id="past" hidden aria-labelledby="past-title"><h2 id="past-title">Terminées</h2><ul class="agenda"></ul></section>
+        </section>
+        <%# Synta Studio in teacher mode; loaded the first time the tab opens. %>
+        <iframe id="view-cours" title="Mes cours" data-src="/admin/pages/studio.html?teacher=1" hidden></iframe>
+    </main>
+
+    <dialog id="session-dialog" aria-labelledby="session-dialog-title">
+        <form method="dialog" id="session-form" novalidate>
+            <h2 id="session-dialog-title">Nouvelle séance</h2>
+            <label data-only="create">Cours<select name="courseId" required></select></label>
+            <label data-only="create">Titre<input name="title" maxlength="200" required placeholder="Ex. Les tris : révision" autocomplete="off"></label>
+            <div class="pair" data-only="create postpone">
+                <label>Date<input type="date" name="date" required></label>
+                <label>Heure (Tunis)<input type="time" name="time" required></label>
+            </div>
+            <div class="pair" data-only="create">
+                <label>Durée<select name="duration"><option value="60">1 h</option><option value="90" selected>1 h 30</option><option value="120">2 h</option><option value="150">2 h 30</option><option value="180">3 h</option></select></label>
+                <label>Répétition<select name="weeks"><option value="1">Une seule séance</option><option value="4">Chaque semaine, 4 séances</option><option value="8">Chaque semaine, 8 séances</option><option value="12">Chaque semaine, 12 séances</option></select></label>
+            </div>
+            <label data-only="create">Description (facultatif)<textarea name="description" rows="3" maxlength="2000"></textarea></label>
+            <label data-only="cancel">Message aux élèves (facultatif)<textarea name="note" rows="3" maxlength="500"></textarea></label>
+            <p class="note" id="session-hint"></p>
+            <p class="error" id="session-error" role="alert"></p>
+            <div class="dialog-actions"><button type="button" id="session-close">Fermer</button><button type="submit" class="primary" id="session-submit">Créer la séance</button></div>
+        </form>
+    </dialog>
+    <div id="toast" class="toast" role="status"></div>
+</body>
+</html>

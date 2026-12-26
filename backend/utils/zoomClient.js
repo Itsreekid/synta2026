@@ -112,6 +112,18 @@ export async function createZoomMeeting({ topic, startTime, durationMinutes, isR
 }
 
 /**
+ * Fresh HOST link of a meeting (the one returned at creation expires after two hours).
+ * 🔒 Only for a server-side redirect of an authorised host — never send it in JSON.
+ */
+export async function getZoomStartUrl(meetingId) {
+  const response = await fetch(`https://api.zoom.us/v2/meetings/${encodeURIComponent(meetingId)}`, {
+    headers: { Authorization: `Bearer ${await getZoomAccessToken()}` }, signal: AbortSignal.timeout(8000), redirect: 'error',
+  });
+  if (!response.ok) throw new Error(`Zoom meeting read failed (${response.status})`);
+  return (await response.json()).start_url || null;
+}
+
+/**
  * Open an authenticated stream of a cloud recording file. Zoom answers with a
  * redirect to short-lived storage, which is followed without the bearer token.
  * The caller owns the response body and must consume or cancel it.

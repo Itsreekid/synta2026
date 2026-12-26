@@ -44,6 +44,21 @@ export async function adminDecision(payload) {
   return { isAdmin: isAdminIdentity(current.role, current.email), reason: "database" };
 }
 
+/** True when this verified payload belongs to a CURRENT, active teacher account (database role, never the token alone). */
+export async function teacherAccount(payload) {
+  const current = await currentAccount(payload.id);
+  return current?.role === "teacher" && current.active === true;
+}
+
+// Requests that routes/teacher.js has checked against the teacher's own courses. Lives only in this process,
+// for one request: nothing a browser sends can create an entry.
+const teacherRequests = new WeakSet();
+export function grantTeacherRequest(req) { teacherRequests.add(req); }
+
+// Synta Studio files reused inside « Espace enseignant » (the data they show is filtered by routes/teacher.js).
+const TEACHER_ADMIN_FILES = new Set(["/pages/studio.html", "/js/studio.js", "/js/lesson-tools.js", "/js/course-labels.js",
+  "/css/studio.css", "/css/lesson-tools.css"]);
+
 // Files under /admin that the login page itself needs; everything else requires an admin session.
 const PUBLIC_ADMIN_FILES = new Set(["/login.html", "/admin.css"]);
 
@@ -61,7 +76,8 @@ export function createAdminPageGuard({ featureGates = {} } = {}) {
     let allowed = false;
     if (payload) {
       try {
-        allowed = (await adminDecision(payload)).isAdmin;
+        allowed = (await adminDecision(payload)).isAdmin
+          || (TEACHER_ADMIN_FILES.has(req.path) && await teacherAccount(payload));
       } catch (error) {
         return next(error);
       }
@@ -90,6 +106,8 @@ export function hasAdminToken(req) {
 }
 
 export async function requireAdmin(req, res, next) {
+  // Already verified by routes/teacher.js for this exact request; req.user is the teacher.
+  if (teacherRequests.has(req)) return next();
   const hasToken = Boolean(req.cookies?.synta_access || req.headers.authorization?.startsWith("Bearer "));
   if (!hasToken) {
     return res.status(401).json({ error: "Unauthorized: no session token found." });

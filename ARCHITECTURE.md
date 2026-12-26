@@ -1,3 +1,7 @@
+## Teacher space
+
+`requireAdmin` still means admin. `routes/teacher.js`, mounted before the admin and live routes, holds the complete list of admin endpoints a teacher may use: it checks the current DB role and the target course, chapter, lesson, file or session (`services/teachers.js`), then calls `grantTeacherRequest(req)`, a one-request in-memory grant that `requireAdmin` honours, so existing handlers are reused. An admin endpoint missing from that file stays closed. Course, chapter and session lists have their own filtered answers. `createAdminPageGuard` lets teachers load only the Synta Studio files (`TEACHER_ADMIN_FILES`); `studio.html?teacher=1` hides what they cannot use (presentation only). The host link is a redirect (`/enseignant/seances/:id/lancer`, fresh from Zoom), never JSON. Admin side: `routes/admin-teachers.js` (`requireAdmin`, audited), `admin/pages/teachers.html`.
+
 ## New Year gift
 
 `services/new-year-gift.js` decides eligibility for `routes/pages.js` (/dashboard; never throws) and `routes/new-year-gift.js`: `POST /api/new-year-gift/seen|open` (`authApiMiddleware`) and `GET|PUT /api/admin/new-year-gift` (`requireAdmin`, audited). Opening is one idempotent transaction: opening row, `grantGift` (services/learning/xp.js), badge. `public/js/new-year-gift.js` builds the dialog; the admin page reuses it as a preview that sends nothing.
