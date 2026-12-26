@@ -57,6 +57,19 @@ export const ACHIEVEMENTS = Object.freeze([
 const BY_KEY = new Map(ACHIEVEMENTS.map(item => [item.key, item]));
 export const achievementArt = (item, size) => `/source/gamification/achievement-${item.art}-${size}.webp`;
 
+// Souvenir badges of a season (services/new-year-gift.js): kept for life, one per year. They can no longer be earned once
+// the season is over, so only the students who have them see them, and they count in both numbers of « x sur y ».
+const SEASONAL = /^new_year_(20\d\d)$/;
+// Years with their own artwork (achievement-new-year-<year>-96/192/320.webp); any other year uses achievement-new-year.
+const YEAR_ART = new Set(["2027"]);
+function seasonalItem(key) {
+  const year = SEASONAL.exec(key)?.[1];
+  return year ? { key, art: YEAR_ART.has(year) ? "new-year-" + year : "new-year", verification: "server", title: `Nouvel An ${year}`,
+    condition: `Ouvre ton cadeau du Nouvel An ${year}.`, message: `Tu as fêté l’arrivée de ${year} avec Synta. Ce badge reste à toi.` } : null;
+}
+export const seasonalAchievement = key => ({ ...publicAchievement(seasonalItem(key)), artSmall: achievementArt(seasonalItem(key), 96) });
+const earnedSeasonal = rows => rows.filter(row => SEASONAL.test(row.achievement_key));
+
 // ── Readiness (same caching as flags.js: a negative answer is re-probed on the next call) ──────────────────────
 const TABLES = ["learning_days", "user_achievements", "learning_progress_state"];
 let readiness = null;
@@ -236,11 +249,11 @@ export async function progressionSummary(db, user, { now = new Date() } = {}) {
     loadDays(db, user.id),
     db.query("SELECT achievement_key, earned_at, seen_at FROM user_achievements WHERE user_id = $1 ORDER BY earned_at, achievement_key", [user.id]),
   ]);
-  const known = rows.filter(row => BY_KEY.has(row.achievement_key));
+  const known = rows.filter(row => BY_KEY.has(row.achievement_key)), souvenirs = earnedSeasonal(rows).length;
   return {
     streak: streakFrom(days, tunisDay(now).key),
     achievements: {
-      earned: known.length, total: ACHIEVEMENTS.length,
+      earned: known.length + souvenirs, total: ACHIEVEMENTS.length + souvenirs,
       celebrate: known.filter(row => !row.seen_at).map(row => publicAchievement(BY_KEY.get(row.achievement_key), row)),
     },
   };
@@ -269,5 +282,7 @@ export async function achievementCollection(db, user, { now = new Date() } = {})
     const progress = !row && goal > 1 && Number.isInteger(value) ? { value: Math.min(value, goal), goal } : null;
     return { ...publicAchievement(item, row), earned: Boolean(row), progress };
   });
-  return { items, earned: rows.filter(row => BY_KEY.has(row.achievement_key)).length, total: ACHIEVEMENTS.length };
+  const souvenirs = earnedSeasonal(rows).map(row => ({ ...publicAchievement(seasonalItem(row.achievement_key), row), earned: true, progress: null }));
+  return { items: [...items, ...souvenirs], earned: rows.filter(row => BY_KEY.has(row.achievement_key)).length + souvenirs.length,
+    total: ACHIEVEMENTS.length + souvenirs.length };
 }

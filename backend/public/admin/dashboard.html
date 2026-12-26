@@ -207,6 +207,10 @@
                         <li id="nav-learning-xp-item" hidden><a href="#" onclick="loadAdminPage('learning-xp')" id="nav-learning-xp">
                                 <span class="nav-text">XP et niveaux</span>
                             </a></li>
+                        <!-- Shown once migration 202612260001_new_year_gift.sql is applied. -->
+                        <li id="nav-new-year-gift-item" hidden><a href="#" onclick="loadAdminPage('new-year-gift')" id="nav-new-year-gift">
+                                <span class="nav-text">Cadeau du Nouvel An</span>
+                            </a></li>
                         <!-- Shown only when the server enables avatar administration (SOCIAL_AVATAR_ADMIN_ENABLED). -->
                         <li id="nav-avatars-item" hidden><a href="#" onclick="loadAdminPage('avatars')" id="nav-avatars">
                                 <span class="nav-text">Gestion des avatars</span>
@@ -252,6 +256,9 @@
                     .catch(() => {});
                 fetch('/api/admin/learning/xp', { credentials: 'same-origin' })
                     .then(response => { if (response.ok || response.status === 503) showNavItems('nav-learning-xp-item'); })
+                    .catch(() => {});
+                fetch('/api/admin/new-year-gift', { credentials: 'same-origin' })
+                    .then(response => { if (response.ok) showNavItems('nav-new-year-gift-item'); })
                     .catch(() => {});
                 fetch('/api/admin/social/reports?limit=1', { credentials: 'same-origin' })
                     .then(response => { if (response.ok || response.status === 503) showNavItems('nav-moderation-item'); })

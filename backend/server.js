@@ -49,6 +49,7 @@ import adminStudioRoutes from "./routes/admin-studio.js";
 import learningRoutes from "./routes/learning-api.js";
 import adminLearningRoutes from "./routes/admin-learning-api.js";
 import learningXpRoutes from "./routes/learning-xp-api.js";
+import newYearGiftRoutes from "./routes/new-year-gift.js";
 import { learningFlags } from "./services/learning/flags.js";
 import { createAdminPageGuard } from "./middleware/requireAdmin.js";
 import { scheduleSocialMaintenance } from "./services/social/maintenance.js";
@@ -250,6 +251,8 @@ app.use(adminLearningRoutes);
 // Learning engine Phase 2: XP, levels/ranks and server-graded mini-défis. 404 unless LEARNING_XP_ENABLED /
 // LEARNING_QUIZ_SERVER_GRADING are on (pilot list applies); 503 until the Phase 2 migration is applied.
 app.use(learningXpRoutes);
+// Yearly « Cadeau du Nouvel An » (student pop-up + admin page). 503 until migration 202612260001 is applied.
+app.use(newYearGiftRoutes);
 
 // Admin routes
 app.use(adminApiRoutes);

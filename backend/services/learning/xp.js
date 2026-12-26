@@ -204,6 +204,33 @@ export async function awardDiscoveryIfEnabled(db, user, key) {
   });
 }
 
+/**
+ * A seasonal gift (services/new-year-gift.js), once per student and key: ledger kind 'gift', outside the daily caps and
+ * the discovery lifetime cap. Runs inside the caller's transaction. Returns the public award, or null when already given.
+ */
+export async function grantGift(client, userId, { key, amount }) {
+  const config = await loadXpConfig(client);
+  await client.query("INSERT INTO user_xp_totals (user_id) VALUES ($1) ON CONFLICT (user_id) DO NOTHING", [userId]);
+  const { rows: [totals] } = await client.query("SELECT total FROM user_xp_totals WHERE user_id = $1 FOR UPDATE", [userId]);
+  const { rowCount } = await client.query(
+    `INSERT INTO xp_ledger (user_id, kind, amount, rule_event_type, computation, dedupe_key)
+     VALUES ($1, 'gift', $2, $3, $4, $3) ON CONFLICT (user_id, dedupe_key) DO NOTHING`,
+    [userId, amount, `gift.${key}`, JSON.stringify({ gift: key })]);
+  if (!rowCount) return null;
+  await client.query("UPDATE user_xp_totals SET total = total + $2, updated_at = NOW() WHERE user_id = $1", [userId, amount]);
+  const before = Number(totals.total), after = progressFor(before + amount, config), previous = progressFor(before, config);
+  const { rows: [counter] } = await client.query(
+    "SELECT amount FROM xp_period_counters WHERE user_id = $1 AND scope = 'global' AND period_key = $2::date", [userId, await todayKey(client, config.timezone)]);
+  const earned = counter?.amount ?? 0;
+  return publicAward({
+    status: "awarded", awarded: amount, label: giftLabel(`gift.${key}`), progress: after,
+    levelUp: after.level > previous.level ? { from: previous.level, to: after.level } : null,
+    rankUp: (after.rank?.position ?? 0) > (previous.rank?.position ?? 0) ? after.rank : null,
+    today: { earned, cap: config.dailyCap, reached: earned >= config.dailyCap }, message: null,
+  });
+}
+const giftLabel = type => `Cadeau du Nouvel An ${String(type ?? "").slice(-4)}`;
+
 /** One answer's award plus a bonus earned by the same answer (later), as the single award the student sees. */
 export function mergeAwards(first, second) {
   if (!second?.awarded) return first ?? null;
@@ -273,6 +300,7 @@ function ledgerLabel(row, config) {
   if (row.kind === "adjustment") return row.amount > 0 ? "Bonus de l'équipe Synta" : "Ajustement de l'équipe Synta";
   if (row.kind === "reversal") return "Correction de l'équipe Synta";
   if (row.kind === "bonus") return DISCOVERY_LABELS[String(row.rule_event_type ?? "").slice("discovery.".length)] ?? "Bonus découverte";
+  if (row.kind === "gift") return giftLabel(row.rule_event_type);
   return config.rules.get(row.rule_event_type)?.label_fr ?? "XP";
 }
 

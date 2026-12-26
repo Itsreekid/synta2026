@@ -1,0 +1,108 @@
+/* « Cadeau du Nouvel An » (/js/new-year-gift.js): student dashboard and admin preview. Arabic font: popup-arabic.css. */
+.ny-reopen { display:flex; align-items:center; gap:14px; width:100%; min-height:64px; margin:0; padding:10px 18px 10px 12px; border:0; border-radius:16px;
+  background:linear-gradient(100deg,#03203a,#0a6cb4); color:#fff; font:inherit; font-size:.9375rem; line-height:1.45; text-align:left; cursor:pointer; }
+.ny-reopen:hover { filter:brightness(1.12); }
+.ny-reopen:focus-visible { outline:3px solid #f58220; outline-offset:3px; }
+.ny-reopen img { flex:none; }
+.ny-reopen strong { display:block; font-size:1rem; }
+.ny-reopen[hidden] { display:none; }
+
+.ny-gift { --night:#03203a; --deep:#054886; --sky:#0a7fd0; --orange:#f58220; --amber:#ffb71b; --ink:#08243a; --slate:#4d6175;
+  width:min(500px,calc(100vw - 32px)); max-width:none; max-height:calc(100dvh - 24px); margin:auto; padding:0; overflow:hidden auto; overscroll-behavior:contain;
+  border:0; border-radius:28px; color:#fff; text-align:center; font-family:Manrope,"Segoe UI",system-ui,sans-serif;
+  background:radial-gradient(ellipse 75% 42% at 50% 72%,#1a9be4aa,transparent),linear-gradient(180deg,var(--night),var(--deep) 58%,var(--sky)); }
+.ny-gift[open] { display:flex; flex-direction:column; }
+.ny-gift::backdrop { background:rgba(2,18,33,.72); }
+.ny-gift * { box-sizing:border-box; }
+.ny-gift > * { flex:none; }
+.ny-gift canvas { position:absolute; inset:0 0 auto; width:100%; height:420px; pointer-events:none; }
+.ny-gift > :not(canvas) { position:relative; }
+.ny-gift__top { display:flex; align-items:center; justify-content:space-between; padding:14px 14px 0 20px; }
+.ny-gift__top img { height:40px; width:auto; }
+.ny-gift__close { width:44px; height:44px; padding:0; border:0; border-radius:50%; background:#ffffff1f; color:#fff; font:400 1.6rem/1 system-ui,sans-serif; cursor:pointer; }
+.ny-gift__close:hover { background:#ffffff38; }
+.ny-gift__words { padding:148px 28px 0; font-family:"Synta Cairo",Manrope,sans-serif; }
+.ny-gift__words h2 { margin:0; color:#fff; font:800 2rem/1.5 "Synta Cairo",Manrope,sans-serif; overflow-wrap:anywhere; }
+.ny-gift__words h2:focus { outline:none; }
+.ny-gift__words p { margin:4px auto 0; max-width:25rem; color:#dff1ff; font:500 1.0625rem/1.75 "Synta Cairo",Manrope,sans-serif; overflow-wrap:anywhere; }
+
+.ny-gift__scene { --badge:158px; --box:136px; --mouth:92px; height:232px; margin-top:12px; overflow-x:clip; }
+.ny-gift__scene::after { content:""; position:absolute; inset:auto -12% -34px; height:92px; border-radius:50% 50% 0 0; background:#fff; }
+.ny-gift__bugi { position:absolute; z-index:1; left:7%; bottom:4px; width:190px; }
+.ny-gift__bugi.is-year { left:9%; width:174px; }
+.ny-gift__bugi img,.ny-gift__bugi svg { display:block; width:100%; height:auto; }
+.ny-gift__bugi svg { position:absolute; inset:0; height:100%; overflow:visible; }
+.ny-gift__box { position:absolute; z-index:1; right:9%; bottom:14px; width:156px; padding:0; border:0; background:none; cursor:pointer; }
+.ny-gift__box svg { display:block; width:100%; overflow:visible; }
+.ny-gift__box:disabled { cursor:default; }
+.ny-gift__lid { transform-origin:100px 66px; }
+.ny-gift__light,.ny-gift__rays,.ny-gift__badge { position:absolute; left:50%; opacity:.004; } /* drawn in advance, invisible: no pause at the opening */
+
+.ny-gift__foot { flex:1 0 auto; padding:18px 28px 24px; background:#fff; color:var(--ink); }
+.ny-gift__cta { display:grid; place-items:center; width:100%; min-height:54px; padding:12px 20px; border:0; border-radius:14px; background:linear-gradient(100deg,var(--amber),var(--orange));
+  color:var(--ink); font:800 1.0625rem/1.3 Manrope,"Segoe UI",system-ui,sans-serif; text-decoration:none; cursor:pointer; }
+.ny-gift__cta:hover { filter:brightness(1.06); color:var(--ink); }
+.ny-gift__cta:disabled { opacity:.7; cursor:default; }
+.ny-gift__later { width:100%; min-height:44px; margin-top:6px; padding:0; border:0; background:none; color:var(--slate); font:600 .9375rem/1.3 Manrope,"Segoe UI",system-ui,sans-serif; cursor:pointer; }
+.ny-gift__error { margin:0 0 12px; color:#a52a1a; font-size:.9375rem; line-height:1.5; }
+.ny-gift :is(.ny-gift__cta,.ny-gift__later):focus-visible { outline:3px solid var(--ink); outline-offset:2px; }
+.ny-gift :is(.ny-gift__box,.ny-gift__close):focus-visible { outline:3px solid #fff; outline-offset:3px; border-radius:16px; }
+.ny-gift__items { display:flex; margin:0 0 18px; padding:0; list-style:none; text-align:left; }
+.ny-gift__items li { flex:1 1 0; min-width:0; }
+.ny-gift__items .is-xp { flex:0 0 auto; display:grid; grid-template-columns:34px auto; column-gap:8px; align-items:center; align-content:start; padding-right:20px; margin-right:20px; border-right:1px solid #dbe7f0; }
+.ny-gift__items img { width:34px; height:40px; object-fit:contain; }
+.ny-gift__items strong { display:block; font-size:1rem; line-height:1.4; }
+.ny-gift__items .is-xp strong { font-size:1.5rem; font-weight:800; line-height:1.2; color:#a14300; font-variant-numeric:tabular-nums; }
+.ny-gift__items span { display:block; margin-top:2px; font-size:.875rem; line-height:1.4; color:var(--slate); }
+.ny-gift__items .is-xp span { grid-column:1/-1; }
+
+/* Opened: the box in the middle, its lid leaning on it, the badge above it. The badge is behind the box, so it can rise out of it. */
+.ny-gift.is-open .ny-gift__words { padding-top:8px; }
+.ny-gift.is-open .ny-gift__scene { height:284px; margin-top:0; }
+.ny-gift.is-open .ny-gift__box { right:auto; left:calc(50% - var(--box)/2); width:var(--box); }
+.ny-gift.is-open .ny-gift__lid { transform:translate(112px,46px) rotate(66deg); }
+.ny-gift.is-open .ny-gift__bugi { left:6%; width:118px; } .ny-gift.is-open .ny-gift__bugi.is-year { left:4%; width:124px; }
+.ny-gift.is-open .ny-gift__badge { bottom:calc(var(--mouth) + 12px); width:var(--badge); height:var(--badge); margin-left:calc(var(--badge)/-2); opacity:1; will-change:transform; filter:drop-shadow(0 10px 16px rgba(2,24,48,.4)); }
+.ny-gift.is-open .ny-gift__rays { opacity:.55; }
+.ny-gift.is-open .ny-gift__light { opacity:.9; }
+.ny-gift__rays { bottom:calc(var(--mouth) + 12px + var(--badge)/2 - 150px); width:300px; height:300px; margin-left:-150px; will-change:transform;
+  background:repeating-conic-gradient(from 0deg,#ffe3a0 0 9deg,transparent 14deg 25deg,#ffe3a0 30deg); -webkit-mask:radial-gradient(closest-side,#000 25%,transparent 96%); mask:radial-gradient(closest-side,#000 25%,transparent 96%); }
+.ny-gift__light { bottom:calc(var(--mouth) - 60px); width:300px; height:190px; margin-left:-150px; will-change:transform; background:radial-gradient(closest-side,#fff3c4,#ffc94a99 38%,transparent); }
+
+@media (max-width:480px) {
+  .ny-gift__words { padding:132px 18px 0; } .ny-gift__words h2 { font-size:1.65rem; } .ny-gift__words p { font-size:1rem; }
+  .ny-gift__foot { padding:14px 18px 18px; }
+  .ny-gift__scene { height:196px; } .ny-gift__bugi { left:3%; width:160px; } .ny-gift__bugi.is-year { left:4%; width:148px; } .ny-gift__box { right:6%; width:128px; }
+  .ny-gift.is-open .ny-gift__words { padding-top:4px; }
+  .ny-gift.is-open .ny-gift__scene { --badge:138px; --box:118px; --mouth:81px; height:248px; }
+  .ny-gift.is-open .ny-gift__bugi { left:3%; width:98px; } .ny-gift.is-open .ny-gift__bugi.is-year { left:1%; width:96px; }
+  .ny-gift__items .is-xp { padding-right:14px; margin-right:14px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .ny-gift:not(.is-open) .ny-gift__box svg { animation:ny-nudge 3.2s ease-in-out 2.4s infinite; transform-origin:50% 100%; }
+  @keyframes ny-nudge { 0%,82%,100% { transform:none; } 86% { transform:rotate(-3deg); } 90% { transform:rotate(3deg); } 95% { transform:rotate(-2deg); } }
+  .ny-gift.is-busy .ny-gift__box svg { animation:ny-busy .5s ease-in-out infinite; transform-origin:50% 100%; }
+  @keyframes ny-busy { 0%,100% { transform:rotate(-1.6deg); } 50% { transform:rotate(1.6deg); } }
+
+  /* The opening, timed with reveal() in new-year-gift.js: the lid leaves at .8s. */
+  .ny-gift.is-open .ny-gift__box svg { transform-origin:50% 97%; animation:ny-box .85s .48s both; }
+  @keyframes ny-box { 0% { transform:none; animation-timing-function:cubic-bezier(.4,0,.6,1); } 36% { transform:scale(1.07,.87); animation-timing-function:cubic-bezier(.2,.8,.3,1); }
+    54% { transform:scale(.95,1.08); animation-timing-function:ease-in-out; } 76% { transform:scale(1.02,.98); animation-timing-function:ease-in-out; } 100% { transform:none; } }
+  .ny-gift.is-open .ny-gift__lid { animation:ny-lid .8s .8s both; }
+  @keyframes ny-lid { 0% { transform:none; animation-timing-function:cubic-bezier(.15,.7,.4,1); } 42% { transform:translate(158px,-84px) rotate(38deg); animation-timing-function:cubic-bezier(.6,0,.85,.5); }
+    82% { transform:translate(112px,46px) rotate(70deg); animation-timing-function:ease-out; } 91% { transform:translate(114px,40px) rotate(62deg); animation-timing-function:ease-in; } 100% { transform:translate(112px,46px) rotate(66deg); } }
+  .ny-gift.is-open .ny-gift__light { animation:ny-light 1.1s .56s both; }
+  @keyframes ny-light { 0% { opacity:0; transform:scale(.3,.15); } 22% { opacity:.7; transform:scale(.55,.2); } 38% { opacity:1; transform:scale(1.35); } 100% { opacity:.9; transform:none; } }
+  .ny-gift.is-open .ny-gift__badge { animation:ny-badge .95s .94s both; }
+  @keyframes ny-badge { 0% { opacity:0; transform:translateY(calc(var(--badge)*.9)) scale(.3); animation-timing-function:cubic-bezier(.16,.84,.3,1); } 6% { opacity:1; }
+    62% { opacity:1; transform:translateY(-12px) scale(1.05); animation-timing-function:cubic-bezier(.45,0,.4,1); } 100% { opacity:1; transform:none; } }
+  .ny-gift.is-open .ny-gift__rays { animation:ny-rays .8s 1.2s ease-out both,ny-turn 60s linear infinite; }
+  @keyframes ny-rays { from { opacity:0; scale:.5; } }
+  @keyframes ny-turn { to { rotate:360deg; } }
+  .ny-gift.is-open .ny-gift__bugi img,.ny-gift.is-open .ny-gift__bugi svg { animation:ny-hop .55s .9s cubic-bezier(.3,.7,.4,1); }
+  @keyframes ny-hop { 45% { transform:translateY(-16px); } }
+  .ny-gift.is-open .ny-gift__words { animation:ny-in .5s 1.15s ease-out both; }
+  .ny-gift.is-open .ny-gift__items { animation:ny-in .45s 1.4s ease-out both; }
+  .ny-gift.is-open .ny-gift__foot > :is(.ny-gift__cta,.ny-gift__later) { animation:ny-in .45s 1.6s ease-out both; }
+  @keyframes ny-in { from { opacity:0; transform:translateY(10px); } }
+}

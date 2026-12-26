@@ -28,6 +28,13 @@
 
                     <!-- ══ GREETING: the course to resume (only place with its % and Continuer) ══ -->
                     <div class="dashboard-welcome">
+                    <% if (locals.newYearGift) { %>
+                    <%# « Cadeau du Nouvel An »: opens once by itself, then waits here until opened (/js/new-year-gift.js). %>
+                    <button type="button" class="ny-reopen" id="new-year-gift" data-gift="<%= JSON.stringify(newYearGift) %>">
+                        <img src="<%= newYearGift.art %>" alt="" width="44" height="44">
+                        <span><strong>Ton cadeau du Nouvel An t’attend</strong> Ouvre-le avant la fin de la fête.</span>
+                    </button>
+                    <% } %>
                     <div class="dash-card greeting-card" id="greeting-section">
                         <% if (theme === 'ramadan') { %>
                             <%- include('ramadan') %>
@@ -227,6 +234,12 @@
         </div>
     </dialog>
     <script src="/js/welcome-sheet.js?v=3" defer></script>
+    <% } %>
+
+    <% if (locals.newYearGift) { %>
+    <link rel="stylesheet" href="/css/popup-arabic.css">
+    <link rel="stylesheet" href="/css/new-year-gift.css?v=1">
+    <script src="/js/new-year-gift.js?v=1" defer></script>
     <% } %>
 
     <script src="/js/authentication.js?v=2"></script>

@@ -1,3 +1,7 @@
+## New Year gift
+
+`services/new-year-gift.js` decides eligibility for `routes/pages.js` (/dashboard; never throws) and `routes/new-year-gift.js`: `POST /api/new-year-gift/seen|open` (`authApiMiddleware`) and `GET|PUT /api/admin/new-year-gift` (`requireAdmin`, audited). Opening is one idempotent transaction: opening row, `grantGift` (services/learning/xp.js), badge. `public/js/new-year-gift.js` builds the dialog; the admin page reuses it as a preview that sends nothing.
+
 ## Faculty courses
 
 Courses and offers share public/admin/js/faculty-picker.js and the authenticated admin offer catalog. The course editor submits raw faculty_program_codes. services/course-catalog.js validates these and replaces course_faculty_programs inside the course save transaction. The same SQL membership rule serves course discovery, details, and standalone enrolment. Session access still uses existing entitlements.

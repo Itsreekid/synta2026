@@ -1,3 +1,7 @@
+## Cadeau du Nouvel An (2026-12-26, local, not deployed)
+
+One gift per active student and season, only between the admin's dates (Africa/Tunis, both included) and only for students who have the XP feature. A season is named after the new year celebrated; the dates must stay around one New Year, 62 days at most. The gift XP does not count toward the daily limit, the daily objective or the discovery bonuses' lifetime maximum. The badge is permanent and is never shown as « à débloquer » to students who do not have it. Paying = an open offer access, or an open course enrollment that was paid. The gift never changes a price, a balance or an access. « Ont acheté après » counts a new paid access within 30 days of the opening; it does not prove the gift caused it.
+
 ## 2026-12-24 — Offer receipts and live audience labels
 
 Student offer receipts bind to a specific offer and amount. Approval credits the deposit and purchases the selected offer in one transaction, including any agreed wallet contribution. Changed terms or insufficient funds leave the receipt pending. Older receipts and wallet-only deposits remain credit-only. Direct session offers are independent of course memberships. Next verify the deployed interface without touching real payments.

@@ -1,4 +1,5 @@
 import { dashboardTheme } from "../services/dashboard-theme.js";
+import { newYearGiftFor } from "../services/new-year-gift.js";
 import {campaignPublicPolicy,publishedCampaignOccurrence} from '../services/free-campaigns.js';
 // =====================================================
 // PAGE ROUTES
@@ -328,17 +329,18 @@ async function studentTheme() {
 
 router.get("/dashboard", ...protect, async (req, res) => {
   // « Bienvenue » sheet for new students who have not opened a lesson yet (services/student-welcome.js).
-  const [welcome, activeTheme] = req.user?.role === "user" ? await Promise.all([
+  const [welcome, activeTheme, newYearGift] = req.user?.role === "user" ? await Promise.all([
     studentWelcome(pool, req.user.id),
     studentTheme(),
-  ]) : [null, "default"];
+    newYearGiftFor(pool, req.user),
+  ]) : [null, "default", null];
   res.set('Cache-Control', 'private, no-store');
   const { user_class: userClass, user_branch: userBranch } = req.userProfile;
   const level = welcome && isAcademicLearner(userClass)
     ? academicLabel(String(userClass).trim().toLowerCase(), String(userBranch || "").trim().toLowerCase())
     : "";
   renderPage(res, "pages/dashboard/index", {
-    activeTheme,
+    activeTheme, newYearGift,
     user: req.user, profile: req.userProfile,
     welcome: welcome && {
       ...welcome, level, ...welcomeTrack(level ? userClass : "", userBranch), firstName: displayFirstName(req.userProfile.firstName),

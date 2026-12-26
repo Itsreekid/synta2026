@@ -178,6 +178,7 @@ synta academy new/
 │   │   ├── academic-requests.js ← /api/user/academic-request (student) + /api/admin/academic-requests (review)
 │   │   ├── admin-student-activity.js ← /api/admin/students/:id/activity (read-only activity timeline)
 │   │   ├── admin-session-reminder.js ← /api/admin/sessions/:id/reminder (e-mail reminder for one live session: preview, then send)
+│   │   ├── new-year-gift.js    ← /api/new-year-gift/* (student) + /api/admin/new-year-gift « Cadeau du Nouvel An » (services/new-year-gift.js; admin page pages/new-year-gift.html)
 │   │   ├── admin-course-categories.js ← /api/admin/course-categories (matières ↔ classes + catégories de formation; admin page pages/matieres.html)
 │   │   ├── admin-studio.js     ← /api/admin/studio/chapters[/:id] « Synta Studio » chapter workspace (read + chapter delete) (services/admin-studio.js; admin page pages/studio.html; no schema change)
 │   │   └── pages.js            ← HTML page rendering (EJS); /app/camarades only while Camarades is enabled

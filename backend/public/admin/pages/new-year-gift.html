@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cadeau du Nouvel An - Admin</title>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/admin/learning-studio.css?v=4">
+    <link rel="stylesheet" href="/css/popup-arabic.css">
+    <link rel="stylesheet" href="/css/new-year-gift.css?v=1">
+    <style>
+        .nya-switch { display:flex; gap:12px; align-items:center; min-height:44px; margin-bottom:12px; font-weight:700; cursor:pointer; }
+        .nya-switch input { width:22px; height:22px; margin:0; accent-color:#d9650a; }
+        .nya-state { margin:16px 0 0; padding:12px 16px; border-radius:10px; background:#eaf2f8; color:#173d54; line-height:1.5; }
+        .nya-state[data-state=live] { background:#e8f6ee; color:#17573a; }
+        .nya-state[data-state=warn] { background:#fff3e2; color:#7a3b00; }
+        .nya-tabs { display:flex; flex-wrap:wrap; gap:8px; margin:16px 0; }
+        .nya-tabs button { min-height:44px; padding:0 16px; border:1px solid #c3d3de; border-radius:10px; background:#fff; color:inherit; font:inherit; cursor:pointer; }
+        .nya-tabs [aria-pressed=true] { background:#013047; border-color:#013047; color:#fff; font-weight:700; }
+        .nya-cols { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:28px; }
+        .nya-cols h3 { margin:0 0 12px; }
+        .nya-cols .field { margin-bottom:14px; }
+        .nya-cols textarea { min-height:84px; resize:vertical; }
+        .nya-actions { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-top:16px; }
+        .nya-actions .btn, .nya-cols .btn { min-height:44px; }
+        .nya-badge { display:flex; gap:14px; align-items:center; margin:0; }
+        .nya-badge img { width:64px; height:64px; }
+        .nya-scroll { overflow-x:auto; }
+        .nya-num { text-align:right !important; font-variant-numeric:tabular-nums; }
+        details summary { min-height:44px; padding:12px 0; font-weight:700; cursor:pointer; }
+    </style>
+</head>
+<body>
+    <header class="page-header"><div>
+        <h1>Cadeau du Nouvel An</h1>
+        <p>Une surprise sur le tableau de bord. Chaque élève l'ouvre une seule fois par an.</p>
+    </div></header>
+
+    <form id="gift" novalidate>
+        <section class="panel" aria-labelledby="season-title">
+            <h2 id="season-title">Saison</h2>
+            <label class="nya-switch"><input type="checkbox" name="enabled"> Activer le cadeau</label>
+            <div class="grid">
+                <label class="field">Début<input type="date" name="startsOn" required></label>
+                <label class="field">Fin (jour inclus)<input type="date" name="endsOn" required></label>
+            </div>
+            <p class="nya-state" id="state" role="status">Chargement…</p>
+            <p class="nya-state" id="audience" data-state="warn" hidden></p>
+        </section>
+
+        <section class="panel" aria-labelledby="content-title">
+            <h2 id="content-title">Contenu par classe</h2>
+            <p class="nya-badge"><img id="badge" alt=""><span>Tous les élèves reçoivent aussi le badge « <strong id="badge-title"></strong> ». Ils le gardent pour toujours dans Mes succès.</span></p>
+            <div class="nya-tabs" id="tabs" role="group" aria-label="Classe"></div>
+            <div class="nya-cols" id="cols"></div>
+        </section>
+        <div class="nya-actions">
+            <button type="submit" class="btn btn-primary" id="save" disabled>Enregistrer</button>
+            <span id="feedback" role="status"></span>
+        </div>
+    </form>
+
+    <section class="panel" aria-labelledby="results-title" style="margin-top:20px">
+        <h2 id="results-title">Résultats</h2>
+        <div class="nya-scroll"><table class="list">
+            <thead><tr><th>Classe</th><th>Statut</th><th class="nya-num">Ont vu</th><th class="nya-num">Ont ouvert</th><th class="nya-num">Ont acheté après</th></tr></thead>
+            <tbody id="stats"></tbody>
+        </table></div>
+        <p class="muted">« Ont acheté après » : nouvel achat dans les 30 jours après l'ouverture. Cela ne prouve pas que le cadeau en est la cause.</p>
+        <details><summary>Élèves qui ont ouvert leur cadeau</summary>
+            <div class="nya-scroll"><table class="list">
+                <thead><tr><th>Élève</th><th>Classe</th><th>Statut</th><th>Ouvert le</th><th class="nya-num">XP</th><th>Achat après</th></tr></thead>
+                <tbody id="students"></tbody>
+            </table></div>
+        </details>
+    </section>
+
+    <script src="/js/new-year-gift.js?v=1"></script>
+    <script src="/admin/js/new-year-gift-admin.js?v=1"></script>
+</body>
+</html>

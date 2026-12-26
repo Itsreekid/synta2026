@@ -1,3 +1,12 @@
+## New Year gift — held migration 202612260001 (not applied)
+
+`202612260001_new_year_gift.sql` (`database/pending-migrations/`):
+
+- `new_year_gift_settings`: one row (`singleton` PK), `enabled` (default false), `starts_on`, `ends_on`, `contents` JSONB `{class: {free|paid: {xp, message}}}`, `updated_by` → users SET NULL, `updated_at`.
+- `new_year_gift_openings`: PK (`user_id` → users CASCADE, `season`), `class`, `paying`, `seen_at`, `opened_at` (NULL = not opened), `xp`.
+- `xp_ledger.kind` adds `'gift'`; `xp_ledger_admin_shape` lets it skip the admin fields; `xp_ledger_gift_shape`: amount > 0, no event, reversal or admin, `rule_event_type = dedupe_key = 'gift.new_year_<year>'`.
+- The badge is a `user_achievements` row, key `new_year_<year>`.
+
 ## Faculty course targeting
 
 202612210002_faculty_course_audiences.sql widens courses_audience_type_check to include faculty. course_faculty_programs(course_id UUID REFERENCES courses ON DELETE CASCADE, program_code TEXT REFERENCES faculty_programs(code)) has a composite primary key. The admin editor saves one or more exact choices for a faculty course in the existing transaction. No backfill. Depends on 202612030001 and 202612210001.
