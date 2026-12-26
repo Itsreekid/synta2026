@@ -105,7 +105,10 @@ router.get("/", authMiddleware, async (req, res) => {
         -- course page's replay previews). Only booleans/counts: nothing about a restricted session is revealed.
         (SELECT COUNT(*) FROM course_modules cm WHERE cm.course_id = c.id)::int AS chapters_count,
         EXISTS (SELECT 1 FROM live_sessions ls WHERE (${publishedReplayCondition('c.id')})
-          ${hasReplayCourseSharing() ? `OR ${replayShareAccess("c.id", "$1")}` : ""}) AS has_published_replays,
+          ${hasReplayCourseSharing() ? `OR ${replayShareAccess("c.id", "$1")}` : ""}
+          -- A replay this student can already watch (Zoom recording, offer session…) counts too.
+          OR (${sessionCourseMatch('c.id')} AND ${liveSessionAccess("$1")}
+            AND ls.status='completed' AND btrim(COALESCE(ls.replay_url,''))<>'')) AS has_published_replays,
         ${catalogColumns(ready, "c")}
       FROM courses c
       LEFT JOIN users viewer ON viewer.id = $1

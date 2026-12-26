@@ -1,3 +1,7 @@
+## 2026-12-26 — « Les leçons arrivent bientôt » also with a planned live
+
+Catalogue card (BR-06a): no chapter and no replay always shows the message, even when a live is planned; that card stays clickable. A replay the student can watch counts as a replay. No migration.
+
 ## 2026-12-26 — Teachers publish their own replays
 
 « Mes séances » shows « Publier le replay » once a Zoom recording of the teacher's past session is on Synta: watch it, tick the parts, publish. Same handler as the admin (`POST /api/live/admin/recordings/publish`), so the replay keeps the session's access rule and the usual Zoom trash step (when that flag is on). Not tried with a real Zoom recording. Recordings that match no session, deletion, retry, sharing and Zoom cleanup stay admin only. No migration.

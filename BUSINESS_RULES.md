@@ -429,8 +429,9 @@ Three roles exist: `user` (student), `teacher` and `admin`.
 - **Empty course:** a published course is empty only when it has **no chapter** and **no published replay**. A course with either is never shown as empty.
 - **Chapter:** a chapter placed in the course (`course_modules`). There is no chapter publication flag; a chapter counts even before its first lesson.
 - **Published replay:** the rule already used by the course page's replay previews (`routes/courses.js` `publishedReplayCondition`, shared by both): a past session, `completed`, with a non-empty `replay_url`, not individually restricted (no Zoom meeting, offer, audience or extended grant).
-- **Live sessions:** a live session the student can join or watch (the catalogue's `lives_count`) also keeps the course reachable, as before.
-- **Empty course card:** keeps the « Les leçons arrivent bientôt » card, with no action. Other cards keep their design and actions (Commencer / Continuer / Revoir / Découvrir le cours).
+- **Replay the student can watch:** a completed session with a replay the student has access to (Zoom recording, offer session) counts as a replay too.
+- **Live sessions (owner request 2026-12-26):** a planned live alone does not hide the message. The card shows « Les leçons arrivent bientôt » and stays clickable when the student has access to a live session (`lives_count`).
+- **Empty course card:** keeps the « Les leçons arrivent bientôt » card, with no action when there is no live session either. Other cards keep their design and actions (Commencer / Continuer / Revoir / Découvrir le cours).
 - **Unchanged:** access, enrollment and publication rules. Replay-only courses open normally; their replays are listed without any media URL.
 - **Shared replays (2026-12-09):** a replay shared through `live_session_courses` counts as published for each linked course, unless an offer is also linked to it.
 - **Evidence:** `tests/course-catalog.test.js` « empty-course rule (BR-06a) » covers the four combinations, through the API and on the cards.

@@ -178,14 +178,18 @@ function renderCatalogue() {
 }
 
 /**
- * A published course with nothing inside yet (no lesson, quiz or live session) is a teaser: it is shown for
- * marketing (« Bientôt disponible ») but cannot be opened. It opens by itself once the first lesson is added.
+ * A published course with nothing inside yet (no chapter, replay or live session) is a teaser: it is shown for
+ * marketing (« Bientôt disponible ») but cannot be opened. It opens by itself once the first chapter is added.
  */
-// Empty course (BR-06a): no chapter and no published replay. Live sessions the student can join also keep the course
-// reachable, as before.
-function isComingSoon(course) {
-    return !(Number(course.chapters_count) > 0) && course.has_published_replays !== true && !(Number(course.lives_count) > 0);
+// Empty course (BR-06a): no chapter and no published replay → « Les leçons arrivent bientôt ».
+function hasNoContent(course) {
+    return !(Number(course.chapters_count) > 0) && course.has_published_replays !== true;
 }
+// With a live session the student can join, the empty course says the same but still opens.
+function isComingSoon(course) {
+    return hasNoContent(course) && !(Number(course.lives_count) > 0);
+}
+const SOON_NOTE = '<p class="course-card-soon"><i class="far fa-clock" aria-hidden="true"></i> Les leçons arrivent bientôt</p>';
 
 function comingSoonCard(course, index) {
     const label = courseLabel(course);
@@ -200,7 +204,7 @@ function comingSoonCard(course, index) {
                 ${label ? `<span class="course-card-category">${courseCardText(label)}</span>` : ''}
                 <h3 class="course-card-title">${courseCardText(course.title)}</h3>
                 <div class="course-card-description" dir="auto" data-description-index="${index}"></div>
-                <p class="course-card-soon"><i class="far fa-clock" aria-hidden="true"></i> Les leçons arrivent bientôt</p>
+                ${SOON_NOTE}
             </div>
         </article>
     `;
@@ -224,7 +228,7 @@ function courseCard(course, index) {
     const plural = (count, word) => `${count} ${word}${count > 1 ? 's' : ''}`;
     const label = courseLabel(course);
     const stats = [
-        `<li><i class="fas fa-play" aria-hidden="true"></i> ${plural(lessonsCount, 'leçon')}</li>`,
+        hasNoContent(course) ? '' : `<li><i class="fas fa-play" aria-hidden="true"></i> ${plural(lessonsCount, 'leçon')}</li>`,
         quizzesCount ? `<li><i class="fas fa-bolt" aria-hidden="true"></i> ${quizzesCount} quiz</li>` : '',
         livesCount ? `<li><i class="fas fa-video" aria-hidden="true"></i> ${livesCount} <span class="course-stat-word">séance${livesCount > 1 ? 's' : ''} </span>live</li>` : '',
     ].join('');
@@ -245,6 +249,7 @@ function courseCard(course, index) {
                     <div class="course-card-progress-track"><span style="width: ${progress}%"></span></div>
                     <span class="course-card-progress-value">${progress} %</span>
                 </div>` : ''}
+                ${hasNoContent(course) ? SOON_NOTE : ''}
                 <ul class="course-card-stats">${stats}</ul>
                 <span class="course-card-action${isEnrolled ? ' is-enrolled' : ''}">${ctaText}</span>
             </div>

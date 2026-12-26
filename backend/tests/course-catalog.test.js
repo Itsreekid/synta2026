@@ -46,6 +46,7 @@ test("course catalogue: migration safety, audience matching, admin « Public cib
     files.delete("202612090001_learning_achievements_streaks.sql");
     files.delete("202612100001_xp_economy_launch.sql");
     files.delete("202612160001_learning_releases.sql"); // Requires the learning core.
+    files.delete("202612260001_new_year_gift.sql"); // Requires the XP tables.
     assert.equal((await runMigrations(db, files)).code, 0);
 
     Object.assign(process.env, {
@@ -198,8 +199,8 @@ test("course catalogue: migration safety, audience matching, admin « Public cib
       await db.query("INSERT INTO course_category_links(course_id,category_id,kind) VALUES($1,$2,'subject')", [draft, subject]);
       const other = (await db.query("INSERT INTO course_categories(kind,label) VALUES('subject','Autre test') RETURNING id")).rows[0].id;
       await assert.rejects(db.query("INSERT INTO course_category_links(course_id,category_id,kind) VALUES($1,$2,'subject')", [draft, other]), { code: "23505" });
-      // ON DELETE RESTRICT is reported as restrict_violation (23001), not foreign_key_violation (23503).
-      await assert.rejects(db.query("DELETE FROM course_categories WHERE id=$1", [subject]), { code: "23001" });
+      // ON DELETE RESTRICT is reported as 23001 or 23503 depending on the PostgreSQL version; both refuse the deletion.
+      await assert.rejects(db.query("DELETE FROM course_categories WHERE id=$1", [subject]), error => ["23001", "23503"].includes(error.code));
       // Matière ↔ classes: only subjects have levels, same level vocabulary, deleting the subject removes its levels.
       await assert.rejects(db.query("INSERT INTO course_subject_levels(category_id,class) VALUES($1,'bac')", [training]), { code: "23503" });
       await assert.rejects(db.query("INSERT INTO course_subject_levels(category_id,class,branch) VALUES($1,'1ere','sciences')", [other]), { code: "23514" });
@@ -347,6 +348,33 @@ test("course catalogue: migration safety, audience matching, admin « Public cib
       assert.equal(replayOnly.status, 200);
       assert.deepEqual([replayOnly.body.modules, replayOnly.body.replay_previews.map(row => row.title)], [[], ["Séance enregistrée"]]);
       assert.equal(JSON.stringify(replayOnly.body.replay_previews).includes("replay-ancien"), false, "no media URL in previews");
+    });
+
+    await t.test("planned live only: « Les leçons arrivent bientôt » and the card still opens (2026-12-26)", async () => {
+      const liveOnly = await course("Cours avec live seulement");
+      await db.query("INSERT INTO enrollments(user_id,course_id,amount_paid) VALUES($1,$2,30)", [independent, liveOnly]);
+      const live = (await db.query("INSERT INTO live_sessions(course_id,title,scheduled_at,status,zoom_meeting_id) VALUES($1,'Premier live',NOW()+interval '3 days','scheduled','990011') RETURNING id", [liveOnly])).rows[0].id;
+      const shape = async () => { const row = (await visible(independent))[liveOnly]; return [row.chapters_count, row.has_published_replays, row.lives_count]; };
+      assert.deepEqual(await shape(), [0, false, 1]);
+      const card = `(() => { const card = [...document.querySelectorAll('.course-card')].find(node => node.querySelector('.course-card-title')?.textContent.trim() === 'Cours avec live seulement');
+        return { note: card.querySelector('.course-card-soon')?.textContent.trim() || null, opens: Boolean(card.getAttribute('href')), stats: card.querySelector('.course-card-stats')?.textContent.replace(/\\s+/g, ' ').trim() }; })()`;
+      const check = async (expected, shot) => {
+        if (!process.env.TIMED_QA_CHROME) return;
+        await withTimedOfferBrowser(process.env.TIMED_QA_CHROME, origin, async ({ open, evaluate, until, screenshot }) => {
+          await open("/app/courses", token(independent), 390);
+          await until(() => evaluate("document.querySelectorAll('[data-catalog-section] .course-card-title').length > 0"), "catalogue");
+          assert.deepEqual(await evaluate(card), expected);
+          if (process.env.CATALOG_QA_SCREENSHOTS && shot) await screenshot(process.env.CATALOG_QA_SCREENSHOTS + shot);
+        });
+      };
+      await check({ note: "Les leçons arrivent bientôt", opens: true, stats: "1 séance live" }, "live-only_390.png");
+      // Once its Zoom replay is published, the message goes away for the students who can watch it.
+      await db.query("UPDATE live_sessions SET status='completed', scheduled_at=NOW()-interval '1 day', replay_url='live-replays/x.mp4' WHERE id=$1", [live]);
+      assert.equal((await shape())[1], true);
+      await check({ note: null, opens: true, stats: "0 leçon 1 séance live" });
+      await db.query("DELETE FROM live_sessions WHERE id=$1", [live]);
+      await db.query("DELETE FROM enrollments WHERE course_id=$1", [liveOnly]);
+      await db.query("DELETE FROM courses WHERE id=$1", [liveOnly]);
     });
 
     await t.test("profile change: owned courses stay, new level's courses appear", async () => {
