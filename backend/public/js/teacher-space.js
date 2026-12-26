@@ -71,6 +71,7 @@
                 session.description && el('p', { className: 'about', dir: 'auto', textContent: session.description }), fileList(session)),
             el('div', { className: 'actions' },
                 session.can_host && !isNext && launch(session),
+                session.can_publish && button(session.has_replay ? 'Modifier le replay' : 'Publier le replay', () => openReplay(session), session.has_replay ? 'plain' : 'primary'),
                 session.has_replay && link('Voir le replay', '/api/teacher/sessions/' + session.id + '/replay'),
                 session.can_edit_files && button('Ajouter des ressources', event => addFiles(session, event.currentTarget)),
                 session.can_manage && button('Reporter', () => openDialog('postpone', session)),
@@ -145,14 +146,73 @@
             form.elements.date.value = local(new Date(session.scheduled_at)).slice(0, 10);
             form.elements.time.value = local(new Date(session.scheduled_at)).slice(11, 16);
         }
-        dialog.showModal();
-        history.pushState({ dialog: true }, ''); // Android back closes the dialog
+        show(dialog);
     }
     let sending = false;
-    dialog.addEventListener('cancel', event => { if (sending) event.preventDefault(); });
-    dialog.addEventListener('close', () => { if (history.state?.dialog) history.back(); });
-    window.addEventListener('popstate', () => { if (dialog.open) dialog.close(); });
+    function show(box) {
+        box.showModal();
+        history.pushState({ dialog: true }, ''); // Android back closes the dialog
+    }
+    for (const box of [dialog, $('replay-dialog')]) {
+        box.addEventListener('cancel', event => { if (sending) event.preventDefault(); });
+        box.addEventListener('close', () => { if (history.state?.dialog) history.back(); });
+    }
+    window.addEventListener('popstate', () => { for (const box of document.querySelectorAll('dialog[open]')) box.close(); });
     $('session-close').addEventListener('click', () => dialog.close());
+
+    // ── Replay: watch the Zoom recording, then publish it ──
+    const replay = $('replay-dialog');
+    let replaySession;
+    function choose() { $('replay-submit').disabled = sending || !$('recordings').querySelector('input:checked'); }
+
+    async function openReplay(session) {
+        replaySession = session;
+        $('replay-title').textContent = 'Replay de « ' + session.title + ' »';
+        $('replay-hint').textContent = 'Chargement…';
+        $('replay-error').textContent = '';
+        $('recordings').replaceChildren();
+        choose();
+        show(replay);
+        try {
+            const { recordings } = await request('/api/teacher/sessions/' + session.id + '/recordings');
+            const ready = recordings.filter(item => ['needs_review', 'published'].includes(item.status));
+            const failed = recordings.some(item => item.status === 'failed');
+            const waiting = recordings.length - ready.length > 0;
+            $('replay-hint').textContent = [
+                ready.length > 1 ? 'Zoom a enregistré ' + ready.length + ' parties. Regardez-les et cochez celles à publier.' : ready.length ? 'Regardez l’enregistrement avant de le publier. Les élèves qui ont accès à la séance pourront le voir.' : '',
+                failed ? 'Une partie n’a pas pu être copiée depuis Zoom. Contactez l’équipe Synta.' : waiting ? 'La copie depuis Zoom n’est pas terminée. Revenez dans quelques minutes.' : '',
+            ].filter(Boolean).join(' ');
+            $('recordings').replaceChildren(...ready.map((item, index) => {
+                const end = item.recording_end && hour.format(new Date(item.recording_end));
+                const label = (ready.length > 1 ? 'Partie ' + (index + 1) + ', ' : '') + 'de ' + hour.format(new Date(item.recording_start)) + (end ? ' à ' + end : '');
+                const video = el('video', { controls: true, preload: 'none', playsInline: true, src: '/api/teacher/recordings/' + item.id + '/video' });
+                video.setAttribute('aria-label', 'Enregistrement ' + label);
+                return el('li', {}, el('label', {}, el('input', { type: 'checkbox', value: item.id, checked: item.status === 'published' || ready.length === 1, onchange: choose }), label), video);
+            }));
+            choose();
+        } catch (error) { $('replay-hint').textContent = ''; $('replay-error').textContent = error.message; }
+    }
+    replay.addEventListener('close', () => $('recordings').replaceChildren()); // stops the videos
+    $('replay-close').addEventListener('click', () => replay.close());
+    $('replay-form').addEventListener('submit', async event => {
+        event.preventDefault();
+        const importIds = [...$('recordings').querySelectorAll('input:checked')].map(input => input.value);
+        if (sending || !importIds.length) return;
+        if (replaySession.has_replay && !confirm('Remplacer le replay déjà publié par les parties cochées ?')) return;
+        sending = true;
+        $('replay-error').textContent = '';
+        $('replay-close').disabled = true;
+        choose();
+        try {
+            await request('/api/live/admin/recordings/publish', 'POST', { sessionId: replaySession.id, importIds });
+            replay.close();
+            toast('Replay publié.');
+            await load();
+        } catch (error) { $('replay-error').textContent = error.message; }
+        sending = false;
+        $('replay-close').disabled = false;
+        choose();
+    });
 
     async function submit() {
         const { courseId, title, date, time, duration: minutes, weeks, description, note } = form.elements;

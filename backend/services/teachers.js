@@ -57,10 +57,12 @@ const sessionColumns = () => `
   ls.status = 'completed' OR ls.scheduled_at + ls.duration_minutes * INTERVAL '1 minute' <= NOW() AS ended`;
 const visibleSession = "ls.status <> 'cancelled' AND to_jsonb(ls)->>'free_session_id' IS NULL";
 
-/** see: replay and files; edit: files; host: open the Zoom room; manage: postpone or cancel. */
+/** see: replay and files; edit: files; host: open the Zoom room; manage: postpone or cancel; publish: choose the replay. */
 function sessionRights(row) {
   const { see, edit } = access(row);
-  return { see, edit, host: edit && !row.ended, manage: edit && row.plain && row.upcoming && row.status === "scheduled" };
+  return { see, edit, host: edit && !row.ended, manage: edit && row.plain && row.upcoming && row.status === "scheduled",
+    // Publishing never widens access (the replay follows the session's own rule), so offer sessions are included.
+    publish: edit && row.upcoming === false };
 }
 
 export async function sessionAccess(db, teacherId, sessionId) {
@@ -76,6 +78,23 @@ export async function resourceAccess(db, teacherId, resourceId) {
   const { rows: [file] } = await db.query("SELECT lesson_id, live_session_id FROM learning_resources WHERE id = $1", [resourceId]);
   if (!file) return NONE;
   return file.lesson_id ? lessonAccess(db, teacherId, file.lesson_id) : sessionAccess(db, teacherId, file.live_session_id);
+}
+
+/** Zoom recordings copied to Synta for a session, in order. Unmatched or deleted ones stay with the administration. */
+export async function sessionRecordings(db, sessionId) {
+  if (!liveFeatures.recordingsTable) return [];
+  return (await db.query(
+    `SELECT id, recording_start, recording_end, file_size, status FROM zoom_recording_imports
+     WHERE live_session_id = $1 AND status <> 'discarded' AND delete_requested_at IS NULL ORDER BY recording_start, id`, [sessionId])).rows;
+}
+
+/** { sessionId, key } of a stored recording, or null. */
+export async function storedRecording(db, importId) {
+  if (!liveFeatures.recordingsTable || !UUID.test(importId || "")) return null;
+  const { rows: [row] } = await db.query(
+    `SELECT live_session_id AS "sessionId", object_key AS key FROM zoom_recording_imports
+     WHERE id = $1 AND status IN ('needs_review', 'published') AND object_key IS NOT NULL AND delete_requested_at IS NULL`, [importId]);
+  return row || null;
 }
 
 /** Same shape as GET /api/admin/courses, without prices, offers or drafts of other courses. */
@@ -95,7 +114,9 @@ export async function teacherSessions(db, teacherId) {
   const { rows } = await db.query(
     `SELECT * FROM (
        SELECT ls.id, ls.title, ls.description, ls.scheduled_at, ls.duration_minutes, ls.status,
-              ls.replay_url IS NOT NULL AS has_replay, ls.zoom_start_url IS NOT NULL AS has_room, ${sessionColumns()},
+              ls.replay_url IS NOT NULL AS has_replay, ls.zoom_start_url IS NOT NULL AS has_room,
+              ${liveFeatures.recordingsTable ? `(SELECT COUNT(*) FROM zoom_recording_imports z WHERE z.live_session_id = ls.id
+                AND z.status <> 'discarded' AND z.delete_requested_at IS NULL)::int` : "0"} AS recordings, ${sessionColumns()},
               ARRAY(SELECT c.title FROM ${sessionCourses()} x JOIN teacher_courses tc ON tc.course_id = x.id AND tc.teacher_id = $1
                     JOIN courses c ON c.id = x.id ORDER BY c.title) AS courses,
               COALESCE((SELECT json_agg(json_build_object('id', r.id, 'file_name', r.file_name, 'file_size', r.file_size) ORDER BY r.created_at)
@@ -104,7 +125,8 @@ export async function teacherSessions(db, teacherId) {
      ) s WHERE s.mine > 0 ORDER BY s.scheduled_at DESC LIMIT 300`, [teacherId]);
   return rows.map(({ mine, total, plain, upcoming, has_room, ...session }) => {
     const rights = sessionRights({ mine, total, plain, upcoming, ended: session.ended, status: session.status });
-    return { ...session, can_host: rights.host && has_room, can_manage: rights.manage, can_edit_files: rights.edit };
+    return { ...session, can_host: rights.host && has_room, can_manage: rights.manage, can_edit_files: rights.edit,
+      can_publish: rights.publish && session.recordings > 0 };
   });
 }
 

@@ -9,10 +9,10 @@
     <link rel="icon" href="/source/logoweb.png" type="image/png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/css/teacher-space.css?v=1">
+    <link rel="stylesheet" href="/css/teacher-space.css?v=2">
     <script defer src="/js/authentication.js"></script>
     <script defer src="/admin/js/lesson-tools.js?v=5"></script>
-    <script defer src="/js/teacher-space.js?v=1"></script>
+    <script defer src="/js/teacher-space.js?v=2"></script>
 </head>
 <body>
     <a class="skip-link" href="#content">Aller au contenu</a>
@@ -58,6 +58,15 @@
             <p class="note" id="session-hint"></p>
             <p class="error" id="session-error" role="alert"></p>
             <div class="dialog-actions"><button type="button" id="session-close">Fermer</button><button type="submit" class="primary" id="session-submit">Créer la séance</button></div>
+        </form>
+    </dialog>
+    <dialog id="replay-dialog" aria-labelledby="replay-title">
+        <form method="dialog" id="replay-form">
+            <h2 id="replay-title"></h2>
+            <p class="note" id="replay-hint" role="status"></p>
+            <ul class="recordings" id="recordings"></ul>
+            <p class="error" id="replay-error" role="alert"></p>
+            <div class="dialog-actions"><button type="button" id="replay-close">Fermer</button><button type="submit" class="primary" id="replay-submit">Publier le replay</button></div>
         </form>
     </dialog>
     <div id="toast" class="toast" role="status"></div>

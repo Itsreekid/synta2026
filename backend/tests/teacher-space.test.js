@@ -57,6 +57,8 @@ test("espace enseignant", { skip: !process.env.BUGI_QA_POSTGRES_PORT, timeout: 2
     const { createAdminPageGuard } = await import("../middleware/requireAdmin.js");
     routePool = (await import("../config/db.js")).default;
     configureAccountChecks(db);
+    await (await import("../services/live-features.js")).detectLiveFeatures(db);
+    (await import("../services/recording-worker.js")).recordingStorage.head = async () => ({ ContentLength: 1000 });
 
     const one = async (text, params) => (await db.query(text, params)).rows[0];
     const user = async (label, role) => (await one(
@@ -299,6 +301,44 @@ test("espace enseignant", { skip: !process.env.BUGI_QA_POSTGRES_PORT, timeout: 2
       assert.ok((await one("SELECT COUNT(*)::int AS n FROM notifications WHERE user_id=$1", [student])).n >= 2, "students are told about the change and the cancellation");
     });
 
+    await t.test("publishes the Zoom replay of their own finished sessions only", async () => {
+      const recorded = async (sessionId, start, status = "needs_review") => {
+        const { zoom_meeting_id } = await one("SELECT zoom_meeting_id FROM live_sessions WHERE id=$1", [sessionId]);
+        const occurrence = "occ-" + sessionId;
+        await db.query(`INSERT INTO zoom_recording_occurrences(occurrence_uuid,meeting_id,live_session_id,resolution) VALUES($1,$2,$3,'matched') ON CONFLICT DO NOTHING`, [occurrence, zoom_meeting_id, sessionId]);
+        return (await one(`INSERT INTO zoom_recording_imports(zoom_meeting_id,zoom_meeting_uuid,zoom_file_id,recording_start,recording_end,download_url,live_session_id,status,object_key)
+          VALUES($1,$2,$3,$4::timestamptz,$4::timestamptz + INTERVAL '40 minutes','https://zoom.us/private-file',$5,$6,$7) RETURNING id`,
+        [zoom_meeting_id, occurrence, randomUUID(), start, sessionId, status, `live-replays/${sessionId}/${randomUUID()}.mp4`])).id;
+      };
+      const [done, soon, english1] = [await session(algo, "Les matrices", -3, { status: "completed" }), await session(algo, "Bientôt", 30), await session(english, "Listening", -4, { status: "completed" })];
+      const [first, second] = [await recorded(done, inDays(-3)), await recorded(done, new Date(Date.parse(inDays(-3)) + 3600000).toISOString())];
+      const [early, foreignPart] = [await recorded(soon, inDays(-1)), await recorded(english1, inDays(-4))];
+
+      const list = await api(teacher, "GET", `/api/teacher/sessions/${done}/recordings`);
+      assert.deepEqual(list.body.recordings.map(row => [row.id, row.status]), [[first, "needs_review"], [second, "needs_review"]], list.text);
+      assert.doesNotMatch(list.text, /private-file|object_key|live-replays/);
+      const watch = await api(teacher, "GET", `/api/teacher/recordings/${first}/video`);
+      assert.equal(watch.status, 303, watch.text);
+
+      const publish = (who, sessionId, importIds) => api(who, "POST", "/api/live/admin/recordings/publish", { sessionId, importIds });
+      for (const [who, sessionId, part] of [[teacher, soon, early], [teacher, english1, foreignPart], [other, done, first], [student, done, first]]) {
+        assert.equal((await publish(who, sessionId, [part])).status, 403);
+        assert.equal((await api(who, "GET", `/api/teacher/recordings/${part}/video`)).status, 404);
+      }
+      assert.ok((await publish(teacher, done, [foreignPart])).status >= 400, "a recording of another session is refused");
+      assert.equal((await one("SELECT COUNT(*)::int AS n FROM zoom_recording_imports WHERE status='published'")).n, 0);
+
+      const published = await publish(teacher, done, [second]);
+      assert.equal(published.status, 200, published.text);
+      assert.deepEqual((await db.query("SELECT status FROM zoom_recording_imports WHERE id = ANY($1) ORDER BY recording_start", [[first, second]])).rows.map(row => row.status), ["needs_review", "published"]);
+      assert.ok((await one("SELECT replay_url FROM live_sessions WHERE id=$1", [done])).replay_url);
+      await refused(teacher, [["GET", "/api/live/admin/recordings"], ["DELETE", "/api/live/admin/recordings/" + first], ["POST", `/api/live/admin/recordings/${first}/retry`],
+        ["POST", "/api/live/admin/recordings/zoom-cleanup", { sessionId: done }], ["POST", "/api/live/admin/recordings/resolve", {}], ["PUT", `/api/live/${done}/replay-shares`, {}]]);
+      // Left unpublished for the screen test.
+      await db.query("UPDATE live_sessions SET replay_url=NULL WHERE id=$1", [done]);
+      await db.query("UPDATE zoom_recording_imports SET status='needs_review' WHERE live_session_id=$1", [done]);
+    });
+
     if (process.env.TIMED_QA_CHROME) await t.test("the two screens work on phone and desktop", async () => {
       const { withTimedOfferBrowser } = await import("./timed-offer-browser.js");
       await withTimedOfferBrowser(process.env.TIMED_QA_CHROME, origin, async ({ open, evaluate, until, errors, screenshot }) => {
@@ -313,6 +353,12 @@ test("espace enseignant", { skip: !process.env.BUGI_QA_POSTGRES_PORT, timeout: 2
           await fits("dialog " + width); await shoot("dialog-" + width);
           await evaluate("history.back()");
           await until(() => evaluate("!document.getElementById('session-dialog').open"), "back closes the dialog");
+          await evaluate("[...document.querySelectorAll('.agenda button')].find(item => item.textContent === 'Publier le replay').click()");
+          await until(() => evaluate("document.querySelectorAll('#recordings video').length === 2"), "recordings listed");
+          assert.equal(await evaluate("document.getElementById('replay-submit').disabled"), true, "nothing is ticked for the teacher when there are several parts");
+          await fits("replay " + width); await shoot("replay-" + width);
+          await evaluate("history.back()");
+          await until(() => evaluate("!document.getElementById('replay-dialog').open"), "back closes the replay dialog");
           await evaluate("location.hash = '#cours'");
           const frame = "document.getElementById('view-cours').contentDocument";
           await until(() => evaluate(`${frame}.querySelectorAll('.chapter-item').length === 3`), "chapters listed");
@@ -340,6 +386,10 @@ test("espace enseignant", { skip: !process.env.BUGI_QA_POSTGRES_PORT, timeout: 2
           f.title.value = 'Séance depuis la page'; f.date.value = '${inDays(20).slice(0, 10)}'; f.time.value = '18:30'; document.getElementById('session-submit').click()`);
         await until(() => evaluate("document.querySelector('#upcoming').textContent.includes('Séance depuis la page')"), "session created");
         assert.equal((await one("SELECT to_char(scheduled_at AT TIME ZONE 'Africa/Tunis','HH24:MI') AS at FROM live_sessions WHERE title='Séance depuis la page'")).at, "18:30");
+        await evaluate("[...document.querySelectorAll('.agenda button')].find(item => item.textContent === 'Publier le replay').click()");
+        await until(() => evaluate("document.querySelectorAll('#recordings input').length === 2"), "recordings ready");
+        await evaluate("document.querySelector('#recordings input').click(); document.getElementById('replay-submit').click()");
+        await until(() => evaluate("[...document.querySelectorAll('.agenda button')].some(item => item.textContent === 'Modifier le replay')"), "replay published from the page");
         const real = errors.filter(message => !/Failed to load resource|ERR_/.test(message));
         assert.deepEqual(real, []);
       });

@@ -5,14 +5,14 @@
 //   2. The complete list of admin endpoints a teacher may use, each limited to their own courses. A request that
 //      passes its check gets a one-request grant that requireAdmin honours, so the existing handlers are reused.
 // An admin endpoint missing from this file stays closed to teachers: payments, offers, students, prices,
-// publication, recordings and settings are never listed here.
+// course publication, recording deletion, Zoom cleanup and settings are never listed here.
 // zoom_start_url is only ever used in a redirect, never returned.
 // =====================================================
 import express from "express";
 import pool from "../config/db.js";
 import { clearSessionCookies, currentAccount, requireAuth, verifyToken } from "../middleware/requireAuth.js";
 import { grantTeacherRequest, teacherAccount } from "../middleware/requireAdmin.js";
-import { chapterAccess, lessonAccess, resourceAccess, sessionAccess, teacherCourses, teacherSessions, teachersReady,
+import { chapterAccess, lessonAccess, resourceAccess, sessionAccess, sessionRecordings, storedRecording, teacherCourses, teacherSessions, teachersReady,
   teachesCourse, zoomSlotTaken } from "../services/teachers.js";
 import { studioChapter, studioChapters } from "../services/admin-studio.js";
 import { lessonVideoReadUrl } from "../services/lesson-thumbnails.js";
@@ -148,6 +148,18 @@ export function createTeacherRouter({ db = pool, signUrl = generateSignedUrl, st
   // One session at a time: cancelling a whole series stays with the administration.
   router.delete("/api/live/:sessionId", allow(async req => (req.query.series === undefined ? managed(req) : REFUSED)));
 
+  // ── Replay: the teacher watches the Zoom recording of their own session, then publishes it ──
+  router.get("/api/teacher/sessions/:sessionId/recordings", asTeacher(async (req, res) => {
+    if (!(await sessionAccess(db, req.user.id, req.params.sessionId)).publish) return res.status(404).json({ error: "Séance introuvable." });
+    return res.json({ recordings: await sessionRecordings(db, req.params.sessionId) });
+  }));
+  // The shared handler refuses any recording that does not belong to this session.
+  router.post("/api/live/admin/recordings/publish", allow(async req => {
+    const { sessionId, importIds } = req.body || {};
+    req.body = { sessionId, importIds };
+    return (await sessionAccess(db, req.user.id, String(sessionId))).publish || REFUSED;
+  }));
+
   // ── Opening files, videos, replays and the Zoom room: short-lived redirects ──
   async function redirectTo(res, url) {
     if (!url) return res.status(404).send("Fichier introuvable.");
@@ -172,6 +184,12 @@ export function createTeacherRouter({ db = pool, signUrl = generateSignedUrl, st
     if (!(await sessionAccess(db, req.user.id, req.params.sessionId)).see) return res.status(404).send("Séance introuvable.");
     const { rows: [session] } = await db.query("SELECT replay_url FROM live_sessions WHERE id = $1", [req.params.sessionId]);
     return redirectTo(res, await readable(session?.replay_url));
+  }));
+
+  router.get("/api/teacher/recordings/:importId/video", asTeacher(async (req, res) => {
+    const recording = await storedRecording(db, req.params.importId);
+    if (!recording || !(await sessionAccess(db, req.user.id, recording.sessionId)).publish) return res.status(404).send("Enregistrement introuvable.");
+    return redirectTo(res, await signUrl(recording.key, 3600));
   }));
 
   router.get("/enseignant/seances/:sessionId/lancer", asTeacher(async (req, res) => {

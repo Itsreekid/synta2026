@@ -314,7 +314,8 @@ Three roles exist: `user` (student), `teacher` and `admin`.
 | Admin can be set via `ADMIN_EMAILS` env var | ✅ | `requireAdmin.js` |
 | A teacher manages the content and live sessions of their assigned courses only; accounts and courses are set by the admin | ✅ | `routes/teacher.js`, `routes/admin-teachers.js` |
 | A chapter also used in a course that is not theirs is read-only for a teacher | ✅ | `services/teachers.js` |
-| Teachers never access payments, offers, prices, publication, free previews, students or recordings | ✅ | `tests/teacher-space.test.js` |
+| A teacher publishes the Zoom replay of their own past sessions after watching it (owner request 2026-12-26); unmatched recordings, deletion, retry, course sharing and Zoom cleanup stay with the admin | ✅ | `routes/teacher.js`, `tests/teacher-space.test.js` |
+| Teachers never access payments, offers, prices, course publication, free previews or students | ✅ | `tests/teacher-space.test.js` |
 | Sessions reserved for an offer or chosen students can be hosted, not moved or cancelled, by the teacher | ✅ | `services/teachers.js` |
 | No `parent` role exists | ✅ (gap) | — |
 
@@ -589,7 +590,7 @@ Three roles exist: `user` (student), `teacher` and `admin`.
 |----------|--------|----------|
 | Zoom cloud recordings are imported automatically after `recording.completed`: the MP4 itself is copied into private R2, never a Zoom link | ✅ code, ⏳ held migration + env flag | `routes/zoom-webhook.js`, `services/zoom-recordings.js` |
 | Each segment uses one preferred MP4 view. Zoom originals remain by default. With explicit Zoom Trash opt-in, publication (or « Nettoyer Zoom », on one published session or on all of them from the page header, after the admin confirms the list) moves to the Zoom trash the videos with a verified copy on Synta plus their other views, audio, chat and subtitles (owner request 2026-12-25). | ✅ | A video without a verified copy always stays. No permanent deletion, meeting-wide removal, automatic historical scan or cleanup at upload time; the header button only checks published replays when an admin clicks it. |
-| Every new segment, including a single matched segment, requires explicit admin publication | ✅ local code; held reliability migration | Worker never changes `replay_url`; legacy published records preserved |
+| Every new segment, including a single matched segment, requires explicit publication by the admin, or by the teacher of the session's courses | ✅ local code; held reliability migration | Worker never changes `replay_url`; legacy published records preserved |
 | Several segments (intro stopped/restarted): « À vérifier »; the admin chooses which segment(s) to publish | ✅ | Several published segments appear to students as « Partie 1 », « Partie 2 »… |
 | An existing replay is never overwritten automatically; recordings that match no session, or two sessions, wait for the admin | ✅ | Review reasons `admin_approval_required`, `multiple_segments`, `no_matching_session`, `ambiguous_session` |
 | After review, the admin can delete unpublished segments from R2 (the Zoom original stays) | ✅ | `DELETE /api/live/admin/recordings/:importId` commits durable intent (202), recovered by the worker; published/referenced segments are refused (409) |

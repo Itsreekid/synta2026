@@ -1,3 +1,7 @@
+## 2026-12-26 — Teachers publish their own replays
+
+« Mes séances » shows « Publier le replay » once a Zoom recording of the teacher's past session is on Synta: watch it, tick the parts, publish. Same handler as the admin (`POST /api/live/admin/recordings/publish`), so the replay keeps the session's access rule and the usual Zoom trash step (when that flag is on). Not tried with a real Zoom recording. Recordings that match no session, deletion, retry, sharing and Zoom cleanup stay admin only. No migration.
+
 ## 2026-12-26 — Espace enseignant (migration approved)
 
 A teacher account (`users.role = 'teacher'`) has its own space at /enseignant with two tabs. « Mes séances »: next session, list, create (single or weekly, Zoom room created automatically), start as host, postpone, cancel, files, replay. « Mes cours »: Synta Studio in teacher mode (chapters and their order, lessons, videos, mini-défis, files). The admin creates the account and ticks its courses in the new page Étudiants et enseignants → Enseignants (password, deactivation, audit log).
