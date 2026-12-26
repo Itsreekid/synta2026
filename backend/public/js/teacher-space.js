@@ -72,7 +72,7 @@
             el('div', { className: 'actions' },
                 session.can_host && !isNext && launch(session),
                 session.has_replay && link('Voir le replay', '/api/teacher/sessions/' + session.id + '/replay'),
-                session.can_edit_files && button('Ajouter un fichier', event => addFiles(session, event.currentTarget)),
+                session.can_edit_files && button('Ajouter des ressources', event => addFiles(session, event.currentTarget)),
                 session.can_manage && button('Reporter', () => openDialog('postpone', session)),
                 session.can_manage && button('Annuler', () => openDialog('cancel', session), 'plain danger')));
     }
@@ -111,7 +111,7 @@
         const { uploaded, failures } = await LessonTools.uploadPracticeFiles({ liveSessionId: session.id }, files);
         await load();
         if (failures.length) toast(failures[0].message, true);
-        else toast(uploaded > 1 ? uploaded + ' fichiers ajoutés.' : 'Fichier ajouté.');
+        else toast(uploaded > 1 ? uploaded + ' ressources ajoutées.' : 'Ressource ajoutée.');
     }
 
     async function removeFile(file) {
