@@ -1,18 +1,35 @@
-/* « Cadeau du Nouvel An »: Bugi, fireworks that draw the year, and a box to open (services/new-year-gift.js).
+/* « Cadeau du Nouvel An »: a winter night, Bugi and a gift. The year, made of light, is drawn into the box and comes out as the
+   badge (services/new-year-gift.js).
    Student dashboard: the #new-year-gift button carries { season, firstName, seen }. The pop-up opens by itself once, never
    over another dialog; the button stays until the gift is opened. The server decides and credits the content.
    Admin preview: SyntaNewYearGift.show({ season, firstName, preview: { gift } }) shows given content and sends nothing.
    Like the welcome sheet, one history entry is pushed while it is open, so Android Back closes it. */
 (() => {
   if (window.SyntaNewYearGift) return;
-  const BOX = `<svg viewBox="0 0 200 190" aria-hidden="true" focusable="false">
-    <defs><linearGradient id="ny-b1" x2="1" y2="1"><stop stop-color="#ffb71b"/><stop offset="1" stop-color="#f26a10"/></linearGradient>
-    <linearGradient id="ny-b2" x2="0" y2="1"><stop stop-color="#1c9cf0"/><stop offset="1" stop-color="#054886"/></linearGradient></defs>
-    <path d="M22 78H178V174Q178 184 168 184H32Q22 184 22 174Z" fill="url(#ny-b1)"/><path d="M22 78H178V92H22Z" fill="#a94306" opacity=".35"/><path d="M84 78H116V184H84Z" fill="url(#ny-b2)"/>
-    <g class="ny-gift__lid"><rect x="12" y="50" width="176" height="34" rx="8" fill="url(#ny-b1)"/><path d="M84 50H116V84H84Z" fill="#1786d8"/>
-    <path d="M100 50C70 48 40 34 50 16S92 18 100 50ZM100 50C130 48 160 34 150 16S108 18 100 50Z" fill="url(#ny-b2)" stroke="#043a6e" stroke-width="2"/><rect x="88" y="36" width="24" height="18" rx="7" fill="#1c9cf0"/></g></svg>`;
-  // Years with their own Bugi (bugi-new-year-<year>.webp, 473×600). Any other year: the usual Bugi with a drawn hat and scarf.
-  const YEAR_BUGI = new Set([2027]);
+  // The gift, in four layers that share one 200×200 drawing: the light and the badge come out between the back and the front.
+  const layer = (name, body) => `<svg class="ny-gift__${name}" viewBox="0 0 200 200" aria-hidden="true" focusable="false">${body}</svg>`;
+  const GRADIENT = (id, stops, across) => `<linearGradient id="ny-${id}" ${across ? 'x2="1"' : 'x2="0" y2="1"'}>${stops.map(([at, color, opacity = 1]) => `<stop offset="${at}" stop-color="${color}" stop-opacity="${opacity}"/>`).join("")}</linearGradient>`;
+  const BACK = layer("back", "<defs>" + GRADIENT("body", [[0, "#ffb545"], [.4, "#ff8b1d"], [1, "#e8620a"]]) + GRADIENT("side", [[0, "#fff", .3], [.14, "#fff", 0], [.72, "#8a2f00", 0], [1, "#8a2f00", .38]], true)
+    + GRADIENT("ribbon", [[0, "#0a49b8"], [.3, "#4aa6ff"], [.62, "#0f62dc"], [1, "#083c9a"]], true) + GRADIENT("lid", [[0, "#ffd071"], [.45, "#ff9d2b"], [1, "#f0750f"]]) + GRADIENT("loop", [[0, "#5cb2ff"], [.5, "#1470e8"], [1, "#0a419f"]])
+    + GRADIENT("under", [[0, "#7a2a00", .5], [1, "#7a2a00", 0]]) + GRADIENT("inside", [[0, "#8a3503"], [1, "#ffc94a"]]) + "</defs>"
+    + '<rect x="29" y="74" width="142" height="40" rx="11" fill="url(#ny-inside)"/>');
+  const FRONT = layer("front", '<path id="ny-shape" d="M24 95Q24 88 31 88H169Q176 88 176 95V169Q176 188 157 188H43Q24 188 24 169Z" fill="url(#ny-body)"/><rect x="82" y="88" width="36" height="100" fill="url(#ny-ribbon)"/>'
+    + '<path d="M24 95Q24 88 31 88H169Q176 88 176 95V169Q176 188 157 188H43Q24 188 24 169Z" fill="url(#ny-side)"/><rect x="24" y="90" width="152" height="16" fill="url(#ny-under)"/>'
+    + '<path d="M29 89.5H171" stroke="#ffe2a6" stroke-width="3" stroke-linecap="round"/><rect x="33" y="108" width="9" height="46" rx="4.5" fill="#fff" opacity=".5"/><circle cx="37.5" cy="164" r="4.5" fill="#fff" opacity=".4"/>'
+    + '<path d="M38 183.500H162" stroke="#ffb866" stroke-width="3" stroke-linecap="round" opacity=".55"/>');
+  const LID_ART = layer("lid", '<path d="M94 56L72 84Q80 82 85 91L106 62ZM106 56L128 84Q120 82 115 91L94 62Z" fill="#0a419f"/><rect x="12" y="58" width="176" height="34" rx="13" fill="url(#ny-lid)"/><rect x="82" y="58" width="36" height="34" fill="url(#ny-ribbon)"/>'
+    + '<rect x="12" y="58" width="176" height="34" rx="13" fill="url(#ny-side)"/><rect x="24" y="63" width="50" height="6" rx="3" fill="#fff" opacity=".65"/><path d="M24 88H176" stroke="#b34a04" stroke-width="3" stroke-linecap="round" opacity=".35"/>'
+    + '<g id="ny-bow"><path d="M100 58C88 20 46 4 33 23C22 42 58 62 100 58Z" fill="url(#ny-loop)"/><path d="M90 51C78 35 57 26 48 33C43 42 66 52 90 51Z" fill="#083682"/><path d="M41 23C50 14 68 20 80 33" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" opacity=".6"/></g>'
+    + '<use href="#ny-bow" transform="translate(200 0) scale(-1 1)"/><rect x="86" y="39" width="28" height="24" rx="10" fill="url(#ny-loop)"/><path d="M93 45H102" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".65"/>');
+  // Two far ridges, then the snow Bugi stands on, with its blue hollows.
+  const SNOW = `<svg class="ny-gift__snow" viewBox="0 0 351 260" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+    <defs>${GRADIENT("far", [[0, "#2f86d6"], [1, "#1a64b4"]])}${GRADIENT("mid", [[0, "#a5d3f7"], [1, "#6fb0e8"]])}${GRADIENT("near", [[0, "#ffffff"], [.4, "#f1f8fe"], [1, "#d9eafa"]])}${GRADIENT("hollow", [[0, "#8fc3ee", .55], [1, "#cfe5f8", 0]])}</defs>
+    <path d="M0 34C48 4 92 6 138 28S246 44 351 0V260H0Z" fill="url(#ny-far)"/><path d="M0 40C70 58 118 40 176 34S292 22 351 48V260H0Z" fill="url(#ny-mid)"/>
+    <path d="M0 62C54 38 112 46 172 58S290 74 351 50V260H0Z" fill="url(#ny-near)"/><path d="M0 96C62 74 128 88 186 100S300 112 351 92V128C284 140 208 128 150 118S46 112 0 128Z" fill="url(#ny-hollow)"/>
+    <path d="M196 60C250 72 306 68 351 50V66C304 80 244 78 196 60Z" fill="#bcdcf6" opacity=".6"/></svg>`;
+  // Years with their own art: bugi-new-year-<year>.webp (473×600) and a 512 px badge. Any other year: the usual Bugi with a
+  // drawn hat and scarf, and the badge sent by the server.
+  const YEAR_ART = new Set([2027]);
   // Coordinates match mini-bugi-dashboard.webp (same as partials/winter-scarf.ejs).
   const HAT = `<svg viewBox="0 0 511 480" focusable="false">
     <defs><linearGradient id="ny-knit" x2="0" y2="1"><stop stop-color="#ffbf55"/><stop offset=".5" stop-color="#ff841d"/><stop offset="1" stop-color="#d8490c"/></linearGradient>
@@ -25,80 +42,125 @@
     <path d="M128 90Q270-8 416 114" fill="none" stroke="#d3e8f6" stroke-width="34" stroke-dasharray="3 13"/><circle cx="294" cy="-84" r="35" fill="#fff" stroke="#b9d9ee" stroke-width="4"/>
     <path d="M276-98q8-9 20-9M272-78q2 8 9 13M306-64q10-4 13-13" fill="none" stroke="#c6e0f1" stroke-width="5" stroke-linecap="round"/></svg>`;
 
-  /* Fireworks: four rockets, whose sparks settle into the digits of the year. On opening, the digits fade out (the badge
-     carries the year) and confetti leaves the box. */
-  function fireworks(dialog, canvas, year) {
-    const ctx = canvas.getContext("2d"), still = matchMedia("(prefers-reduced-motion:reduce)").matches;
-    const tones = ["#ffb71b", "#ff8a1f", "#7fd6ff", "#ffffff"], H = 420;
-    let W = 0, stars = [], confetti = [], started = performance.now(), leaving = 0, frameId = 0;
-    const ease = v => 1 - Math.pow(1 - v, 3);
+  /* The two canvases, in card pixels (the card is 650 units high). Behind the scene: stars, far snow and the year, whose grains
+     assemble into solid numbers and later stream into the box. In front: near snow, confetti, sparks around the badge. */
+  function winterSky(card, back, front, year) {
+    const still = matchMedia("(prefers-reduced-motion:reduce)").matches, small = innerWidth < 480;
+    const far = back.getContext("2d"), near = front.getContext("2d");
+    const clamp = v => Math.min(1, Math.max(0, v)), out = v => 1 - Math.pow(1 - v, 3), random = (a, b) => a + Math.random() * (b - a);
+    const glow = color => { const c = document.createElement("canvas"); c.width = c.height = 32; const x = c.getContext("2d"), g = x.createRadialGradient(16, 16, 0, 16, 16, 16);
+      g.addColorStop(0, "#fff"); g.addColorStop(.3, color); g.addColorStop(1, color + "00"); x.fillStyle = g; x.fillRect(0, 0, 32, 32); return c; };
+    const GOLD = glow("#ffc63a"), WHITE = glow("#ffffff"), ICE = glow("#8fd4ff");
+    const flakes = (n, r1, r2) => Array.from({ length: n }, () => ({ x: Math.random(), y: Math.random(), r: random(r1, r2), v: random(9, 17) * (r2 / 2 + .5), p: random(0, 6), a: random(.35, .8) }));
+    const farSnow = flakes(small ? 22 : 30, 1.4, 3), nearSnow = flakes(small ? 5 : 8, 4, 6);
+    const stars = Array.from({ length: 26 }, () => ({ x: Math.random(), y: random(.01, .56), r: random(.4, 1.1), p: random(0, 6) }));
+    const glints = [[-146, 178, 7, 0], [150, 166, 9, 2.1], [-138, 262, 5, 4], [140, 258, 6, 5.2]];
+    let clock = 0, last = 0, W = 0, H = 0, u = 1, grains = [], plate = null, scratch = null, confetti = [], sparks = [], leaving = 0, mouth = null, frameId = 0;
+
     function setup() {
       const density = Math.min(devicePixelRatio || 1, 2);
-      W = dialog.clientWidth; canvas.width = W * density; canvas.height = H * density; ctx.setTransform(density, 0, 0, density, 0, 0);
-      const sheet = document.createElement("canvas"); sheet.width = W; sheet.height = H;
-      const pen = sheet.getContext("2d", { willReadFrequently: true });
-      pen.font = `800 ${Math.min(132, W * .3)}px Manrope,"Segoe UI",sans-serif`; pen.textBaseline = "middle"; pen.textAlign = "center";
-      const step = pen.measureText("0").width * 1.12;
-      stars = [];
-      String(year).split("").forEach((digit, n) => {
-        const cx = W / 2 + (n - 1.5) * step, cy = 122;
-        pen.clearRect(0, 0, W, H); pen.fillText(digit, cx, cy);
-        const pixels = pen.getImageData(0, 0, W, H).data;
-        for (let y = 40; y < 215; y += 5) for (let x = 0; x < W; x += 5) if (pixels[(y * W + x) * 4 + 3] > 120) {
-          const angle = Math.random() * 6.283, reach = 30 + Math.random() * 70;
-          stars.push({ n, cx, cy, x: x + (Math.random() - .5) * 1.4, y: y + (Math.random() - .5) * 1.4, bx: cx + Math.cos(angle) * reach, by: cy + Math.sin(angle) * reach,
-            c: tones[(Math.random() * (n % 2 ? 3 : 2.6)) | 0], s: 1.1 + Math.random() * 1.2, p: Math.random() * 6 });
-        }
+      W = card.clientWidth; H = card.clientHeight; u = H / 650;
+      for (const [canvas, ctx] of [[back, far], [front, near]]) { canvas.width = W * density; canvas.height = H * density; ctx.setTransform(density, 0, 0, density, 0, 0); }
+      const layer = () => { const c = document.createElement("canvas"); c.width = W * density; c.height = 190 * u * density; const x = c.getContext("2d", { willReadFrequently: true }); x.scale(density, density); return [c, x]; };
+      let pen; [plate, pen] = layer(); scratch = layer();
+      pen.font = `800 ${106 * u}px Manrope,"Segoe UI",sans-serif`; pen.textAlign = "center"; pen.textBaseline = "alphabetic"; pen.lineJoin = "round";
+      const digits = String(year).split(""), step = pen.measureText("0").width * 1.05, base = 156 * u;
+      const write = (dy, paint, width) => { pen.fillStyle = pen.strokeStyle = paint; pen.lineWidth = width; digits.forEach((d, n) => { const x = W / 2 + (n - 1.5) * step; pen.strokeText(d, x, base + dy); pen.fillText(d, x, base + dy); }); };
+      const face = pen.createLinearGradient(0, base - 82 * u, 0, base + 4 * u);
+      face.addColorStop(0, "#ffffff"); face.addColorStop(.4, "#fff0bd"); face.addColorStop(.75, "#ffcb4b"); face.addColorStop(1, "#ffab1a");
+      write(5 * u, "#a9570a", 9 * u); write(2 * u, "#f08a12", 9 * u); write(0, face, 7 * u);
+      const { data, width } = pen.getImageData(0, 0, plate.width, plate.height), points = [], gap = 5 * u;
+      for (let y = 40 * u; y < 175 * u; y += gap) for (let x = 0; x < W; x += gap) if (data[(((y * density) | 0) * width + ((x * density) | 0)) * 4 + 3] > 200) points.push([x, y]);
+      const keep = Math.min(1, (small ? 240 : 340) / points.length);
+      grains = points.filter(() => Math.random() < keep).map(([x, y]) => {
+        const angle = random(0, 6.283), reach = random(50, 150) * u;
+        return { x: x + random(-1, 1), y: y + random(-1, 1), bx: x + Math.cos(angle) * reach, by: y + Math.sin(angle) * reach * .7 - 14 * u, curl: random(-34, 34) * u, wait: clamp(x / W) * .16 + random(0, .12), leave: random(0, .2),
+          art: [GOLD, GOLD, WHITE, ICE][(Math.random() * 4) | 0], r: random(3, 5.5) * u };
       });
     }
-    const dot = (x, y, size, color) => { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, size, 0, 6.283); ctx.fill(); };
+    const stamp = (ctx, art, x, y, r, alpha) => { if (alpha <= 0) return; ctx.globalAlpha = alpha; ctx.drawImage(art, x - r, y - r, r * 2, r * 2); };
+    function star(x, y, r, alpha) {
+      far.globalAlpha = alpha; far.fillStyle = "#ffe9ae"; far.beginPath(); far.moveTo(x, y - r);
+      for (const [cx, cy, ex, ey] of [[1, -1, r, 0], [1, 1, 0, r], [-1, 1, -r, 0], [-1, -1, 0, -r]]) far.quadraticCurveTo(x + cx * r * .12, y + cy * r * .12, x + ex, y + ey);
+      far.fill();
+    }
+    function snow(ctx, list, t, fade) {
+      for (const f of list) {
+        const y = ((f.y * H + t * f.v * u) % (H + 20)) - 10, x = f.x * W + Math.sin(t * .5 + f.p) * 12 * u;
+        stamp(ctx, WHITE, x, y, f.r * u, f.a * (fade ? clamp((440 * u - y) / (70 * u)) * .8 : 1));
+      }
+    }
+    function drawYear(t, now) {
+      const gone = leaving ? (now - leaving) / 1000 : -1;
+      if (gone > .75 || still && leaving) return;
+      const solid = still ? 1 : clamp((t - .82) / .3) * (gone < 0 ? 1 : clamp(1 - gone / .14));
+      if (solid) { far.globalAlpha = solid; far.drawImage(plate, 0, 0, W, 190 * u); }
+      const sweep = (t - 1.1) / .75;
+      if (!still && gone < 0 && sweep > 0 && sweep < 1) {
+        const [canvas, x] = scratch, at = -60 * u + sweep * (W + 120 * u), band = x.createLinearGradient(at - 34 * u, 0, at + 34 * u, 24 * u);
+        band.addColorStop(0, "#fff0"); band.addColorStop(.5, "#fff"); band.addColorStop(1, "#fff0");
+        x.globalCompositeOperation = "source-over"; x.clearRect(0, 0, W, 190 * u); x.fillStyle = band; x.fillRect(0, 0, W, 190 * u);
+        x.globalCompositeOperation = "destination-in"; x.drawImage(plate, 0, 0, W, 190 * u);
+        far.globalAlpha = .9; far.drawImage(canvas, 0, 0, W, 190 * u);
+      }
+      if (still || (gone < 0 && t > 1.35)) return;
+      far.globalCompositeOperation = "lighter";
+      for (const g of grains) {
+        if (gone >= 0) { // into the box, along an arc
+          const p = clamp((gone - g.leave) / .5), e = p * p * (3 - 2 * p), q = 1 - e, cx = (g.x + mouth.x) / 2 + g.curl * 1.6, cy = g.y - 20 * u;
+          if (p < 1) stamp(far, g.art, q * q * g.x + 2 * q * e * cx + e * e * mouth.x, q * q * g.y + 2 * q * e * cy + e * e * mouth.y, g.r * (1.25 - .6 * e), 1);
+        } else {
+          const p = clamp((t - .3 - g.wait) / .55), e = out(p), bend = Math.sin(Math.PI * e) * g.curl;
+          stamp(far, g.art, g.bx + (g.x - g.bx) * e + bend, g.by + (g.y - g.by) * e - bend * .5, g.r * (1.7 - .7 * e), Math.min(1, p * 4) * (1 - solid * clamp((t - 1) / .35)));
+        }
+      }
+      far.globalCompositeOperation = "source-over";
+    }
     function frame(now) {
-      const t = still ? 9 : (now - started) / 1000;
-      const shown = leaving ? still ? 0 : Math.max(0, 1 - (now - leaving) / 380) : 1;
-      ctx.clearRect(0, 0, W, H);
-      if (shown) for (let n = 0; n < 4; n++) {
-        const u = (t - n * .22) / .55;
-        if (u <= 0 || u >= 1) continue;
-        const x = W / 2 + (n - 1.5) * W * .17, y = 236 - 110 * ease(u), trail = ctx.createLinearGradient(x, y, x, y + 46);
-        trail.addColorStop(0, "#ffe2a0"); trail.addColorStop(1, "#ffb71b00");
-        ctx.strokeStyle = trail; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 46); ctx.stroke();
-      }
-      if (shown) for (const s of stars) {
-        const u = t - s.n * .22 - .55;
-        if (u < 0) continue;
-        const a = ease(Math.min(1, u / .45)), b = ease(Math.min(1, Math.max(0, (u - .5) / .8)));
-        const ex = s.cx + (s.bx - s.cx) * a, ey = s.cy + (s.by - s.cy) * a;
-        ctx.globalAlpha = still ? 1 : shown * (.8 + .2 * Math.sin(t * 2.2 + s.p));
-        dot(ex + (s.x - ex) * b, ey + (s.y - ey) * b, s.s, s.c);
-      }
+      // A slow first frame delays the year instead of skipping it.
+      if (last) clock += Math.min(50, now - last) / 1000;
+      last = now;
+      const t = still ? 3 : clock;
+      far.clearRect(0, 0, W, H); near.clearRect(0, 0, W, H);
+      far.fillStyle = "#cfe8ff";
+      for (const s of stars) { far.globalAlpha = .45 + .3 * Math.sin(t * .9 + s.p); far.beginPath(); far.arc(s.x * W, s.y * H, s.r * u, 0, 6.283); far.fill(); }
+      snow(far, farSnow, t, false);
+      for (const [x, y, r, p] of glints) { const beat = still ? .8 : Math.pow(Math.max(0, Math.sin(t * .8 + p)), 3); star(W / 2 + x * u, y * u, r * u * (.5 + .5 * beat), .15 + .85 * beat); }
+      drawYear(t, now);
+      if (!still) snow(near, nearSnow, t, true);
       confetti = confetti.filter(c => now - c.at < c.life);
       for (const c of confetti) {
-        const u = (now - c.at) / 1000;
-        if (u < 0) continue;
-        const drag = (1 - Math.exp(-2.6 * u)) / 2.6; // fast start, then it floats down
-        ctx.save();
-        ctx.globalAlpha = Math.min(1, (c.life - u * 1000) / 500);
-        ctx.translate(c.x + c.vx * drag + Math.sin(u * 5 + c.p) * 5, c.y + c.vy * drag + 46 * u * u);
-        ctx.rotate(c.p + u * c.spin); ctx.scale(1, Math.cos(u * 7 + c.p));
-        ctx.fillStyle = c.c; ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h); ctx.restore();
+        const s = (now - c.at) / 1000;
+        if (s < 0) continue;
+        const drag = (1 - Math.exp(-3 * s)) / 3; // fast start, then it floats down
+        near.save(); near.globalAlpha = clamp((c.life - s * 1000) / 450);
+        near.translate(c.x + (c.vx * drag + Math.sin(s * 5 + c.p) * 5) * u, c.y + (c.vy * drag + 62 * s * s) * u); near.rotate(c.p + s * c.spin); near.scale(1, Math.cos(s * 7 + c.p));
+        near.fillStyle = c.color; near.beginPath(); near.roundRect(-c.w * u / 2, -c.h * u / 2, c.w * u, c.h * u, 1.5 * u); near.fill(); near.restore();
       }
-      ctx.globalAlpha = 1;
+      sparks = sparks.filter(s => now - s.at < s.life);
+      for (const s of sparks) {
+        const p = (now - s.at) / s.life;
+        if (p > 0) stamp(near, s.art, s.x + (s.dx * out(p) + Math.sin(p * 7 + s.p) * 7) * u, s.y - s.rise * out(p) * u, s.r * u * (1 - .5 * p), Math.min(1, p * 8) * (1 - p));
+      }
+      near.globalAlpha = 1;
       if (!still) frameId = requestAnimationFrame(frame);
     }
     const resize = () => { setup(); if (still) frame(0); };
     addEventListener("resize", resize);
-    setup(); frameId = requestAnimationFrame(frame);
+    setup(); frame(performance.now());
+    // The numbers are drawn in Manrope: measured again if the font arrives before they are formed.
+    document.fonts?.load("800 100px Manrope").then(() => { if (card.isConnected && !leaving && (still || clock < .7)) resize(); }).catch(() => {});
     return {
-      leave() { leaving = performance.now(); if (still) frame(leaving); },
-      /** Confetti out of the box: (x, y) is its opening, in canvas pixels. */
-      pop(x, y, delay) {
-        if (still) return;
-        const at = performance.now() + delay;
-        for (let i = 0; i < 64; i++) {
-          const angle = -Math.PI / 2 + (Math.random() - .5) * 1.9, speed = 260 + Math.random() * 520;
-          confetti.push({ at, x: x + (Math.random() - .5) * 50, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, w: 4 + Math.random() * 3, h: 7 + Math.random() * 5,
-            c: tones[i % 4], p: Math.random() * 6, spin: (Math.random() - .5) * 9, life: 1700 + Math.random() * 900 });
+      /** The year streams into the box; at LID ms the confetti leaves it. (x, y): its opening, in card pixels. */
+      open(x, y) {
+        leaving = performance.now(); mouth = { x, y };
+        if (still) return frame(leaving);
+        const colors = ["#ffc63a", "#2f8bff", "#ffffff", "#ff8a1f", "#8fd4ff"];
+        for (let i = 0; i < (small ? 34 : 46); i++) {
+          const angle = -Math.PI / 2 + random(-.95, .95), speed = random(330, 860);
+          confetti.push({ at: leaving + LID, x: x + random(-22, 22) * u, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, w: random(5, 8), h: random(7, 13), color: colors[i % 5], p: random(0, 6), spin: random(-5, 5), life: random(1200, 1900) });
         }
+        for (let i = 0; i < 16; i++) sparks.push({ at: leaving + BADGE + i * 45, x: x + random(-26, 26) * u, y, dx: random(-105, 105), rise: random(90, 230), r: random(4, 8), art: i % 4 ? GOLD : WHITE, p: random(0, 6), life: random(900, 1500) });
       },
       stop() { cancelAnimationFrame(frameId); removeEventListener("resize", resize); },
     };
@@ -112,31 +174,43 @@
     return data;
   };
 
+  /* After the student opens the box, in ms. Same times in new-year-gift.css: the gift glides to the middle and gathers itself,
+     the lid leaves (LID), the badge rises (BADGE), the words and the counted XP arrive (WORDS), then the buttons. */
+  const LID = 720, BADGE = 1000, WORDS = 1650, SHINE = 1800;
+
   function show({ season, firstName, preview = null, onOpened = null }) {
-    const opener = document.activeElement;
+    const opener = document.activeElement, own = YEAR_ART.has(season), still = matchMedia("(prefers-reduced-motion:reduce)").matches;
     const dialog = node("dialog", "ny-gift");
     dialog.setAttribute("aria-labelledby", "ny-gift-title");
-    dialog.innerHTML = `<canvas aria-hidden="true"></canvas>
-      <div class="ny-gift__top"><img src="/source/whiteorangeweb.webp" alt="Synta Academy"><button type="button" class="ny-gift__close" aria-label="Fermer">×</button></div>
-      <div class="ny-gift__words" lang="ar-TN" dir="rtl"><h2 id="ny-gift-title" tabindex="-1"></h2><p></p></div>
-      <div class="ny-gift__scene"><div class="ny-gift__light" aria-hidden="true"></div><div class="ny-gift__rays" aria-hidden="true"></div><img class="ny-gift__badge" alt="" hidden>
-      <div class="ny-gift__bugi${YEAR_BUGI.has(season) ? " is-year" : ""}" aria-hidden="true">${YEAR_BUGI.has(season)
+    dialog.innerHTML = `<div class="ny-gift__card"><canvas aria-hidden="true"></canvas>${SNOW}
+      <div class="ny-gift__top"><img src="/source/whiteorangeweb.webp" alt="Synta Academy"><button type="button" class="ny-gift__close" aria-label="Fermer"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>
+      <div class="ny-gift__hello" lang="ar-TN" dir="rtl"><h2 id="ny-gift-title"></h2><p></p></div>
+      <span class="ny-gift__rays" aria-hidden="true"></span>
+      <div class="ny-gift__bugi${own ? " is-year" : ""}" aria-hidden="true">${own
         ? `<img src="/source/bugi-new-year-${season}.webp" alt="" width="473" height="600">` : `<img src="/source/mini-bugi-dashboard.webp" alt="" width="511" height="480">${HAT}`}</div>
-      <button type="button" class="ny-gift__box" aria-label="Ouvrir mon cadeau">${BOX}</button></div>
-      <div class="ny-gift__foot"></div>`;
+      <button type="button" class="ny-gift__box" aria-label="Ouvrir mon cadeau"><span class="ny-gift__part">${BACK}</span><span class="ny-gift__beam"></span>
+        <span class="ny-gift__badge"><img alt=""><canvas class="ny-gift__shine"></canvas></span><span class="ny-gift__part">${FRONT}<span class="ny-gift__gap"></span>${LID_ART}</span></button>
+      <canvas aria-hidden="true"></canvas>
+      <div class="ny-gift__words" lang="ar-TN" dir="rtl" hidden><h2 tabindex="-1">هاذي هديّتك! 🎁</h2><p dir="auto"></p></div>
+      <div class="ny-gift__foot"></div><div class="ny-gift__foot is-final" hidden></div></div>`;
     const $ = name => dialog.querySelector(".ny-gift__" + name);
-    const title = dialog.querySelector("h2"), lead = dialog.querySelector(".ny-gift__words p"), box = $("box"), foot = $("foot");
+    const card = $("card"), hello = $("hello"), words = $("words"), box = $("box"), badge = $("badge"), art = badge.querySelector("img"), [foot, final] = dialog.querySelectorAll(".ny-gift__foot");
+    const button = (className, text, action) => { const el = node("button", className, text); el.type = "button"; el.addEventListener("click", action); return el; };
+    const title = hello.querySelector("h2");
     title.append("عام سعيد");
     if (firstName) { title.append(" يا "); title.append(node("bdi", "", firstName)); }
     title.append("!");
-    lead.append(node("bdi", "", "Bugi"), " حضّرلك هديّة. حلّ الصندوق وشوف شنوّة فيه.");
-    const go = node("button", "ny-gift__cta", "Ouvrir mon cadeau");
-    go.type = "button"; foot.append(go);
+    if (firstName?.length > 10) title.classList.add("is-long");
+    hello.querySelector("p").append(node("bdi", "", "Bugi"), " حضّرلك هديّة. حلّ الصندوق!");
+    const go = button("ny-gift__cta", "Ouvrir mon cadeau", unwrap);
+    foot.append(go, button("ny-gift__later", "Plus tard", () => close()));
+    if (own) art.src = `/source/gamification/achievement-new-year-${season}-512.webp`; // ready before the opening
 
-    let pushed = false, award = null, opened = false, sky;
+    let pushed = false, award = null, opened = false, busy = false, sky, soundTimer = 0, countId = 0, shineId = 0;
     function close({ fromHistory = false } = {}) {
       if (!dialog.isConnected) return;
       removeEventListener("popstate", onBack);
+      clearTimeout(soundTimer); cancelAnimationFrame(countId); cancelAnimationFrame(shineId);
       sky.stop(); dialog.close(); dialog.remove();
       if (pushed && !fromHistory && history.state?.syntaGift) history.back();
       if (opener?.isConnected && opener !== document.body && !opener.hidden) opener.focus({ preventScroll: true });
@@ -144,45 +218,50 @@
     }
     const onBack = () => close({ fromHistory: true });
 
-    const bugi = $("bugi"), badge = $("badge"), still = matchMedia("(prefers-reduced-motion:reduce)").matches;
-    /** Position inside the card, which itself moves when its height changes. */
-    const place = el => { const card = dialog.getBoundingClientRect(), r = el.getBoundingClientRect(); return { x: r.left - card.left, y: r.top - card.top, w: r.width }; };
-    function countUp(target, to, delay) {
-      const start = performance.now() + delay;
+    function countUp(target, to) {
+      const start = performance.now() + WORDS + 100;
       const tick = now => {
-        const u = Math.min(1, Math.max(0, (now - start) / 750));
-        target.textContent = `+${Math.round(to * (1 - Math.pow(1 - u, 3)))} XP`;
-        if (u < 1 && dialog.isConnected) requestAnimationFrame(tick);
+        const p = Math.min(1, Math.max(0, (now - start) / 700));
+        target.textContent = `+${Math.round(to * (1 - Math.pow(1 - p, 3)))} XP`;
+        if (p < 1) countId = requestAnimationFrame(tick);
       };
       tick(performance.now());
     }
-
-    /* One sequence, timed with the keyframes of new-year-gift.css: the box glides to the middle (0–.5 s), gathers itself
-       (.5–.8 s), the lid flies off (.8 s), the badge rises out of the box, then the words, XP and buttons arrive. */
-    async function reveal({ gift, xp }) {
-      opened = true; award = xp; box.disabled = true;
-      badge.src = gift.badge.art;
-      sky.leave();
-      // The first words and button leave while the badge picture is prepared.
-      const leaving = still ? [] : [$("words"), ...foot.children].map(el => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: "ease-out", fill: "forwards" }));
-      await Promise.all([Promise.race([badge.decode().catch(() => {}), new Promise(done => setTimeout(done, 1500))]), ...leaving.map(a => a.finished)]);
-      if (!dialog.isConnected) { onOpened?.(); return; }
-      const from = { height: dialog.offsetHeight, box: place(box), bugi: place(bugi) };
-
-      badge.hidden = false;
-      dialog.classList.remove("is-busy"); dialog.classList.add("is-open"); leaving.forEach(a => a.cancel());
-      title.textContent = "هذي هديّتك!";
-      lead.dir = "auto"; lead.textContent = gift.message;
+    /** One sweep of light across the badge, kept inside its outline. */
+    function shine() {
+      const canvas = badge.querySelector("canvas"), ctx = canvas.getContext("2d"), size = canvas.width = canvas.height = Math.round(badge.offsetWidth * Math.min(devicePixelRatio || 1, 2)), start = performance.now() + SHINE;
+      const tick = now => {
+        const p = Math.max(0, (now - start) / 850), at = (p * p * (3 - 2 * p) * 1.7 - .35) * size;
+        ctx.globalCompositeOperation = "source-over"; ctx.clearRect(0, 0, size, size);
+        if (p >= 1) return;
+        if (p > 0) {
+          const band = ctx.createLinearGradient(at - size * .2, 0, at + size * .2, size * .13);
+          band.addColorStop(0, "#fff0"); band.addColorStop(.5, "#ffffffd9"); band.addColorStop(1, "#fff0");
+          ctx.fillStyle = band; ctx.fillRect(0, 0, size, size); ctx.globalCompositeOperation = "destination-in"; ctx.drawImage(art, 0, 0, size, size);
+        }
+        shineId = requestAnimationFrame(tick);
+      };
+      tick(performance.now());
+    }
+    function rewards(gift) {
       const list = node("ul", "ny-gift__items");
-      const item = (name, text) => { const li = node("li"), strong = node("strong", "", name); li.append(strong, node("span", "", text)); list.append(li); return strong; };
       if (gift.amount > 0) {
-        const amount = item(`+${gift.amount} XP`, "Ajoutés à ton niveau"), bolt = node("img");
+        const line = node("li", "is-xp"), bolt = node("img"), amount = node("strong", "", `+${gift.amount} XP`);
         bolt.src = "/source/gamification/xp-bolt.svg"; bolt.alt = "";
-        amount.parentElement.className = "is-xp"; amount.parentElement.prepend(bolt);
-        if (!still) countUp(amount, gift.amount, 1500);
+        line.append(bolt, amount); list.append(line);
+        if (!still) countUp(amount, gift.amount);
       }
-      item(`Badge ${gift.badge.title}`, "Dans Mes succès pour toujours");
-      const link = node("a", "ny-gift__cta", gift.offers ? "Voir les offres" : "Voir mon badge");
+      list.append(node("li", "", `Badge ${gift.badge.title}`));
+      return list;
+    }
+    async function reveal({ gift, xp }) {
+      opened = true; award = xp;
+      if (!own) art.src = gift.badge.art;
+      await Promise.race([art.decode().catch(() => {}), new Promise(done => setTimeout(done, 1500))]);
+      onOpened?.();
+      if (!dialog.isConnected) return;
+      words.querySelector("p").textContent = gift.message;
+      const link = node("a", "ny-gift__later", gift.offers ? "Découvrir les offres" : "Voir mon badge");
       link.href = gift.offers ? "/app/offers" : "/app/succes";
       link.addEventListener("click", event => {
         if (preview) { event.preventDefault(); return; }
@@ -190,25 +269,20 @@
         if (!pushed || event.button || event.metaKey || event.ctrlKey || event.shiftKey) return;
         event.preventDefault(); location.replace(link.href);
       });
-      const later = node("button", "ny-gift__later", "Fermer");
-      later.type = "button"; later.addEventListener("click", () => close());
-      foot.replaceChildren(list, link, later);
-      dialog.scrollTop = 0; title.focus({ preventScroll: true });
-
-      const to = { box: place(box), bugi: place(bugi) };
-      if (!still) {
-        const glide = { duration: 500, easing: "cubic-bezier(.65,0,.25,1)" };
-        dialog.style.overflow = "hidden";
-        dialog.animate([{ height: from.height + "px" }, { height: dialog.offsetHeight + "px" }], glide).onfinish = () => { dialog.style.overflow = ""; };
-        for (const [el, key] of [[box, "box"], [bugi, "bugi"]]) {
-          el.animate([{ transformOrigin: "0 0", transform: `translate(${from[key].x - to[key].x}px,${from[key].y - to[key].y}px) scale(${from[key].w / to[key].w})` },
-            { transformOrigin: "0 0", transform: "none" }], glide);
-        }
-      }
-      sky.pop(to.box.x + to.box.w / 2, to.box.y + to.box.w * .36, 810);
-      onOpened?.();
+      final.append(rewards(gift), button("ny-gift__cta", "Merci Bugi !", () => close()), link);
+      words.hidden = final.hidden = false;
+      dialog.setAttribute("aria-labelledby", "ny-gift-won"); words.querySelector("h2").id = "ny-gift-won";
+      box.disabled = foot.inert = hello.inert = true;
+      // A long message of the admin takes its room from the badge, never over it.
+      const unit = card.clientHeight / 650, excess = words.offsetTop + words.offsetHeight - 166 * unit;
+      if (excess > 0) card.style.setProperty("--badge", Math.max(120, 208 - excess / unit) + "");
+      dialog.classList.remove("is-busy"); dialog.classList.add("is-open");
+      dialog.scrollTop = 0; words.querySelector("h2").focus({ preventScroll: true });
+      sky.open(card.clientWidth / 2, 390 * unit);
+      if (!still && art.naturalWidth) shine();
+      // The student's sound choice, the browser's rules and « one sound at a time » are handled by learning-sounds.js.
+      soundTimer = setTimeout(() => window.SyntaSound?.play("achievement-unlocked"), still ? 0 : BADGE - 100);
     }
-    let busy = false;
     async function unwrap() {
       if (busy || opened) return;
       busy = true; go.disabled = true; dialog.classList.add("is-busy"); foot.querySelector(".ny-gift__error")?.remove();
@@ -216,13 +290,13 @@
       catch (error) { const note = node("p", "ny-gift__error", error.message); note.setAttribute("role", "alert"); foot.prepend(note); go.disabled = false; dialog.classList.remove("is-busy"); }
       finally { busy = false; }
     }
-    go.addEventListener("click", unwrap); box.addEventListener("click", unwrap);
+    box.addEventListener("click", unwrap);
     $("close").addEventListener("click", () => close());
     dialog.addEventListener("cancel", event => { event.preventDefault(); close(); });
     dialog.addEventListener("click", event => { if (event.target === dialog) { const r = dialog.getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) close(); } });
     document.body.append(dialog);
     dialog.showModal();
-    sky = fireworks(dialog, dialog.querySelector("canvas"), season);
+    sky = winterSky(card, ...card.querySelectorAll(":scope > canvas"), season);
     if (!preview) {
       try { if (!history.state?.syntaGift) history.pushState({ ...(history.state || {}), syntaGift: true }, ""); pushed = true; } catch {}
       addEventListener("popstate", onBack);

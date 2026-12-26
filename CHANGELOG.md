@@ -2,6 +2,8 @@
 
 A yearly pop-up on /dashboard: Bugi, fireworks drawing the year, a box to open. Each student opens it once per season and gets XP (100 by default) and a permanent badge « Nouvel An 2027 » in Mes succès. Paying students read a thank-you; free students get « Voir les offres ». No discount and no free session (owner decision). Closed without opening, it stays as a button on the dashboard until the end date. Admin → Gamification → Cadeau du Nouvel An: on/off, dates, XP and message per class and status, preview, results.
 
+Same day, second commit, visuals only: a winter-night scene (new-year-gift.css/js). The year is made of light, streams into the gift and comes out as the badge; one achievement sound (learning-sounds.js, the student's choice respected); final actions « Merci Bugi ! » and « Découvrir les offres » (« Voir mon badge » for paying students). Default message is now « إن شاء الله عامك الجديد يكون مليان نجاحات! », still editable in the admin.
+
 ## 2026-12-25 — Postponed sessions also send an e-mail
 
 « Reporter la séance » and « Reporter et notifier » (free sessions) now e-mail the students who have access, with the new and old dates, besides the existing notification. Sent after commit, once per change; a mail outage never undoes it. `services/session-cancellation.js` is now `services/session-changes.js` and covers both changes. No migration. Tested with a fake sender only.

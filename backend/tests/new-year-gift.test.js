@@ -199,14 +199,16 @@ test("cadeau du Nouvel An", { skip: !process.env.BUGI_QA_POSTGRES_PORT, timeout:
         await waitFor(gift, "reopened"); await pause(2600); await shot("3-mobile-ferme.png");
         await evaluate("history.back()"); await waitFor(`!${gift}`, "Android Back closes it");
         await evaluate("document.getElementById('new-year-gift').click()"); await waitFor(gift, "reopened again");
-        await evaluate("document.querySelector('.ny-gift__box').click()");
+        await evaluate("window.__sounds = []; document.addEventListener('synta:sound', e => __sounds.push(e.detail.event)); const box = document.querySelector('.ny-gift__box'); box.click(); box.click();");
         await waitFor("document.querySelector('.ny-gift.is-open')", "opened"); await pause(3200); await shot("4-mobile-ouvert.png");
         assert.match(await evaluate("document.querySelector('.ny-gift__items').textContent"), /\+100 XP.*Badge Nouvel An/);
+        assert.deepEqual(await evaluate("__sounds"), ["achievement-unlocked"], "one achievement sound");
+        assert.match(await evaluate("document.querySelector('.ny-gift__words').textContent"), /هاذي هديّتك!.*مليان نجاحات/);
         assert.equal(await evaluate("document.querySelector('.ny-gift__foot a').getAttribute('href')"), "/app/offers");
         assert.equal(await evaluate("document.querySelector('.ny-gift').scrollWidth <= document.querySelector('.ny-gift').clientWidth"), true);
-        const small = "[...document.querySelectorAll('.ny-gift button:not([disabled]), .ny-gift a')].map(e => [e.className, e.getBoundingClientRect().height]).filter(([, h]) => h < 43.9)";
+        const small = "[...document.querySelectorAll('.ny-gift button:not([disabled]), .ny-gift a')].filter(e => !e.closest('[inert]')).map(e => [e.className, e.getBoundingClientRect().height]).filter(([, h]) => h < 43.9)";
         assert.deepEqual(await evaluate(small), [], "touch targets");
-        await evaluate("document.querySelector('.ny-gift__later').click()");
+        await evaluate("document.querySelector('.is-final .ny-gift__cta').click()");
         await waitFor(`!${gift} && document.getElementById('new-year-gift').hidden`, "finished");
         assert.equal(await total(browser), 100);
         await visit(browser, "/app/succes", 1280, 900); await pause(700); await shot("5-succes.png");
@@ -217,7 +219,7 @@ test("cadeau du Nouvel An", { skip: !process.env.BUGI_QA_POSTGRES_PORT, timeout:
         await evaluate("document.querySelector('.ny-gift__cta').click()"); await waitFor("document.querySelector('.ny-gift.is-open')", "preview opened");
         await pause(3200); await shot("7-payant.png");
         assert.equal(await evaluate("document.querySelector('.ny-gift__foot a').getAttribute('href')"), "/app/succes");
-        await evaluate("document.querySelector('.ny-gift__later').click()");
+        await evaluate("document.querySelector('.is-final .ny-gift__cta').click()");
         await visit(admin, "/admin/pages/new-year-gift.html", 375, 800); await pause(700);
         assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true, "admin page fits a phone");
         assert.deepEqual(errors.filter(e => /new-year|gift/i.test(String(e))), []);

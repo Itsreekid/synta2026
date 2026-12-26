@@ -21,8 +21,8 @@ const CLASS_KEYS = GIFT_CLASSES.map(([key]) => key);
 const MESSAGE_MAX = 160;
 const MAX_DAYS = 62;
 export const GIFT_DEFAULTS = Object.freeze({
-  free: Object.freeze({ xp: 100, message: "بالتوفيق في العام الجديد!" }),
-  paid: Object.freeze({ xp: 100, message: "شكرا على ثقتك في Synta. بالتوفيق في العام الجديد!" }),
+  free: Object.freeze({ xp: 100, message: "إن شاء الله عامك الجديد يكون مليان نجاحات!" }),
+  paid: Object.freeze({ xp: 100, message: "شكرا على ثقتك في Synta. إن شاء الله عامك الجديد يكون مليان نجاحات!" }),
 });
 
 let ready = null;

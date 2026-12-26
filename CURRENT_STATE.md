@@ -2,12 +2,14 @@
 
 A yearly pop-up on /dashboard: Bugi, fireworks drawing the year, a box to open. Each student opens it once per season and gets XP (100 by default) and a permanent badge « Nouvel An 2027 » in Mes succès. Paying students read a thank-you; free students get « Voir les offres ». No discount and no free session (owner decision). Closed without opening, it stays as a button on the dashboard until the end date. Admin → Gamification → Cadeau du Nouvel An: on/off, dates, XP and message per class and status, preview, results.
 
+Same day, second commit, visuals only: a winter-night scene (new-year-gift.css/js). The year is made of light, streams into the gift and comes out as the badge; one achievement sound (learning-sounds.js, the student's choice respected); final actions « Merci Bugi ! » and « Découvrir les offres » (« Voir mon badge » for paying students). Default message is now « إن شاء الله عامك الجديد يكون مليان نجاحات! », still editable in the admin.
+
 - Migration `202612260001_new_year_gift.sql` is in `database/pending-migrations/` and has not run anywhere but on disposable test databases. Until it is applied: no pop-up, no admin menu entry, API 503.
 - After the owner's approval: move it to `database/migrations/`, deploy, then turn the gift on in the admin (it is off by default).
 - It follows the XP feature: with `LEARNING_XP_ENABLED` off, or limited to pilot students, the others do not see it. The admin page says so.
 - Tests: `tests/new-year-gift.test.js` (9/9, browser included).
-- Next year: change the two dates. Without `achievement-new-year-<year>-96/192/320.webp` and the year in `YEAR_ART` (services/learning/achievements.js), the generic badge drawing is used. Same for Bugi: `source/bugi-new-year-<year>.webp` and `YEAR_BUGI` (public/js/new-year-gift.js), otherwise the usual Bugi with a drawn hat.
-- The opening is one sequence split between `reveal()` in new-year-gift.js and the keyframes of new-year-gift.css (lid leaves at .8 s): change both together. Reduced motion shows the final state directly.
+- Next year: change the two dates. Without `achievement-new-year-<year>-96/192/320.webp` and the year in `YEAR_ART` (services/learning/achievements.js), the generic badge drawing is used. Same for the pop-up: `source/bugi-new-year-<year>.webp`, `achievement-new-year-<year>-512.webp` and `YEAR_ART` in public/js/new-year-gift.js, otherwise the usual Bugi with a drawn hat.
+- The opening is one sequence split between LID/BADGE/WORDS in new-year-gift.js and the keyframes of new-year-gift.css: change both together. The composition is 351 × 650 units scaled by `--u`. The student still opens the box (that call credits the gift); with reduced motion the final state then shows at once.
 
 ## 2026-12-25 — Postponed sessions also send an e-mail
 
