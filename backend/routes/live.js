@@ -23,7 +23,7 @@ import { CANCEL_NOTE_MAX, prepareCancellation, sendCancellationEmails, sendResch
 
 import { lockOccurrence, queueRecordingEvent, resolveOccurrence, requestRecordingDeletion, restoreRecording, recordingLog } from '../services/recording-jobs.js';
 import { createRecordingDiscovery } from '../services/recording-discovery.js';
-import { selectRecordingSegments } from '../services/zoom-recordings.js';
+import { markSuggested, selectRecordingSegments } from '../services/zoom-recordings.js';
 
 const router = express.Router();
 const discovery=createRecordingDiscovery({pool,recordings:getZoomOccurrenceRecordings,instances:getZoomPastInstances});
@@ -1299,7 +1299,7 @@ router.get("/admin/recordings", requireAdmin, requireRecordingsTable, async (req
        ORDER BY recording_start DESC`
     );
     const stored = new Set(["needs_review", "published"]);
-    res.json(await Promise.all(rows.map(async ({ object_key, ...row }) => ({
+    res.json(await Promise.all(markSuggested(rows).map(async ({ object_key, ...row }) => ({
       ...row,
       format:'MP4',
       preview_url: stored.has(row.status) && !row.delete_requested_at && object_key ? await generateSignedUrl(object_key, 3600) : null,

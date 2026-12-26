@@ -95,7 +95,7 @@ async function loadRoute(name, doubles, env = {}) {
     "../middleware/authRateLimit.js": { authRateLimit },
     "../services/recording-discovery.js": {createRecordingDiscovery:()=>({search:async()=>({files:[]}),invalidate:()=>{}})},
     "../services/recording-jobs.js": {restoreRecording:async()=>{},lockOccurrence:async()=>{},queueRecordingEvent:async()=>{},resolveOccurrence:async()=>{},requestRecordingDeletion:async()=>{},recordingLog:()=>{}},
-    "../services/zoom-recordings.js":{selectRecordingSegments:()=>[]},
+    "../services/zoom-recordings.js":{selectRecordingSegments:()=>[],markSuggested:rows=>rows},
     "../services/live-features.js": {recordingImportsEnabled:()=>false,recordingDiagnostics:()=>({status:"disabled"}),recordingSchemaState:"missing_migration", liveFeatures: { extendedAccess: false, recordingsTable: false } },
     "../services/recording-worker.js": { recordingStorage: {}, recordingWorker: { kick() {} } },
     "../services/activity.js": { touchStudentActivity: () => {} },

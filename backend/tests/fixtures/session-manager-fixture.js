@@ -14,7 +14,7 @@ export async function createSessionManagerFixture({ extraCourses = [], freeRepla
     sessions[1].replay_url='live-replays/single.mp4';sessions[1].replay_source='zoom';sessions[1].replay_preview_url='/preview/single';
     sessions[2].resources=[{id:resourceId,title:'Exercice <b>texte</b>',file_name:'exercice.py',file_size:40,url:'/download/exercice.py'}];
     const makeRecording = (sessionId,status,index) => ({id:randomUUID(),live_session_id:sessionId,status,format:'MP4',recording_type:'shared_screen_with_speaker_view',bytes_transferred:status==='importing'?262144:null,zoom_meeting_uuid:'occurrence-'+sessionId,
-        recording_start:`2026-01-01T${18+index}:00:00Z`,recording_end:`2026-01-01T${18+index}:30:00Z`,file_size:1048576,
+        recording_start:`2026-01-01T${18+index}:00:00Z`,recording_end:`2026-01-01T${18+index}:30:00Z`,suggested:index===0,file_size:1048576,
         preview_url:['needs_review','published'].includes(status)?'/preview/segment':null,attempts:0});
     const recordings=[makeRecording(singleId,'published',0),makeRecording(multiId,'needs_review',0),
         makeRecording(multiId,'needs_review',1),makeRecording(multiId,'failed',2),makeRecording(multiId,'pending',3),makeRecording(multiId,'importing',4)];

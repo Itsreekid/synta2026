@@ -113,6 +113,10 @@ dialog :is(input, select, textarea) { width: 100%; min-width: 0; min-height: 46p
 .recordings { display: grid; gap: 1.25rem; margin: 0; padding: 0; list-style: none; }
 .recordings label { display: flex; align-items: center; gap: .65rem; min-height: 44px; }
 .recordings input { flex: none; width: 1.3rem; min-height: 1.3rem; height: 1.3rem; padding: 0; accent-color: var(--teal); }
+.longest { padding: .1rem .55rem; border-radius: 6px; background: #d2f0dc; color: #14532d; font-size: .82rem; font-weight: 600; }
+.publish-files { display: grid; gap: .75rem; margin: 1.25rem 0; padding-top: 1.25rem; border-top: 1px solid #d5e2e9; }
+.publish-files .primary { border-color: #b9cbd5; background: #fff; color: var(--navy); }
+.publish-files h3 { margin: 0; font-size: 1rem; }
 .recordings video { display: block; width: 100%; max-width: 34rem; aspect-ratio: 16 / 9; border-radius: 10px; background: var(--navy); }
 .error { color: var(--red); font-size: .92rem; font-weight: 600; }
 .error:empty { display: none; }

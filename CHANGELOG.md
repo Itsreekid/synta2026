@@ -1,3 +1,7 @@
+## 2026-12-26 — Replay ready after « Terminer »
+
+One click on « Terminer »; when Zoom has sent the recordings, the session waits in « À traiter » (« Replays à publier » for the teacher) with its longest recording already ticked. Resources can be added next to the publish button. Nothing is published without a click. Publishing now moves every Zoom room of the session to the Zoom trash (same verified-copy rule), when ZOOM_TRASH_AFTER_PUBLISH_ENABLED and the Zoom delete scope are active. No migration. Tested with a fake Zoom only.
+
 ## 2026-12-26 — Simpler teacher space
 
 Next session in a large card on top; « Lancer » only on the day; tabs « À venir », « Replays à publier », « Publiés » hidden when empty; compact phone header; no repeated title for free sessions. « Mes cours » opens the first chapter on wide screens, with « Ajouter une leçon » and « Ajouter un fichier » as the main actions. The page refreshes itself when a session's day comes, starts or ends. Display only, no migration.

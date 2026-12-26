@@ -197,7 +197,7 @@
         trigger.disabled = true;
         try {
             await request('/api/live/' + session.id + '/finish', 'PATCH');
-            toast('Séance terminée. Le replay sera dans « Replays à publier » dès que Zoom l’aura envoyé.');
+            toast('Séance terminée. Dès que Zoom aura envoyé le replay, il sera prêt dans « Replays à publier » : ajoutez vos ressources, puis publiez.');
         } catch (error) { toast(error.message, true); }
         await load();
     }
@@ -286,7 +286,9 @@
     const note = textContent => el('p', { className: 'note', textContent });
     const actions = (...items) => el('div', { className: 'actions' }, ...items);
 
+    let picks = null; // recordings ticked by hand: kept when the panel is redrawn, for example after adding a PDF
     function openManager(session) {
+        picks = null;
         managed = session;
         panelName = session.ended ? 'replays' : 'files';
         show(manager);
@@ -370,24 +372,29 @@
             const publish = el('button', { type: 'submit', className: 'primary', id: 'replay-submit', disabled: true, textContent: session.has_replay ? 'Remplacer le replay' : 'Publier le replay' });
             const chosen = () => [...list.querySelectorAll('input:checked')].map(input => input.value);
             const choose = () => { publish.disabled = sending || !chosen().length; };
-            const publishForm = el('form', { onsubmit: event => { event.preventDefault(); void publishReplay(session, chosen(), error, choose); } }, hint, list, error, actions(publish));
+            const publishForm = el('form', { id: 'publish-form', onsubmit: event => { event.preventDefault(); void publishReplay(session, chosen(), error, choose); } }, hint, list);
+            publish.setAttribute('form', 'publish-form');
             request('/api/teacher/sessions/' + session.id + '/recordings').then(({ recordings }) => {
                 const ready = recordings.filter(item => ['needs_review', 'published'].includes(item.status));
                 const failed = recordings.some(item => item.status === 'failed');
                 hint.textContent = [
-                    ready.length > 1 ? 'Zoom a enregistré ' + ready.length + ' parties. Regardez-les et cochez celles à publier.' : ready.length ? 'Regardez l’enregistrement avant de le publier. Les élèves qui ont accès à la séance pourront le voir.' : '',
+                    ready.length > 1 ? 'Zoom a enregistré ' + ready.length + ' parties.' + (ready.some(item => item.suggested) ? ' La plus longue est déjà cochée : vérifiez que c’est la bonne.' : ' Regardez-les et cochez celles à publier.') : ready.length ? 'Regardez l’enregistrement avant de le publier. Les élèves qui ont accès à la séance pourront le voir.' : '',
                     failed ? 'Une partie n’a pas pu être copiée depuis Zoom. Contactez l’équipe Synta.' : recordings.length > ready.length ? 'La copie depuis Zoom n’est pas terminée. Revenez dans quelques minutes.' : '',
                 ].filter(Boolean).join(' ');
-                list.replaceChildren(...ready.map((item, index) => {
+                // The suggested part comes first; the others keep their number, in recording order.
+                const shown = ready.map((item, index) => [item, index]).sort(([a], [b]) => b.suggested - a.suggested);
+                list.replaceChildren(...shown.map(([item, index]) => {
                     const end = item.recording_end && hour.format(new Date(item.recording_end));
                     const label = (ready.length > 1 ? 'Partie ' + (index + 1) + ', ' : '') + 'de ' + hour.format(new Date(item.recording_start)) + (end ? ' à ' + end : '');
                     const video = el('video', { controls: true, preload: 'none', playsInline: true, src: '/api/teacher/recordings/' + item.id + '/video' });
                     video.setAttribute('aria-label', 'Enregistrement ' + label);
-                    return el('li', {}, el('label', {}, el('input', { type: 'checkbox', value: item.id, checked: item.status === 'published' || ready.length === 1, onchange: choose }), label), video);
+                    return el('li', {}, el('label', {}, el('input', { type: 'checkbox', value: item.id, checked: picks ? picks.includes(item.id) : item.status === 'published' || item.suggested,
+                        onchange: () => { picks = chosen(); choose(); } }), label, item.suggested && ready.length > 1 && el('span', { className: 'longest', textContent: 'La plus longue' })), video);
                 }));
                 choose();
             }).catch(problem => { hint.textContent = ''; error.textContent = problem.message; });
-            return [watch, publishForm];
+            // Everything to finish a session in one place: the video, the resources, then the button.
+            return [watch, publishForm, el('section', { className: 'publish-files' }, el('h3', { textContent: 'Ressources' }), ...panels.files(session).filter(Boolean)), error, actions(publish)];
         },
     };
 
@@ -400,6 +407,7 @@
         choose();
         try {
             await request('/api/live/admin/recordings/publish', 'POST', { sessionId: session.id, importIds });
+            picks = null;
             toast('Replay publié.');
         } catch (problem) { error.textContent = problem.message; }
         sending = false;

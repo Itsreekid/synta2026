@@ -4,6 +4,7 @@
 // Chapters are shared between courses: a teacher edits a chapter only when EVERY course using it is theirs.
 // Every function takes the teacher id verified by the session, never one sent by the browser.
 // =====================================================
+import { markSuggested } from "./zoom-recordings.js";
 import { liveFeatures } from "./live-features.js";
 import { courseCatalogReady } from "./course-catalog.js";
 
@@ -92,9 +93,9 @@ export async function resourceAccess(db, teacherId, resourceId) {
 /** Zoom recordings copied to Synta for a session, in order. Unmatched or deleted ones stay with the administration. */
 export async function sessionRecordings(db, sessionId) {
   if (!liveFeatures.recordingsTable) return [];
-  return (await db.query(
+  return markSuggested((await db.query(
     `SELECT id, recording_start, recording_end, file_size, status FROM zoom_recording_imports
-     WHERE live_session_id = $1 AND status <> 'discarded' AND delete_requested_at IS NULL ORDER BY recording_start, id`, [sessionId])).rows;
+     WHERE live_session_id = $1 AND status <> 'discarded' AND delete_requested_at IS NULL ORDER BY recording_start, id`, [sessionId])).rows);
 }
 
 /** { sessionId, key } of a stored recording, or null. */

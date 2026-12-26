@@ -9,7 +9,7 @@ import { EventEmitter } from 'node:events';
 import { queueRecordingEvent,processNextRecording,createRecordingWorker } from '../services/zoom-recordings.js';
 import { settleRecording,resolveOccurrence,requestRecordingDeletion,restoreRecording,processNextDeletion } from '../services/recording-jobs.js';
 import { createRecordingDiscovery } from '../services/recording-discovery.js';
-import { planZoomCleanup, runZoomCleanup, trashPublishedFiles } from '../services/zoom-published-trash.js';
+import { planZoomCleanup, runZoomCleanup, trashPublishedFiles, trashSessionFiles } from '../services/zoom-published-trash.js';
 import { validatedDestination,isPublicAddress,downloadRecording } from '../utils/recording-download.js';
 import { detectLiveFeatures,recordingDiagnostics,recordingImportsEnabled } from '../services/live-features.js';
 
@@ -223,6 +223,25 @@ test('recording reliability on disposable PostgreSQL',{skip:!process.env.BUGI_QA
         assert.equal((await runZoomCleanup(client,sid,uuid,cleanup)).selected,0);
       }finally{client.release();}
       assert.equal((await storage.head(saved.object_key)).ContentLength,4,'the Synta copy is untouched');
+    });
+    await t.test('publishing cleans every Zoom room of the session, and only that session',async()=>{
+      const sid=await session('rooms');await session('rooms','2030-01-08T18:00:00Z');
+      const rooms={'room-main':event('rooms','room-main','main-file'),'room-short':event('rooms','room-short','short-file','2030-01-01T17:50:00Z'),'room-next':event('rooms','room-next','next-file','2030-01-08T18:00:00Z')};
+      for(const data of Object.values(rooms))await queueRecordingEvent(db,data);
+      while(await processNextRecording(db,deps));
+      const main=await row('main-file'),calls=[];
+      const cleanup={recordings:async uuid=>rooms[uuid].object,storage,trash:async(_,id)=>{calls.push(id);}};
+      const client=await db.connect();
+      try{
+        assert.equal((await trashSessionFiles(client,sid,'room-main',[main],cleanup)).moved,0,'nothing before publication');
+        await db.query("UPDATE zoom_recording_imports SET status='published' WHERE id=$1",[main.id]);
+        await db.query('UPDATE live_sessions SET replay_url=$1 WHERE id=$2',[main.object_key,sid]);
+        const refused={...cleanup,trash:async()=>{calls.push('try');throw Object.assign(new Error('scope'),{reason:'permissions'});}};
+        assert.equal((await trashSessionFiles(client,sid,'room-main',[main],refused)).moved,0);assert.deepEqual(calls,['try'],'stops at a missing permission');calls.length=0;
+        assert.deepEqual(await trashSessionFiles(client,sid,'room-main',[main],cleanup),{moved:2,selected:2,kept:0});
+        assert.deepEqual(calls,['main-file','short-file'],'the next session is untouched');
+        assert.equal((await storage.head((await row('short-file')).object_key)).ContentLength,4,'the short part stays on Synta');
+      }finally{client.release();}
     });
     await t.test('ambiguous occurrence requires explicit resolution without changing existing associations',async()=>{
       const first=await session('ambiguous');await session('ambiguous');await queueRecordingEvent(db,event('ambiguous','occ-ambiguous','ambiguous-file'));

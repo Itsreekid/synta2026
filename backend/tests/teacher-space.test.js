@@ -313,10 +313,12 @@ test("espace enseignant", { skip: !process.env.BUGI_QA_POSTGRES_PORT, timeout: 2
       };
       const [done, soon, english1] = [await session(algo, "Les matrices", -3, { status: "completed" }), await session(algo, "Bientôt", 30), await session(english, "Listening", -4, { status: "completed" })];
       const [first, second] = [await recorded(done, inDays(-3)), await recorded(done, new Date(Date.parse(inDays(-3)) + 3600000).toISOString())];
+      await db.query("UPDATE zoom_recording_imports SET recording_end = recording_end + INTERVAL '30 minutes' WHERE id=$1", [second]);
       const [early, foreignPart] = [await recorded(soon, inDays(-1)), await recorded(english1, inDays(-4))];
 
       const list = await api(teacher, "GET", `/api/teacher/sessions/${done}/recordings`);
       assert.deepEqual(list.body.recordings.map(row => [row.id, row.status]), [[first, "needs_review"], [second, "needs_review"]], list.text);
+      assert.deepEqual(list.body.recordings.map(row => row.suggested), [false, true], "the longest part is suggested");
       assert.doesNotMatch(list.text, /private-file|object_key|live-replays/);
       const watch = await api(teacher, "GET", `/api/teacher/recordings/${first}/video`);
       assert.equal(watch.status, 303, watch.text);
@@ -409,7 +411,8 @@ test("espace enseignant", { skip: !process.env.BUGI_QA_POSTGRES_PORT, timeout: 2
           await until(() => evaluate("!document.getElementById('manager').open"), "back closes the manager");
           await evaluate(`document.querySelector('[data-filter=todo]').click(); [...document.querySelectorAll('.agenda li')].find(item => item.querySelector('h3')?.textContent === 'Les matrices').querySelector('.actions button').click()`);
           await until(() => evaluate("document.querySelectorAll('#recordings video').length === 2"), "recordings listed");
-          assert.equal(await evaluate("document.getElementById('replay-submit').disabled"), true, "nothing is ticked for the teacher when there are several parts");
+          assert.deepEqual(await evaluate("[[...document.querySelectorAll('#recordings input')].map(input => input.checked), document.getElementById('replay-submit').disabled]"), [[true, false], false], "the longest part is first and ready to publish");
+          assert.ok(await evaluate("[...document.querySelectorAll('.publish-files button')].some(item => item.textContent === 'Ajouter des ressources')"), "resources are added in the same place");
           await fits("replay " + width); await shoot("replay-" + width);
           await evaluate("history.back()");
           await until(() => evaluate("!document.getElementById('manager').open"), "back closes the manager again");
@@ -455,7 +458,7 @@ test("espace enseignant", { skip: !process.env.BUGI_QA_POSTGRES_PORT, timeout: 2
         await until(() => evaluate("!document.querySelector('dialog[open]') && !document.getElementById('session-list').textContent.includes('Titre corrigé')"), "cancelled, everything closed");
         await evaluate(`document.querySelector('[data-filter=todo]').click(); [...document.querySelectorAll('.agenda li')].find(item => item.querySelector('h3')?.textContent === 'Les matrices').querySelector('.actions button').click()`);
         await until(() => evaluate("document.querySelectorAll('#recordings input').length === 2"), "recordings ready");
-        await evaluate("document.querySelector('#recordings input').click(); document.getElementById('replay-submit').click()");
+        await evaluate("document.getElementById('replay-submit').click()");
         await until(() => evaluate("document.querySelector('#manager-panel .published') && document.getElementById('replay-submit')?.textContent === 'Remplacer le replay'"), "replay published from the page");
         await shoot("published");
         const real = errors.filter(message => !/Failed to load resource|ERR_/.test(message));

@@ -9,7 +9,7 @@ import test from "node:test";
 import express from "express";
 import pg from "pg";
 import {
-  PART_SIZE, matchSession, processNextRecording, queueRecordingEvent, recordingObjectKey,
+  PART_SIZE, markSuggested, matchSession, processNextRecording, queueRecordingEvent, recordingObjectKey,
   selectRecordingSegments, urlValidationResponse, verifyZoomSignature,
 } from "../services/zoom-recordings.js";
 import { liveSessionAccess, setExtendedLiveAccess } from "../utils/offerAccess.js";
@@ -55,6 +55,19 @@ test("one MP4 per recording segment, preferring screen share with speaker view",
   ]);
   assert.deepEqual(segments.map(segment => segment.id), ["share-1", "speaker-2"]);
   assert.deepEqual(selectRecordingSegments(null), []);
+});
+
+test("the longest recording of a session is suggested, never published or guessed", () => {
+  const part = (id, minutes, extra = {}) => ({ id, live_session_id: "s1", status: "needs_review", file_size: "10",
+    recording_start: new Date("2030-01-01T17:00:00Z"), recording_end: minutes === null ? null : new Date(Date.parse("2030-01-01T17:00:00Z") + minutes * 60000), ...extra });
+  const suggested = rows => markSuggested(rows).filter(row => row.suggested).map(row => row.id);
+  assert.deepEqual(suggested([part("short", 3), part("long", 80), part("other", 5, { live_session_id: "s2" })]), ["long", "other"], "one per session");
+  assert.deepEqual(suggested([part("short", 3), part("long", 80, { status: "importing" })]), [], "waits for the longest one");
+  assert.deepEqual(suggested([part("short", 3), part("long", 80, { status: "failed" })]), [], "a failed long part needs a person");
+  assert.deepEqual(suggested([part("long", 80), part("chosen", 3, { status: "published" })]), [], "a person already chose");
+  assert.deepEqual(suggested([part("small", 90), part("big", null, { file_size: "900" })]), ["big"], "file size when an end time is missing");
+  assert.deepEqual(suggested([part("lost", 80, { live_session_id: null })]), []);
+  assert.deepEqual(suggested([]), []);
 });
 
 test("recordings match the closest occurrence of a recurring meeting, or go to review", () => {

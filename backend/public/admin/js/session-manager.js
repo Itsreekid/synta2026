@@ -2,6 +2,7 @@
     let sessionId;
     let selectedTab = 'replays';
     let opener;
+    let picks = null; // recordings ticked by hand: kept when the panel is redrawn, for example after adding a PDF
     const dialog = document.createElement('dialog');
     dialog.className = 'session-manager';
     dialog.setAttribute('aria-labelledby', 'session-manager-title');
@@ -94,7 +95,7 @@
             ${session.zoom_meeting_id && liveFeatures.recordingDiagnostics?.status === 'ready' ? '<button type="button" class="btn-secondary" data-recover><i class="fas fa-search" aria-hidden="true"></i> Rechercher sur Zoom</button>' : ''}
             ${session.replay_source==='zoom' && liveFeatures.recordingDiagnostics?.status === 'ready' ? '<button type="button" class="btn-secondary" data-clean-zoom><i class="fas fa-broom" aria-hidden="true"></i> Nettoyer Zoom</button>' : ''}</div>
             ${featuresLoadError ? '<p class="session-manager-empty">'+RecordingUI.esc(featuresLoadError)+'</p>' : '<p class="zoom-readiness">'+RecordingUI.esc(RECORDING_DIAGNOSTICS[liveFeatures.recordingDiagnostics?.status] || (liveFeatures.recordings ? 'Enregistrements disponibles pour révision.' : RECORDING_DIAGNOSTICS.missing_migration))+'</p>'}
-            ${!liveFeatures.recordings || featuresLoadError ? '' : recordingsLoadError ? '<p class="session-manager-empty">Impossible de charger les segments. Utilisez Actualiser pour réessayer.</p>' : !segments.length ? '<p class="session-manager-empty">Aucun segment importé pour cette séance.</p>' : '<input class="session-manager-search" type="search" aria-label="Rechercher un segment" placeholder="Rechercher un segment…"><div class="zoom-recording-list session-manager-list" id="recordings-'+session.id+'">'+recordingGroups(session,segments)+'</div><p data-no-results hidden>Aucun segment correspondant.</p>'+ (segments.some(recording=>['needs_review','published'].includes(recording.status))?'<div class="zoom-publish-actions"><button type="button" class="btn-primary" data-publish>Publier la sélection</button><small>Visible aux étudiants uniquement après publication.</small></div>':'')}
+            ${!liveFeatures.recordings || featuresLoadError ? '' : recordingsLoadError ? '<p class="session-manager-empty">Impossible de charger les segments. Utilisez Actualiser pour réessayer.</p>' : !segments.length ? '<p class="session-manager-empty">Aucun segment importé pour cette séance.</p>' : '<input class="session-manager-search" type="search" aria-label="Rechercher un segment" placeholder="Rechercher un segment…"><div class="zoom-recording-list session-manager-list" id="recordings-'+session.id+'">'+recordingGroups(session,segments)+'</div><p data-no-results hidden>Aucun segment correspondant.</p>'+ (segments.some(recording=>['needs_review','published'].includes(recording.status))?'<div class="zoom-publish-actions"><button type="button" class="btn-secondary" data-add-files>Ajouter des ressources</button><button type="button" class="btn-primary" data-publish>Publier la sélection</button><small>Visible aux étudiants uniquement après publication.</small></div>':'')}
             ${liveFeatures.recordingDiagnostics?.schema === 'ready' || ['ready','disabled'].includes(liveFeatures.recordingDiagnostics?.status) ? '<details class="zoom-trash" data-trash><summary><i class="fas fa-trash" aria-hidden="true"></i> Corbeille <span data-trash-count>…</span></summary><div data-trash-list class="zoom-trash-list"></div></details>' : ''}`;
         panel.querySelector('[data-upload]').onclick = () => uploadReplay(session.id);
         if (liveFeatures.freeReplays && session.replay_url && session.status==='completed') {
@@ -181,18 +182,24 @@
         if(clean)clean.onclick=()=>openZoomCleanup(panel,session);
         const trash=panel.querySelector('[data-trash]');if(trash){trash.open=Boolean(trashOpen);void openTrash(panel,session);}
         const publish = panel.querySelector('[data-publish]');
-        if (publish) publish.onclick = () => publishRecordings(session.id);
+        if (publish) {
+            publish.onclick = () => { picks = null; publishRecordings(session.id); };
+            panel.querySelector('[data-add-files]').onclick = () => uploadSessionFiles(session.id);
+        }
         const updatePublish=()=>{if(publish)publish.textContent='Publier la sélection ('+panel.querySelectorAll('.recording-pick:checked').length+')';};
         panel.querySelectorAll('.recording-pick').forEach((checkbox,index) => {
             checkbox.setAttribute('aria-label', 'Sélectionner le segment ' + (index+1));
             checkbox.onchange=()=>{
-                if(!checkbox.checked){updatePublish();return;}
                 const occurrence=allRecordings.find(recording=>recording.id===checkbox.value)?.zoom_meeting_uuid;
-                for(const other of panel.querySelectorAll('.recording-pick')){
+                if(checkbox.checked)for(const other of panel.querySelectorAll('.recording-pick')){
                     if(allRecordings.find(recording=>recording.id===other.value)?.zoom_meeting_uuid!==occurrence)other.checked=false;
                 }
+                picks=[...panel.querySelectorAll('.recording-pick:checked')].map(input=>input.value);
+                updatePublish();
             };
+            if(picks)checkbox.checked=picks.includes(checkbox.value);
         });
+        updatePublish();
         searchList(panel);
     }
     async function recordingRequest(path,body,method='POST') {
@@ -364,7 +371,7 @@
         document.querySelector('#manager-details [data-finish]')?.addEventListener('click',async event=>{
             if(!confirm('Marquer cette séance terminée sur Synta ? Terminez aussi la réunion pour tous dans Zoom. Les enregistrements arriveront après leur traitement par Zoom.'))return;
             event.currentTarget.disabled=true;
-            try{const response=await fetch(API+'/api/live/'+encodeURIComponent(session.id)+'/finish',{method:'PATCH',credentials:'include'});const data=await response.json();if(!response.ok)throw new Error(data.error||'Action impossible.');await loadSessions();window.sessionManagerNotice('Séance terminée. En attente des enregistrements Zoom ; publication manuelle.','success');}
+            try{const response=await fetch(API+'/api/live/'+encodeURIComponent(session.id)+'/finish',{method:'PATCH',credentials:'include'});const data=await response.json();if(!response.ok)throw new Error(data.error||'Action impossible.');await loadSessions();window.sessionManagerNotice('Séance terminée. Dès que Zoom aura envoyé le replay, il sera prêt dans « À traiter » : ajoutez vos ressources, puis publiez.','success');}
             catch(error){window.sessionManagerNotice(error.message,'error');document.querySelector('[data-finish]')?.removeAttribute('disabled');}
         });
         document.querySelector('#manager-details [data-reschedule]')?.addEventListener('click',()=>reschedule(session));
@@ -588,7 +595,7 @@
     }
     dialog.querySelector('[data-refresh]').onclick = refresh;
     window.openSessionManager = (id, trigger, remind = false) => {
-        sessionId=id;opener=trigger;selectedTab='replays';notice.textContent='';
+        sessionId=id;opener=trigger;selectedTab='replays';picks=null;notice.textContent='';
         remindButton.hidden=true;dialog.querySelector('.session-reminder')?.remove();
         dialog.showModal();
         document.documentElement.classList.add('session-manager-open');

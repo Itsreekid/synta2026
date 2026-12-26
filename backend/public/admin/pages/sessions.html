@@ -674,7 +674,7 @@ async function loadRecordings() {
 
 const RECORDING_REASONS = {
     admin_approval_required: 'Prêt : validation administrateur requise.',
-    multiple_segments: 'Plusieurs segments : choisissez ceux à publier.',
+    multiple_segments: 'Plusieurs segments : le plus long est déjà coché.',
     replay_exists: 'Un replay existe déjà : publiez pour le remplacer.',
     no_matching_session: 'Séance non identifiée automatiquement.',
     ambiguous_session: 'Plusieurs séances possibles : choisissez la bonne.',
@@ -983,6 +983,7 @@ function renderCard(s, status) {
                 <span class="meta-chip"><i class="fas fa-calendar"></i> ${dateStr}</span>
                 <span class="meta-chip"><i class="fas fa-clock"></i> ${timeStr} · ${s.duration_minutes} min</span>
                 ${s.access_policy === 'any_selected' ? `<span class="meta-chip">${s.course_ids.length} cours · ${s.offer_ids.length} offres</span>` : s.course?.title ? `<span class="meta-chip"><i class="fas fa-book"></i> ${escT(s.course.title)}</span>` : ''}
+                ${status === 'completed' && allRecordings.some(rec => rec.live_session_id === s.id && rec.suggested) ? '<span class="meta-chip badge-offer"><i class="fas fa-video"></i> Replay prêt à publier</span>' : ''}
                 ${offerBadge}
                 ${audienceBadge}
                 ${s.zoom_meeting_id ? `<span class="meta-chip" style="color:#718096;font-size:0.72rem">Meeting ID: ${escT(s.zoom_meeting_id)}</span>` : ''}
@@ -1410,10 +1411,10 @@ function escT(str) {
     return d.innerHTML;
 }
 </script>
-<script src="/admin/js/recording-ui.js?v=2"></script>
+<script src="/admin/js/recording-ui.js?v=3"></script>
 <script src="/js/replay-player.js?v=4"></script>
 <script src="/admin/js/free-replay-picker.js?v=1"></script>
-<script src="/admin/js/session-manager.js?v=21"></script>
+<script src="/admin/js/session-manager.js?v=22"></script>
 <script src="/admin/js/zoom-cleanup.js?v=1"></script>
 <script src="/admin/js/historical-replay.js?v=4"></script>
 </body>

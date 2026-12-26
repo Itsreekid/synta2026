@@ -380,6 +380,10 @@ test('session management dialog uses existing replay and resource actions on des
             await evaluate(`openSessionManager('${multiId}')`);
             await until(()=>evaluate("document.querySelector('[data-refresh]').disabled===false"),'multi session loaded');
             await until(()=>evaluate("document.querySelectorAll('#manager-replays .recording-pick').length===2"),'review segments');
+            assert.equal(await evaluate("document.querySelectorAll('#manager-replays .recording-pick:checked').length+'|'+document.querySelector('[data-publish]').textContent"),'1|Publier la sélection (1)','the longest part is ticked in advance');
+            if(process.env.SESSION_MANAGER_SCREENSHOTS){await evaluate("document.querySelector('[data-publish]').scrollIntoView({block:'end'})");await screenshot(process.env.SESSION_MANAGER_SCREENSHOTS+'-ready.png');}
+            await evaluate("document.querySelector('#manager-replays .recording-pick:checked').click();refreshSessionManager()");
+            assert.equal(await evaluate("document.querySelectorAll('#manager-replays .recording-pick:checked').length"),0,'a choice made by hand survives a redraw');
             assert.equal(await evaluate("document.querySelector('#session-manager-title b')===null"),true);
             assert.match(await evaluate("document.getElementById('manager-replays').textContent"),/Prêt à publier.*Échec.*En attente.*Importation/s);
             await evaluate("document.querySelector('#manager-replays input[type=search]').value='Échec';document.querySelector('#manager-replays input[type=search]').dispatchEvent(new Event('input'))");

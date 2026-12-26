@@ -4,7 +4,7 @@ import { recordingLog } from './recording-jobs.js';
 // confirms the « Nettoyer Zoom » list: no scan of old sessions, no retry on startup.
 // Rule: a file may leave Zoom only when its part has a verified copy on Synta. Missing proof keeps it on Zoom.
 
-// Verified copies of an occurrence, only while the session's live replay comes from that same occurrence.
+// Verified copies of an occurrence, only while the session's live replay is itself a Zoom recording of that session.
 const verifiedCopies = `
   SELECT r.id, r.zoom_file_id, r.file_size, r.recording_start, r.object_key
   FROM live_sessions s
@@ -16,7 +16,7 @@ const verifiedCopies = `
     AND r.file_size>0 AND r.bytes_transferred=r.file_size
     AND EXISTS (SELECT 1 FROM zoom_recording_transfers t WHERE t.import_id=r.id AND t.object_key=r.object_key
       AND t.completed_at IS NOT NULL AND t.multipart_upload_id IS NULL AND t.expected_size=r.file_size)
-    AND EXISTS (SELECT 1 FROM zoom_recording_imports p WHERE p.live_session_id=s.id AND p.zoom_meeting_uuid=$2
+    AND EXISTS (SELECT 1 FROM zoom_recording_imports p WHERE p.live_session_id=s.id
       AND p.status='published' AND p.object_key=s.replay_url)`;
 
 const isStored = async (storage, copy) =>
@@ -105,4 +105,18 @@ export async function trashPublishedFiles(client, sessionId, uuid, chosen, deps)
     // 404: Zoom no longer has any recording for this occurrence.
     return { moved: 0, selected: error.status === 404 ? 0 : chosen.length, kept: 0 };
   }
+}
+
+// Every Zoom room opened for the session, not only the published one: a room opened by mistake leaves a short recording too.
+export async function trashSessionFiles(client, sessionId, uuid, chosen, deps) {
+  const total = await trashPublishedFiles(client, sessionId, uuid, chosen, deps);
+  const { rows } = await client.query(
+    'SELECT DISTINCT zoom_meeting_uuid AS uuid FROM zoom_recording_imports WHERE live_session_id=$1 AND zoom_meeting_uuid<>$2', [sessionId, uuid]);
+  for (const other of rows) {
+    if (['rate_limit', 'permissions'].includes(total.problem?.reason)) break;
+    const result = await trashPublishedFiles(client, sessionId, other.uuid, [], deps);
+    for (const key of ['moved', 'selected', 'kept']) total[key] += result[key];
+    if (result.problem) total.problem ??= result.problem;
+  }
+  return total;
 }

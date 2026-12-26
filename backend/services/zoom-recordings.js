@@ -64,6 +64,29 @@ export function selectRecordingSegments(files) {
   return [...segments.entries()].sort(([a], [b]) => a - b).map(([, { file }]) => file);
 }
 
+/**
+ * Marks the longest recording of each session as `suggested`: the publishing screens tick it in advance, a person
+ * still publishes it. Nothing is suggested once a part is published, or while the longest one is not copied yet.
+ */
+export function markSuggested(rows) {
+  const sessions = new Map();
+  for (const row of rows) {
+    if (row.live_session_id === null) continue; // not matched to a session yet
+    if (!sessions.has(row.live_session_id)) sessions.set(row.live_session_id, []);
+    sessions.get(row.live_session_id).push(row);
+  }
+  const suggested = new Set();
+  for (const parts of sessions.values()) {
+    if (parts.some(part => part.status === "published")) continue;
+    const seconds = part => part.recording_end ? new Date(part.recording_end) - new Date(part.recording_start) : NaN;
+    const length = parts.every(part => seconds(part) > 0) ? seconds : part => Number(part.file_size) || 0;
+    const longest = parts.reduce((best, part) => length(part) > length(best)
+      || (length(part) === length(best) && new Date(part.recording_start) < new Date(best.recording_start)) ? part : best);
+    if (longest.status === "needs_review") suggested.add(longest);
+  }
+  return rows.map(row => ({ ...row, suggested: suggested.has(row) }));
+}
+
 export function matchSession(sessions, startedAtMs) {
   const candidates = sessions
     .map(session => {
