@@ -1,3 +1,7 @@
+## 2026-12-26 — Simpler teacher space
+
+Next session in a large card on top; « Lancer » only on the day; tabs « À venir », « Replays à publier », « Publiés » hidden when empty; compact phone header; no repeated title for free sessions. « Mes cours » opens the first chapter on wide screens, with « Ajouter une leçon » and « Ajouter un fichier » as the main actions. The page refreshes itself when a session's day comes, starts or ends. Display only, no migration.
+
 ## 2026-12-26 — A teacher for a free session
 
 « Nouvelle séance gratuite » and « Modifier » have an optional « Enseignant » menu, also for old campaigns. The chosen teacher gets every date of the campaign in « Mes séances », labelled « Gratuite » with its classes. Migration `202612260003_free_session_teacher.sql` (one nullable column), approved by the owner; applied by the next deploy. Until then the menu stays hidden.

@@ -32,10 +32,11 @@
                 <h1 id="sessions-title">Mes séances</h1>
                 <button type="button" class="primary" id="new-session">Nouvelle séance</button>
             </div>
+            <div id="next-session"></div>
             <div class="filters" role="group" aria-label="Afficher les séances">
                 <button type="button" data-filter="upcoming" aria-pressed="true">À venir</button>
-                <button type="button" data-filter="todo" aria-pressed="false">À traiter</button>
-                <button type="button" data-filter="published" aria-pressed="false">Replays publiés</button>
+                <button type="button" data-filter="todo" aria-pressed="false">Replays à publier</button>
+                <button type="button" data-filter="published" aria-pressed="false">Publiés</button>
                 <select id="course-filter" aria-label="Classe et cours" hidden></select>
             </div>
             <p id="sessions-status" class="note" role="status">Chargement…</p>

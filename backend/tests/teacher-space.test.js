@@ -380,6 +380,11 @@ test("espace enseignant", { skip: !process.env.BUGI_QA_POSTGRES_PORT, timeout: 2
         for (const width of [360, 1440]) {
           await open("/enseignant", token(teacher, "teacher"), width);
           await until(() => evaluate("document.querySelectorAll('.agenda > li').length >= 3"), "sessions listed");
+          assert.equal(await evaluate("document.querySelector('.next h2').textContent + '|' + document.querySelectorAll('.next .launch').length"), "Les boucles|1", "the session of the moment is on top");
+          assert.equal(await evaluate("document.querySelectorAll('.agenda .launch').length"), 0, "a session of another day has no launch button");
+          assert.ok(!await evaluate("document.getElementById('session-list').textContent.includes('Les boucles')"), "not listed twice");
+          assert.ok(!/undefined|null|NaN/.test(await evaluate("document.getElementById('view-seances').textContent")), "no stray value on the page");
+          assert.equal(await evaluate("new Set([...document.querySelectorAll('[data-filter]')].map(item => item.offsetTop)).size"), 1, "the tabs stay on one line");
           await fits("sessions " + width); await shoot("sessions-" + width);
           await evaluate("document.getElementById('new-session').click()");
           await until(() => evaluate("document.getElementById('session-dialog').open"), "dialog");
@@ -393,6 +398,7 @@ test("espace enseignant", { skip: !process.env.BUGI_QA_POSTGRES_PORT, timeout: 2
           assert.equal(await evaluate("(() => { const search = document.querySelector('#manager-panel [type=search]'); const shown = value => { search.value = value; search.dispatchEvent(new Event('input')); return [...document.querySelectorAll('#manager-panel .files > li')].filter(item => !item.hidden).length; }; return shown('tri') + '|' + shown(''); })()"), "2|6");
           await fits("files " + width); await shoot("files-" + width);
           await evaluate("document.getElementById('tab-details').click()");
+          assert.ok(await evaluate("document.getElementById('manager-panel').textContent.includes('Ouvrir la salle en avance')"));
           await fits("details " + width); await shoot("details-" + width);
           await evaluate("[...document.querySelectorAll('#manager-panel button')].find(item => item.textContent === 'Reporter la séance').click()");
           await until(() => evaluate("document.getElementById('session-dialog').open"), "postpone opens above");
@@ -411,8 +417,10 @@ test("espace enseignant", { skip: !process.env.BUGI_QA_POSTGRES_PORT, timeout: 2
           await evaluate("location.hash = '#cours'");
           const frame = "document.getElementById('view-cours').contentDocument";
           await until(() => evaluate(`${frame}.querySelectorAll('.chapter-item').length === 3`), "chapters listed");
+          if (width > 900) await until(() => evaluate(`!${frame}.getElementById('chapter-view').hidden && ${frame}.getElementById('chapter-title').textContent === ${frame}.querySelector('.chapter-item strong').textContent`), "first chapter already open");
+          else assert.equal(await evaluate(`${frame}.getElementById('chapter-view').hidden`), true, "phones start on the list");
           await evaluate(`[...${frame}.querySelectorAll('.chapter-item')].find(item => item.textContent.includes('algorithmes de tri')).click()`);
-          await until(() => evaluate(`!${frame}.getElementById('chapter-view').hidden && ${frame}.querySelector('.lesson-block')`), "chapter opened");
+          await until(() => evaluate(`${frame}.getElementById('chapter-title').textContent.includes('algorithmes de tri') && ${frame}.querySelector('.lesson-block')`), "chapter opened");
           assert.equal(await evaluate(`${frame}.getElementById('new-lesson').offsetParent !== null`), true);
           assert.equal(await evaluate(`[...${frame}.querySelectorAll('.courses-card, .course-level')].some(item => item.offsetParent)`), false, "no course links or activities");
           await shoot("cours-" + width);
@@ -435,9 +443,9 @@ test("espace enseignant", { skip: !process.env.BUGI_QA_POSTGRES_PORT, timeout: 2
           f.title.value = 'Séance depuis la page'; f.date.value = '${inDays(20).slice(0, 10)}'; f.time.value = '18:30'; document.getElementById('session-submit').click()`);
         await until(() => evaluate("document.getElementById('session-list').textContent.includes('Séance depuis la page')"), "session created");
         assert.equal((await one("SELECT to_char(scheduled_at AT TIME ZONE 'Africa/Tunis','HH24:MI') AS at FROM live_sessions WHERE title='Séance depuis la page'")).at, "18:30");
-        assert.equal(await evaluate("document.querySelectorAll('.agenda .stop').length"), 1, "only the started session can be finished");
-        await evaluate("window.confirm = () => true; document.querySelector('.agenda .stop').click()");
-        await until(() => evaluate("!document.querySelector('.agenda .stop') && !document.getElementById('session-list').textContent.includes('Les boucles')"), "finished from the card");
+        assert.equal(await evaluate("document.querySelectorAll('#view-seances .stop').length"), 1, "only the started session can be finished");
+        await evaluate("window.confirm = () => true; document.querySelector('#view-seances .stop').click()");
+        await until(() => evaluate("!document.querySelector('#view-seances .stop') && document.querySelector('.next h2').textContent !== 'Les boucles'"), "finished from the card");
         // Renaming, then cancelling, from the pop-up.
         const manage = title => evaluate(`[...document.querySelectorAll('.agenda > li')].find(item => item.querySelector('h3').textContent === '${title}').querySelector('.actions button').click(); document.getElementById('tab-details').click()`);
         await manage("Séance depuis la page");
@@ -566,6 +574,7 @@ test("espace enseignant", { skip: !process.env.BUGI_QA_POSTGRES_PORT, timeout: 2
             assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth + 1"));
             await evaluate(`{ const select = document.getElementById('course-filter'); select.value = '${id}'; select.dispatchEvent(new Event('change')); }`);
             assert.equal(await evaluate("document.querySelectorAll('.agenda h3').length"), 1);
+            assert.match(await evaluate("document.querySelector('.agenda h3').textContent"), /^[A-Z][a-zé]+ \d+/, "the day replaces the repeated title");
             if (shots) await screenshot(`${shots}/free-${width}.png`);
             await open("/admin/pages/free-session.html", token(admin, "admin"), width);
             await until(() => evaluate(`Boolean(document.querySelector('.campaign[data-id="${id}"] [data-edit]'))`), "campaigns");

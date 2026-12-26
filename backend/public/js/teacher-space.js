@@ -7,12 +7,16 @@
     const tunis = options => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Africa/Tunis', ...options });
     const dayName = tunis({ weekday: 'long', day: 'numeric', month: 'long' });
     const hour = tunis({ hour: '2-digit', minute: '2-digit' });
+    const dayKey = tunis({ year: 'numeric', month: '2-digit', day: '2-digit' });
+    const isToday = date => dayKey.format(date) === dayKey.format(new Date());
+    const dayLabel = date => isToday(date) ? 'aujourd’hui' : dayKey.format(date) === dayKey.format(new Date(Date.now() + 86400000)) ? 'demain' : dayName.format(date);
+    const capital = text => text[0].toUpperCase() + text.slice(1);
     let courses = [];
     let sessions = [];
 
     function el(tag, props = {}, ...children) {
         const element = Object.assign(document.createElement(tag), props);
-        element.append(...children.filter(child => child !== null && child !== false));
+        element.append(...children.filter(child => child != null && child !== false));
         return element;
     }
     const button = (label, onclick, className = 'plain') => el('button', { type: 'button', className, textContent: label, onclick });
@@ -54,14 +58,19 @@
 
     // ── Sessions ──
     const duration = minutes => minutes % 60 ? (minutes > 60 ? Math.floor(minutes / 60) + ' h ' + String(minutes % 60).padStart(2, '0') : minutes + ' min') : minutes / 60 + ' h';
-    const launch = session => link('Lancer la séance', '/enseignant/seances/' + session.id + '/lancer', 'plain launch');
+    const launch = (session, label = 'Lancer la séance', className = 'plain launch') => link(label, '/enseignant/seances/' + session.id + '/lancer', className);
 
     const fileSize = bytes => bytes >= 1048576 ? (bytes / 1048576).toFixed(1).replace('.', ',') + ' Mo' : Math.max(1, Math.round((Number(bytes) || 0) / 1024)) + ' Ko';
     const isLive = session => !session.ended && new Date(session.scheduled_at) <= new Date();
+    // The green button only appears on the day, so that a teacher never opens the room of another week by mistake.
+    const canLaunch = session => {
+        const start = new Date(session.scheduled_at);
+        return session.can_host && (isLive(session) || isToday(start) || start - Date.now() < 3600000);
+    };
     let filter = 'upcoming';
     const filters = {
         upcoming: [session => !session.ended, 'Aucune séance à venir. Créez la prochaine avec « Nouvelle séance ».'],
-        todo: [session => session.ended && !session.has_replay, 'Aucun replay à traiter.'],
+        todo: [session => session.ended && !session.has_replay, 'Aucun replay à publier.'],
         published: [session => session.ended && session.has_replay, 'Aucun replay publié pour le moment.'],
     };
 
@@ -76,16 +85,38 @@
         const start = new Date(session.scheduled_at);
         const [label, tone] = state(session);
         const chip = (textContent, className = '') => el('li', { textContent, className });
-        const manage = button('Gérer', () => openManager(session));
-        manage.setAttribute('aria-label', 'Gérer la séance ' + session.title);
+        // Every date of a free session has the campaign's title, already written above the group: the day is the useful title.
+        const byDay = session.free && session.title === 'Séance gratuite · ' + session.free.title;
         return el('li', { className: tone },
-            el('div', {}, el('h3', { dir: 'auto', textContent: session.title }),
-                el('ul', { className: 'chips' }, chip(label, 'state ' + tone), chip(dayName.format(start)),
+            el('div', {}, el('h3', { dir: 'auto', textContent: byDay ? capital(dayLabel(start)) : session.title }),
+                el('ul', { className: 'chips' }, chip(label, 'state ' + tone), !byDay && chip(dayLabel(start)),
                     chip(hour.format(start) + ', ' + duration(session.duration_minutes)),
                     session.free?.reserved > 0 && chip(session.free.reserved + (session.free.reserved > 1 ? ' réservations' : ' réservation')),
                     session.free?.paused && !session.ended && chip('Masquée aux élèves'))),
-            el('div', { className: 'actions' }, session.can_host && launch(session), session.can_finish && button('Terminer', event => finish(session, event.currentTarget), 'plain danger stop'), manage));
+            sessionActions(session));
     }
+    function sessionActions(session) {
+        const manage = button('Gérer', () => openManager(session));
+        manage.setAttribute('aria-label', 'Gérer la séance ' + session.title + ', ' + dayLabel(new Date(session.scheduled_at)));
+        return el('div', { className: 'actions' }, canLaunch(session) && launch(session),
+            session.can_finish && button('Terminer', event => finish(session, event.currentTarget), 'plain danger stop'), manage);
+    }
+
+    // The one thing a teacher opens this page for: the next session.
+    function nextCard(session) {
+        const start = new Date(session.scheduled_at);
+        const own = coursesOf(session);
+        return el('article', { className: 'next' },
+            el('p', { className: 'when' }, el('span', { textContent: isLive(session) ? 'En direct depuis' : capital(dayLabel(start)) }), ' ', el('strong', { textContent: hour.format(start) }),
+                ' ', el('span', { textContent: duration(session.duration_minutes) })),
+            el('div', {}, el('p', { className: 'next-course', dir: 'auto' }, ...courseTags(own, !session.free)),
+                el('h2', { dir: 'auto', textContent: session.free ? session.free.title : session.title }),
+                !canLaunch(session) && el('p', { className: 'next-note', textContent: 'Le bouton pour la lancer apparaîtra ici le jour même.' })),
+            sessionActions(session));
+    }
+    const courseTags = (own, withTitle = true) => own.flatMap((course, index) => [index > 0 && ' + ',
+        course.free && el('span', { className: 'class-name is-free', textContent: 'Gratuite' }), course.free && ' ',
+        el('span', { className: 'class-name', textContent: course.group }), withTitle && ' ' + course.title]).filter(Boolean);
 
     // Sessions are grouped by class and course: the same course name can exist in several classes.
     // A free session has no course: its campaign takes that place, with its own classes.
@@ -102,7 +133,7 @@
         return [...byCourse.values()].map(items => {
             const own = coursesOf(items[0]);
             return el('section', { className: 'course-group' },
-                el('h2', { dir: 'auto' }, ...own.flatMap((course, index) => [index > 0 && ' + ', course.free && el('span', { className: 'class-name is-free', textContent: 'Gratuite' }), course.free && ' ', el('span', { className: 'class-name', textContent: course.group }), ' ' + course.title]).filter(Boolean)),
+                el('h2', { dir: 'auto' }, ...courseTags(own)),
                 el('ul', { className: 'agenda' }, ...items.map(card)));
         });
     }
@@ -115,10 +146,16 @@
         select.replaceChildren(new Option('Tous mes cours', ''), ...choices.map(course => new Option(course.label, course.id)));
         select.value = picked;
         select.hidden = choices.length < 2;
-        const shown = sessions.filter(session => !picked || coursesOf(session).some(course => course.id === picked));
+        // Newest first: the last one still to come is the next. It has its own card, so the list leaves it out.
+        const next = sessions.filter(session => !session.ended && session.can_host).at(-1);
+        $('next-session').replaceChildren(...(next ? [nextCard(next)] : []));
+        const shown = sessions.filter(session => session !== next && (!picked || coursesOf(session).some(course => course.id === picked)));
+        const counts = Object.fromEntries(Object.entries(filters).map(([name, [matches]]) => [name, shown.filter(matches).length]));
+        if (!counts[filter]) filter = 'upcoming';
         for (const item of document.querySelectorAll('[data-filter]')) {
-            const [matches] = filters[item.dataset.filter];
-            const count = shown.filter(matches).length;
+            const count = counts[item.dataset.filter];
+            // An empty tab is hidden; « À venir » alone needs no tab at all.
+            item.hidden = item.dataset.filter === 'upcoming' ? !counts.todo && !counts.published : !count;
             item.setAttribute('aria-pressed', String(item.dataset.filter === filter));
             item.replaceChildren(item.dataset.label ||= item.textContent, ...(count ? [el('span', { textContent: count })] : []));
         }
@@ -126,7 +163,7 @@
         const list = shown.filter(matches);
         if (filter === 'upcoming') list.reverse(); // the next one first
         $('session-list').replaceChildren(...groups(list));
-        $('sessions-status').textContent = !choices.length ? 'Aucun cours ne vous est attribué pour le moment. Contactez l’équipe Synta.' : list.length ? '' : empty;
+        $('sessions-status').textContent = !choices.length ? 'Aucun cours ne vous est attribué pour le moment. Contactez l’équipe Synta.' : list.length ? '' : next && filter === 'upcoming' ? 'Aucune autre séance à venir.' : empty;
         $('new-session').disabled = !courses.length;
         if (manager.open) {
             const current = sessions.find(session => session.id === managed.id);
@@ -139,16 +176,28 @@
             const [list, own] = await Promise.all([request('/api/teacher/sessions'), request('/api/admin/courses')]);
             sessions = list.sessions;
             courses = CourseLabels.byClass(own.data);
+            shownAt = moment();
             render();
         } catch (error) { $('sessions-status').textContent = error.message; }
     }
+
+    // The page may stay open for hours: reload it when a session's day comes, when it starts and when it ends.
+    const moment = () => sessions.map(session => [canLaunch(session), isLive(session), Date.now() > Date.parse(session.scheduled_at) + session.duration_minutes * 60000]).join();
+    let shownAt = '';
+    function keepCurrent() {
+        if (document.hidden || manager.open || dialog.open || moment() === shownAt) return;
+        shownAt = moment();
+        load();
+    }
+    setInterval(keepCurrent, 30000);
+    document.addEventListener('visibilitychange', keepCurrent);
 
     async function finish(session, trigger) {
         if (!confirm('Terminer « ' + session.title + ' » sur Synta ? Terminez d’abord la réunion pour tous dans Zoom. Vous ne pourrez plus relancer cette séance.')) return;
         trigger.disabled = true;
         try {
             await request('/api/live/' + session.id + '/finish', 'PATCH');
-            toast('Séance terminée. Le replay sera dans « À traiter » dès que Zoom l’aura envoyé.');
+            toast('Séance terminée. Le replay sera dans « Replays à publier » dès que Zoom l’aura envoyé.');
         } catch (error) { toast(error.message, true); }
         await load();
     }
@@ -290,7 +339,8 @@
             const start = new Date(session.scheduled_at);
             const fact = (term, value) => [el('dt', { textContent: term }), el('dd', { textContent: value })];
             const facts = el('dl', {}, ...fact('Date', dayName.format(start) + ' à ' + hour.format(start)), ...fact('Durée', duration(session.duration_minutes)), ...fact('Cours', courseText(session)));
-            if (!session.can_rename) return [facts, session.description && el('p', { className: 'about', dir: 'auto', textContent: session.description }),
+            const early = session.can_host && !canLaunch(session) && actions(launch(session, 'Ouvrir la salle en avance', 'plain'));
+            if (!session.can_rename) return [facts, early, session.description && el('p', { className: 'about', dir: 'auto', textContent: session.description }),
                 note(session.free ? 'La date, le titre et les classes d’une séance gratuite sont gérés par l’administration.' : isLive(session) ? 'Le titre et la description seront modifiables après la séance.' : 'Cette séance est gérée par l’administration.')];
             const title = el('input', { maxLength: 200, required: true, value: session.title, autocomplete: 'off', dir: 'auto' });
             const description = el('textarea', { rows: 4, maxLength: 2000, value: session.description || '', dir: 'auto' });
@@ -306,7 +356,7 @@
                     await load();
                 } catch (problem) { error.textContent = problem.message; save.disabled = false; }
             } }, el('label', {}, 'Titre', title), el('label', {}, 'Description', description), error, actions(save));
-            return [facts, edit, session.can_manage && el('div', { className: 'manager-schedule' }, note('Si vous reportez ou annulez, les élèves concernés sont prévenus par notification et par e-mail.'),
+            return [facts, early, edit, session.can_manage && el('div', { className: 'manager-schedule' }, note('Si vous reportez ou annulez, les élèves concernés sont prévenus par notification et par e-mail.'),
                 actions(button('Reporter la séance', () => openDialog('postpone', session)), button('Annuler la séance', () => openDialog('cancel', session), 'plain danger')))];
         },
 

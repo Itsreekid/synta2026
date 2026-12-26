@@ -458,7 +458,7 @@
         const quizList = node('ul', undefined, 'quiz-list');
         quizList.append(...quizzes.map(quizRow));
         if (!quizzes.length) quizList.append(node('li', 'Aucun mini-défi pour cette leçon.', 'part-empty'));
-        const addQuiz = button('Mini-défi', 'fa-plus', 'studio-ghost compact is-primary', () => LessonTools.openQuizBuilder({
+        const addQuiz = button('Mini-défi', 'fa-plus', 'studio-ghost compact' + (teacher ? '' : ' is-primary'), () => LessonTools.openQuizBuilder({
             moduleId: current.id, context: 'Après la leçon « ' + lesson.title + ' »',
             onSaved: async ({ created, lesson: saved }) => {
                 if (created) {
@@ -483,7 +483,7 @@
             return chip;
         }));
         if (!hasFiles(lesson)) fileList.append(node('li', 'Aucun document ni série.', 'part-empty'));
-        const addFiles = button('Fichiers', 'fa-plus', 'studio-ghost compact is-primary', () => openLessonDialog(lesson, { focusFiles: true }));
+        const addFiles = button(teacher ? 'Ajouter un fichier' : 'Fichiers', 'fa-plus', 'studio-ghost compact is-primary', () => openLessonDialog(lesson, { focusFiles: true }));
 
         const parts = node('div', undefined, 'lesson-parts');
         parts.append(part('Mini-défis', quizList, addQuiz), part('Documents et séries', fileList, addFiles));
@@ -517,7 +517,7 @@
             items.push(lead);
         }
         items.push(...layout.groups.map((group, index) => lessonBlock(group, index, layout)));
-        if (!total && !layout.leading.length) items.push(node('li', 'Ce chapitre est vide. Ajoutez sa première leçon avec « Nouvelle leçon ».', 'lesson-empty'));
+        if (!total && !layout.leading.length) items.push(node('li', 'Ce chapitre est vide. Ajoutez sa première leçon avec « ' + (teacher ? 'Ajouter une leçon' : 'Nouvelle leçon') + ' ».', 'lesson-empty'));
         $('lesson-list').replaceChildren(...items);
     }
 
@@ -807,15 +807,20 @@
     });
     $('new-lesson').addEventListener('click', () => openLessonDialog(null));
 
+    let opening; // the last chapter asked for: a slower, older answer must not replace it
     async function openChapter(id, push) {
+        opening = id;
         root.dataset.view = 'detail';
         if (push) history.pushState({ chapter: id }, '', pageUrl(id));
         $('chapter-title').textContent = 'Chargement…';
         try {
-            renderChapter((await request('/api/admin/studio/chapters/' + encodeURIComponent(id))).chapter);
+            const { chapter } = await request('/api/admin/studio/chapters/' + encodeURIComponent(id));
+            if (opening !== id) return;
+            renderChapter(chapter);
             $('chapter-view').hidden = false;
             $('studio-back').focus({ preventScroll: true });
         } catch (error) {
+            if (opening !== id) return;
             toast(error.message, 'error');
             showList();
         }
@@ -979,6 +984,11 @@
         document.body.classList.add('is-teacher');
         $('studio-list-heading').textContent = 'Mes cours';
         $('studio-list-intro').textContent = 'Vos chapitres, dans l’ordre vu par les élèves.';
+        // One obvious action: add a lesson to the open chapter.
+        $('new-lesson').className = 'studio-primary';
+        $('new-lesson').lastChild.textContent = ' Ajouter une leçon';
+        $('new-chapter').className = 'studio-ghost';
+        document.querySelector('#workspace-empty p').textContent = 'Choisissez un chapitre pour voir ses leçons et ses fichiers.';
     }
 
     (async () => {
@@ -987,6 +997,8 @@
             .catch(() => {});
         await Promise.all([loadChapters(), loadCourses(), meta]);
         const id = new URLSearchParams(location.search).get('chapter');
-        if (id) openChapter(id, false);
+        // Teachers on a wide screen start on their first chapter instead of an empty panel (phones start on the list).
+        const first = teacher && matchMedia('(min-width: 901px)').matches && document.querySelector('.chapter-item')?.dataset.chapterId;
+        if (id || (first && !opening)) openChapter(id || first, false);
     })();
 })();

@@ -43,6 +43,18 @@ button:disabled { opacity: .55; cursor: default; }
 .stop { gap: .5rem; }
 .stop::before { content: ''; width: .75rem; height: .75rem; border-radius: 3px; background: currentColor; }
 
+/* The one thing a teacher opens this page for: the next session */
+.next { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 1rem 2rem; margin-bottom: 1.75rem; padding: 1.75rem 2rem; border-radius: 18px; background: var(--navy); color: #d5e5ed; }
+.next h2 { margin-top: .45rem; color: #fff; font-size: 1.4rem; overflow-wrap: anywhere; }
+.next .when { display: grid; padding-right: 2rem; border-right: 1px solid #2c5267; }
+.next .when strong { color: #fff; font-size: 2.6rem; font-weight: 700; line-height: 1.1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.next-course { font-weight: 600; line-height: 1.8; overflow-wrap: anywhere; }
+.next-note { margin-top: .35rem; font-size: .9rem; }
+.next .launch { min-height: 54px; padding: .5rem 1.5rem; border-color: #35bd74; background: #35bd74; color: #04210f; font-size: 1.05rem; }
+.next .launch:hover { background: #52d18d; }
+.next .actions { max-width: 17rem; justify-content: flex-end; }
+.next :focus-visible { outline-color: #8bd7ed; }
+
 /* Sessions: same tabs and cards as the admin's « Gestion des séances » */
 .filters { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
 .filters button { display: inline-flex; align-items: center; gap: .5rem; min-height: 46px; padding: .4rem 1.1rem; border: 0; border-radius: 12px; background: #e4edf2; color: #3b5769; font-weight: 600; cursor: pointer; }
@@ -118,13 +130,23 @@ dialog :is(input, select, textarea) { width: 100%; min-width: 0; min-height: 46p
     .account-name { display: none; }
     .tabs { order: 3; width: 100%; }
     .tabs a { flex: 1; justify-content: center; }
-    .sessions { padding-top: 1.25rem; }
+    .sessions { padding-top: 1rem; }
+    .sessions-head { flex-wrap: nowrap; margin-bottom: 1rem; }
+    .sessions-head .primary { white-space: nowrap; }
+    h1 { font-size: 1.35rem; }
+    .next { grid-template-columns: minmax(0, 1fr); gap: .9rem; margin-bottom: 1.25rem; padding: 1.25rem; }
+    .next .when { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .6rem; padding: 0; border: 0; }
+    .next .when strong { font-size: 2rem; }
+    .next .actions { max-width: none; }
+    .next .actions > * { flex: 1 1 auto; }
+    .next .launch { flex-basis: 100%; }
     .agenda > li { flex-direction: column; align-items: stretch; padding: 1.1rem; }
     .agenda .actions { flex-wrap: wrap; }
     .agenda .actions > * { flex: 1 1 auto; white-space: nowrap; }
-    .filters { gap: .35rem; }
-    #course-filter { width: 100%; margin: .35rem 0 0; }
-    .filters button { flex: 1 1 auto; justify-content: center; padding: .4rem .7rem; font-size: .92rem; }
+    .filters { gap: .35rem .25rem; }
+    #course-filter { width: 100%; min-height: 44px; margin: 0; }
+    .filters button { flex: 1 1 auto; justify-content: center; gap: .3rem; min-height: 44px; padding: .3rem .35rem; font-size: .8rem; white-space: nowrap; }
+    .filters span { min-width: 1.3rem; padding: 0 .3rem; font-size: .75rem; line-height: 1.3rem; }
     .manager { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; }
     .manager header { padding-top: calc(1.1rem + env(safe-area-inset-top)); }
 }
