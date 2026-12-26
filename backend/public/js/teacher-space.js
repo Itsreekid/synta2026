@@ -6,7 +6,6 @@
     const form = $('session-form');
     const tunis = options => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Africa/Tunis', ...options });
     const dayName = tunis({ weekday: 'long', day: 'numeric', month: 'long' });
-    const shortDay = tunis({ weekday: 'short', day: 'numeric', month: 'short' });
     const hour = tunis({ hour: '2-digit', minute: '2-digit' });
     let courses = [];
     let sessions = [];
@@ -22,9 +21,12 @@
     let toastTimer;
     function toast(message, error = false) {
         $('toast').textContent = message;
-        $('toast').className = 'toast show' + (error ? ' is-error' : '');
+        $('toast').className = 'toast' + (error ? ' is-error' : '');
+        // A popover shown last stays above an open pop-up.
+        $('toast').hidePopover?.();
+        $('toast').showPopover?.();
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => { $('toast').className = 'toast'; }, 5000);
+        toastTimer = setTimeout(() => $('toast').hidePopover?.(), 5000);
     }
 
     async function request(url, method = 'GET', body) {
@@ -54,45 +56,55 @@
     const duration = minutes => minutes % 60 ? (minutes > 60 ? Math.floor(minutes / 60) + ' h ' + String(minutes % 60).padStart(2, '0') : minutes + ' min') : minutes / 60 + ' h';
     const launch = session => link('Lancer la séance', '/enseignant/seances/' + session.id + '/lancer', 'primary');
 
-    function fileList(session) {
-        if (!session.files.length) return null;
-        return el('ul', { className: 'files' }, ...session.files.map(file => {
-            const remove = session.can_edit_files && button('×', () => removeFile(file), '');
-            if (remove) remove.setAttribute('aria-label', 'Supprimer ' + file.file_name);
-            return el('li', {}, link(file.file_name, '/api/teacher/resources/' + file.id, ''), remove);
-        }));
+    const fileSize = bytes => bytes >= 1048576 ? (bytes / 1048576).toFixed(1).replace('.', ',') + ' Mo' : Math.max(1, Math.round((Number(bytes) || 0) / 1024)) + ' Ko';
+    const isLive = session => !session.ended && new Date(session.scheduled_at) <= new Date();
+    let filter = 'upcoming';
+    const filters = {
+        upcoming: [session => !session.ended, 'Aucune séance à venir. Créez la prochaine avec « Nouvelle séance ».'],
+        todo: [session => session.ended && !session.has_replay, 'Aucun replay à traiter.'],
+        published: [session => session.ended && session.has_replay, 'Aucun replay publié pour le moment.'],
+    };
+
+    function state(session) {
+        if (isLive(session)) return ['En direct', 'is-live'];
+        if (!session.ended) return ['Programmée', ''];
+        if (session.has_replay) return ['Replay publié', 'is-done'];
+        return session.recordings ? ['Enregistrement reçu', 'is-todo'] : ['Enregistrement en attente', ''];
     }
 
-    function row(session, isNext) {
+    function card(session, first) {
         const start = new Date(session.scheduled_at);
-        return el('li', {},
-            el('p', { className: 'when' }, el('strong', { textContent: hour.format(start) }), shortDay.format(start) + ', ' + duration(session.duration_minutes)),
-            el('div', {}, el('h3', { dir: 'auto', textContent: session.title }), el('p', { className: 'course', textContent: session.courses.join(', ') }),
-                session.description && el('p', { className: 'about', dir: 'auto', textContent: session.description }), fileList(session)),
-            el('div', { className: 'actions' },
-                session.can_host && !isNext && launch(session),
-                session.can_publish && button(session.has_replay ? 'Modifier le replay' : 'Publier le replay', () => openReplay(session), session.has_replay ? 'plain' : 'primary'),
-                session.has_replay && link('Voir le replay', '/api/teacher/sessions/' + session.id + '/replay'),
-                session.can_edit_files && button('Ajouter des ressources', event => addFiles(session, event.currentTarget)),
-                session.can_manage && button('Reporter', () => openDialog('postpone', session)),
-                session.can_manage && button('Annuler', () => openDialog('cancel', session), 'plain danger')));
+        const [label, tone] = state(session);
+        const chip = (textContent, className = '') => el('li', { textContent, className });
+        const open = launch(session);
+        if (!first) open.className = 'plain';
+        const manage = button('Gérer', () => openManager(session));
+        manage.setAttribute('aria-label', 'Gérer la séance ' + session.title);
+        return el('li', { className: tone },
+            el('div', {}, el('h2', { dir: 'auto', textContent: session.title }),
+                el('ul', { className: 'chips' }, chip(label, 'state ' + tone), chip(dayName.format(start)),
+                    chip(hour.format(start) + ', ' + duration(session.duration_minutes)), ...session.courses.map(title => chip(title)))),
+            el('div', { className: 'actions' }, session.can_host && open, manage));
     }
 
     function render() {
-        const upcoming = sessions.filter(session => !session.ended).reverse();
-        const past = sessions.filter(session => session.ended);
-        const next = upcoming.find(session => session.can_host);
-        $('next-session').replaceChildren(...(next ? [el('article', { className: 'next' },
-            el('p', { className: 'when' }, el('strong', { textContent: hour.format(new Date(next.scheduled_at)) }), dayName.format(new Date(next.scheduled_at))),
-            el('div', {}, el('h2', { dir: 'auto', textContent: next.title }), el('p', { textContent: next.courses.join(', ') + ', ' + duration(next.duration_minutes) })),
-            launch(next))] : []));
-        for (const [id, list] of [['upcoming', upcoming], ['past', past]]) {
-            $(id).hidden = !list.length;
-            $(id).querySelector('ul').replaceChildren(...list.map(session => row(session, session === next)));
+        for (const item of document.querySelectorAll('[data-filter]')) {
+            const [matches] = filters[item.dataset.filter];
+            const count = sessions.filter(matches).length;
+            item.setAttribute('aria-pressed', String(item.dataset.filter === filter));
+            item.replaceChildren(item.dataset.label ||= item.textContent, ...(count ? [el('span', { textContent: count })] : []));
         }
-        $('sessions-status').textContent = !courses.length ? 'Aucun cours ne vous est attribué pour le moment. Contactez l’équipe Synta.'
-            : upcoming.length ? '' : 'Aucune séance à venir. Créez la prochaine avec « Nouvelle séance ».';
+        const [matches, empty] = filters[filter];
+        const list = sessions.filter(matches);
+        if (filter === 'upcoming') list.reverse(); // the next one first
+        const next = list.find(session => session.can_host);
+        $('session-list').replaceChildren(...list.map(session => card(session, session === next)));
+        $('sessions-status').textContent = !courses.length ? 'Aucun cours ne vous est attribué pour le moment. Contactez l’équipe Synta.' : list.length ? '' : empty;
         $('new-session').disabled = !courses.length;
+        if (manager.open) {
+            const current = sessions.find(session => session.id === managed.id);
+            if (current) { managed = current; renderManager(); } else closeDialogs();
+        }
     }
 
     async function load() {
@@ -149,70 +161,163 @@
         show(dialog);
     }
     let sending = false;
+    // Android back closes the dialog on top. Closing one with a button gives its history entry back.
+    const stack = [];
+    let ownBack = 0;
     function show(box) {
+        stack.push(box);
         box.showModal();
-        history.pushState({ dialog: true }, ''); // Android back closes the dialog
+        history.pushState({ dialog: true }, '');
     }
-    for (const box of [dialog, $('replay-dialog')]) {
+    function closeDialogs() {
+        const open = stack.splice(0);
+        if (!open.length) return;
+        for (const box of open) box.close();
+        ownBack++;
+        history.go(-open.length);
+    }
+    for (const box of [dialog, $('manager')]) {
         box.addEventListener('cancel', event => { if (sending) event.preventDefault(); });
-        box.addEventListener('close', () => { if (history.state?.dialog) history.back(); });
+        box.addEventListener('close', () => {
+            const index = stack.indexOf(box);
+            if (index < 0) return;
+            stack.splice(index, 1);
+            ownBack++;
+            history.back();
+        });
     }
-    window.addEventListener('popstate', () => { for (const box of document.querySelectorAll('dialog[open]')) box.close(); });
+    window.addEventListener('popstate', () => {
+        if (ownBack) { ownBack--; return; }
+        stack.pop()?.close();
+    });
     $('session-close').addEventListener('click', () => dialog.close());
 
-    // ── Replay: watch the Zoom recording, then publish it ──
-    const replay = $('replay-dialog');
-    let replaySession;
-    function choose() { $('replay-submit').disabled = sending || !$('recordings').querySelector('input:checked'); }
+    // ── « Gérer la séance »: the admin's pop-up, limited to what a teacher may do ──
+    const manager = $('manager');
+    const tabs = [...manager.querySelectorAll('[role=tab]')];
+    let managed, panelName;
+    const note = textContent => el('p', { className: 'note', textContent });
+    const actions = (...items) => el('div', { className: 'actions' }, ...items);
 
-    async function openReplay(session) {
-        replaySession = session;
-        $('replay-title').textContent = 'Replay de « ' + session.title + ' »';
-        $('replay-hint').textContent = 'Chargement…';
-        $('replay-error').textContent = '';
-        $('recordings').replaceChildren();
-        choose();
-        show(replay);
-        try {
-            const { recordings } = await request('/api/teacher/sessions/' + session.id + '/recordings');
-            const ready = recordings.filter(item => ['needs_review', 'published'].includes(item.status));
-            const failed = recordings.some(item => item.status === 'failed');
-            const waiting = recordings.length - ready.length > 0;
-            $('replay-hint').textContent = [
-                ready.length > 1 ? 'Zoom a enregistré ' + ready.length + ' parties. Regardez-les et cochez celles à publier.' : ready.length ? 'Regardez l’enregistrement avant de le publier. Les élèves qui ont accès à la séance pourront le voir.' : '',
-                failed ? 'Une partie n’a pas pu être copiée depuis Zoom. Contactez l’équipe Synta.' : waiting ? 'La copie depuis Zoom n’est pas terminée. Revenez dans quelques minutes.' : '',
-            ].filter(Boolean).join(' ');
-            $('recordings').replaceChildren(...ready.map((item, index) => {
-                const end = item.recording_end && hour.format(new Date(item.recording_end));
-                const label = (ready.length > 1 ? 'Partie ' + (index + 1) + ', ' : '') + 'de ' + hour.format(new Date(item.recording_start)) + (end ? ' à ' + end : '');
-                const video = el('video', { controls: true, preload: 'none', playsInline: true, src: '/api/teacher/recordings/' + item.id + '/video' });
-                video.setAttribute('aria-label', 'Enregistrement ' + label);
-                return el('li', {}, el('label', {}, el('input', { type: 'checkbox', value: item.id, checked: item.status === 'published' || ready.length === 1, onchange: choose }), label), video);
-            }));
-            choose();
-        } catch (error) { $('replay-hint').textContent = ''; $('replay-error').textContent = error.message; }
+    function openManager(session) {
+        managed = session;
+        panelName = session.ended ? 'replays' : 'files';
+        show(manager);
+        renderManager();
     }
-    replay.addEventListener('close', () => $('recordings').replaceChildren()); // stops the videos
-    $('replay-close').addEventListener('click', () => replay.close());
-    $('replay-form').addEventListener('submit', async event => {
-        event.preventDefault();
-        const importIds = [...$('recordings').querySelectorAll('input:checked')].map(input => input.value);
+    function renderManager() {
+        $('manager-title').textContent = managed.title;
+        for (const tab of tabs) {
+            const selected = tab.dataset.panel === panelName;
+            tab.setAttribute('aria-selected', String(selected));
+            tab.tabIndex = selected ? 0 : -1;
+            if (selected) $('manager-panel').setAttribute('aria-labelledby', tab.id);
+        }
+        $('manager-panel').replaceChildren(...panels[panelName](managed).filter(Boolean));
+    }
+    for (const tab of tabs) {
+        tab.addEventListener('click', () => { panelName = tab.dataset.panel; renderManager(); });
+        tab.addEventListener('keydown', event => {
+            const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+            if (!step) return;
+            const next = tabs[(tabs.indexOf(tab) + step + tabs.length) % tabs.length];
+            next.click();
+            next.focus();
+        });
+    }
+    $('manager-close').addEventListener('click', () => manager.close());
+    manager.addEventListener('close', () => $('manager-panel').replaceChildren()); // stops the videos
+
+    const panels = {
+        files(session) {
+            const list = el('ul', { className: 'files' }, ...session.files.map(file => {
+                const url = '/api/teacher/resources/' + file.id;
+                return el('li', {}, el('div', {}, el('strong', { dir: 'auto', textContent: file.file_name }), note(fileSize(file.file_size))),
+                    actions(/\.pdf$/i.test(file.file_name) && link('Ouvrir', url), link('Télécharger', url + '?download'),
+                        session.can_edit_files && button('Supprimer', () => removeFile(file), 'plain danger')));
+            }));
+            const search = session.files.length > 5 && el('input', { type: 'search', placeholder: 'Rechercher un fichier…', oninput: () => {
+                const query = search.value.trim().toLowerCase();
+                [...list.children].forEach((item, index) => { item.hidden = !session.files[index].file_name.toLowerCase().includes(query); });
+            } });
+            if (search) search.setAttribute('aria-label', 'Rechercher un fichier');
+            return [
+                session.can_edit_files ? actions(button('Ajouter des ressources', event => addFiles(session, event.currentTarget), 'primary'))
+                    : note('Cette séance est partagée avec un autre cours : seule l’administration peut modifier ses ressources.'),
+                search, session.files.length ? list : note('Aucune ressource pour le moment.'),
+            ];
+        },
+
+        details(session) {
+            const start = new Date(session.scheduled_at);
+            const fact = (term, value) => [el('dt', { textContent: term }), el('dd', { textContent: value })];
+            const facts = el('dl', {}, ...fact('Date', dayName.format(start) + ' à ' + hour.format(start)), ...fact('Durée', duration(session.duration_minutes)), ...fact('Cours', session.courses.join(', ')));
+            if (!session.can_rename) return [facts, session.description && el('p', { className: 'about', dir: 'auto', textContent: session.description }),
+                note(isLive(session) ? 'Le titre et la description seront modifiables après la séance.' : 'Cette séance est gérée par l’administration.')];
+            const title = el('input', { maxLength: 200, required: true, value: session.title, autocomplete: 'off', dir: 'auto' });
+            const description = el('textarea', { rows: 4, maxLength: 2000, value: session.description || '', dir: 'auto' });
+            const error = el('p', { className: 'error', role: 'alert' });
+            const save = el('button', { type: 'submit', className: 'primary', textContent: 'Enregistrer' });
+            const edit = el('form', { onsubmit: async event => {
+                event.preventDefault();
+                save.disabled = true;
+                error.textContent = '';
+                try {
+                    await request('/api/live/' + session.id + '/details', 'PATCH', { title: title.value.trim(), description: description.value.trim() });
+                    toast('Modifications enregistrées.');
+                    await load();
+                } catch (problem) { error.textContent = problem.message; save.disabled = false; }
+            } }, el('label', {}, 'Titre', title), el('label', {}, 'Description', description), error, actions(save));
+            return [facts, edit, session.can_manage && el('div', { className: 'manager-schedule' }, note('Si vous reportez ou annulez, les élèves concernés sont prévenus par notification et par e-mail.'),
+                actions(button('Reporter la séance', () => openDialog('postpone', session)), button('Annuler la séance', () => openDialog('cancel', session), 'plain danger')))];
+        },
+
+        replays(session) {
+            if (!session.ended) return [note('Le replay apparaîtra ici après la séance. Zoom enregistre automatiquement.')];
+            const watch = session.has_replay && el('div', { className: 'published' }, el('strong', { textContent: 'Replay publié' }), link('Voir le replay', '/api/teacher/sessions/' + session.id + '/replay'));
+            if (!session.can_publish) return [watch, !session.has_replay && note('Aucun enregistrement reçu pour le moment. Zoom peut mettre du temps à l’envoyer après la séance.')];
+            const hint = note('Chargement…');
+            const list = el('ul', { className: 'recordings', id: 'recordings' });
+            const error = el('p', { className: 'error', role: 'alert' });
+            const publish = el('button', { type: 'submit', className: 'primary', id: 'replay-submit', disabled: true, textContent: session.has_replay ? 'Remplacer le replay' : 'Publier le replay' });
+            const chosen = () => [...list.querySelectorAll('input:checked')].map(input => input.value);
+            const choose = () => { publish.disabled = sending || !chosen().length; };
+            const publishForm = el('form', { onsubmit: event => { event.preventDefault(); void publishReplay(session, chosen(), error, choose); } }, hint, list, error, actions(publish));
+            request('/api/teacher/sessions/' + session.id + '/recordings').then(({ recordings }) => {
+                const ready = recordings.filter(item => ['needs_review', 'published'].includes(item.status));
+                const failed = recordings.some(item => item.status === 'failed');
+                hint.textContent = [
+                    ready.length > 1 ? 'Zoom a enregistré ' + ready.length + ' parties. Regardez-les et cochez celles à publier.' : ready.length ? 'Regardez l’enregistrement avant de le publier. Les élèves qui ont accès à la séance pourront le voir.' : '',
+                    failed ? 'Une partie n’a pas pu être copiée depuis Zoom. Contactez l’équipe Synta.' : recordings.length > ready.length ? 'La copie depuis Zoom n’est pas terminée. Revenez dans quelques minutes.' : '',
+                ].filter(Boolean).join(' ');
+                list.replaceChildren(...ready.map((item, index) => {
+                    const end = item.recording_end && hour.format(new Date(item.recording_end));
+                    const label = (ready.length > 1 ? 'Partie ' + (index + 1) + ', ' : '') + 'de ' + hour.format(new Date(item.recording_start)) + (end ? ' à ' + end : '');
+                    const video = el('video', { controls: true, preload: 'none', playsInline: true, src: '/api/teacher/recordings/' + item.id + '/video' });
+                    video.setAttribute('aria-label', 'Enregistrement ' + label);
+                    return el('li', {}, el('label', {}, el('input', { type: 'checkbox', value: item.id, checked: item.status === 'published' || ready.length === 1, onchange: choose }), label), video);
+                }));
+                choose();
+            }).catch(problem => { hint.textContent = ''; error.textContent = problem.message; });
+            return [watch, publishForm];
+        },
+    };
+
+    async function publishReplay(session, importIds, error, choose) {
         if (sending || !importIds.length) return;
-        if (replaySession.has_replay && !confirm('Remplacer le replay déjà publié par les parties cochées ?')) return;
+        if (session.has_replay && !confirm('Remplacer le replay déjà publié par les parties cochées ?')) return;
         sending = true;
-        $('replay-error').textContent = '';
-        $('replay-close').disabled = true;
+        error.textContent = '';
+        $('manager-close').disabled = true;
         choose();
         try {
-            await request('/api/live/admin/recordings/publish', 'POST', { sessionId: replaySession.id, importIds });
-            replay.close();
+            await request('/api/live/admin/recordings/publish', 'POST', { sessionId: session.id, importIds });
             toast('Replay publié.');
-            await load();
-        } catch (error) { $('replay-error').textContent = error.message; }
+        } catch (problem) { error.textContent = problem.message; }
         sending = false;
-        $('replay-close').disabled = false;
-        choose();
-    });
+        $('manager-close').disabled = false;
+        if (error.textContent) choose(); else await load();
+    }
 
     async function submit() {
         const { courseId, title, date, time, duration: minutes, weeks, description, note } = form.elements;
@@ -239,7 +344,7 @@
         $('session-submit').disabled = $('session-close').disabled = true;
         try {
             const message = await submit();
-            dialog.close();
+            if (mode === 'cancel') closeDialogs(); else dialog.close();
             toast(message);
             await load();
         } catch (error) { $('session-error').textContent = error.message; }
@@ -247,6 +352,7 @@
         $('session-submit').disabled = $('session-close').disabled = false;
     });
 
+    for (const item of document.querySelectorAll('[data-filter]')) item.addEventListener('click', () => { filter = item.dataset.filter; render(); });
     $('new-session').addEventListener('click', () => openDialog('create'));
     $('sign-out').addEventListener('click', () => window.auth.signOut());
     window.addEventListener('hashchange', showTab);

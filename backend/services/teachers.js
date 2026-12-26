@@ -57,10 +57,12 @@ const sessionColumns = () => `
   ls.status = 'completed' OR ls.scheduled_at + ls.duration_minutes * INTERVAL '1 minute' <= NOW() AS ended`;
 const visibleSession = "ls.status <> 'cancelled' AND to_jsonb(ls)->>'free_session_id' IS NULL";
 
-/** see: replay and files; edit: files; host: open the Zoom room; manage: postpone or cancel; publish: choose the replay. */
+/** see: replay and files; edit: files; host: open the Zoom room; manage: postpone or cancel; publish: choose the replay;
+ *  rename: title and description, before or after the session. */
 function sessionRights(row) {
   const { see, edit } = access(row);
-  return { see, edit, host: edit && !row.ended, manage: edit && row.plain && row.upcoming && row.status === "scheduled",
+  const manage = edit && row.plain && row.upcoming && row.status === "scheduled";
+  return { see, edit, host: edit && !row.ended, manage, rename: manage || Boolean(edit && row.plain && row.ended),
     // Publishing never widens access (the replay follows the session's own rule), so offer sessions are included.
     publish: edit && row.upcoming === false };
 }
@@ -125,7 +127,7 @@ export async function teacherSessions(db, teacherId) {
      ) s WHERE s.mine > 0 ORDER BY s.scheduled_at DESC LIMIT 300`, [teacherId]);
   return rows.map(({ mine, total, plain, upcoming, has_room, ...session }) => {
     const rights = sessionRights({ mine, total, plain, upcoming, ended: session.ended, status: session.status });
-    return { ...session, can_host: rights.host && has_room, can_manage: rights.manage, can_edit_files: rights.edit,
+    return { ...session, can_host: rights.host && has_room, can_manage: rights.manage, can_rename: rights.rename, can_edit_files: rights.edit,
       can_publish: rights.publish && session.recordings > 0 };
   });
 }

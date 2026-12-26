@@ -1,3 +1,7 @@
+## 2026-12-26 — Teacher sessions look like the admin's
+
+« Mes séances »: cards with status, tabs À venir / À traiter / Replays publiés, and one « Gérer la séance » pop-up (Replays, Ressources, Détails). New for teachers: change the title and description of their own sessions (`PATCH /api/live/:id/details`, time and course always taken from the database) and download a PDF (`?download`). No migration.
+
 ## 2026-12-26 — « Les leçons arrivent bientôt » also with a planned live
 
 Catalogue card (BR-06a): no chapter and no replay always shows the message, even when a live is planned; that card stays clickable. A replay the student can watch counts as a replay. No migration.

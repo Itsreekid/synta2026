@@ -315,6 +315,7 @@ Three roles exist: `user` (student), `teacher` and `admin`.
 | A teacher manages the content and live sessions of their assigned courses only; accounts and courses are set by the admin | ✅ | `routes/teacher.js`, `routes/admin-teachers.js` |
 | A chapter also used in a course that is not theirs is read-only for a teacher | ✅ | `services/teachers.js` |
 | A teacher publishes the Zoom replay of their own past sessions after watching it (owner request 2026-12-26); unmatched recordings, deletion, retry, course sharing and Zoom cleanup stay with the admin | ✅ | `routes/teacher.js`, `tests/teacher-space.test.js` |
+| « Mes séances » uses the admin's cards, tabs and « Gérer la séance » pop-up, limited to replay, resources, title and description, postpone and cancel (owner request 2026-12-26) | ✅ | Course, offers, students, reminder e-mails, deletion of recordings and Zoom cleanup are not shown and stay refused by the server |
 | Teachers never access payments, offers, prices, course publication, free previews or students | ✅ | `tests/teacher-space.test.js` |
 | Sessions reserved for an offer or chosen students can be hosted, not moved or cancelled, by the teacher | ✅ | `services/teachers.js` |
 | No `parent` role exists | ✅ (gap) | — |

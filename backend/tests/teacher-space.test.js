@@ -289,7 +289,7 @@ test("espace enseignant", { skip: !process.env.BUGI_QA_POSTGRES_PORT, timeout: 2
       await refused(teacher, [
         ["GET", `/enseignant/seances/${englishLive}/lancer`], ["DELETE", "/api/live/" + englishLive], ["PATCH", `/api/live/${englishLive}/reschedule`, { startTime: inDays(8), expectedStartTime: inDays(3) }],
         ["DELETE", "/api/live/" + offerLive], ["DELETE", "/api/live/" + pastLive], ["DELETE", `/api/live/${created}?series=true`],
-        ["PATCH", `/api/live/${created}/details`, { title: "x" }], ["PATCH", `/api/live/${created}/replay`, { replayKey: "" }],
+        ["PATCH", `/api/live/${englishLive}/details`, { title: "x" }], ["PATCH", `/api/live/${created}/replay`, { replayKey: "" }],
         ["POST", "/api/admin/resources/upload-url", { liveSessionId: englishLive, fileName: "a.pdf", contentType: "application/pdf", size: 10 }],
       ]);
       const upload = await api(teacher, "POST", "/api/admin/resources/upload-url", { liveSessionId: created, fileName: "support.pdf", contentType: "application/pdf", size: 10 });
@@ -339,26 +339,59 @@ test("espace enseignant", { skip: !process.env.BUGI_QA_POSTGRES_PORT, timeout: 2
       await db.query("UPDATE zoom_recording_imports SET status='needs_review' WHERE live_session_id=$1", [done]);
     });
 
+    await t.test("details: title and description only, on their own plain sessions", async () => {
+      const [mine, foreign, live] = [await session(algo, "Titre à corriger", 40), await session(english, "Pas à lui", 41), await session(algo, "En cours", -0.01)];
+      const before = await one("SELECT scheduled_at, duration_minutes, course_id FROM live_sessions WHERE id=$1", [mine]);
+      const edit = (who, id, body) => api(who, "PATCH", `/api/live/${id}/details`, body);
+      const saved = await edit(teacher, mine, { title: " Corrigé ", description: "Chapitre 2", courseId: english, startTime: inDays(50), durationMinutes: 5 });
+      assert.equal(saved.status, 200, saved.text);
+      const after = await one("SELECT title, description, scheduled_at, duration_minutes, course_id FROM live_sessions WHERE id=$1", [mine]);
+      assert.deepEqual(after, { title: "Corrigé", description: "Chapitre 2", ...before }, "time, duration and course are never taken from the request");
+      assert.equal((await edit(teacher, mine, { title: " " })).status, 400);
+      for (const [who, id] of [[teacher, foreign], [teacher, live], [other, mine], [student, mine]]) assert.equal((await edit(who, id, { title: "x" })).status, 403);
+      await db.query("DELETE FROM live_sessions WHERE id = ANY($1)", [[mine, foreign, live]]);
+    });
+
     if (process.env.TIMED_QA_CHROME) await t.test("the two screens work on phone and desktop", async () => {
       const { withTimedOfferBrowser } = await import("./timed-offer-browser.js");
+      const { id: sorting } = await one("SELECT id FROM live_sessions WHERE title='Tri par insertion' AND status='scheduled' LIMIT 1");
+      for (const [index, name] of ["Série 4 : les tris.pdf", "tri_insertion.py", "Correction.pdf", "Rappel de cours.pdf", "donnees.csv", "Exercice 2.pdf"].entries()) {
+        await db.query("INSERT INTO learning_resources(title,file_name,content_type,file_size,object_key,live_session_id) VALUES($1,$1,'application/octet-stream',$2,$3,$4)", [name, 40000 + index * 900000, "resources/" + randomUUID(), sorting]);
+      }
       await withTimedOfferBrowser(process.env.TIMED_QA_CHROME, origin, async ({ open, evaluate, until, errors, screenshot }) => {
         const shoot = async label => { if (shots) await screenshot(`${shots}/${label}.png`); };
         const fits = async label => assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), label + " scrolls sideways");
         for (const width of [360, 1440]) {
           await open("/enseignant", token(teacher, "teacher"), width);
-          await until(() => evaluate("document.querySelectorAll('.agenda li').length >= 3"), "sessions listed");
+          await until(() => evaluate("document.querySelectorAll('.agenda > li').length >= 3"), "sessions listed");
           await fits("sessions " + width); await shoot("sessions-" + width);
           await evaluate("document.getElementById('new-session').click()");
           await until(() => evaluate("document.getElementById('session-dialog').open"), "dialog");
           await fits("dialog " + width); await shoot("dialog-" + width);
           await evaluate("history.back()");
           await until(() => evaluate("!document.getElementById('session-dialog').open"), "back closes the dialog");
-          await evaluate("[...document.querySelectorAll('.agenda button')].find(item => item.textContent === 'Publier le replay').click()");
+          // « Gérer la séance » on an upcoming session: files first, then details; back closes only the dialog on top.
+          await evaluate("[...document.querySelectorAll('.agenda > li')].find(item => item.textContent.includes('Tri par insertion')).querySelector('.actions button').click()");
+          await until(() => evaluate("document.getElementById('manager').open"), "manager");
+          assert.equal(await evaluate("document.querySelectorAll('#manager-panel .files > li').length"), 6);
+          assert.equal(await evaluate("(() => { const search = document.querySelector('#manager-panel [type=search]'); const shown = value => { search.value = value; search.dispatchEvent(new Event('input')); return [...document.querySelectorAll('#manager-panel .files > li')].filter(item => !item.hidden).length; }; return shown('tri') + '|' + shown(''); })()"), "2|6");
+          await fits("files " + width); await shoot("files-" + width);
+          await evaluate("document.getElementById('tab-details').click()");
+          await fits("details " + width); await shoot("details-" + width);
+          await evaluate("[...document.querySelectorAll('#manager-panel button')].find(item => item.textContent === 'Reporter la séance').click()");
+          await until(() => evaluate("document.getElementById('session-dialog').open"), "postpone opens above");
+          await evaluate("document.getElementById('session-close').click()");
+          await until(() => evaluate("!document.getElementById('session-dialog').open && document.getElementById('manager').open"), "back to the manager");
+          await new Promise(resolve => setTimeout(resolve, 150));
+          await evaluate("history.back()");
+          await until(() => evaluate("!document.getElementById('manager').open"), "back closes the manager");
+          await evaluate(`document.querySelector('[data-filter=todo]').click(); [...document.querySelectorAll('.agenda li')].find(item => item.querySelector('h2')?.textContent === 'Les matrices').querySelector('.actions button').click()`);
           await until(() => evaluate("document.querySelectorAll('#recordings video').length === 2"), "recordings listed");
           assert.equal(await evaluate("document.getElementById('replay-submit').disabled"), true, "nothing is ticked for the teacher when there are several parts");
           await fits("replay " + width); await shoot("replay-" + width);
           await evaluate("history.back()");
-          await until(() => evaluate("!document.getElementById('replay-dialog').open"), "back closes the replay dialog");
+          await until(() => evaluate("!document.getElementById('manager').open"), "back closes the manager again");
+          await shoot("todo-" + width);
           await evaluate("location.hash = '#cours'");
           const frame = "document.getElementById('view-cours').contentDocument";
           await until(() => evaluate(`${frame}.querySelectorAll('.chapter-item').length === 3`), "chapters listed");
@@ -384,12 +417,20 @@ test("espace enseignant", { skip: !process.env.BUGI_QA_POSTGRES_PORT, timeout: 2
         await until(() => evaluate("!document.getElementById('new-session').disabled && document.querySelector('.agenda li')"), "page ready");
         await evaluate(`document.getElementById('new-session').click(); const f = document.getElementById('session-form').elements;
           f.title.value = 'Séance depuis la page'; f.date.value = '${inDays(20).slice(0, 10)}'; f.time.value = '18:30'; document.getElementById('session-submit').click()`);
-        await until(() => evaluate("document.querySelector('#upcoming').textContent.includes('Séance depuis la page')"), "session created");
+        await until(() => evaluate("document.getElementById('session-list').textContent.includes('Séance depuis la page')"), "session created");
         assert.equal((await one("SELECT to_char(scheduled_at AT TIME ZONE 'Africa/Tunis','HH24:MI') AS at FROM live_sessions WHERE title='Séance depuis la page'")).at, "18:30");
-        await evaluate("[...document.querySelectorAll('.agenda button')].find(item => item.textContent === 'Publier le replay').click()");
+        // Renaming, then cancelling, from the pop-up.
+        const manage = title => evaluate(`[...document.querySelectorAll('.agenda > li')].find(item => item.querySelector('h2').textContent === '${title}').querySelector('.actions button').click(); document.getElementById('tab-details').click()`);
+        await manage("Séance depuis la page");
+        await evaluate("document.querySelector('#manager-panel input').value = 'Titre corrigé'; document.querySelector('#manager-panel [type=submit]').click()");
+        await until(() => evaluate("document.getElementById('manager-title').textContent === 'Titre corrigé'"), "renamed");
+        await evaluate("[...document.querySelectorAll('#manager-panel button')].find(item => item.textContent === 'Annuler la séance').click(); document.getElementById('session-submit').click()");
+        await until(() => evaluate("!document.querySelector('dialog[open]') && !document.getElementById('session-list').textContent.includes('Titre corrigé')"), "cancelled, everything closed");
+        await evaluate(`document.querySelector('[data-filter=todo]').click(); [...document.querySelectorAll('.agenda li')].find(item => item.querySelector('h2')?.textContent === 'Les matrices').querySelector('.actions button').click()`);
         await until(() => evaluate("document.querySelectorAll('#recordings input').length === 2"), "recordings ready");
         await evaluate("document.querySelector('#recordings input').click(); document.getElementById('replay-submit').click()");
-        await until(() => evaluate("[...document.querySelectorAll('.agenda button')].some(item => item.textContent === 'Modifier le replay')"), "replay published from the page");
+        await until(() => evaluate("document.querySelector('#manager-panel .published') && document.getElementById('replay-submit')?.textContent === 'Remplacer le replay'"), "replay published from the page");
+        await shoot("published");
         const real = errors.filter(message => !/Failed to load resource|ERR_/.test(message));
         assert.deepEqual(real, []);
       });

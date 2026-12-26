@@ -145,6 +145,17 @@ export function createTeacherRouter({ db = pool, signUrl = generateSignedUrl, st
     grantTeacherRequest(req);
     return next();
   }));
+  // Title and description only: the time and the course sent to the shared handler are the ones already stored.
+  router.patch("/api/live/:sessionId/details", asTeacher(async (req, res, next) => {
+    const { title, description = "" } = req.body || {};
+    if (!(await sessionAccess(db, req.user.id, req.params.sessionId)).rename) return res.status(403).json({ error: REFUSED });
+    if (typeof title !== "string" || !title.trim() || title.length > TITLE_MAX) return res.status(400).json({ error: "Donnez un titre à la séance." });
+    if (typeof description !== "string" || description.length > DESCRIPTION_MAX) return res.status(400).json({ error: "La description est trop longue." });
+    const { rows: [session] } = await db.query("SELECT scheduled_at, duration_minutes FROM live_sessions WHERE id = $1", [req.params.sessionId]);
+    req.body = { title: title.trim(), description, startTime: new Date(session.scheduled_at).toISOString(), durationMinutes: session.duration_minutes };
+    grantTeacherRequest(req);
+    return next();
+  }));
   // One session at a time: cancelling a whole series stays with the administration.
   router.delete("/api/live/:sessionId", allow(async req => (req.query.series === undefined ? managed(req) : REFUSED)));
 
@@ -177,8 +188,9 @@ export function createTeacherRouter({ db = pool, signUrl = generateSignedUrl, st
   router.get("/api/teacher/resources/:resourceId", asTeacher(async (req, res) => {
     if (!(await resourceAccess(db, req.user.id, req.params.resourceId)).see) return res.status(404).send("Fichier introuvable.");
     const { rows: [file] } = await db.query("SELECT object_key, file_name FROM learning_resources WHERE id = $1", [req.params.resourceId]);
-    // PDFs open in the browser; any other file is downloaded under its own name.
-    return redirectTo(res, file && await signUrl(file.object_key, 3600, /\.pdf$/i.test(file.file_name) ? null : file.file_name));
+    // PDFs open in the browser unless a download is asked for; any other file is downloaded under its own name.
+    const inline = /\.pdf$/i.test(file?.file_name) && req.query.download === undefined;
+    return redirectTo(res, file && await signUrl(file.object_key, 3600, inline ? null : file.file_name));
   }));
   router.get("/api/teacher/sessions/:sessionId/replay", asTeacher(async (req, res) => {
     if (!(await sessionAccess(db, req.user.id, req.params.sessionId)).see) return res.status(404).send("Séance introuvable.");
