@@ -37,6 +37,8 @@ h1 { font-size: 1.75rem; letter-spacing: -.015em; }
 .primary, .dialog-actions .primary { border-color: var(--orange); background: var(--orange); color: #fff; }
 .primary:hover, .dialog-actions .primary:hover { background: #923c06; }
 button:disabled { opacity: .55; cursor: default; }
+.launch { border-color: #1f7a45; background: #1f7a45; color: #fff; }
+.launch:hover { background: #175f35; }
 .danger { color: var(--red); }
 .stop { gap: .5rem; }
 .stop::before { content: ''; width: .75rem; height: .75rem; border-radius: 3px; background: currentColor; }

@@ -54,7 +54,7 @@
 
     // ── Sessions ──
     const duration = minutes => minutes % 60 ? (minutes > 60 ? Math.floor(minutes / 60) + ' h ' + String(minutes % 60).padStart(2, '0') : minutes + ' min') : minutes / 60 + ' h';
-    const launch = session => link('Lancer la séance', '/enseignant/seances/' + session.id + '/lancer', 'primary');
+    const launch = session => link('Lancer la séance', '/enseignant/seances/' + session.id + '/lancer', 'plain launch');
 
     const fileSize = bytes => bytes >= 1048576 ? (bytes / 1048576).toFixed(1).replace('.', ',') + ' Mo' : Math.max(1, Math.round((Number(bytes) || 0) / 1024)) + ' Ko';
     const isLive = session => !session.ended && new Date(session.scheduled_at) <= new Date();
@@ -72,19 +72,17 @@
         return session.recordings ? ['Enregistrement reçu', 'is-todo'] : ['Enregistrement en attente', ''];
     }
 
-    function card(session, first) {
+    function card(session) {
         const start = new Date(session.scheduled_at);
         const [label, tone] = state(session);
         const chip = (textContent, className = '') => el('li', { textContent, className });
-        const open = launch(session);
-        if (!first) open.className = 'plain';
         const manage = button('Gérer', () => openManager(session));
         manage.setAttribute('aria-label', 'Gérer la séance ' + session.title);
         return el('li', { className: tone },
             el('div', {}, el('h2', { dir: 'auto', textContent: session.title }),
                 el('ul', { className: 'chips' }, chip(label, 'state ' + tone), chip(dayName.format(start)),
                     chip(hour.format(start) + ', ' + duration(session.duration_minutes)), ...session.courses.map(title => chip(title)))),
-            el('div', { className: 'actions' }, session.can_host && open, session.can_finish && button('Terminer', event => finish(session, event.currentTarget), 'plain danger stop'), manage));
+            el('div', { className: 'actions' }, session.can_host && launch(session), session.can_finish && button('Terminer', event => finish(session, event.currentTarget), 'plain danger stop'), manage));
     }
 
     function render() {
@@ -97,8 +95,7 @@
         const [matches, empty] = filters[filter];
         const list = sessions.filter(matches);
         if (filter === 'upcoming') list.reverse(); // the next one first
-        const next = list.find(session => session.can_host);
-        $('session-list').replaceChildren(...list.map(session => card(session, session === next)));
+        $('session-list').replaceChildren(...list.map(card));
         $('sessions-status').textContent = !courses.length ? 'Aucun cours ne vous est attribué pour le moment. Contactez l’équipe Synta.' : list.length ? '' : empty;
         $('new-session').disabled = !courses.length;
         if (manager.open) {
