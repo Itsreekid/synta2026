@@ -709,7 +709,9 @@ router.get("/:sessionId/join", requireJoinSession, async (req, res) => {
     // Lives need a confirmed e-mail (owner decision 2026-12-06), except free-session campaign lives,
     // whose sign-up flow already lets students confirm later.
     if (req.user.role === "user" && session.email_verified !== true && !session.free_session) {
-      return joinNotice(res, 403, "Confirme d’abord ton adresse e-mail pour rejoindre la séance : clique sur le lien reçu par e-mail (pense aux spams). Tu peux le renvoyer depuis le bandeau « Confirme ton e-mail » en haut de la page.");
+      // The calendar opens the « Confirme ton e-mail » pop-up (email-confirm-banner.js); the id is a validated UUID.
+      res.set("Cache-Control", "private, no-store");
+      return res.redirect(302, "/app/calendar?confirm-email=" + req.params.sessionId);
     }
     const start = new Date(session.scheduled_at).getTime();
     const end = start + Number(session.duration_minutes || 60) * 60_000;

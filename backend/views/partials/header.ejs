@@ -203,6 +203,31 @@
         </div>
     </div>
 </template>
+<%# One thing to do per screen: send the link, open the mailbox, join. Step 2 repeats the button of the e-mail (services/email.js). %>
+<template id="email-confirm-dialog-template">
+    <dialog class="email-confirm-dialog" id="email-confirm-dialog" aria-labelledby="email-confirm-dialog-title" data-email="<%= profile.email %>">
+        <button type="button" class="email-confirm-dialog__close" data-confirm-close aria-label="Fermer"><i class="fas fa-xmark" aria-hidden="true"></i></button>
+        <span class="email-confirm-dialog__icon" aria-hidden="true"><i class="fas fa-envelope" data-confirm-icon></i></span>
+        <h2 id="email-confirm-dialog-title" data-confirm-title tabindex="-1">Confirme ton e-mail pour rejoindre la séance</h2>
+        <div data-confirm-screen="send">
+            <p>On envoie un lien à<br><strong><%= profile.email %></strong></p>
+            <button type="button" class="email-confirm-dialog__main" data-confirm-send>Envoyer le lien</button>
+        </div>
+        <div data-confirm-screen="mailbox" hidden>
+            <ol>
+                <li>Ouvre l’e-mail de <strong>Synta Academy</strong></li>
+                <li>Clique sur <strong>Confirmer mon adresse e-mail</strong></li>
+                <li>Reviens ici</li>
+            </ol>
+            <a class="email-confirm-dialog__main" data-confirm-mailbox target="_blank" rel="noopener" hidden></a>
+            <p class="email-confirm-dialog__help">Rien reçu ? Regarde dans les spams. <button type="button" data-confirm-resend>Renvoyer</button></p>
+        </div>
+        <div data-confirm-screen="join" hidden>
+            <a class="email-confirm-dialog__main" data-confirm-join target="_blank" rel="noopener">Rejoindre la séance</a>
+        </div>
+        <p class="email-confirm-dialog__feedback" data-confirm-feedback role="status"></p>
+    </dialog>
+</template>
 <% } %>
 <!-- Mobile sidebar overlay (closes sidebar when tapped) -->
 <div class="sidebar-overlay" id="sidebar-overlay" onclick="toggleMobileMenu()"></div>

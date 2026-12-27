@@ -86,7 +86,7 @@ function showEventDetails(event,date,options={}){
  });actions.append(play);}
  for(const resource of event.resources||[]){try{if(!resource.url)continue;const url=new URL(resource.url,location.href);if(!['http:','https:'].includes(url.protocol))continue;const link=document.createElement('a');link.href=url.href;link.textContent=resource.file_name||resource.title;link.className='modal-btn modal-btn-secondary';link.target='_blank';link.rel='noopener';actions.append(link);}catch{}}
  let join=null;
- if(event.has_join_link||event.join_url||event.zoomLink){join=button('Rejoindre la séance',true,()=>joinZoomSession(event.join_url||event.zoomLink||'/api/live/'+encodeURIComponent(event.id)+'/join'));join.id='join-btn';actions.append(join);}
+ if(event.has_join_link||event.join_url||event.zoomLink){join=button('Rejoindre la séance',true,()=>joinZoomSession(event.join_url||event.zoomLink||'/api/live/'+encodeURIComponent(event.id)+'/join',event.access));join.id='join-btn';actions.append(join);}
  if(!automatic&&event.access!=='locked'&&!event.reserve_url)actions.append(button('Ajouter à calendrier',false,()=>addToCalendar(event.title,start,end)));
  actions.append(button(automatic?'Plus tard':'Fermer',false,()=>window.closeModal()));
  body.append(icon,...(chip?[chip]:[]),title,timer,line,description,actions);
@@ -116,7 +116,7 @@ function showFreeEventDetails(event,date,options={}){
  if(event.reserve_url)actions.append(reserveButton(event,description,actions,'Réserver ma place gratuite',showReserved));
  else if(event.has_join_link||event.join_url||event.zoomLink){
   showReserved();
-  join=button('Rejoindre la séance',true,()=>joinZoomSession(event.join_url||event.zoomLink||'/api/live/'+encodeURIComponent(event.id)+'/join'));join.id='join-btn';
+  join=button('Rejoindre la séance',true,()=>joinZoomSession(event.join_url||event.zoomLink||'/api/live/'+encodeURIComponent(event.id)+'/join',event.access));join.id='join-btn';
   hint=document.createElement('p');hint.className='free-event-hint';hint.textContent='Le bouton Rejoindre apparaît 5 minutes avant le début.';
   actions.append(join,hint);
  }else if(options.bookingConfirmation)showReserved();
@@ -249,8 +249,10 @@ async function refresh(){
  }catch{sessions=[];closeAutomatic();}finally{request=null;schedule();}
  })();return request;
 }
-function joinZoomSession(link){
- try{const url=new URL(link,location.href);if(url.origin!==location.origin||!/^\/api\/live\/[0-9a-f-]+\/join$/i.test(url.pathname))return;window.open(url.href,'_blank','noopener');window.closeModal();}catch{}
+function joinZoomSession(link,access){
+ try{const url=new URL(link,location.href);if(url.origin!==location.origin||!/^\/api\/live\/[0-9a-f-]+\/join$/i.test(url.pathname))return;
+ // Included lives need a confirmed e-mail: explain it here instead of in a new tab. Free lives do not; the server decides in every case.
+ if(access!=='included'||!window.syntaConfirmEmailToJoin?.(url.pathname))window.open(url.href,'_blank','noopener');window.closeModal();}catch{}
 }
 const closePrevious=window.closeModal;
 window.closeModal=function(){closePrevious();release();activeKey=null;document.dispatchEvent(new Event('synta:popup-available'));setTimeout(()=>present(),100);};

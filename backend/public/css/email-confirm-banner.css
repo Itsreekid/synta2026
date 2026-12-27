@@ -68,6 +68,45 @@
 .email-confirm-banner__close:hover { background: #ffedd5; }
 .email-confirm-banner button:focus-visible { outline: 2px solid #013047; outline-offset: -2px; }
 
+/* Pop-up shown instead of the live when the address is not confirmed. Same look as the live-session pop-up (popups.css). */
+.email-confirm-dialog {
+    box-sizing: border-box;
+    width: min(440px, calc(100vw - 32px));
+    max-width: none;
+    max-height: calc(100dvh - 32px);
+    margin: auto;
+    padding: 32px 28px 24px;
+    overflow: auto;
+    border: 1px solid #e4ebef;
+    border-radius: 22px;
+    background: #fff;
+    color: #123047;
+    font-family: 'Tajawal', 'Segoe UI', system-ui, sans-serif;
+    text-align: center;
+}
+.email-confirm-dialog::backdrop { background: #102d4554; backdrop-filter: blur(3px); }
+.email-confirm-dialog [hidden] { display: none !important; }
+.email-confirm-dialog__icon { display: grid; place-items: center; width: 58px; height: 58px; margin: 0 auto 18px; border-radius: 50%; background: #fff0e4; color: #d76521; font-size: 22px; }
+.email-confirm-dialog h2 { margin: 0 0 20px; color: #123047; font-size: 22px; font-weight: 700; line-height: 1.3; text-wrap: balance; }
+.email-confirm-dialog h2:focus { outline: none; }
+.email-confirm-dialog p { margin: 0 0 20px; color: #52687b; font-size: 17px; line-height: 1.5; overflow-wrap: anywhere; }
+.email-confirm-dialog strong { color: #123047; font-weight: 700; }
+.email-confirm-dialog ol { display: grid; gap: 14px; margin: 0 0 22px; padding: 0; list-style: none; counter-reset: step; text-align: start; }
+.email-confirm-dialog li { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.3em; position: relative; min-height: 32px; padding-inline-start: 44px; color: #334e61; font-size: 17px; line-height: 1.35; counter-increment: step; }
+.email-confirm-dialog li::before { content: counter(step); position: absolute; inset-inline-start: 0; top: 0; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #fff0e4; color: #b34a0c; font-weight: 700; }
+.email-confirm-dialog__main { box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 52px; padding: 10px 16px; border: 0; border-radius: 12px; background: #173d54; color: #fff; font: inherit; font-size: 17px; font-weight: 700; text-decoration: none; cursor: pointer; }
+.email-confirm-dialog__main:hover { background: #0f2f43; }
+.email-confirm-dialog__main:disabled { opacity: 0.6; cursor: default; }
+.email-confirm-dialog.is-confirmed .email-confirm-dialog__icon { background: #e5f6ec; color: #17663a; }
+.email-confirm-dialog .email-confirm-dialog__help { margin: 10px 0 0; font-size: 15px; }
+.email-confirm-dialog__help button { min-height: 44px; padding: 0 6px; border: 0; background: none; color: #173d54; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.email-confirm-dialog__help button:disabled { opacity: 0.55; cursor: default; }
+.email-confirm-dialog .email-confirm-dialog__feedback { margin: 10px 0 0; color: #9a3412; font-size: 15px; }
+.email-confirm-dialog .email-confirm-dialog__feedback:empty { display: none; }
+.email-confirm-dialog__close { position: absolute; top: 10px; right: 10px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: #5e7486; font-size: 18px; cursor: pointer; }
+.email-confirm-dialog :is(button, a):focus-visible { outline: 3px solid #ed9d61; outline-offset: 2px; }
+body:has(.email-confirm-dialog[open]) { overflow: hidden; }
+
 /* Phones: main-section has no padding there, so the banner keeps its own side gutter; the hint is dropped. */
 @media (max-width: 768px) {
     .email-confirm-banner { margin: 0.5rem 0.75rem 0.75rem; font-size: 0.85rem; gap: 0.4rem; padding-left: 0.7rem; }

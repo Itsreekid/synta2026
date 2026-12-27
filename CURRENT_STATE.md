@@ -1,3 +1,7 @@
+## 2026-12-27 — « Confirme ton e-mail » is a pop-up
+
+A student with an unconfirmed address who clicks « Rejoindre la séance » now gets a pop-up on the same page instead of a plain page in a new tab: one thing to do per screen (send the link, three mailbox steps, join). It moves on by itself once the address is confirmed. A join link opened directly returns to the calendar with the same pop-up. The rule itself is unchanged and still checked by the server; free sessions still need no confirmation. No migration.
+
 ## 2026-12-26 — Replay ready after « Terminer »
 
 One click on « Terminer »; when Zoom has sent the recordings, the session waits in « À traiter » (« Replays à publier » for the teacher) with its longest recording already ticked. Resources can be added next to the publish button. Nothing is published without a click. Publishing now moves every Zoom room of the session to the Zoom trash (same verified-copy rule), when ZOOM_TRASH_AFTER_PUBLISH_ENABLED and the Zoom delete scope are active. No migration. Tested with a fake Zoom only.

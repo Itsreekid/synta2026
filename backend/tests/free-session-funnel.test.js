@@ -904,7 +904,9 @@ test('free funnel on disposable PostgreSQL: guest proof, ownership, occurrences 
       assert.deepEqual((await db.query('SELECT to_jsonb(e) row FROM enrollments e WHERE user_id=$1',[premium.id])).rows,enrollmentsBefore);
       assert.equal((await call('/api/live/'+paidSession+'/join',jar(premium))).status,302,'paid session joining unchanged');
       await db.query('UPDATE users SET email_verified=false WHERE id=$1',[premium.id]);
-      assert.equal((await call('/api/live/'+paidSession+'/join',jar(premium))).status,403,'even an enrolled student must confirm email for paid lives');
+      const unconfirmedJoin=await call('/api/live/'+paidSession+'/join',jar(premium));
+      assert.equal(unconfirmedJoin.headers.get('location'),'/app/calendar?confirm-email='+paidSession,'even an enrolled student must confirm email for paid lives: never the Zoom link');
+      assert.doesNotMatch(await unconfirmedJoin.text(),/zoom\.us/);
       await db.query('UPDATE users SET email_verified=true WHERE id=$1',[premium.id]);
       assert.equal((await call('/api/live/'+paidSession+'/join',freeJar)).status,404,'free booking never opens a paid session');
       // Audience: another class is refused and its class is never changed; incomplete profiles are asked to complete it.
