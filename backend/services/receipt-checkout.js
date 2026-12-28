@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { recordAdminAction } from "./audit-log.js";
 import { matchesOfferTarget, offerEntitlement } from "../utils/offerAccess.js";
 import { student, offer, windowFor, termsHash, timedSalesEnabled, charge, writeGrant, readQuote, fail, UUID } from "./timed-offers.js";
 import { calculate, applyUpgrade, upgradesEnabled } from "./offer-upgrades.js";
@@ -34,6 +35,18 @@ const changed = reason => { throw Object.assign(new Error(CHANGED), { status: 40
 const PROFILE = "La classe ou la section de l’étudiant ne correspond plus à cette offre.";
 const priceReason = (before, now) => `Le prix à payer était de ${Number(before).toFixed(2)} DT lors de la demande, il est maintenant de ${Number(now).toFixed(2)} DT.`;
 
+// Same price, but other courses or another access period: the admin sees the current content and may accept exactly that
+// version (`saved.accepted`). Never offered for a price change, nor for tranche offers (their remaining debt could change).
+async function acceptContent(db, saved, selected, courses) {
+  const version = termsHash({ ...selected, courses });
+  if (saved && saved.accepted === version) { saved.contentAccepted = true; return; }
+  const reason = "Les cours, la durée d’accès ou la date de fin de l’offre ont changé depuis la demande.";
+  if (!saved) changed(reason);
+  const { rows } = await db.query("SELECT title FROM courses WHERE id=ANY($1::uuid[]) ORDER BY title", [courses]);
+  throw Object.assign(new Error(CHANGED), { status: 409, reason, offerChange: { version, due: saved.due,
+    courses: rows.map(row => row.title), access_mode: selected.access_mode, cutoff: selected.access_mode === "academic_year" ? selected.access_cutoff_date : null } });
+}
+
 // A short-lived signed quote authorizes submission only. Approval checks the saved
 // terms against the current catalog and ownership under the same student lock.
 // On approval, `saved` holds what was agreed: { due, day } (day the receipt was sent, in Tunis).
@@ -54,7 +67,7 @@ async function resolveCheckout(db, userId, id, terms, saved = null) {
     const selected = await offer(db, id);
     if (!matchesOfferTarget(selected, user)) changed(PROFILE);
     samePrice(selected.fixed_price);
-    if (termsHash(selected) !== terms.hash) changed("Les cours, la durée d’accès ou la date de fin de l’offre ont changé depuis la demande.");
+    if (termsHash(selected) !== terms.hash) await acceptContent(db, saved, selected, selected.courses);
     const period = await windowFor(db, userId, selected, terms.renew);
     if (terms.renew && period.starts_at.toISOString() !== terms.start) changed("L’accès actuel de l’étudiant a changé ou pris fin depuis sa demande de renouvellement.");
     return { user, selected, due: selected.fixed_price, period };
@@ -69,7 +82,7 @@ async function resolveCheckout(db, userId, id, terms, saved = null) {
   samePrice(selected.fixed_price);
   const { rows: [owned] } = await db.query(`SELECT ${offerEntitlement("$1","$2")} AS owned`, [userId,id]);
   if (owned.owned) changed("L’étudiant possède déjà cette offre.");
-  if (terms.courses && terms.courses.join() !== selected.course_ids.join()) changed("Les cours de l’offre ont changé depuis la demande.");
+  if (terms.courses && terms.courses.join() !== selected.course_ids.join()) await acceptContent(db, saved, selected, selected.course_ids);
   return { user, selected, due: selected.fixed_price };
 }
 
@@ -108,6 +121,7 @@ async function approveCheckout(db, tx, request) {
   const { rows: [account] } = await db.query("SELECT email_verified, to_jsonb(u)->>'deactivated_at' AS disabled FROM users u WHERE id=$1", [tx.user_id]);
   if (!account.email_verified || account.disabled) fail(409, "Compte désactivé ou e-mail non vérifié.");
   const { terms, offer_id: id, due } = request;
+  request.accepted = typeof tx.acceptedContent === "string" ? tx.acceptedContent : null;
   const result = await resolveCheckout(db, tx.user_id, id, terms, request);
   const { user, selected, period, data } = result;
   if (cents(due) !== cents(result.due)) changed(priceReason(due, result.due));
@@ -120,6 +134,10 @@ async function approveCheckout(db, tx, request) {
     await writeGrant(db, user, selected, period, due, randomUUID(), fingerprint, null);
   } else {
     await completeLegacyPurchase(db, user.id, selected);
+  }
+  if (request.contentAccepted) {
+    await recordAdminAction(db, { adminId: tx.adminId, action: "receipt.accept_changed_offer", targetUserId: tx.user_id,
+      subjectType: "transaction", subjectId: tx.id, metadata: { offerId: id } });
   }
   return request.title;
 }

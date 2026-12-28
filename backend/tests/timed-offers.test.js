@@ -966,6 +966,55 @@ test("timed offers on disposable PostgreSQL", { skip: !process.env.BUGI_QA_POSTG
               assert.equal((await approve(sent)).status,409,"never twice");
             }
           } finally { process.env.TIMED_OFFER_UPGRADES_ENABLED = "false"; }
+          // Same price, but a course was added since the request: the admin accepts exactly the content shown.
+          const added = (await db.query("INSERT INTO courses(title) VALUES('Cours ajouté') RETURNING id")).rows[0].id;
+          const extra = (await db.query("INSERT INTO courses(title) VALUES('Autre cours') RETURNING id")).rows[0].id;
+          for (const kind of ["monthly","legacy"]) {
+            const student = await user("receipt-content-"+kind);
+            await db.query("UPDATE users SET balance=0 WHERE id=$1",[student]);
+            const changing = kind === "monthly" ? await makeOffer("monthly")
+              : (await db.query("INSERT INTO offers(title,fixed_price) VALUES('Classic content',30.10) RETURNING id")).rows[0].id;
+            if (kind === "legacy") await db.query("INSERT INTO offer_courses(offer_id,course_id) VALUES($1,$2)",[changing,course]);
+            const q = kind === "monthly" ? (await createOfferQuote(db,student,changing)).quote : undefined;
+            const sent = await insertDepositRequest(db,student,{ amount:"30.10", reference:randomUUID(), method:"D17", description:"Receipt test",
+              checkout:{offerId:changing,due:"30.10",quote:q} },"synthetic-receipt");
+            const confirmWith = async body => { const r = await call("/api/admin/payments/"+sent.id+"/confirm",{id:admin,role:"admin",body}); return { status:r.status, ...await r.json() }; };
+            await db.query("INSERT INTO offer_courses(offer_id,course_id) VALUES($1,$2)",[changing,added]);
+            const asked = await confirmWith({});
+            assert.equal(asked.status,409);
+            assert.deepEqual(asked.offerChange.courses,["Cours ajouté","Synthetic"]);
+            assert.equal((await confirmWith({acceptedContent:"true"})).status,409,"only the exact version shown");
+            await db.query("INSERT INTO offer_courses(offer_id,course_id) VALUES($1,$2)",[changing,extra]);
+            const moved = await confirmWith({acceptedContent:asked.offerChange.version});
+            assert.equal(moved.status,409,"changed again after the question");
+            await db.query("UPDATE offers SET fixed_price=35 WHERE id=$1",[changing]);
+            const dearer = await confirmWith({acceptedContent:moved.offerChange.version});
+            assert.equal(dearer.status,409); assert.equal(dearer.offerChange,undefined,"never for another price");
+            assert.equal(await balance(student),"0.00");
+            assert.equal(await count("SELECT count(*) FROM payments WHERE user_id=$1",[student]),0);
+            await db.query("UPDATE offers SET fixed_price=30.10 WHERE id=$1",[changing]);
+            if (kind === "monthly" && process.env.TIMED_QA_CHROME) {
+              await withTimedOfferBrowser(process.env.TIMED_QA_CHROME,"http://127.0.0.1:"+server.address().port,async({open,evaluate,until,errors})=>{
+                await open("/admin/pages/payments.html",jwt.sign({id:admin,role:"admin",email:"synthetic@example.invalid"},process.env.JWT_SECRET),1280);
+                await until(()=>evaluate("typeof currentPayments!=='undefined'&&currentPayments.length>0"),"payments");
+                await evaluate("window.asked=[];window.told=[];window.confirm=t=>{asked.push(t);return asked.length!==2};window.alert=t=>told.push(t)");
+                await evaluate("confirmPayment("+JSON.stringify(sent.id)+")");
+                assert.deepEqual(await evaluate("told"),[],"cancelling the question confirms nothing");
+                assert.equal(await balance(student),"0.00");
+                await evaluate("confirmPayment("+JSON.stringify(sent.id)+")");
+                const texts = await evaluate("asked");
+                assert.equal(texts.length,4);
+                assert.match(texts[3],/prix est le même \(30\.10 DT\)[\s\S]*• Autre cours\n• Cours ajouté\n• Synthetic\nAccès : 1 mois/);
+                assert.match((await evaluate("told"))[0],/Offre activée/);
+                assert.deepEqual(errors,[]);
+              });
+            } else assert.equal((await confirmWith({acceptedContent:moved.offerChange.version})).status,200);
+            assert.equal(await balance(student),"0.00","exactly the amount of the receipt");
+            assert.equal(await count("SELECT count(*) FROM payments WHERE user_id=$1 AND amount=30.10",[student]),1);
+            assert.equal(await count("SELECT count(*) FROM enrollments WHERE user_id=$1",[student]),3,"current courses");
+            assert.equal(await count("SELECT count(*) FROM admin_audit_log WHERE target_user_id=$1 AND action='receipt.accept_changed_offer'",[student]),1);
+            assert.equal((await confirmWith({acceptedContent:moved.offerChange.version})).status,409,"never twice");
+          }
           const normal = await request(null,"3.00");
           assert.equal((await approve(normal)).status,200);
           assert.equal(await balance(buyer),"3.00");

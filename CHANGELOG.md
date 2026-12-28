@@ -1,3 +1,7 @@
+## 2026-12-28 — Confirm a receipt after the offer's courses changed
+
+When the price is the same but the offer's courses or access period changed since the receipt was sent, « Confirmer » now shows the current courses and access and asks the admin once. The student is charged the same amount and gets the offer as shown (that exact version; recorded in the audit log). Not offered for a changed price or for tranche offers, which stay refused with the reason. No migration.
+
 ## 2026-12-28 — Receipts for tranche offers can be approved on another day
 
 Bug fixed: the saved request of an offer with payment dates included « today » as first date, so a receipt sent one day and approved another was always refused (« Conditions ou solde modifiés »). Approval now rebuilds the dates from the day of the request, which also repairs requests already waiting; the student keeps the dates they accepted. Every refusal now says what changed (old and new price, courses, dates, class, balance). Changed prices are still refused. No migration.

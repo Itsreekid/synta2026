@@ -352,6 +352,14 @@
             });
         }
 
+        function offerChangeText(change) {
+            const access = change.cutoff ? 'jusqu’au ' + change.cutoff.split('-').reverse().join('/')
+                : change.access_mode === 'monthly' ? '1 mois' : 'sans date de fin';
+            return 'Le prix est le même (' + Number(change.due).toFixed(2) + ' DT), mais l’offre a changé depuis la demande de l’étudiant.' +
+                '\n\nL’étudiant recevra l’offre actuelle :\n' + change.courses.map(title => '• ' + title).join('\n') +
+                '\nAccès : ' + access + '\n\nConfirmer le paiement et activer cette offre ?';
+        }
+
         async function confirmPayment(id) {
             // Show exactly what will be credited: the amount is typed by the student and must match the real payment.
             const payment = currentPayments.find(p => String(p.id) === String(id));
@@ -361,11 +369,19 @@
                 " DT\nPris sur le solde existant : " + (Number(payment.checkout_due) - Number(payment.amount)).toFixed(2) + " DT" : "";
             if (!confirm(action + amountLine + breakdown + "\n\nVérifiez que ce montant correspond au paiement réellement reçu.")) return;
             
+            const send = async acceptedContent => (await fetch(`/api/admin/payments/${id}/confirm`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(acceptedContent ? { acceptedContent } : {})
+            })).json();
             try {
-                const response = await fetch(`/api/admin/payments/${id}/confirm`, {
-                    method: 'POST'
-                });
-                const result = await response.json();
+                let result = await send();
+                if (result.offerChange) {
+                    // Same price, but the offer's content changed since the request: the admin decides on what is shown here.
+                    if (!confirm(offerChangeText(result.offerChange))) return;
+                    result = await send(result.offerChange.version);
+                    if (result.offerChange) result.error = 'L’offre vient encore de changer. Cliquez à nouveau sur Confirmer.';
+                }
                 
                 if (result.success) {
                     alert(result.purchasedOffer ? 'Paiement confirmé · Offre activée : ' + result.purchasedOffer : 'Paiement confirmé avec succès.');

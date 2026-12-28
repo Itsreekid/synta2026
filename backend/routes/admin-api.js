@@ -1586,7 +1586,8 @@ router.post("/api/admin/payments/:id/confirm", requireAdmin, async (req, res) =>
       }
     }
 
-    const purchasedOffer = tx.type === "deposit" ? await completeCheckout(client, { ...tx, confirmedAmount: amount }) : null;
+    const purchasedOffer = tx.type === "deposit" ? await completeCheckout(client, { ...tx, confirmedAmount: amount,
+      adminId: req.user.id, acceptedContent: req.body?.acceptedContent }) : null;
     const finalBal = await client.query(`SELECT balance FROM users WHERE id = $1`, [tx.user_id]);
     await client.query("COMMIT");
 
@@ -1595,7 +1596,8 @@ router.post("/api/admin/payments/:id/confirm", requireAdmin, async (req, res) =>
     return res.json({ success: true, purchasedOffer, newBalance: finalBal.rows[0]?.balance });
   } catch (err) {
     await client?.query("ROLLBACK").catch(() => {});
-    if (err.status >= 400 && err.status < 500) return res.status(err.status).json({ success: false, error: err.message + " Paiement toujours en attente." });
+    if (err.status >= 400 && err.status < 500) return res.status(err.status).json({ success: false, error: err.message + " Paiement toujours en attente.",
+      ...(err.offerChange && { offerChange: err.offerChange }) });
     console.error("Error confirming payment:", err.code, err.message, err.detail || "");
     return res.status(500).json({ success: false, error: "Internal server error" });
   } finally {
