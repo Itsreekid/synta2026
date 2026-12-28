@@ -183,6 +183,8 @@ synta academy new/
 │   │   ├── admin-studio.js     ← /api/admin/studio/chapters[/:id] « Synta Studio » chapter workspace (read + chapter delete) (services/admin-studio.js; admin page pages/studio.html; no schema change)
 │   │   ├── teacher.js          ← « Espace enseignant »: /enseignant, /api/teacher/* and the ONLY admin/live endpoints a teacher may use, limited to their courses (services/teachers.js)
 │   │   ├── admin-teachers.js   ← /api/admin/teachers (teacher accounts + their courses; admin page pages/teachers.html; 503 until migration 202612260002)
+│   │   ├── staff.js            ← « Mes appels »: /equipe and /api/staff/*, everything an employee (role staff) may do (services/staff.js)
+│   │   ├── admin-staff.js      ← /api/admin/staff « Équipe » (employee accounts; admin page pages/staff.html; 503 until migration 202612280002)
 │   │   └── pages.js            ← HTML page rendering (EJS); /app/camarades only while Camarades is enabled
 │   ├── middleware/
 │   │   ├── requireAuth.js      ← Cookie JWT middleware (page redirect / API 401)

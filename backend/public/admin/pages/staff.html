@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Équipe — Admin</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/admin/admin.css">
+    <style>
+        body { max-width: 62rem; margin: 0 auto; padding: clamp(1rem, 2.4vw, 2rem); font: 400 1rem/1.5 'Inter', system-ui, sans-serif; }
+        [hidden] { display: none !important; }
+        button, input, select { font: inherit; }
+        h1, h2, h3, p { margin: 0; color: var(--admin-navy); }
+        h1 { font-size: 1.6rem; }
+        .head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; }
+        .head p, .note { max-width: 65ch; color: var(--admin-muted); font-size: .92rem; }
+        button { min-height: 44px; padding: .4rem 1rem; border: 1px solid var(--admin-line); border-radius: 10px; background: #fff; color: var(--admin-navy); font-weight: 600; cursor: pointer; }
+        button:hover { background: #f1f7fa; }
+        button.primary { border-color: #b54c08; background: #b54c08; color: #fff; }
+        button.primary:hover { background: #923c06; }
+        button.danger { color: #b42318; }
+        button:disabled { opacity: .55; cursor: default; }
+        form { display: grid; gap: 1.1rem; margin-bottom: 1.75rem; padding: 1.4rem; border-radius: 16px; background: #fff; box-shadow: var(--admin-shadow); }
+        form h2 { font-size: 1.2rem; }
+        .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem; }
+        .fields label { display: grid; align-content: start; gap: .35rem; font-size: .9rem; font-weight: 600; }
+        .fields :is(input, select) { width: 100%; min-height: 46px; padding: .5rem .75rem; border: 1px solid #9fb8c5; border-radius: 10px; background: #fff; font-weight: 400; }
+        .fields small { color: var(--admin-muted); font-weight: 400; }
+        fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+        legend { margin-bottom: .5rem; padding: 0; font-size: .9rem; font-weight: 600; }
+        .classes { display: flex; flex-wrap: wrap; gap: .5rem; }
+        .classes label { display: flex; align-items: center; gap: .6rem; min-height: 46px; padding: .3rem .9rem; border: 1px solid var(--admin-line); border-radius: 10px; cursor: pointer; }
+        .classes label:has(:checked) { border-color: #087b9a; background: #eaf5fa; }
+        .classes input { width: 1.2rem; height: 1.2rem; accent-color: #087b9a; }
+        .actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+        .error { color: #b42318; font-weight: 600; }
+        .error:empty, #status:empty { display: none; }
+        ul { margin: 0; padding: 0; list-style: none; }
+        #staff > li { display: grid; gap: .9rem; padding: 1.3rem 0; border-top: 1px solid var(--admin-line); }
+        .person { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .75rem 1.5rem; }
+        .person p { overflow-wrap: anywhere; }
+        #staff h2 { font-size: 1.1rem; }
+        .state { margin-left: .5rem; color: #b42318; font-size: .85rem; }
+        dl { display: flex; flex-wrap: wrap; gap: .6rem 1.75rem; margin: 0; }
+        dl div { display: flex; flex-direction: column-reverse; }
+        dt { color: var(--admin-muted); font-size: .86rem; }
+        dd { margin: 0; color: var(--admin-navy); font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+        #recent { margin-top: 2rem; }
+        #recent h2 { margin-bottom: .75rem; font-size: 1.2rem; }
+        #notes > li { display: grid; gap: .2rem; padding: .85rem 0; border-top: 1px solid var(--admin-line); }
+        #notes p { white-space: pre-wrap; overflow-wrap: anywhere; }
+        #notes .note { max-width: none; }
+    </style>
+</head>
+<body class="admin-page">
+    <header class="head">
+        <div>
+            <h1>Équipe</h1>
+            <p>Chaque personne voit les élèves de ses classes et leurs offres, et ajoute des notes signées de son nom. Elle ne peut rien modifier ni supprimer, et ne voit pas les paiements.</p>
+        </div>
+        <button type="button" class="primary" id="add">Ajouter une personne</button>
+    </header>
+
+    <form id="editor" hidden novalidate>
+        <h2 id="editor-title"></h2>
+        <div class="fields">
+            <label>Nom<input name="name" maxlength="100" autocomplete="off"><small>Il apparaît sur ses notes.</small></label>
+            <label>Poste<select name="job" id="job"></select></label>
+            <label>Adresse e-mail<input name="email" type="email" maxlength="254" autocomplete="off"><small id="email-hint"></small></label>
+            <label><span id="password-label"></span><input name="password" type="text" autocomplete="off" spellcheck="false" autocapitalize="none"><small id="password-hint"></small></label>
+        </div>
+        <fieldset>
+            <legend>Classes suivies</legend>
+            <div class="classes" id="classes"></div>
+        </fieldset>
+        <p class="error" id="error" role="alert"></p>
+        <div class="actions"><button type="submit" class="primary" id="save">Enregistrer</button><button type="button" id="close">Fermer</button></div>
+    </form>
+
+    <p id="status" class="note" role="status">Chargement…</p>
+    <ul id="staff"></ul>
+    <section id="recent" hidden>
+        <h2>Dernières notes de l’équipe</h2>
+        <ul id="notes"></ul>
+    </section>
+
+    <script src="/admin/js/staff.js?v=1"></script>
+</body>
+</html>

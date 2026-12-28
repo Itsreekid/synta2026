@@ -182,6 +182,10 @@
                         <li id="nav-teachers-item" hidden><a href="#" onclick="loadAdminPage('teachers')" id="nav-teachers">
                                 <span class="nav-text">Enseignants</span>
                             </a></li>
+                        <!-- Shown once the staff migration (202612280002) is applied. -->
+                        <li id="nav-staff-item" hidden><a href="#" onclick="loadAdminPage('staff')" id="nav-staff">
+                                <span class="nav-text">Équipe</span>
+                            </a></li>
                         <!-- Shown only when the server enables Camarades moderation (SOCIAL_MODERATION_ENABLED / SOCIAL_ENABLED). -->
                         <li id="nav-moderation-item" hidden><a href="#" onclick="loadAdminPage('moderation')" id="nav-moderation">
                                 <span class="nav-text">Modération Camarades</span>
@@ -266,6 +270,9 @@
                     .catch(() => {});
                 fetch('/api/admin/teachers', { credentials: 'same-origin' })
                     .then(response => { if (response.ok) showNavItems('nav-teachers-item'); })
+                    .catch(() => {});
+                fetch('/api/admin/staff', { credentials: 'same-origin' })
+                    .then(response => { if (response.ok) showNavItems('nav-staff-item'); })
                     .catch(() => {});
                 fetch('/api/admin/social/reports?limit=1', { credentials: 'same-origin' })
                     .then(response => { if (response.ok || response.status === 503) showNavItems('nav-moderation-item'); })

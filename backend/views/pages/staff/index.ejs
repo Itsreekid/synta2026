@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="light">
+    <meta name="robots" content="noindex">
+    <title>Mes appels · Synta Academy</title>
+    <link rel="icon" href="/source/logoweb.png" type="image/png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <%# Bar, buttons, filters and toast are the teacher space's. %>
+    <link rel="stylesheet" href="/css/teacher-space.css?v=7">
+    <link rel="stylesheet" href="/css/staff-space.css?v=1">
+    <script defer src="/js/staff-space.js?v=1"></script>
+</head>
+<body data-classes="<%= classes.join(',') %>">
+    <a class="skip-link" href="#content">Aller au contenu</a>
+    <header class="bar">
+        <span class="brand"><img src="/source/logo.webp" alt="Synta Academy" width="52" height="48"><strong>Mes appels</strong></span>
+        <div class="account"><span class="account-name" dir="auto"><%= name %></span><button type="button" id="sign-out">Se déconnecter</button></div>
+    </header>
+
+    <main id="content" class="desk" tabindex="-1">
+        <section class="queue" aria-labelledby="queue-title">
+            <h1 id="queue-title">Élèves</h1>
+            <form id="search-form" role="search">
+                <input type="search" id="search" placeholder="Nom, téléphone ou e-mail" aria-label="Rechercher un élève" autocomplete="off">
+            </form>
+            <div class="filters" role="group" aria-label="Suivi">
+                <button type="button" data-status="" aria-pressed="true">Tous</button>
+                <button type="button" data-status="due" aria-pressed="false">À rappeler <span id="due-count">0</span></button>
+                <button type="button" data-status="never" aria-pressed="false">Jamais appelés</button>
+                <button type="button" data-status="interested" aria-pressed="false">Intéressés</button>
+            </div>
+            <div class="selects">
+                <select id="class-filter" aria-label="Classe"></select>
+                <select id="branch-filter" aria-label="Section"></select>
+                <select id="offer-filter" aria-label="Offre"><option value="">Avec ou sans offre</option><option value="without">Sans offre</option><option value="with">Avec offre</option></select>
+            </div>
+            <p id="queue-status" class="note" role="status">Chargement…</p>
+            <ul id="students"></ul>
+            <button type="button" class="plain" id="more" hidden>Voir plus d’élèves</button>
+        </section>
+        <section class="sheet" id="sheet" aria-label="Élève" tabindex="-1">
+            <p class="sheet-empty">Choisissez un élève dans la liste pour voir ses offres et noter votre appel.</p>
+        </section>
+    </main>
+    <div id="toast" class="toast" role="status" popover="manual"></div>
+</body>
+</html>

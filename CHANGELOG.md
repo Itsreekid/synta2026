@@ -1,3 +1,12 @@
+## 2026-12-28 — « Équipe »: employee accounts, starting with « Appels »
+
+- Admin page « Équipe »: create an account (name, e-mail, password, job, classes), change it, deactivate it, delete it. New role `staff`; a job is a list of permissions in `services/staff.js` (only `sales_calls` for now), everything else is refused.
+- The person signs in on the admin login page and lands on `/equipe` « Mes appels »: active students of their classes (read only, no balance or payment), call / WhatsApp, the offers for the student's class (same rule as the student's page) with « Copier l'offre », and signed notes.
+- Notes can have a result and a day to call back; students due that day come first. No edit or delete exists for employees: only the admin deletes a note. The admin sees the author, result and day in « Notes d'appel ».
+- « Équipe » shows each person's calls of the last 30 days and how many of those students bought afterwards.
+- Deleting an account closes the login and frees the e-mail; the name stays on past notes.
+- Migration `202612280002_staff_members.sql` (additive, approved by the owner): 503 and hidden until applied.
+
 ## 2026-12-28 — End of a monthly offer: 5 extra days, reminders and one-tap renewal
 
 - A finished monthly offer keeps its courses, lives, replays and Bugi for 5 more days (`renewalGrace()` in `utils/offerAccess.js`). Annual offers are unchanged.

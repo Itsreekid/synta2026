@@ -310,9 +310,10 @@ router.get("/auth/verify-email", async (req, res) => {
 // PROTECTED APP ROUTES
 // --------------------------------------------------
 
-// Teacher accounts have their own space (routes/teacher.js) instead of the student pages.
-const teacherHome = (req, res, next) => (req.user.role === "teacher" ? res.redirect("/enseignant") : next());
-const protect = [requireAuth, teacherHome, attachUserProfile];
+// Teacher and employee accounts have their own space (routes/teacher.js, routes/staff.js) instead of the student pages.
+const OWN_SPACE = { teacher: "/enseignant", staff: "/equipe" };
+const ownSpace = (req, res, next) => (Object.hasOwn(OWN_SPACE, req.user.role) ? res.redirect(OWN_SPACE[req.user.role]) : next());
+const protect = [requireAuth, ownSpace, attachUserProfile];
 
 router.get('/replay/:slug', (req,res) => {
   const slug=req.params.slug;

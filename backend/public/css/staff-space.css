@@ -1,0 +1,71 @@
+/* « Mes appels » (views/pages/staff/index.ejs). Loaded after teacher-space.css, which gives the bar, buttons, filters and toast. */
+.desk { flex-direction: row; }
+.queue { flex: 0 0 27rem; min-height: 0; overflow: auto; padding: 1.5rem 1.25rem 2.5rem; border-right: 1px solid var(--line); background: #f7fafc; }
+.queue h1 { margin-bottom: .75rem; font-size: 1.35rem; }
+.queue :is(input, select) { width: 100%; min-width: 0; min-height: 46px; padding: .5rem .75rem; border: 1px solid #9fb8c5; border-radius: 10px; background: #fff; font-size: 1rem; }
+.queue .filters { display: grid; grid-template-columns: 1fr 1fr; margin: .75rem 0 .6rem; gap: .4rem; }
+.queue .filters button { justify-content: center; min-height: 44px; padding: .3rem .7rem; font-size: .88rem; white-space: nowrap; }
+.selects { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .9rem; }
+.selects select { flex: 1 1 45%; width: auto; }
+#students { display: grid; gap: .5rem; margin: .6rem 0 1rem; padding: 0; list-style: none; }
+#students button { display: grid; gap: .3rem; width: 100%; min-height: 44px; padding: .8rem .95rem; border: 1px solid var(--line); border-radius: 12px; background: #fff; text-align: left; cursor: pointer; }
+#students button:hover { background: #f1f7fa; }
+#students button[aria-current] { border-color: var(--teal); box-shadow: inset 4px 0 var(--teal); }
+#students strong { color: var(--navy); overflow-wrap: anywhere; }
+#students .where { color: var(--muted); font-size: .88rem; }
+#students .last { overflow: hidden; color: var(--muted); font-size: .86rem; white-space: nowrap; text-overflow: ellipsis; }
+#more { width: 100%; }
+
+.tag { display: inline-block; padding: .1rem .55rem; border-radius: 7px; background: #e4edf2; color: #3b5769; font-size: .82rem; font-weight: 600; }
+.tags { display: flex; flex-wrap: wrap; gap: .35rem; }
+.tag.interested, .tag.owned { background: #d3f3df; color: #1d5c39; }
+.tag.callback { background: #fff0d6; color: #7a4a08; }
+.tag.due { background: #b54c08; color: #fff; }
+.tag.not_interested { background: #fbe3e0; color: #8f1d14; }
+
+.sheet { flex: 1; min-width: 0; min-height: 0; overflow: auto; padding: 1.75rem clamp(1.25rem, 3vw, 2.5rem) 3rem; outline: none; }
+.sheet-empty { max-width: 24rem; margin: 18vh auto 0; color: var(--muted); text-align: center; }
+.back { margin-bottom: 1rem; }
+.who { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem 2rem; margin-bottom: 1.5rem; }
+.who h2 { font-size: 1.7rem; letter-spacing: -.015em; overflow-wrap: anywhere; }
+.who p { color: var(--muted); overflow-wrap: anywhere; }
+.who .number { margin-top: .25rem; color: var(--navy); font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.who .launch { min-height: 50px; padding-inline: 1.5rem; font-size: 1.02rem; }
+.work { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 2rem; }
+.work h3 { margin-bottom: .75rem; font-size: 1.1rem; }
+.offers, .notes { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; }
+.offers > li { display: grid; gap: .6rem; padding: 1.1rem 1.2rem; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+.offers > .is-owned { background: #f3faf6; }
+.offers header { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem 1rem; }
+.offers h4 { margin: 0; color: var(--navy); font-size: 1.02rem; overflow-wrap: anywhere; }
+.price { flex: none; color: var(--navy); font-size: 1.15rem; font-weight: 700; white-space: nowrap; }
+.price small { font-size: .85rem; font-weight: 500; }
+.offers p { font-size: .92rem; white-space: pre-line; overflow-wrap: anywhere; }
+.offers ul { margin: 0; padding-left: 1.1rem; font-size: .92rem; }
+
+.call-form { display: grid; gap: .9rem; margin-bottom: 1.75rem; padding: 1.2rem; border-radius: 14px; background: #fff; box-shadow: 0 5px 18px #012b4010; }
+.call-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.call-form legend, .call-form > label { padding: 0; font-size: .92rem; font-weight: 600; }
+.results { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-top: .5rem; }
+.results label { display: flex; align-items: center; gap: .55rem; min-height: 46px; padding: .4rem .75rem; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.results label:has(:checked) { border-color: var(--teal); background: #eaf5fa; }
+.results input { flex: none; width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--teal); }
+.call-form > label { display: grid; gap: .35rem; }
+.call-form :is(textarea, input[type=date]) { width: 100%; min-height: 46px; padding: .55rem .75rem; border: 1px solid #9fb8c5; border-radius: 10px; background: #fff; font-size: 1rem; font-weight: 400; }
+.call-form textarea { resize: vertical; }
+.notes > li { display: grid; gap: .35rem; padding: .85rem 1rem; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.notes p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.notes footer { color: var(--muted); font-size: .86rem; }
+
+@media (min-width: 901px) { .back { display: none; } }
+@media (max-width: 1180px) { .work { grid-template-columns: minmax(0, 1fr); } .work > :last-child { order: -1; } }
+/* Phone: the list, then the student on a screen of their own; Android « back » returns to the list. */
+@media (max-width: 900px) {
+    .queue { flex: 1 1 auto; border: 0; padding-inline: 1rem; }
+    .sheet { display: none; padding: 1rem 1rem calc(3rem + env(safe-area-inset-bottom)); }
+    .has-student .queue { display: none; }
+    .has-student .sheet { display: block; }
+    .who .actions { width: 100%; }
+    .who .actions > * { flex: 1 1 auto; }
+}
+@media (max-width: 760px) { .bar { flex-wrap: nowrap; } }

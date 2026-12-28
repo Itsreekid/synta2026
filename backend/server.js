@@ -52,6 +52,8 @@ import learningXpRoutes from "./routes/learning-xp-api.js";
 import newYearGiftRoutes from "./routes/new-year-gift.js";
 import teacherRoutes from "./routes/teacher.js";
 import adminTeachersRoutes from "./routes/admin-teachers.js";
+import staffRoutes from "./routes/staff.js";
+import adminStaffRoutes from "./routes/admin-staff.js";
 import { learningFlags } from "./services/learning/flags.js";
 import { createAdminPageGuard } from "./middleware/requireAdmin.js";
 import { scheduleSocialMaintenance } from "./services/social/maintenance.js";
@@ -260,6 +262,9 @@ app.use(learningXpRoutes);
 app.use(newYearGiftRoutes);
 // Admin « Enseignants »: teacher accounts and their courses. 503 until migration 202612260002 is applied.
 app.use(adminTeachersRoutes);
+// « Équipe »: employee accounts (admin) and their own « Mes appels » space. 503 until migration 202612280002 is applied.
+app.use(adminStaffRoutes);
+app.use(staffRoutes);
 
 // Admin routes
 app.use(adminApiRoutes);

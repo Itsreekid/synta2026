@@ -305,7 +305,7 @@ Course descriptions preserve their stored text. Cards show normalized plain text
 > Offer access remains course-based through `offer_courses` and enrollments. Reusing a module does not change payment or entitlement rules.
 
 ### BR-01: User Roles
-Three roles exist: `user` (student), `teacher` and `admin`.
+Four roles exist: `user` (student), `teacher`, `staff` (employee) and `admin`.
 
 | Behavior | Status | Evidence |
 |----------|--------|----------|
@@ -321,6 +321,10 @@ Three roles exist: `user` (student), `teacher` and `admin`.
 | « Mes séances » shows the teacher's next session in a large card on top; « Lancer la séance » appears only on the day (or within the hour), and « Ouvrir la salle en avance » stays in Gérer → Détails (owner request 2026-12-26) | ✅ | `public/js/teacher-space.js` `canLaunch`; display only, the server still accepts any session not ended |
 | Teachers never access payments, offers, prices, course publication, free previews or students | ✅ | `tests/teacher-space.test.js` |
 | Sessions reserved for an offer or chosen students can be hosted, not moved or cancelled, by the teacher | ✅ | `services/teachers.js` |
+| An employee (`staff`) has one job = a fixed list of permissions; anything not listed is refused. Accounts, job and classes are set, deactivated and deleted by the admin only (owner request 2026-12-28) | ✅ | `services/staff.js` `STAFF_JOBS`, `routes/admin-staff.js` |
+| Job « Appels »: reads active students of the chosen classes with the offers for their class, and adds notes signed with the account's name. Never changes a student, never edits or deletes any note, never sees balances, payments or receipts | ✅ | `routes/staff.js`, `tests/staff-space.test.js` |
+| Employees read every note of the students they follow, including the admin's (owner approval 2026-12-28) | ✅ | `services/staff.js` |
+| Deleting an employee keeps their notes and their name | ✅ | `routes/admin-staff.js` |
 | No `parent` role exists | ✅ (gap) | — |
 
 > Answered by the owner on 2026-12-26: teachers have their own role and space (/enseignant).

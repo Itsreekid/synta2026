@@ -1,6 +1,7 @@
 // =====================================================
 // « Notes d'appel » on the admin students page: private notes the owner writes while phoning a student,
 // so the next call starts from what was already said. Admin-only (requireAdmin), never shown to students.
+// Employees read and add notes through routes/staff.js; only this file can delete one.
 //   GET    /api/admin/students/:id/call-notes            newest first
 //   POST   /api/admin/students/:id/call-notes  { note }  add a note (1–2000 characters)
 //   DELETE /api/admin/students/:id/call-notes/:noteId    remove a mistaken note
@@ -38,7 +39,7 @@ export function createAdminStudentNotesRouter(db = pool) {
       const student = await db.query("SELECT 1 FROM users WHERE id = $1 AND role = 'user'", [req.params.id]);
       if (!student.rowCount) return res.status(404).json({ error: "Étudiant introuvable." });
       const { rows } = await db.query(
-        `SELECT n.id, n.note, n.created_at, a.name AS author
+        `SELECT n.id, n.note, n.created_at, a.name AS author, to_jsonb(n)->>'result' AS result, to_jsonb(n)->>'callback_on' AS callback_on
            FROM student_call_notes n LEFT JOIN users a ON a.id = n.author_id
           WHERE n.student_id = $1 ORDER BY n.created_at DESC, n.id DESC LIMIT 200`, [req.params.id]);
       return res.json({ notes: rows });

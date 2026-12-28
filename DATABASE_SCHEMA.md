@@ -1,5 +1,7 @@
 ## Teachers — migration 202612260002 (approved 2026-12-26)
 
+`202612280002_staff_members.sql` (approved 2026-12-28): `staff_members` = PK `user_id` → users CASCADE, `job` (permissions in `services/staff.js`), `classes` TEXT[] (empty = every class), `created_by` → users SET NULL, `created_at`. An employee is a `users` row with `role = 'staff'`. Also adds `student_call_notes.result` (interested/callback/no_answer/not_interested, NULL = plain note), `callback_on` DATE, and an index on (`author_id`, `created_at`).
+
 `202612280001_offer_renewal_reminders.sql` (`database/migrations/`): `offer_renewal_reminders` = PK (`grant_id` → offer_access_grants CASCADE, `stage` in soon/ended/last_day), `created_at`, `emailed_at`. One row per reminder step already created. Approved by the owner 2026-12-28, applied by the next deploy.
 
 `202612260002_teacher_courses.sql` (`database/migrations/`): `teacher_courses` = PK (`teacher_id` → users CASCADE, `course_id` → courses CASCADE), `assigned_by` → users SET NULL, `created_at`; index on `course_id`. A teacher is a `users` row with `role = 'teacher'` (`users.role` is free text: no change to that table).
@@ -847,7 +849,7 @@ Private notes the admin writes when phoning a student (what was discussed), show
 |--------|------|-------------|-------|
 | `id` | UUID | PK DEFAULT gen_random_uuid() | |
 | `student_id` | UUID | NOT NULL FK → users(id) ON DELETE CASCADE | index (`student_id`, `created_at` DESC) |
-| `author_id` | UUID | FK → users(id) ON DELETE SET NULL | admin who wrote the note |
+| `author_id` | UUID | FK → users(id) ON DELETE SET NULL | admin or employee who wrote the note |
 | `note` | TEXT | NOT NULL CHECK 1–2000 chars after trim | |
 | `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT NOW() | |
 

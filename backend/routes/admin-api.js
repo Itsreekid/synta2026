@@ -309,7 +309,8 @@ router.get("/api/admin/students", requireAdmin, async (req, res) => {
     const callNotes = await callNotesReady(pool).catch(() => false);
     const noteColumns = callNotes ? `,
       (SELECT count(*)::int FROM student_call_notes n WHERE n.student_id = u.id) AS call_notes_count,
-      (SELECT json_build_object('note', left(n.note, 200), 'created_at', n.created_at) FROM student_call_notes n
+      (SELECT json_build_object('note', left(n.note, 200), 'created_at', n.created_at,
+          'author', (SELECT a.name FROM users a WHERE a.id = n.author_id)) FROM student_call_notes n
         WHERE n.student_id = u.id ORDER BY n.created_at DESC, n.id DESC LIMIT 1) AS last_call_note` : "";
 
     let queryStr = `SELECT u.id, u.name as fullname, u.email, u.phone as number, u.class, u.branch,

@@ -29,6 +29,7 @@ test("call notes: hidden before the migration, admin-only CRUD after it, latest 
     assert.ok(files.has(NOTES), "migration promoted");
     const notesSql = files.get(NOTES);
     files.delete(NOTES);
+    files.delete("202612280002_staff_members.sql"); // extends the notes table, so it can only follow it (staff-space.test.js)
     assert.equal((await runMigrations(db, files)).code, 0);
 
     Object.assign(process.env, {

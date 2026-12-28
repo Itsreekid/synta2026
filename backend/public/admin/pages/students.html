@@ -735,13 +735,19 @@
             const last = student.last_call_note;
             if (!callNotesEnabled || !last) return '';
             const date = new Date(last.created_at).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', timeZone: 'Africa/Tunis' });
-            return `<button type="button" class="call-note-hint" data-call-note-hint title="${adminText(last.note)}"><i class="fas fa-note-sticky" aria-hidden="true"></i><span>${adminText(date)} · ${adminText(last.note)}</span></button>`;
+            return `<button type="button" class="call-note-hint" data-call-note-hint title="${adminText(last.note)}"><i class="fas fa-note-sticky" aria-hidden="true"></i><span>${adminText(date)}${last.author ? ' · ' + adminText(last.author) : ''} · ${adminText(last.note)}</span></button>`;
         }
 
         // « Notes d'appel » popup: history newest first + new note (admin-only, never shown to the student).
         let callNotesStudent = null;
         function callNoteDate(value) {
             return new Date(value).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Tunis' });
+        }
+        function callNoteResult(note) {
+            const label = { interested: 'Intéressé', callback: 'À rappeler', no_answer: 'Pas de réponse', not_interested: 'Pas intéressé' }[note.result];
+            if (!label) return '';
+            const day = note.callback_on ? ' le ' + new Date(note.callback_on + 'T12:00:00Z').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' }) : '';
+            return ' · ' + label + day;
         }
         function renderCallNotes(notes) {
             const list = document.getElementById('callNotesList');
@@ -750,7 +756,7 @@
                 return;
             }
             list.innerHTML = notes.map(note => `<li class="call-note">
-                <div class="call-note-meta"><span>${adminText(callNoteDate(note.created_at))}${note.author ? ' · ' + adminText(note.author) : ''}</span>
+                <div class="call-note-meta"><span>${adminText(callNoteDate(note.created_at))}${note.author ? ' · ' + adminText(note.author) : ''}${callNoteResult(note)}</span>
                     <button type="button" class="call-note-delete" data-note-id="${adminText(note.id)}" aria-label="Supprimer cette note" title="Supprimer cette note"><i class="fas fa-trash" aria-hidden="true"></i></button></div>
                 <p class="call-note-text">${adminText(note.note)}</p></li>`).join('');
             list.querySelectorAll('[data-note-id]').forEach(button => button.addEventListener('click', () => deleteCallNote(button.dataset.noteId, button)));
