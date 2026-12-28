@@ -433,7 +433,7 @@ Check constraint `learning_resources_single_owner` ensures exactly one parent. I
 | `title` | TEXT | NOT NULL | |
 | `description` | TEXT | NULLABLE | |
 | `fixed_price` | NUMERIC(10,2) | NULLABLE | Total price of the offer bundle |
-| `price` | NUMERIC(10,2) | NULLABLE | Alias/legacy price field |
+| `price` | NUMERIC(10,2) | NULLABLE | Legacy; missing from the live database. Never read it in SQL, use `fixed_price` |
 | `discount_percentage` | NUMERIC(5,2) | NULLABLE | Added by `admin-api.js` ensureOffersSchema() |
 | `is_active` | BOOLEAN | NOT NULL DEFAULT true | |
 | `valid_from` | TIMESTAMPTZ | NULLABLE | Offer availability start |

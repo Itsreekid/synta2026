@@ -42,6 +42,7 @@ const CLASS = "(CASE WHEN u.faculty_program_code IS NOT NULL THEN 'faculty' ELSE
 const VISIBLE = `u.role = 'user' AND to_jsonb(u)->>'deactivated_at' IS NULL AND (cardinality($1::text[]) = 0 OR ${CLASS} = ANY($1::text[]))`;
 const OWNED = `COALESCE((SELECT json_agg(o.title ORDER BY o.title) FROM offers o WHERE ${offerEntitlement("u.id", "o.id")}), '[]'::json)`;
 const LICENCE = "(SELECT concat_ws(' — ', degree, NULLIF(track, '')) FROM faculty_programs WHERE code = u.faculty_program_code)";
+const LAST_SEEN = "GREATEST((to_jsonb(u)->>'last_active_at')::timestamptz, u.created_at)";
 // The last call decides the status and the day to call back; a simple note without result does not erase it.
 const LAST_CALL = `LEFT JOIN LATERAL (SELECT n.result, n.callback_on FROM student_call_notes n
   WHERE n.student_id = u.id AND n.result IS NOT NULL ORDER BY n.created_at DESC, n.id DESC LIMIT 1) call ON TRUE`;
@@ -77,7 +78,7 @@ export async function staffStudents(db, member, { search = "", className = "", b
      FROM users u ${LAST_CALL} WHERE ${where}`, params);
   const offset = (Math.min(Math.max(parseInt(page, 10) || 1, 1), 10000) - 1) * STUDENTS_PAGE;
   const { rows } = await db.query(
-    `SELECT u.id, u.name, u.phone, ${CLASS} AS class, u.branch, ${LICENCE} AS licence, u.created_at, ${OWNED} AS offers,
+    `SELECT u.id, u.name, u.phone, u.email, ${CLASS} AS class, u.branch, ${LICENCE} AS licence, u.created_at, ${LAST_SEEN} AS last_active_at, ${OWNED} AS offers,
        call.result, to_char(call.callback_on, 'YYYY-MM-DD') AS callback_on, ${DUE} AS due,
        (SELECT json_build_object('note', left(n.note, 160), 'created_at', n.created_at, 'author', a.name)
         FROM student_call_notes n LEFT JOIN users a ON a.id = n.author_id
@@ -85,7 +86,7 @@ export async function staffStudents(db, member, { search = "", className = "", b
      FROM users u ${LAST_CALL} WHERE ${where} ${status ? "AND " + STATUS[status] : ""}
      ORDER BY ${DUE} DESC, CASE WHEN ${DUE} THEN call.callback_on END, u.created_at DESC, u.id
      LIMIT ${STUDENTS_PAGE} OFFSET ${add(offset)}`, params);
-  return { students: rows, total: counts.total, due: counts.due, more: offset + rows.length < counts.total };
+  return { students: rows, total: counts.total, due: counts.due, pages: Math.max(Math.ceil(counts.total / STUDENTS_PAGE), 1) };
 }
 
 /** One student with the offers of their class and every note; null when this employee does not follow them. */
@@ -93,18 +94,18 @@ export async function staffStudent(db, member, studentId) {
   if (!UUID.test(studentId || "")) return null;
   const { rows: [row] } = await db.query(
     `SELECT u.id, u.name, u.phone, u.email, u.class, u.branch, u.faculty_program_code, ${LICENCE} AS licence, u.created_at,
-       GREATEST((to_jsonb(u)->>'last_active_at')::timestamptz, u.created_at) AS last_active_at
+       ${LAST_SEEN} AS last_active_at
      FROM users u WHERE ${VISIBLE} AND u.id = $2`, [member.classes, studentId]);
   if (!row) return null;
   const [offers, notes] = await Promise.all([
     // Same rule as the student's own « Offres » page, plus the offers they already own.
     db.query(
-      `SELECT o.id, o.title, o.description, COALESCE(o.fixed_price, o.price) AS price, o.access_mode, o.target_classes, o.target_branches,
+      `SELECT o.id, o.title, o.description, o.fixed_price AS price, o.access_mode, o.target_classes, o.target_branches,
          ${offerEntitlement("$1::uuid", "o.id")} AS owned,
          o.is_active AND (o.valid_from IS NULL OR o.valid_from <= NOW()) AND (o.valid_until IS NULL OR o.valid_until > NOW()) AS on_sale,
          ARRAY(SELECT c.title FROM offer_courses oc JOIN courses c ON c.id = oc.course_id
                WHERE oc.offer_id = o.id AND c.is_published ORDER BY c.title) AS courses
-       FROM offers o ORDER BY COALESCE(o.fixed_price, o.price), o.created_at DESC`, [studentId]),
+       FROM offers o ORDER BY o.fixed_price, o.created_at DESC`, [studentId]),
     studentNotes(db, studentId),
   ]);
   const { faculty_program_code: faculty, ...student } = row;

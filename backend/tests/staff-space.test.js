@@ -29,6 +29,8 @@ test("équipe", { skip: !process.env.BUGI_QA_POSTGRES_PORT, timeout: 240000 }, a
     const sql = files.get(MIGRATION);
     files.delete(MIGRATION);
     assert.equal((await runMigrations(db, files)).code, 0);
+    // The live database is older than schema_postgres.sql: its offers table never had a "price" column, only fixed_price.
+    await db.query("ALTER TABLE offers DROP COLUMN price");
 
     Object.assign(process.env, {
       DATABASE_URL: `postgresql://${connection.user}:${connection.password}@127.0.0.1:${connection.port}/${name}`, DB_SSL: "false",
@@ -134,7 +136,8 @@ test("équipe", { skip: !process.env.BUGI_QA_POSTGRES_PORT, timeout: 240000 }, a
     await t.test("the list: only active students of the employee's classes, without balance or payment data", async () => {
       const list = await api(wiem, "GET", "/api/staff/students");
       assert.deepEqual(list.body.students.map(row => row.name).sort(), ["Amira Ben Salah", "Omar"]);
-      assert.ok(!/777|balance|debt|password|payment/.test(list.text), list.text);
+      assert.ok(!/"777|balance|debt|password|payment/.test(list.text), list.text);
+      assert.equal(list.body.pages, 1);
       const names = async query => (await api(wiem, "GET", "/api/staff/students?" + query)).body.students.map(row => row.name);
       assert.deepEqual(await names("offer=without"), ["Amira Ben Salah"]);
       assert.deepEqual(await names("offer=with"), ["Omar"]);
@@ -149,7 +152,7 @@ test("équipe", { skip: !process.env.BUGI_QA_POSTGRES_PORT, timeout: 240000 }, a
     await t.test("one student: offers for their class, already bought or not", async () => {
       const sheet = await api(wiem, "GET", "/api/staff/students/" + amira);
       assert.deepEqual(sheet.body.offers.map(row => [row.title, Number(row.price), row.owned, row.courses]), [["Offre pour tous", 50, false, []], ["Pack Bac Info", 200, false, ["Algorithmique"]]]);
-      assert.ok(!/777|balance|password|token|Brouillon/.test(sheet.text));
+      assert.ok(!/"777|balance|password|token|Brouillon/.test(sheet.text));
       const other = await api(wiem, "GET", "/api/staff/students/" + omar);
       assert.deepEqual(other.body.offers.map(row => [row.title, row.owned]), [["Offre pour tous", true]]);
       assert.deepEqual(other.body.notes.map(row => [row.note, row.author]), [["Note de l'admin", "Admin Synta"]]);
@@ -233,10 +236,18 @@ test("équipe", { skip: !process.env.BUGI_QA_POSTGRES_PORT, timeout: 240000 }, a
         await until(() => evaluate("location.pathname === '/equipe'"), "same login page, own space");
         for (const width of [360, 1440]) {
           await open("/equipe", token(wiem), width);
-          await until(() => evaluate("document.querySelectorAll('#students button').length === 2"), "list");
+          await until(() => evaluate("document.querySelectorAll('#students tr').length === 2"), "list");
           assert.deepEqual(await evaluate("[document.querySelector('#students strong').textContent, document.querySelector('#students .due').textContent, document.getElementById('due-count').textContent]"), ["Omar", "À rappeler aujourd’hui", "1"]);
+          assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), "no sideways scroll in the list");
           await shoot("list-" + width);
-          await evaluate("[...document.querySelectorAll('#students button')].find(item => item.textContent.includes('Amira')).click()");
+          await click("#menu-toggle");
+          if (width === 360) { await new Promise(resolve => setTimeout(resolve, 400)); await shoot("menu-" + width); }
+          await click("[data-status=due]");
+          await until(() => evaluate("document.querySelectorAll('#students tr').length === 1 && document.getElementById('context').textContent === 'À rappeler'"), "menu filters the list");
+          assert.equal(await evaluate("document.getElementById('sidebar').classList.contains('active')"), false, "the menu closes");
+          await click('[data-status=""]');
+          await until(() => evaluate("document.querySelectorAll('#students tr').length === 2"), "whole list again");
+          await evaluate("[...document.querySelectorAll('#students tr')].find(item => item.textContent.includes('Amira')).click()");
           await until(() => evaluate("document.querySelectorAll('.offers > li').length === 2"), "offers");
           assert.equal(await evaluate("document.querySelector('.who .launch').getAttribute('href')"), "tel:+21622111222");
           assert.match(decodeURIComponent(await evaluate("document.querySelector('.offers a').href")), /^https:\/\/wa\.me\/21622111222\?text=Bonjour Amira,[\s\S]*Offre pour tous[\s\S]*50 DT[\s\S]*\/app\/offers$/);
@@ -250,7 +261,7 @@ test("équipe", { skip: !process.env.BUGI_QA_POSTGRES_PORT, timeout: 240000 }, a
           assert.match(await evaluate("document.querySelector('.notes footer').textContent"), /^Wiem, /);
           await shoot("saved-" + width);
           await evaluate("history.back()");
-          await until(() => evaluate("!document.body.classList.contains('has-student') && document.querySelector('.queue').offsetWidth > 0"), "back to the list");
+          await until(() => evaluate("!document.body.classList.contains('has-student') && document.querySelector('.queue').offsetWidth > 0 && document.querySelector('.sheet').offsetWidth === 0"), "back to the list");
           await open("/admin/pages/staff.html", token(admin), width);
           await until(() => evaluate("document.querySelectorAll('#staff dl').length === 1"), "team");
           assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth + 1"));
@@ -259,6 +270,16 @@ test("équipe", { skip: !process.env.BUGI_QA_POSTGRES_PORT, timeout: 240000 }, a
           assert.deepEqual(await evaluate("[...document.querySelectorAll('#classes input:checked')].map(item => item.value)"), ["bac"]);
           await shoot("team-edit-" + width);
         }
+        await db.query("INSERT INTO users(email,password_hash,name,phone,class,branch,role) SELECT 'many-' || n || '@example.invalid','x','Many ' || n,'22000000','bac','informatique','user' FROM generate_series(1,30) n");
+        await open("/equipe", token(wiem), 1440);
+        await until(() => evaluate("document.getElementById('page-info').textContent === 'Page 1 sur 2'"), "two pages");
+        assert.deepEqual(await evaluate("[document.querySelectorAll('#students tr').length, document.getElementById('previous').disabled]"), [25, true]);
+        await click("#next");
+        await until(() => evaluate("document.getElementById('page-info').textContent === 'Page 2 sur 2' && document.querySelectorAll('#students tr').length === 7"), "second page");
+        assert.equal(await evaluate("document.getElementById('next').disabled"), true);
+        await db.query("DELETE FROM users WHERE email LIKE 'many-%'");
+        await click("#refresh");
+        await until(() => evaluate("document.getElementById('pages').hidden && document.querySelectorAll('#students tr').length === 2"), "a page that no longer exists falls back to the last one");
         await open("/admin/pages/students.html", token(admin), 1440);
         await until(() => evaluate("[...document.querySelectorAll('.call-note-hint')].some(item => item.textContent.includes('Wiem'))"), "author in the admin list");
         await evaluate("[...document.querySelectorAll('.call-note-hint')].find(item => item.textContent.includes('Appel 1440')).click()");

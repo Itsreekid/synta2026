@@ -8,44 +8,77 @@
     <title>Mes appels · Synta Academy</title>
     <link rel="icon" href="/source/logoweb.png" type="image/png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <%# Bar, buttons, filters and toast are the teacher space's. %>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <%# Same shell as the admin dashboard (user.css + admin.css); buttons, notes and toast are the teacher space's. %>
+    <link rel="stylesheet" href="/css/user.css">
     <link rel="stylesheet" href="/css/teacher-space.css?v=7">
-    <link rel="stylesheet" href="/css/staff-space.css?v=1">
-    <script defer src="/js/staff-space.js?v=1"></script>
+    <link rel="stylesheet" href="/admin/admin.css">
+    <link rel="stylesheet" href="/css/staff-space.css?v=2">
+    <script defer src="/js/staff-space.js?v=2"></script>
 </head>
-<body data-classes="<%= classes.join(',') %>">
+<body class="admin-shell staff-shell" data-classes="<%= classes.join(',') %>">
     <a class="skip-link" href="#content">Aller au contenu</a>
-    <header class="bar">
-        <span class="brand"><img src="/source/logo.webp" alt="Synta Academy" width="52" height="48"><strong>Mes appels</strong></span>
-        <div class="account"><span class="account-name" dir="auto"><%= name %></span><button type="button" id="sign-out">Se déconnecter</button></div>
+    <header class="header-top">
+        <button type="button" class="mobile-menu-toggle" id="menu-toggle" aria-label="Menu" aria-controls="sidebar" aria-expanded="false"><span></span><span></span><span></span></button>
+        <span class="admin-header-context" id="context">Tous les étudiants</span>
+        <span class="admin-badge">APPELS</span>
+        <div class="profile-dropdown">
+            <button type="button" class="profile-picture" id="profile-toggle" aria-label="Mon compte" aria-expanded="false" aria-controls="profile-menu"><i class="fas fa-user" aria-hidden="true"></i></button>
+            <div class="dropdown-menu" id="profile-menu">
+                <p class="profile-name" dir="auto"><%= name %></p>
+                <button type="button" class="dropdown-item" id="sign-out"><i class="fas fa-sign-out-alt" aria-hidden="true"></i><span>Déconnexion</span></button>
+            </div>
+        </div>
     </header>
 
-    <main id="content" class="desk" tabindex="-1">
-        <section class="queue" aria-labelledby="queue-title">
-            <h1 id="queue-title">Élèves</h1>
-            <form id="search-form" role="search">
-                <input type="search" id="search" placeholder="Nom, téléphone ou e-mail" aria-label="Rechercher un élève" autocomplete="off">
-            </form>
-            <div class="filters" role="group" aria-label="Suivi">
-                <button type="button" data-status="" aria-pressed="true">Tous</button>
-                <button type="button" data-status="due" aria-pressed="false">À rappeler <span id="due-count">0</span></button>
-                <button type="button" data-status="never" aria-pressed="false">Jamais appelés</button>
-                <button type="button" data-status="interested" aria-pressed="false">Intéressés</button>
+    <div class="content-wrapper">
+        <nav class="sidebar" id="sidebar" aria-label="Mes appels">
+            <div class="logo">
+                <div class="logo-icon"><img src="/source/logosynta.png" alt="Synta Academy" width="55"></div>
+                <span class="logo-text">Synta Équipe</span>
             </div>
-            <div class="selects">
-                <select id="class-filter" aria-label="Classe"></select>
-                <select id="branch-filter" aria-label="Section"></select>
-                <select id="offer-filter" aria-label="Offre"><option value="">Avec ou sans offre</option><option value="without">Sans offre</option><option value="with">Avec offre</option></select>
+            <ul class="nav-links">
+                <li><a href="#" data-status="" class="active" aria-current="page"><div class="nav-icon"><i class="fas fa-users" aria-hidden="true"></i></div><span class="nav-text">Tous les étudiants</span></a></li>
+                <li><a href="#" data-status="due"><div class="nav-icon"><i class="fas fa-bell" aria-hidden="true"></i></div><span class="nav-text">À rappeler</span><span class="nav-count" id="due-count" hidden>0</span></a></li>
+                <li><a href="#" data-status="never"><div class="nav-icon"><i class="fas fa-phone" aria-hidden="true"></i></div><span class="nav-text">Jamais appelés</span></a></li>
+                <li><a href="#" data-status="interested"><div class="nav-icon"><i class="fas fa-star" aria-hidden="true"></i></div><span class="nav-text">Intéressés</span></a></li>
+            </ul>
+        </nav>
+        <div class="sidebar-overlay" id="menu-overlay" aria-hidden="true"></div>
+
+        <main id="content" class="main-section" tabindex="-1">
+            <div class="admin-page">
+                <section class="queue" aria-labelledby="queue-title">
+                    <div class="header">
+                        <h1 id="queue-title">Liste des étudiants</h1>
+                        <p>Appelez un étudiant, présentez l’offre de sa classe et notez sa réponse.</p>
+                    </div>
+                    <form id="search-form" class="search-bar" role="search">
+                        <div class="search-input-wrapper"><i class="fas fa-search" aria-hidden="true"></i><input type="search" id="search" placeholder="Nom, téléphone ou e-mail" aria-label="Rechercher un étudiant" autocomplete="off"></div>
+                        <select id="class-filter" aria-label="Classe"></select>
+                        <select id="branch-filter" aria-label="Section"></select>
+                        <select id="offer-filter" aria-label="Offre"><option value="">Avec ou sans offre</option><option value="without">Sans offre</option><option value="with">Avec offre</option></select>
+                        <button type="button" class="plain" id="refresh"><i class="fas fa-sync-alt" aria-hidden="true"></i> Actualiser</button>
+                    </form>
+                    <p id="queue-status" class="note" role="status">Chargement…</p>
+                    <div class="students-table-container" id="table" hidden>
+                        <table>
+                            <thead><tr><th>Étudiant</th><th>Numéro</th><th>Classe</th><th>Section</th><th>Dernier appel</th><th>Inscription</th><th>Dernière activité</th><th>Actions</th></tr></thead>
+                            <tbody id="students"></tbody>
+                        </table>
+                    </div>
+                    <div class="pagination-controls" id="pages" hidden>
+                        <button type="button" class="plain" id="previous">Précédent</button>
+                        <span class="page-info" id="page-info"></span>
+                        <button type="button" class="primary" id="next">Suivant</button>
+                    </div>
+                </section>
+                <section class="sheet" id="sheet" aria-label="Étudiant" tabindex="-1"></section>
             </div>
-            <p id="queue-status" class="note" role="status">Chargement…</p>
-            <ul id="students"></ul>
-            <button type="button" class="plain" id="more" hidden>Voir plus d’élèves</button>
-        </section>
-        <section class="sheet" id="sheet" aria-label="Élève" tabindex="-1">
-            <p class="sheet-empty">Choisissez un élève dans la liste pour voir ses offres et noter votre appel.</p>
-        </section>
-    </main>
+        </main>
+    </div>
     <div id="toast" class="toast" role="status" popover="manual"></div>
 </body>
 </html>

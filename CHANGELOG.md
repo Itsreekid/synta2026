@@ -1,3 +1,8 @@
+## 2026-12-28 — « Mes appels »: opening a student fixed, same look as the admin
+
+- Fixed « Action impossible » when opening a student: the query read `offers.price`, a column the live database does not have. Only `offers.fixed_price` is used now, and `tests/staff-space.test.js` runs without that column.
+- `/equipe` uses the admin dashboard's shell: side menu (Tous les étudiants, À rappeler, Jamais appelés, Intéressés), students table with pages, then the student on a full page. Phone: menu button and cards. Access is unchanged. No migration.
+
 ## 2026-12-28 — « Équipe »: employee accounts, starting with « Appels »
 
 - Admin page « Équipe »: create an account (name, e-mail, password, job, classes), change it, deactivate it, delete it. New role `staff`; a job is a list of permissions in `services/staff.js` (only `sales_calls` for now), everything else is refused.

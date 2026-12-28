@@ -7,7 +7,7 @@
     const RESULTS = { interested: 'Intéressé', callback: 'À rappeler', no_answer: 'Pas de réponse', not_interested: 'Pas intéressé' };
     const mine = document.body.dataset.classes ? document.body.dataset.classes.split(',') : Object.keys(CLASSES);
     const filters = { status: '', search: '', class: '', branch: '', offer: '' };
-    let students = [], page = 1, listRequest = 0, sheetRequest = 0, unsaved = false, shown = '';
+    let students = [], page = 1, pages = 1, listRequest = 0, sheetRequest = 0, unsaved = false, shown = '', listScroll = 0;
 
     function el(tag, props = {}, ...children) {
         const element = Object.assign(document.createElement(tag), props);
@@ -47,42 +47,62 @@
         return tag(row.callback_on === today() ? 'À rappeler aujourd’hui' : 'À rappeler depuis le ' + dayOf(row.callback_on), 'due');
     }
 
-    // ── The list ──
-    function renderList() {
-        const open = selected();
-        $('students').replaceChildren(...students.map(student => {
-            const button = el('button', { type: 'button', onclick: () => { location.hash = 'eleve/' + student.id; } },
-                el('strong', { textContent: student.name || 'Élève', dir: 'auto' }),
-                el('span', { className: 'where', textContent: levelOf(student) }),
-                el('span', { className: 'tags' }, resultTag(student),
-                    student.offers.length ? tag(student.offers.length > 1 ? student.offers.length + ' offres' : student.offers[0], 'owned') : tag('Sans offre')),
-                student.last_note && !Object.values(RESULTS).includes(student.last_note.note) && el('span', { className: 'last', textContent: (student.last_note.author ? student.last_note.author + ' : ' : '') + student.last_note.note }));
-            if (student.id === open) button.setAttribute('aria-current', 'true');
-            return el('li', {}, button);
-        }));
+    // ── The list ── same columns as the admin's « Liste des étudiants », without the balance
+    const icon = name => { const mark = el('i', { className: 'fas fa-' + name }); mark.setAttribute('aria-hidden', 'true'); return mark; };
+    const open = student => { location.hash = 'eleve/' + student.id; };
+    // The site saves the last activity at most every 5 minutes: « En ligne » = active in the last 10 minutes, as in the admin.
+    function activity(value) {
+        const minutes = Math.max(0, Math.round((Date.now() - new Date(value)) / 60000));
+        const text = minutes < 10 ? 'En ligne' : minutes < 60 ? 'Il y a ' + minutes + ' min' : minutes < 1440 ? 'Il y a ' + Math.round(minutes / 60) + ' h'
+            : minutes < 10080 ? 'Il y a ' + Math.round(minutes / 1440) + ' j' : dateOf(value);
+        return el('span', { className: 'activity ' + (minutes < 10 ? 'online' : minutes < 10080 ? 'recent' : ''), textContent: text });
     }
-    async function loadList(next = false) {
+    function row(student) {
+        const phone = international(student.phone), last = student.last_note;
+        const cell = (className, ...children) => el('td', { className }, ...children);
+        return el('tr', { onclick: event => { if (!event.target.closest('a, button')) open(student); } },
+            cell('', el('div', { className: 'student-name' }, el('div', { className: 'avatar', textContent: (student.name || 'E').trim().charAt(0).toUpperCase() }),
+                el('div', {}, el('strong', { textContent: student.name || 'Étudiant', dir: 'auto' }), el('span', { className: 'mail', textContent: student.email }),
+                    student.offers.length ? tag(student.offers.length > 1 ? student.offers.length + ' offres' : student.offers[0], 'owned') : tag('Sans offre', 'none')))),
+            cell('number', phone ? el('a', { className: 'phone-link', href: 'tel:+' + phone }, icon('phone'), student.phone) : 'Pas de numéro'),
+            cell('', tag(CLASSES[student.class] || 'Non indiquée', 'class')),
+            cell('', (student.licence || BRANCHES[student.branch]) && tag(student.licence || BRANCHES[student.branch], 'branch')),
+            cell('call', resultTag(student), last && !Object.values(RESULTS).includes(last.note)
+                && el('span', { className: 'last', textContent: (last.author ? last.author + ' : ' : '') + last.note })),
+            cell('date', dateOf(student.created_at)), cell('seen', activity(student.last_active_at)),
+            cell('open', el('button', { type: 'button', className: 'plain', textContent: 'Ouvrir', ariaLabel: 'Ouvrir ' + (student.name || 'cet étudiant'), onclick: () => open(student) })));
+    }
+    async function loadList(wanted = 1) {
         const current = ++listRequest;
-        page = next ? page + 1 : 1;
-        const query = new URLSearchParams({ page });
+        const query = new URLSearchParams({ page: wanted });
         for (const [key, value] of Object.entries(filters)) if (value) query.set(key, value);
-        if (!next) $('queue-status').textContent = 'Chargement…';
-        $('more').disabled = true;
+        $('queue-status').textContent = 'Chargement…';
+        for (const id of ['previous', 'next', 'refresh']) $(id).disabled = true;
         try {
             const data = await request('?' + query);
             if (current !== listRequest) return;
-            students = next ? [...students, ...data.students.filter(item => !students.some(known => known.id === item.id))] : data.students;
+            // The last page can disappear after a call changes a student's status.
+            if (wanted > data.pages) return loadList(data.pages);
+            students = data.students; page = wanted; pages = data.pages;
             $('due-count').textContent = data.due;
-            $('queue-status').textContent = data.total ? data.total + (data.total > 1 ? ' élèves' : ' élève') : filters.status === 'due'
-                ? 'Personne à rappeler aujourd’hui.' : 'Aucun élève ne correspond. Changez les filtres ou la recherche.';
-            $('more').hidden = !data.more;
-            renderList();
+            $('due-count').hidden = !data.due;
+            $('queue-status').textContent = data.total ? data.total + (data.total > 1 ? ' étudiants' : ' étudiant') : filters.status === 'due'
+                ? 'Personne à rappeler aujourd’hui.' : 'Aucun étudiant ne correspond. Changez les filtres ou la recherche.';
+            $('students').replaceChildren(...students.map(row));
+            $('table').hidden = !students.length;
+            $('pages').hidden = pages < 2;
+            $('page-info').textContent = 'Page ' + page + ' sur ' + pages;
         } catch (error) {
             if (current !== listRequest) return;
-            if (next) page -= 1;
             $('queue-status').textContent = error.message;
         }
-        $('more').disabled = false;
+        $('refresh').disabled = false;
+        $('previous').disabled = page <= 1;
+        $('next').disabled = page >= pages;
+    }
+    async function turnPage(step) {
+        await loadList(page + step);
+        $('content').scrollTop = 0;
     }
 
     // ── One student ──
@@ -142,17 +162,17 @@
                 await request('/' + student.id + '/notes', { note: text.value, result: result(), ...(result() === 'callback' && { callbackOn: date.value }) });
                 unsaved = false;
                 toast('Note enregistrée.');
-                await Promise.all([loadSheet(true), loadList()]);
+                await Promise.all([loadSheet(true), loadList(page)]);
             } catch (problem) { error.textContent = problem.message; save.disabled = false; }
         });
         return form;
     }
+    const backButton = () => el('button', { type: 'button', className: 'plain back', onclick: () => { location.hash = ''; } }, icon('arrow-left'), 'Retour à la liste');
     function renderSheet({ student, offers, notes }) {
         const phone = international(student.phone);
-        $('sheet').replaceChildren(
-            el('button', { type: 'button', className: 'plain back', textContent: 'Retour à la liste', onclick: () => { location.hash = ''; } }),
+        $('sheet').replaceChildren(backButton(),
             el('header', { className: 'who' },
-                el('div', {}, el('h2', { textContent: student.name || 'Élève', dir: 'auto' }),
+                el('div', {}, el('h2', { textContent: student.name || 'Étudiant', dir: 'auto' }),
                     el('p', { textContent: levelOf(student) }),
                     el('p', { className: 'number', textContent: student.phone || 'Pas de numéro' }),
                     el('p', { textContent: student.email }),
@@ -170,29 +190,30 @@
     async function loadSheet(keepPlace = false) {
         const id = selected(), current = ++sheetRequest;
         document.body.classList.toggle('has-student', Boolean(id));
-        renderList();
+        if (shown && !id) $('content').scrollTop = listScroll;
         shown = id;
-        if (!id) return $('sheet').replaceChildren(el('p', { className: 'sheet-empty', textContent: 'Choisissez un élève dans la liste pour voir ses offres et noter votre appel.' }));
+        if (!id) return $('sheet').replaceChildren();
         if (!keepPlace) $('sheet').replaceChildren(el('p', { className: 'sheet-empty', textContent: 'Chargement…' }));
         try {
             const data = await request('/' + id);
             if (current !== sheetRequest) return;
             renderSheet(data);
-            if (!keepPlace) { $('sheet').scrollTop = 0; $('sheet').focus({ preventScroll: true }); }
+            if (!keepPlace) { $('content').scrollTop = 0; $('sheet').focus({ preventScroll: true }); }
         } catch (error) {
             if (current !== sheetRequest) return;
-            $('sheet').replaceChildren(el('button', { type: 'button', className: 'plain back', textContent: 'Retour à la liste', onclick: () => { location.hash = ''; } }),
+            $('sheet').replaceChildren(backButton(),
                 el('p', { className: 'sheet-empty', textContent: error.message }));
         }
     }
 
     window.addEventListener('hashchange', () => {
         if (selected() === shown) return;
-        if (unsaved && !confirm('Votre note n’est pas enregistrée. Quitter cet élève ?')) {
+        if (unsaved && !confirm('Votre note n’est pas enregistrée. Quitter cet étudiant ?')) {
             location.hash = shown ? 'eleve/' + shown : '';
             return;
         }
         unsaved = false;
+        if (!shown) listScroll = $('content').scrollTop;
         loadSheet();
     });
     window.addEventListener('beforeunload', event => { if (unsaved) event.preventDefault(); });
@@ -202,15 +223,43 @@
     $('class-filter').hidden = mine.length < 2;
     $('branch-filter').append(...options('Toutes les sections', Object.entries(BRANCHES)));
     for (const key of ['class', 'branch', 'offer']) $(key + '-filter').addEventListener('change', event => { filters[key] = event.target.value; loadList(); });
-    for (const button of document.querySelectorAll('[data-status]')) button.addEventListener('click', () => {
-        filters.status = button.dataset.status;
-        for (const other of document.querySelectorAll('[data-status]')) other.setAttribute('aria-pressed', String(other === button));
+    for (const link of document.querySelectorAll('[data-status]')) link.addEventListener('click', event => {
+        event.preventDefault();
+        if (unsaved && !confirm('Votre note n’est pas enregistrée. Quitter cet étudiant ?')) return;
+        unsaved = false;
+        filters.status = link.dataset.status;
+        for (const other of document.querySelectorAll('[data-status]')) {
+            other.classList.toggle('active', other === link);
+            if (other === link) other.setAttribute('aria-current', 'page'); else other.removeAttribute('aria-current');
+        }
+        $('context').textContent = link.querySelector('.nav-text').textContent;
+        listScroll = 0;
+        if (selected()) location.hash = '';
+        $('content').scrollTop = 0;
+        setMenu(false);
         loadList();
     });
+
+    // ── Menu on phones and account menu ── same behaviour as the admin dashboard
+    function setMenu(open) {
+        for (const id of ['sidebar', 'menu-toggle', 'menu-overlay']) $(id).classList.toggle('active', open);
+        $('menu-toggle').setAttribute('aria-expanded', String(open));
+    }
+    function setProfile(open) {
+        $('profile-menu').classList.toggle('active', open);
+        $('profile-toggle').setAttribute('aria-expanded', String(open));
+    }
+    $('menu-toggle').addEventListener('click', () => setMenu(!$('sidebar').classList.contains('active')));
+    $('menu-overlay').addEventListener('click', () => setMenu(false));
+    $('profile-toggle').addEventListener('click', () => setProfile(!$('profile-menu').classList.contains('active')));
+    document.addEventListener('click', event => { if (!event.target.closest('.profile-dropdown')) setProfile(false); });
+    document.addEventListener('keydown', event => { if (event.key === 'Escape') { setMenu(false); setProfile(false); } });
     let typing;
     $('search').addEventListener('input', event => { clearTimeout(typing); typing = setTimeout(() => { filters.search = event.target.value.trim(); loadList(); }, 300); });
     $('search-form').addEventListener('submit', event => event.preventDefault());
-    $('more').addEventListener('click', () => loadList(true));
+    $('previous').addEventListener('click', () => turnPage(-1));
+    $('next').addEventListener('click', () => turnPage(1));
+    $('refresh').addEventListener('click', () => loadList(page));
     $('sign-out').addEventListener('click', async () => {
         const response = await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => null);
         if (response?.ok) location.href = '/admin/login.html'; else toast('Déconnexion impossible. Réessayez.', true);
