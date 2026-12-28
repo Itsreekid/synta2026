@@ -69,7 +69,9 @@ async function resolveCheckout(db, userId, id, terms, saved = null) {
     samePrice(selected.fixed_price);
     if (termsHash(selected) !== terms.hash) await acceptContent(db, saved, selected, selected.courses);
     const period = await windowFor(db, userId, selected, terms.renew);
-    if (terms.renew && period.starts_at.toISOString() !== terms.start) changed("L’accès actuel de l’étudiant a changé ou pris fin depuis sa demande de renouvellement.");
+    // The month ended while the receipt was waiting: the new month simply starts at confirmation.
+    const lapsed = saved && !period.extends && Date.parse(terms.start) <= period.starts_at.getTime();
+    if (terms.renew && !lapsed && period.starts_at.toISOString() !== terms.start) changed("L’accès actuel de l’étudiant a changé ou pris fin depuis sa demande de renouvellement.");
     return { user, selected, due: selected.fixed_price, period };
   }
   if (terms.kind !== "legacy") changed();

@@ -4,7 +4,7 @@ One gift per active student and season, only between the admin's dates (Africa/T
 
 ## 2026-12-24 — Offer receipts and live audience labels
 
-Student offer receipts bind to a specific offer and amount. Approval credits the deposit and purchases the selected offer in one transaction, including any agreed wallet contribution. Changed terms or insufficient funds leave the receipt pending, and the message says what changed. A receipt can be approved on a later day: payment dates count from the day it was sent (2026-12-28). With the same price but other courses or access period, the admin may accept the current content explicitly; never for a changed price or a tranche offer. Older receipts and wallet-only deposits remain credit-only. Direct session offers are independent of course memberships. Next verify the deployed interface without touching real payments.
+Student offer receipts bind to a specific offer and amount. Approval credits the deposit and purchases the selected offer in one transaction, including any agreed wallet contribution. Changed terms or insufficient funds leave the receipt pending, and the message says what changed. A receipt can be approved on a later day: payment dates count from the day it was sent (2026-12-28). With the same price but other courses or access period, the admin may accept the current content explicitly; never for a changed price or a tranche offer. A monthly access starts when the admin confirms the receipt; a renewal confirmed before the current month ends starts right after it. Older receipts and wallet-only deposits remain credit-only. Direct session offers are independent of course memberships. Next verify the deployed interface without touching real payments.
 
 ## Faculty offers
 

@@ -966,6 +966,39 @@ test("timed offers on disposable PostgreSQL", { skip: !process.env.BUGI_QA_POSTG
               assert.equal((await approve(sent)).status,409,"never twice");
             }
           } finally { process.env.TIMED_OFFER_UPGRADES_ENABLED = "false"; }
+          // A month starts when the admin confirms, not when the receipt was sent (database clock moved back three days for the student).
+          {
+            const { nextMonthlyDate } = await import("../services/timed-offers.js");
+            const student = await user("receipt-month");
+            await db.query("UPDATE users SET balance=0 WHERE id=$1",[student]);
+            const monthly = await makeOffer("monthly");
+            const back = sql => typeof sql === "string" ? sql.replace(/clock_timestamp\(\)|\bNOW\(\)/g, "($&-interval '3 days')") : sql;
+            const earlier = { connect: async () => {
+              const client = await db.connect();
+              return { query: (sql, values) => client.query(back(sql), values), release: () => client.release() };
+            } };
+            const send = async renew => {
+              const q = await createOfferQuote(earlier,student,monthly);
+              return insertDepositRequest(earlier,student,{ amount:"30.10", reference:randomUUID(), method:"D17", description:"Receipt test",
+                checkout:{offerId:monthly,due:"30.10",quote:q.quote,...(renew&&{renew:true,start:q.starts_at.toISOString()})} },"synthetic-receipt");
+            };
+            const latest = async () => (await db.query(`SELECT id,starts_at>now()-interval '1 minute' AND starts_at<=now() AS starts_now,
+              (now() AT TIME ZONE 'Africa/Tunis')::date::text AS today,(expires_at AT TIME ZONE 'Africa/Tunis')::date::text AS ends
+              FROM offer_access_grants WHERE user_id=$1 AND offer_id=$2 ORDER BY granted_at DESC,starts_at DESC LIMIT 1`,[student,monthly])).rows[0];
+            assert.equal((await approve(await send(false))).status,200);
+            const first = await latest();
+            assert.equal(first.starts_now,true,"starts at confirmation");
+            assert.equal(first.ends,nextMonthlyDate(first.today,Number(first.today.slice(-2))),"a full month from confirmation");
+            // Renewal asked while the month was running, confirmed one hour after it ended.
+            await db.query("UPDATE offer_access_grants SET starts_at=now()-interval '30 days',expires_at=now()-interval '1 hour' WHERE id=$1",[first.id]);
+            const renewal = await approve(await send(true));
+            assert.equal(renewal.status,200,JSON.stringify(await renewal.clone().json()));
+            const second = await latest();
+            assert.notEqual(second.id,first.id);
+            assert.equal(second.starts_now,true,"a late renewal starts at confirmation");
+            assert.equal(second.ends,first.ends);
+            assert.equal(await balance(student),"0.00");
+          }
           // Same price, but a course was added since the request: the admin accepts exactly the content shown.
           const added = (await db.query("INSERT INTO courses(title) VALUES('Cours ajouté') RETURNING id")).rows[0].id;
           const extra = (await db.query("INSERT INTO courses(title) VALUES('Autre cours') RETURNING id")).rows[0].id;

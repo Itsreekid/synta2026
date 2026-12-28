@@ -113,7 +113,7 @@ export async function windowFor(db, userId, offer, allowRenewal, coverageStart =
         AND starts_at<$4 AND expires_at>$3 LIMIT 1`, [userId, offer.id, start, expiry]);
     if (overlap.rowCount) fail(409, "Cette période chevauche un accès existant.");
   }
-  return { starts_at: start, expires_at: expiry, anchor, boundaryMonth: anchor ? nextBoundaryMonth(baseDate) : null };
+  return { starts_at: start, expires_at: expiry, extends: Boolean(!coverageStart && current), anchor, boundaryMonth: anchor ? nextBoundaryMonth(baseDate) : null };
 }
 function quoteKey() {
   if (!process.env.JWT_SECRET) fail(503, "Devis indisponible.");

@@ -1,3 +1,7 @@
+## 2026-12-28 — A month starts when the admin confirms
+
+Monthly offers bought with a receipt count from the admin's « Confirmer », for a full month (already the case for a first purchase, now tested). A renewal whose current month ended while the receipt was waiting is no longer refused: it also starts at confirmation. A renewal confirmed while the month is still running keeps starting right after it, so no paid day is lost. No migration.
+
 ## 2026-12-28 — Confirm a receipt after the offer's courses changed
 
 When the price is the same but the offer's courses or access period changed since the receipt was sent, « Confirmer » now shows the current courses and access and asks the admin once. The student is charged the same amount and gets the offer as shown (that exact version; recorded in the audit log). Not offered for a changed price or for tranche offers, which stay refused with the reason. No migration.
