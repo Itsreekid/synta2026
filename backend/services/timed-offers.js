@@ -1,6 +1,6 @@
 import { recordAdminAction } from "./audit-log.js";
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
-import { matchesOfferTarget, legacyOfferEntitlement } from "../utils/offerAccess.js";
+import { matchesOfferTarget, legacyOfferEntitlement, renewalGrace } from "../utils/offerAccess.js";
 import { decodeCourseImage } from "../utils/courseImages.js";
 
 export const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -89,12 +89,19 @@ export async function windowFor(db, userId, offer, allowRenewal, coverageStart =
        FROM (SELECT clock_timestamp() AS t) clock`);
   const { rows: [owned] } = await db.query(`SELECT ${legacyOfferEntitlement("$1", "$2")} AS owned`, [userId, offer.id]);
   if (owned.owned) fail(409, "Cette offre est déjà acquise.");
-  const { rows: [current] } = await db.query(
+  const { rows: [active] } = await db.query(
     `SELECT starts_at,expires_at,monthly_anchor_day,monthly_boundary_month::text,access_mode,
        (expires_at AT TIME ZONE 'Africa/Tunis')::date::text AS local_expiry
      FROM offer_access_grants WHERE user_id=$1 AND offer_id=$2 AND revoked_at IS NULL AND expires_at>$3
      ORDER BY expires_at DESC LIMIT 1`, [userId, offer.id, clock.now]);
-  if (!coverageStart && current && (!allowRenewal || offer.access_mode !== "monthly" || current.access_mode !== "monthly" ||
+  // Renewed during the 5 extra days: the new month continues from the old end date, so they are not free days.
+  const { rows: [ended] } = active || coverageStart || offer.access_mode !== "monthly" ? { rows: [] } : await db.query(
+    `SELECT g.starts_at,g.expires_at,g.monthly_anchor_day,g.monthly_boundary_month::text,g.access_mode,
+       (g.expires_at AT TIME ZONE 'Africa/Tunis')::date::text AS local_expiry
+     FROM offer_access_grants g WHERE g.user_id=$1 AND g.offer_id=$2 AND g.revoked_at IS NULL AND ${renewalGrace("g")}
+     ORDER BY g.expires_at DESC LIMIT 1`, [userId, offer.id]);
+  const current = active ?? ended;
+  if (!coverageStart && active && (!allowRenewal || offer.access_mode !== "monthly" || current.access_mode !== "monthly" ||
       current.starts_at > clock.now)) fail(409, "Un accès est déjà actif ou planifié.");
   const baseDate = coverageStart ?? current?.monthly_boundary_month ?? current?.local_expiry ?? clock.today;
   const anchor = offer.access_mode === "monthly"

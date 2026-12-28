@@ -346,7 +346,7 @@ detectLiveFeatures(pool).then(features => {
 }
 
 if (process.env.TIMED_OFFER_REMINDERS_ENABLED === "true") {
-  const remind = () => sendOfferExpiryReminders(pool).catch(error =>
+  const remind = () => sendOfferExpiryReminders(pool, { daytimeOnly: true }).catch(error =>
     console.error("Offer reminder job failed:", error.code ?? error.name));
   remind();
   setInterval(remind, 15 * 60 * 1000).unref();

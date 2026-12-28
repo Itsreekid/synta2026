@@ -2,9 +2,11 @@
 // OFFERS API ROUTES
 // =====================================================
 import express from "express";
-import { matchesOfferTarget, offerEntitlement, legacyOfferEntitlement } from "../utils/offerAccess.js";
+import { matchesOfferTarget, offerEntitlement, legacyOfferEntitlement, renewalGrace } from "../utils/offerAccess.js";
+import { renewalPopup } from "../services/offer-reminders.js";
 import pool from "../config/db.js";
 import { authMiddleware } from "../middleware/auth.js";
+import { authApiMiddleware } from "../middleware/requireAuth.js";
 
 const router = express.Router();
 
@@ -27,7 +29,7 @@ router.get("/", authMiddleware, async (req, res) => {
       const payResult = await pool.query(
         `SELECT o.id AS offer_id, ${legacyOfferEntitlement("$1","o.id")} AS legacy,
            EXISTS (SELECT 1 FROM offer_access_grants g WHERE g.user_id=$1 AND g.offer_id=o.id
-             AND g.revoked_at IS NULL AND g.starts_at<=NOW() AND g.expires_at>NOW() AND g.access_mode='monthly')
+             AND g.revoked_at IS NULL AND g.starts_at<=NOW() AND (g.expires_at>NOW() OR ${renewalGrace("g")}) AND g.access_mode='monthly')
            AND NOT EXISTS (SELECT 1 FROM offer_access_grants g WHERE g.user_id=$1 AND g.offer_id=o.id
              AND g.revoked_at IS NULL AND g.starts_at>NOW()) AS renewable
          FROM offers o WHERE ${offerEntitlement("$1", "o.id")}`,
@@ -78,6 +80,17 @@ router.get("/", authMiddleware, async (req, res) => {
   } catch (error) {
     console.error("Error fetching offers:", error);
     res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+/** GET /api/offers/renewal — the signed-in student's monthly offer in its 5 extra days, for the home-page pop-up. */
+router.get("/renewal", authApiMiddleware, async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
+  try {
+    res.json({ renewal: await renewalPopup(pool, req.user.id) });
+  } catch (error) {
+    console.error("Offer renewal check failed:", error.code ?? error.name);
+    res.status(500).json({ error: "Vérification indisponible." });
   }
 });
 

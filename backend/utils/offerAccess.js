@@ -21,12 +21,21 @@ export function legacyOfferEntitlement(user, offer, course) {
   )`;
 }
 
+// A finished monthly offer keeps its access 5 more days, the time to renew (owner decision 2026-12-28). Only the latest
+// period counts: once renewed, or if the renewal was revoked, the old one gives nothing more.
+export const RENEWAL_GRACE_DAYS = 5;
+export function renewalGrace(g) {
+  return `(${g}.access_mode='monthly' AND ${g}.expires_at <= NOW() AND ${g}.expires_at > NOW() - INTERVAL '${RENEWAL_GRACE_DAYS} days'
+    AND NOT EXISTS (SELECT 1 FROM offer_access_grants newer WHERE newer.user_id=${g}.user_id AND newer.offer_id=${g}.offer_id
+      AND newer.starts_at > ${g}.starts_at))`;
+}
+
 export function timedCourseGrant(user, course, offer = null) {
   return `EXISTS (
     SELECT 1 FROM offer_access_grants g
     ${course ? "JOIN offer_access_grant_courses gc ON gc.grant_id = g.id" : ""}
     WHERE g.user_id = ${user} AND g.revoked_at IS NULL
-      AND g.starts_at <= NOW() AND g.expires_at > NOW()
+      AND g.starts_at <= NOW() AND (g.expires_at > NOW() OR ${renewalGrace("g")})
       ${offer ? `AND g.offer_id = ${offer}` : ""}
       ${course ? `AND gc.course_id = ${course} AND EXISTS (SELECT 1 FROM offer_courses current_link WHERE current_link.course_id=gc.course_id AND current_link.offer_id=g.offer_id)` : ""}
   )`;

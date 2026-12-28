@@ -1,5 +1,7 @@
 ## Teachers — migration 202612260002 (approved 2026-12-26)
 
+`202612280001_offer_renewal_reminders.sql` (`database/migrations/`): `offer_renewal_reminders` = PK (`grant_id` → offer_access_grants CASCADE, `stage` in soon/ended/last_day), `created_at`, `emailed_at`. One row per reminder step already created. Approved by the owner 2026-12-28, applied by the next deploy.
+
 `202612260002_teacher_courses.sql` (`database/migrations/`): `teacher_courses` = PK (`teacher_id` → users CASCADE, `course_id` → courses CASCADE), `assigned_by` → users SET NULL, `created_at`; index on `course_id`. A teacher is a `users` row with `role = 'teacher'` (`users.role` is free text: no change to that table).
 
 `202612260003_free_session_teacher.sql` (approved 2026-12-26): `free_sessions.teacher_id` UUID NULL → users SET NULL. Optional teacher of a free session; they see and host every date of it. NULL = no teacher (every existing row).

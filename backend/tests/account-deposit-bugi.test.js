@@ -538,7 +538,9 @@ test("real PostgreSQL: migrations, Bugi eligibility, row-lock concurrency, depos
     const noBugi = await user("no-bugi");
     await db.query("INSERT INTO enrollments(user_id,course_id,offer_id) VALUES($1,$2,$3)", [noBugi, course, withoutBugi]);
     const expired = await user("expired");
-    await grant(expired, withBugi, "-40 days", "-1 day");
+    await grant(expired, withBugi, "-40 days", "-6 days");
+    const renewing = await user("renewing");
+    await grant(renewing, withBugi, "-40 days", "-1 day");
     const revoked = await user("revoked");
     await grant(revoked, withBugi, "-1 day", "20 days", true);
     const granted = await user("granted");
@@ -550,6 +552,7 @@ test("real PostgreSQL: migrations, Bugi eligibility, row-lock concurrency, depos
     assert.equal(await eligible(enrolled), true);
     assert.equal(await eligible(noBugi), false);
     assert.equal(await eligible(expired), false);
+    assert.equal(await eligible(renewing), true, "5 extra days to renew a monthly offer");
     assert.equal(await eligible(revoked), false);
     assert.equal(await eligible(granted), true);
 

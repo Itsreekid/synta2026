@@ -1,3 +1,11 @@
+## 2026-12-28 — End of a monthly offer: 5 extra days, reminders and one-tap renewal
+
+- A finished monthly offer keeps its courses, lives, replays and Bugi for 5 more days (`renewalGrace()` in `utils/offerAccess.js`). Annual offers are unchanged.
+- Renewing (or having the receipt confirmed) during those days continues from the old end date. After them, the month starts at confirmation.
+- Notification + e-mail 3 days before the end, on the day after the last day, and on the last extra day; sent between 9:00 and 21:00, once each (`offer_renewal_reminders`), never while a receipt is waiting. Needs `TIMED_OFFER_REMINDERS_ENABLED=true`.
+- Home page: « Ton offre est terminée » pop-up once a day during the 5 days. « Renouveler mon offre » opens the payment window of that offer (`/app/offers?offer=<id>&renew=1`).
+- Migration `202612280001_offer_renewal_reminders.sql` (additive, approved by the owner).
+
 ## 2026-12-28 — A month starts when the admin confirms
 
 Monthly offers bought with a receipt count from the admin's « Confirmer », for a full month (already the case for a first purchase, now tested). A renewal whose current month ended while the receipt was waiting is no longer refused: it also starts at confirmation. A renewal confirmed while the month is still running keeps starting right after it, so no paid day is lost. No migration.

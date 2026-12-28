@@ -17,7 +17,7 @@ import {
   confirmInstallment, collectInstallment, changeInstallmentDeadline, reverseInstallmentPayment, revokeInstallmentAccess
 } from "../services/timed-offers.js";
 import { enrollmentAccess, offerEntitlement } from "../utils/offerAccess.js";
-import { sendOfferExpiryReminders } from "../services/offer-reminders.js";
+import { sendOfferExpiryReminders, setRenewalEmailSender } from "../services/offer-reminders.js";
 import { calendarSuggestions } from "../services/offer-calendar.js";
 
 test("removing installment access is scoped to its grant, auditable and safe to retry", async () => {
@@ -465,9 +465,9 @@ test("timed offers on disposable PostgreSQL", { skip: !process.env.BUGI_QA_POSTG
           const alternative = await makeOffer("monthly");
           const replacementQuote = await createOfferQuote(db, viewer, alternative);
           const replacement = await buyTimedOffer(db, viewer, requestFor(alternative, replacementQuote));
-          await db.query("UPDATE offer_access_grants SET starts_at=NOW()-interval '2 days', expires_at=NOW()-interval '1 day' WHERE id=$1", [initial.grantId]);
+          await db.query("UPDATE offer_access_grants SET starts_at=NOW()-interval '9 days', expires_at=NOW()-interval '6 days' WHERE id=$1", [initial.grantId]);
           assert.equal((await call(path, { id: viewer })).status, 200);
-          await db.query("UPDATE offer_access_grants SET starts_at=NOW()-interval '2 days', expires_at=NOW()-interval '1 day' WHERE id=$1", [replacement.grantId]);
+          await db.query("UPDATE offer_access_grants SET starts_at=NOW()-interval '9 days', expires_at=NOW()-interval '6 days' WHERE id=$1", [replacement.grantId]);
           assert.equal((await call(path, { id: viewer })).status, 403);
           assert.equal((await call(path, { id: second })).status, 200);
           await db.query("DELETE FROM offer_courses WHERE offer_id=$1 AND course_id=$2",[legacy,course]);
@@ -989,8 +989,8 @@ test("timed offers on disposable PostgreSQL", { skip: !process.env.BUGI_QA_POSTG
             const first = await latest();
             assert.equal(first.starts_now,true,"starts at confirmation");
             assert.equal(first.ends,nextMonthlyDate(first.today,Number(first.today.slice(-2))),"a full month from confirmation");
-            // Renewal asked while the month was running, confirmed one hour after it ended.
-            await db.query("UPDATE offer_access_grants SET starts_at=now()-interval '30 days',expires_at=now()-interval '1 hour' WHERE id=$1",[first.id]);
+            // Renewal asked during the 5 extra days, confirmed after they ended.
+            await db.query("UPDATE offer_access_grants SET starts_at=now()-interval '36 days',expires_at=now()-interval '6 days' WHERE id=$1",[first.id]);
             const renewal = await approve(await send(true));
             assert.equal(renewal.status,200,JSON.stringify(await renewal.clone().json()));
             const second = await latest();
@@ -998,6 +998,108 @@ test("timed offers on disposable PostgreSQL", { skip: !process.env.BUGI_QA_POSTG
             assert.equal(second.starts_now,true,"a late renewal starts at confirmation");
             assert.equal(second.ends,first.ends);
             assert.equal(await balance(student),"0.00");
+          }
+          // End of a monthly offer: 5 extra days, three reminders, and a renewal that continues from the old end date.
+          {
+            const { nextMonthlyDate } = await import("../services/timed-offers.js");
+            const student = await user("renewal-grace");
+            const monthly = await makeOffer("monthly");
+            await db.query("UPDATE offers SET title='معاك في الانفورماتيك' WHERE id=$1",[monthly]);
+            const mails = [];
+            setRenewalEmailSender(async (mail, key) => { mails.push({ ...mail, key }); });
+            const first = await buyTimedOffer(db,student,requestFor(monthly,await createOfferQuote(db,student,monthly)));
+            // The month ended `days` days ago, at midnight in Tunis (negative: still running).
+            const endedSince = days => db.query(`UPDATE offer_access_grants SET monthly_boundary_month=NULL,
+              starts_at=((now() AT TIME ZONE 'Africa/Tunis')::date-$2::int-30)::timestamp AT TIME ZONE 'Africa/Tunis',
+              expires_at=((now() AT TIME ZONE 'Africa/Tunis')::date-$2::int)::timestamp AT TIME ZONE 'Africa/Tunis' WHERE id=$1`,[first.grantId,days]);
+            const popup = async () => (await (await call("/api/offers/renewal",{id:student})).json()).renewal;
+            const listed = async () => (await (await call("/api/offers",{id:student})).json()).offers.find(item=>item.id===monthly);
+            const mine = () => mails.filter(mail=>mail.to==="renewal-grace@example.invalid");
+            const notified = () => count("SELECT count(*) FROM notifications WHERE user_id=$1",[student]);
+            const run = () => Promise.all([sendOfferExpiryReminders(db),sendOfferExpiryReminders(db)]);
+            assert.equal((await call("/api/offers/renewal")).status,401);
+            await run();
+            assert.equal(mine().length,0,"nothing in the middle of the month");
+            await endedSince(-2); await run(); await run();
+            assert.match(mine()[0].subject,/^Ton offre se termine bientôt : معاك/);
+            assert.equal(await popup(),null,"no pop-up before the end");
+            await endedSince(0); await run(); await run();
+            assert.match(mine()[1].subject,/^Ton offre est terminée/);
+            assert.ok(mine()[1].html.includes("/app/offers?offer="+monthly+"&amp;renew=1"));
+            assert.equal(await access(student),true,"first extra day");
+            assert.equal((await popup()).daysLeft,5);
+            assert.equal((await listed()).can_renew,true);
+            await endedSince(4); await run(); await run();
+            assert.match(mine()[2].subject,/^Dernier jour pour renouveler/);
+            assert.equal(await access(student),true,"last extra day");
+            assert.equal((await popup()).daysLeft,1);
+            assert.equal(mine().length,3,"one e-mail per step");
+            assert.equal(new Set(mine().map(mail=>mail.key)).size,3);
+            assert.equal(await notified(),3,"one notification per step");
+            await endedSince(5);
+            assert.equal(await access(student),false,"closed after 5 days");
+            assert.equal(await popup(),null);
+            assert.equal((await listed()).is_purchased,false,"can still buy again");
+            // A failed e-mail is sent again by the next run.
+            await endedSince(2);
+            await db.query("DELETE FROM offer_renewal_reminders WHERE grant_id=$1",[first.grantId]);
+            setRenewalEmailSender(async () => { throw new Error("synthetic"); });
+            await sendOfferExpiryReminders(db);
+            setRenewalEmailSender(async (mail, key) => { mails.push({ ...mail, key }); });
+            await sendOfferExpiryReminders(db); await sendOfferExpiryReminders(db);
+            assert.equal(mine().length,4);
+            if (process.env.TIMED_QA_CHROME) {
+              const shots = process.env.RENEWAL_SHOTS;
+              const token = jwt.sign({id:student,role:"user",email:"synthetic@example.invalid"},process.env.JWT_SECRET);
+              await withTimedOfferBrowser(process.env.TIMED_QA_CHROME,"http://127.0.0.1:"+server.address().port,async({open,evaluate,until,screenshot})=>{
+                const shown = "Boolean(document.querySelector('.offer-renewal[open]'))";
+                for (const [days,left,width] of [[2,3,390],[4,1,1280]]) {
+                  await endedSince(days);
+                  await open("/dashboard",token,width);
+                  await evaluate("document.querySelectorAll('dialog[open]:not(.offer-renewal)').forEach(d=>d.close());localStorage.clear()");
+                  await open("/dashboard",token,width);
+                  await evaluate("document.querySelectorAll('dialog[open]:not(.offer-renewal)').forEach(d=>d.close())");
+                  await until(()=>evaluate(shown),"renewal pop-up "+left);
+                  assert.equal(await evaluate("document.querySelectorAll('.offer-renewal__days i:not(.is-past)').length"),left);
+                  assert.equal(await evaluate("document.querySelector('.offer-renewal').scrollWidth<=document.querySelector('.offer-renewal').clientWidth"),true);
+                  if (shots) await screenshot(shots+"/renewal-"+width+".png");
+                }
+                assert.equal(await evaluate("document.querySelector('[data-renew]').getAttribute('href')"),"/app/offers?offer="+monthly+"&renew=1");
+                await evaluate("document.querySelector('.offer-renewal__later').click()");
+                assert.equal(await evaluate(shown),false);
+                await open("/dashboard",token,1280);
+                await new Promise(resolve=>setTimeout(resolve,2000));
+                assert.equal(await evaluate(shown),false,"once a day");
+                await evaluate("void(location.href='/app/offers?offer="+monthly+"&renew=1')");
+                await until(()=>evaluate("document.querySelector('.deposit-checkout[open] [data-price]')?.textContent==='30.10 DT'"),"payment window opened directly");
+                assert.match(await evaluate("document.querySelector('.deposit-checkout').textContent"),/Renouvellement mensuel/);
+                assert.equal(await evaluate("location.search.includes('renew')"),false,"a refresh does not reopen it");
+                if (shots) await screenshot(shots+"/renewal-payment.png");
+              });
+            }
+            // Receipt waiting: no more reminders, and the pop-up says so. Confirmed on extra day 3: counts from the old end date.
+            await endedSince(2);
+            await db.query("UPDATE users SET balance=0 WHERE id=$1",[student]);
+            const q = await createOfferQuote(db,student,monthly);
+            const sent = await insertDepositRequest(db,student,{ amount:"30.10", reference:randomUUID(), method:"D17", description:"Receipt test",
+              checkout:{offerId:monthly,due:"30.10",quote:q.quote,renew:true,start:q.starts_at.toISOString()} },"synthetic-receipt");
+            await db.query("DELETE FROM offer_renewal_reminders WHERE grant_id=$1",[first.grantId]);
+            await run();
+            assert.equal(mine().length,4,"no reminder while the receipt waits");
+            assert.equal((await popup()).receiptPending,true);
+            assert.equal((await approve(sent)).status,200);
+            const { rows: periods } = await db.query(`SELECT id,starts_at,expires_at,(starts_at AT TIME ZONE 'Africa/Tunis')::date::text AS first_day,
+              (expires_at AT TIME ZONE 'Africa/Tunis')::date::text AS ends FROM offer_access_grants WHERE user_id=$1 AND offer_id=$2 ORDER BY starts_at`,[student,monthly]);
+            assert.equal(periods.length,2);
+            assert.equal(periods[1].starts_at.getTime(),periods[0].expires_at.getTime(),"no gap and no free day");
+            assert.equal(periods[1].ends,nextMonthlyDate(periods[1].first_day,Number((await db.query("SELECT monthly_anchor_day AS d FROM offer_access_grants WHERE id=$1",[first.grantId])).rows[0].d)));
+            assert.equal(await popup(),null,"renewed: finished");
+            await run();
+            assert.equal(mine().length,4);
+            // A revoked renewal does not reopen the extra days of the month before.
+            await db.query("UPDATE offer_access_grants SET revoked_at=now() WHERE id=$1",[periods[1].id]);
+            assert.equal(await access(student),false);
+            setRenewalEmailSender(null);
           }
           // Same price, but a course was added since the request: the admin accepts exactly the content shown.
           const added = (await db.query("INSERT INTO courses(title) VALUES('Cours ajouté') RETURNING id")).rows[0].id;

@@ -224,6 +224,42 @@ export function buildPaymentEmail({ kind, name, title = null, amount, remaining 
   return { subject: bought ? `Ton accès est ouvert : ${offer.slice(0, 120)}` : `Paiement reçu : ${money(amount)}`, html, text };
 }
 
+/**
+ * End of a monthly offer: « soon » (3 days before), « ended » (5 extra days to renew) or « last_day ».
+ * @returns {{ subject: string, html: string, text: string }}
+ */
+export function buildOfferRenewalEmail({ stage, name, title, price, endsAt, closesAt, path }) {
+  const offer = String(title).replace(/\s+/g, " ").trim();
+  const until = end => shortDay(new Date(new Date(end).getTime() - 1)); // access closes at midnight
+  const copy = {
+    soon: { subject: "Ton offre se termine bientôt", heading: "Ton offre se<br>termine bientôt",
+      intro: "C’est Bugi ! Ton mois touche à sa fin. Renouvelle maintenant : ton nouveau mois commencera juste après, sans perdre un seul jour.",
+      row: ["Dernier jour", until(endsAt)] },
+    ended: { subject: "Ton offre est terminée", heading: "Ton offre<br>est terminée",
+      intro: "C’est Bugi ! Ton mois est fini, mais tes cours, tes lives et tes replays restent ouverts quelques jours de plus, le temps de renouveler.",
+      row: ["À renouveler", "jusqu’au " + until(closesAt) + " inclus"] },
+    last_day: { subject: "Dernier jour pour renouveler", heading: "Dernier jour<br>pour renouveler",
+      intro: "C’est Bugi ! Tes cours, tes lives et tes replays se ferment ce soir à minuit. Renouvelle aujourd’hui pour continuer sans coupure.",
+      row: ["À renouveler", "aujourd’hui, avant minuit"] },
+  }[stage];
+  const rows = [["Offre", offer], ["Prix", money(price) + " pour un mois"], copy.row];
+  const url = new URL(path, BASE_URL).href, saved = "Ta progression est sauvegardée dans tous les cas.";
+  const html = renderEmailLayout({
+    title: copy.subject,
+    preheader: `${offer} : ${copy.row[0].toLowerCase()} ${copy.row[1]}.`,
+    imageHtml: bugiHtml(),
+    headingHtml: copy.heading,
+    greetingHtml: `Coucou ${firstNameOf(name)},`,
+    introHtml: copy.intro,
+    detailsHtml: detailsTable(rows, 112),
+    button: { url, label: "Renouveler mon offre" },
+    noteHtml: saved,
+    footerHtml: "Tu as déjà payé ? Envoie ton reçu depuis la page de l’offre, ou réponds à cet e-mail.",
+  });
+  const text = `Coucou ${name?.trim().split(/\s+/)[0] || "toi"},\n\n${copy.intro}\n\n${rows.map(([label, value]) => `${label} : ${value}`).join("\n")}\n\nRenouveler mon offre : ${url}\n\n${saved}\nUne question ? Réponds à cet e-mail ou écris à contact@syntaacademy.tn`;
+  return { subject: `${copy.subject} : ${offer.slice(0, 120)}`, html, text };
+}
+
 /** One e-mail; Resend ignores a second request with the same key. */
 export async function sendEmail({ to, subject, html, text }, idempotencyKey) {
   resendClient ??= new Resend(process.env.RESEND_API_KEY);

@@ -4,7 +4,7 @@ One gift per active student and season, only between the admin's dates (Africa/T
 
 ## 2026-12-24 — Offer receipts and live audience labels
 
-Student offer receipts bind to a specific offer and amount. Approval credits the deposit and purchases the selected offer in one transaction, including any agreed wallet contribution. Changed terms or insufficient funds leave the receipt pending, and the message says what changed. A receipt can be approved on a later day: payment dates count from the day it was sent (2026-12-28). With the same price but other courses or access period, the admin may accept the current content explicitly; never for a changed price or a tranche offer. A monthly access starts when the admin confirms the receipt; a renewal confirmed before the current month ends starts right after it. Older receipts and wallet-only deposits remain credit-only. Direct session offers are independent of course memberships. Next verify the deployed interface without touching real payments.
+Student offer receipts bind to a specific offer and amount. Approval credits the deposit and purchases the selected offer in one transaction, including any agreed wallet contribution. Changed terms or insufficient funds leave the receipt pending, and the message says what changed. A receipt can be approved on a later day: payment dates count from the day it was sent (2026-12-28). With the same price but other courses or access period, the admin may accept the current content explicitly; never for a changed price or a tranche offer. A monthly access starts when the admin confirms the receipt; a renewal confirmed before the current month ends, or during the 5 extra days that follow it, starts right after it. Older receipts and wallet-only deposits remain credit-only. Direct session offers are independent of course memberships. Next verify the deployed interface without touching real payments.
 
 ## Faculty offers
 
@@ -695,7 +695,7 @@ Three roles exist: `user` (student), `teacher` and `admin`.
 | BQ-07 | Should there be an instructor role separate from admin? | ANSWERED 2026-12-26 — yes, see BR-01 |
 | BQ-08 | Is the `payments` table (offer-level) still needed, or is `transactions` the canonical ledger? | MEDIUM |
 | BQ-09 | Should `user_weak_topics` be auto-populated via a trigger or background job? | MEDIUM |
-| BQ-10 | What happens when a student's enrollment expires? Do they lose access immediately? | HIGH |
+| BQ-10 | ANSWERED 2026-12-28: monthly offers keep access 5 more days, then close; annual offers close on their end date | — |
 | BQ-11 | Can a student belong to multiple groups simultaneously? | MEDIUM |
 | BQ-12 | Should live sessions be shareable across multiple offers/groups? | ANSWERED 2026-11-20 — multiple offers and individual grants, see BR-17 (groups remain TASK-013) |
 
@@ -706,7 +706,7 @@ For admin-recorded historical installment payments, receipt reference and image 
 
 Admin student offer assignment uses the student catalog’s class and branch targeting. Monthly offers requiring full payment use the full offer price as the minimum for an admin-recorded enrollment. Historical coverage uses the existing verified external payment and receipt workflow.
 
-Monthly access uses an Africa/Tunis calendar month. Continuous renewals keep the original day and clamp it in shorter months. Annual access includes the administrator-selected cutoff date. Installment drafts carry no debt or access until explicit confirmation. A missing deadline displays as undefined. Overdue debt leaves access intact, and payment after expiry settles debt without reopening access. Current grants survive offer edits and deactivation. The wallet shows recorded expiry, and eligible grants receive one in-app reminder in the three-day window. See [the technical plan](OFFER_ACCESS_TECHNICAL_PLAN.md).
+Monthly access uses an Africa/Tunis calendar month. Continuous renewals keep the original day and clamp it in shorter months. Annual access includes the administrator-selected cutoff date. Installment drafts carry no debt or access until explicit confirmation. A missing deadline displays as undefined. Overdue debt leaves access intact, and payment after expiry settles debt without reopening access. Current grants survive offer edits and deactivation. The wallet shows recorded expiry, and eligible grants receive one in-app reminder in the three-day window. A finished **monthly** offer keeps full access 5 more days to renew (owner decision 2026-12-28), with an e-mail and a notification 3 days before the end, at the end and on the last extra day, and a daily home-page pop-up during the 5 days. See [the technical plan](OFFER_ACCESS_TECHNICAL_PLAN.md).
 
 ### Revised timed-offer rules
 

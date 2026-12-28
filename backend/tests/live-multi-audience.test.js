@@ -533,7 +533,9 @@ test('OR session migration, API access and admin browser on disposable PostgreSQ
       const payment=(await db.query("INSERT INTO payments(user_id,offer_id,amount,status) VALUES($1,$2,60,'timed_wallet_completed') RETURNING id",[timed,o1])).rows[0].id;
       const grant=(await db.query("INSERT INTO offer_access_grants(user_id,offer_id,payment_id,request_id,request_fingerprint,access_mode,monthly_anchor_day,starts_at,expires_at) VALUES($1,$2,$3,$4,repeat('a',64),'monthly',20,NOW()-interval '1 day',NOW()+interval '1 day') RETURNING id",[timed,o1,payment,randomUUID()])).rows[0].id;
       assert.equal(await allowed(offerOnly,timed),true);
-      await db.query("UPDATE offer_access_grants SET expires_at=NOW()-interval '1 hour' WHERE id=$1",[grant]);
+      await db.query("UPDATE offer_access_grants SET starts_at=NOW()-interval '40 days',expires_at=NOW()-interval '1 hour' WHERE id=$1",[grant]);
+      assert.equal(await allowed(offerOnly,timed),true,'5 extra days to renew a monthly offer');
+      await db.query("UPDATE offer_access_grants SET expires_at=NOW()-interval '6 days' WHERE id=$1",[grant]);
       assert.equal(await allowed(offerOnly,timed),false);
       await db.query("UPDATE offer_access_grants SET expires_at=NOW()+interval '1 day',revoked_at=NOW() WHERE id=$1",[grant]);
       assert.equal(await allowed(offerOnly,timed),false);

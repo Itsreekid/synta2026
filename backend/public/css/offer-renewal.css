@@ -1,0 +1,36 @@
+/* « Ton offre est terminée » pop-up (offer-renewal.js). Same frame as the other student pop-ups; the five marks are the five extra days. */
+.offer-renewal {
+    box-sizing: border-box;
+    width: min(420px, calc(100vw - 32px));
+    max-width: none;
+    max-height: calc(100dvh - 32px);
+    margin: auto;
+    padding: 24px 28px 16px;
+    overflow: auto;
+    border: 1px solid #e4ebef;
+    border-radius: 22px;
+    background: #fff;
+    color: #123047;
+    font-family: 'Tajawal', 'Segoe UI', system-ui, sans-serif;
+    text-align: center;
+}
+.offer-renewal::backdrop { background: #102d4554; backdrop-filter: blur(3px); }
+.offer-renewal [hidden] { display: none !important; }
+.offer-renewal img { display: block; width: 112px; height: 112px; margin: 0 auto 10px; object-fit: contain; }
+.offer-renewal h2 { margin: 0 0 8px; color: #123047; font-size: 24px; font-weight: 700; line-height: 1.25; text-wrap: balance; }
+.offer-renewal h2:focus { outline: none; }
+.offer-renewal p { margin: 0; color: #52687b; font-size: 17px; line-height: 1.45; text-wrap: balance; }
+.offer-renewal__days { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; margin: 18px 0 0; }
+.offer-renewal__days i { height: 8px; border-radius: 4px; background: #ff7b1a; }
+.offer-renewal__days .is-past { background: #e4ebef; }
+.offer-renewal .offer-renewal__offer { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin: 18px 0 20px; color: #123047; font-weight: 700; text-align: left; }
+.offer-renewal__offer span { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.offer-renewal__offer strong { flex: none; font-size: 22px; }
+.offer-renewal__main, .offer-renewal__later { box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 100%; border: 0; font: inherit; font-size: 17px; font-weight: 700; text-decoration: none; cursor: pointer; }
+.offer-renewal__main { min-height: 52px; padding: 10px 16px; border-radius: 12px; background: #173d54; color: #fff; }
+.offer-renewal__main:hover { background: #0f2f43; }
+.offer-renewal__later { min-height: 48px; margin-top: 4px; background: none; color: #52687b; }
+.offer-renewal__later:hover { color: #123047; }
+.offer-renewal__close { position: absolute; top: 10px; right: 10px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: #5e7486; font: inherit; font-size: 24px; line-height: 1; cursor: pointer; }
+.offer-renewal :is(button, a):focus-visible { outline: 3px solid #ed9d61; outline-offset: 2px; }
+body:has(.offer-renewal[open]) { overflow: hidden; }

@@ -158,6 +158,7 @@ async function initOffers() {
 
         initMobileOfferNav(offersList);
         focusRequestedOffer(offersList);
+        openRequestedRenewal(offers, userBalance);
 
     } catch (error) {
         console.error('Error loading offers:', error);
@@ -508,6 +509,18 @@ function focusRequestedOffer(list) {
     card.scrollIntoView({ block: 'nearest' });
     card.setAttribute('tabindex', '-1');
     card.focus({ preventScroll: true });
+}
+
+// « Renouveler mon offre » (e-mail, notification, home pop-up) links to /app/offers?offer=<id>&renew=1: open the payment
+// window of that offer directly. It only opens the window; paying stays the student's own action.
+function openRequestedRenewal(offers, balance) {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('renew') !== '1') return;
+    url.searchParams.delete('renew');
+    history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+    const offer = offers.find(item => item.id === url.searchParams.get('offer'));
+    if (offer?.access_mode !== 'monthly' || !offer.timed_sales_enabled || offer.receipt_pending || (offer.is_purchased && !offer.can_renew)) return;
+    void openDepositDialog(offer, balance);
 }
 
 // Phones (≤600px): the offer list becomes a horizontal scroll-snap carousel, one full card at a time.
