@@ -1,3 +1,7 @@
+## 2026-12-28 — Receipts for tranche offers can be approved on another day
+
+Bug fixed: the saved request of an offer with payment dates included « today » as first date, so a receipt sent one day and approved another was always refused (« Conditions ou solde modifiés »). Approval now rebuilds the dates from the day of the request, which also repairs requests already waiting; the student keeps the dates they accepted. Every refusal now says what changed (old and new price, courses, dates, class, balance). Changed prices are still refused. No migration.
+
 ## 2026-12-27 — « Confirme ton e-mail » is a pop-up
 
 A student with an unconfirmed address who clicks « Rejoindre la séance » now gets a pop-up on the same page instead of a plain page in a new tab: one thing to do per screen (send the link, three mailbox steps, join). It moves on by itself once the address is confirmed. A join link opened directly returns to the calendar with the same pop-up. The rule itself is unchanged and still checked by the server; free sessions still need no confirmation. No migration.

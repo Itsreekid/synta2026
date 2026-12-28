@@ -912,7 +912,9 @@ test("timed offers on disposable PostgreSQL", { skip: !process.env.BUGI_QA_POSTG
           assert.equal(mismatch.status,409);
           assert.equal(await balance(buyer),"5.00");
           await db.query("UPDATE offers SET fixed_price=35 WHERE id=$1",[target]);
-          assert.equal((await approve(tx)).status,409);
+          const refused = await approve(tx);
+          assert.equal(refused.status,409);
+          assert.match((await refused.json()).error,/prix.*30\.10 DT.*35\.00 DT.*toujours en attente/);
           assert.equal(await balance(buyer),"5.00");
           await db.query("UPDATE offers SET fixed_price=30.10 WHERE id=$1",[target]);
           const responses = await Promise.all([approve(tx),approve(tx)]);
@@ -935,6 +937,34 @@ test("timed offers on disposable PostgreSQL", { skip: !process.env.BUGI_QA_POSTG
             assert.equal((await approve(deposit)).status,200);
             assert.equal(await count("SELECT count(*) FROM offer_installment_arrangements WHERE user_id=$1 AND offer_id=$2",[buyer,plan]),1);
             assert.equal(await balance(buyer),"0.00");
+            // Receipt sent yesterday, approved today: only the database clock is moved, the code under test is untouched.
+            const late = await user("receipt-late");
+            const oneDayAgo = sql => typeof sql === "string" ? sql.replace(/clock_timestamp\(\)|\bNOW\(\)/g, "($&-interval '1 day')") : sql;
+            const yesterday = { connect: async () => {
+              const client = await db.connect();
+              return { query: (sql, values) => client.query(oneDayAgo(sql), values), release: () => client.release() };
+            } };
+            await db.query("UPDATE users SET balance=0 WHERE id=$1",[late]);
+            for (const parts of [1,2]) {
+              const later = await makeOffer("academic_year", "10.10");
+              await extendOffer(later);
+              await db.query("UPDATE offers SET installment_max=2,installment_due_offsets=ARRAY[30]::integer[] WHERE id=$1",[later]);
+              const old = await quoteOfferUpgrade(yesterday,late,{targetId:later,count:parts});
+              const sent = await insertDepositRequest(yesterday,late,{ amount:old.dueNow, reference:randomUUID(), method:"D17", description:"Receipt test",
+                checkout:{offerId:later,due:old.dueNow,quote:old.quote} },"synthetic-receipt");
+              // A real change is still refused, with nothing charged.
+              await db.query("UPDATE offers SET fixed_price=40 WHERE id=$1",[later]);
+              assert.equal((await approve(sent)).status,409);
+              assert.equal(await balance(late),"0.00");
+              await db.query("UPDATE offers SET fixed_price=$2 WHERE id=$1",[later,old.price]);
+              const approved = await approve(sent);
+              assert.equal(approved.status,200,parts+" payment(s): "+JSON.stringify(await approved.clone().json()));
+              assert.equal(await balance(late),"0.00");
+              const { rows: dates } = await db.query(`SELECT s.due_date::text FROM offer_installment_schedule s JOIN offer_installment_arrangements a ON a.id=s.arrangement_id
+                WHERE a.user_id=$1 AND a.offer_id=$2 ORDER BY s.position`,[late,later]);
+              assert.deepEqual(dates.map(row=>row.due_date),old.schedule.map(row=>row.dueDate),"the dates the student agreed to");
+              assert.equal((await approve(sent)).status,409,"never twice");
+            }
           } finally { process.env.TIMED_OFFER_UPGRADES_ENABLED = "false"; }
           const normal = await request(null,"3.00");
           assert.equal((await approve(normal)).status,200);

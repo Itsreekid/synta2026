@@ -130,7 +130,8 @@ async function sourceEvidence(db, userId, sourceId, targetId) {
 }
 
 // `admin` is set only by the admin routes: { initial } is the agreed first payment, or null for the offer's own rule.
-export async function calculate(db, user, targetId, sourceId, count, admin = null) {
+// `agreedOn` (YYYY-MM-DD, Tunis) is the day a receipt was sent: its payment dates stay those the student accepted.
+export async function calculate(db, user, targetId, sourceId, count, admin = null, agreedOn = null) {
   if (typeof targetId !== "string" || !UUID.test(targetId) ||
       (sourceId !== null && (typeof sourceId !== "string" || !UUID.test(sourceId) || sourceId === targetId))) {
     fail(400, "Offre invalide.");
@@ -151,7 +152,7 @@ export async function calculate(db, user, targetId, sourceId, count, admin = nul
   const parts=breakdown.schedule.length;
   // An admin can use more payments than the offer allows: no manual dates exist for those, so they are automatic.
   const mode=parts>(selected.installment_max??1)?'automatic':selected.installment_deadline_mode||'automatic';
-  const dates=installmentDates(clock.today,selected.access_cutoff_date,parts,mode,selected.installment_due_offsets);
+  const dates=installmentDates(agreedOn??clock.today,selected.access_cutoff_date,parts,mode,selected.installment_due_offsets);
   const schedule=breakdown.schedule.map((entry,index)=>({...entry,dueDate:dates[index]}));
   const details = { ...breakdown, schedule, price: selected.fixed_price, credit: evidence.credit,
     sourceDebt: evidence.debt, academicYear: selected.academic_year_start, cutoff: selected.access_cutoff_date,

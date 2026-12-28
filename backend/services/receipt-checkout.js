@@ -28,24 +28,35 @@ export async function completeLegacyPurchase(client, userId, offer, offerId = of
 }
 
 const cents = value => Math.round(Number(value) * 100);
-const changed = () => fail(409, "Conditions ou solde modifiés. Vérifiez la demande avant de réessayer.");
+const CHANGED = "Conditions ou solde modifiés. Vérifiez la demande avant de réessayer.";
+// `reason` is written for the admin and shown only when a receipt is approved.
+const changed = reason => { throw Object.assign(new Error(CHANGED), { status: 409, reason }); };
+const PROFILE = "La classe ou la section de l’étudiant ne correspond plus à cette offre.";
+const priceReason = (before, now) => `Le prix à payer était de ${Number(before).toFixed(2)} DT lors de la demande, il est maintenant de ${Number(now).toFixed(2)} DT.`;
 
 // A short-lived signed quote authorizes submission only. Approval checks the saved
 // terms against the current catalog and ownership under the same student lock.
-async function resolveCheckout(db, userId, id, terms) {
+// On approval, `saved` holds what was agreed: { due, day } (day the receipt was sent, in Tunis).
+async function resolveCheckout(db, userId, id, terms, saved = null) {
+  const samePrice = now => { if (saved && cents(saved.due) !== cents(now)) changed(priceReason(saved.due, now)); };
   const user = await student(db, userId);
   if (terms.kind === "offer-upgrade") {
-    if (!upgradesEnabled()) changed();
-    const data = await calculate(db, user, id, terms.sourceId, terms.count);
-    if (data.fingerprint !== terms.fingerprint || (cents(data.details.sourceDebt) && !terms.acceptDebt)) changed();
+    if (!upgradesEnabled()) changed("Le paiement par tranches est désactivé.");
+    // The schedule starts on the day of the request: without it, a receipt approved another day never matches.
+    const data = await calculate(db, user, id, terms.sourceId, terms.count, null, saved?.day);
+    samePrice(data.details.dueNow);
+    if (data.fingerprint !== terms.fingerprint) changed("Le prix, les tranches, les cours ou la date de fin de l’offre ont changé depuis la demande.");
+    if (cents(data.details.sourceDebt) && !terms.acceptDebt) changed("L’étudiant n’a pas accepté le reste à payer de son ancienne offre.");
     return { user, selected: data.selected, due: data.details.dueNow, data };
   }
   if (terms.kind === "timed") {
-    if (!timedSalesEnabled()) changed();
+    if (!timedSalesEnabled()) changed("Les achats à durée limitée sont désactivés.");
     const selected = await offer(db, id);
-    if (!matchesOfferTarget(selected, user) || termsHash(selected) !== terms.hash) changed();
+    if (!matchesOfferTarget(selected, user)) changed(PROFILE);
+    samePrice(selected.fixed_price);
+    if (termsHash(selected) !== terms.hash) changed("Les cours, la durée d’accès ou la date de fin de l’offre ont changé depuis la demande.");
     const period = await windowFor(db, userId, selected, terms.renew);
-    if (terms.renew && period.starts_at.toISOString() !== terms.start) changed();
+    if (terms.renew && period.starts_at.toISOString() !== terms.start) changed("L’accès actuel de l’étudiant a changé ou pris fin depuis sa demande de renouvellement.");
     return { user, selected, due: selected.fixed_price, period };
   }
   if (terms.kind !== "legacy") changed();
@@ -53,9 +64,12 @@ async function resolveCheckout(db, userId, id, terms) {
     SELECT o.*, ARRAY(SELECT course_id FROM offer_courses WHERE offer_id=o.id ORDER BY course_id) AS course_ids
     FROM offers o WHERE o.id=$1 AND o.is_active AND o.access_mode IS NULL
       AND (o.valid_from IS NULL OR o.valid_from<=NOW()) AND (o.valid_until IS NULL OR o.valid_until>NOW()) FOR SHARE`, [id]);
-  if (!selected?.course_ids.length || !matchesOfferTarget(selected, user)) changed();
+  if (!selected?.course_ids.length) changed("L’offre est désactivée, sans cours, hors de ses dates, ou sa durée d’accès a été modifiée depuis la demande.");
+  if (!matchesOfferTarget(selected, user)) changed(PROFILE);
+  samePrice(selected.fixed_price);
   const { rows: [owned] } = await db.query(`SELECT ${offerEntitlement("$1","$2")} AS owned`, [userId,id]);
-  if (owned.owned || (terms.courses && terms.courses.join() !== selected.course_ids.join())) changed();
+  if (owned.owned) changed("L’étudiant possède déjà cette offre.");
+  if (terms.courses && terms.courses.join() !== selected.course_ids.join()) changed("Les cours de l’offre ont changé depuis la demande.");
   return { user, selected, due: selected.fixed_price };
 }
 
@@ -79,15 +93,25 @@ export async function saveCheckout(db, userId, tx, input) {
 }
 
 export async function completeCheckout(db, tx) {
-  const { rows: [request] } = await db.query("SELECT * FROM offer_receipt_requests WHERE transaction_id=$1", [tx.id]);
+  const { rows: [request] } = await db.query(`SELECT r.*, (t.created_at AT TIME ZONE 'Africa/Tunis')::date::text AS day
+    FROM offer_receipt_requests r JOIN transactions t ON t.id=r.transaction_id WHERE r.transaction_id=$1`, [tx.id]);
   if (!request) return null;
-  if (cents(tx.amount) !== cents(tx.confirmedAmount)) changed();
+  try { return await approveCheckout(db, tx, request); }
+  catch (error) {
+    if (error.reason) error.message = error.reason;
+    throw error;
+  }
+}
+
+async function approveCheckout(db, tx, request) {
+  if (cents(tx.amount) !== cents(tx.confirmedAmount)) changed("Le montant confirmé est différent de celui du reçu.");
   const { rows: [account] } = await db.query("SELECT email_verified, to_jsonb(u)->>'deactivated_at' AS disabled FROM users u WHERE id=$1", [tx.user_id]);
   if (!account.email_verified || account.disabled) fail(409, "Compte désactivé ou e-mail non vérifié.");
   const { terms, offer_id: id, due } = request;
-  const result = await resolveCheckout(db, tx.user_id, id, terms);
+  const result = await resolveCheckout(db, tx.user_id, id, terms, request);
   const { user, selected, period, data } = result;
-  if (cents(due) !== cents(result.due) || cents(user.balance) < cents(due)) changed();
+  if (cents(due) !== cents(result.due)) changed(priceReason(due, result.due));
+  if (cents(user.balance) < cents(due)) changed("Le solde de l’étudiant ne suffit plus pour payer cette offre.");
   const fingerprint = terms.fingerprint || terms.hash;
   if (data) {
     await applyUpgrade(db, user, { ...terms, targetId: id, requestId: randomUUID() }, data, fingerprint);
