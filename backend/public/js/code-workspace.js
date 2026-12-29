@@ -344,6 +344,7 @@
     var next = mode === 'loading' ? 'challenge' : mode;
     var entering = next === 'challenge' && ws.challenge !== 'challenge';
     ws.challenge = next;
+    if (window.syntaAlgo) window.syntaAlgo.setChallenge(next === 'challenge');
     if (next !== 'challenge') {
       ws.testsPanel.textContent = '';
       setTestsBadge(null);

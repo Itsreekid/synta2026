@@ -3,9 +3,12 @@
 <head>
 <% const togetherOn = typeof ensemble !== 'undefined' && ensemble;
    const togetherAvailable = typeof ensembleAvailable !== 'undefined' && ensembleAvailable;
-const challengesOn = typeof codeChallenges !== 'undefined' && codeChallenges && !togetherOn; %>
+const challengesOn = typeof codeChallenges !== 'undefined' && codeChallenges && !togetherOn;
+const algoOn = !togetherOn && !(typeof embed !== 'undefined' && embed);
+const cOn = algoOn && typeof cLanguage !== 'undefined' && cLanguage; %>
 <% if (challengesOn) { %><link rel="stylesheet" href="/css/code-challenges.css?v=1"><% } %>
 <% if (!(typeof embed !== 'undefined' && embed)) { %><link rel="stylesheet" href="/css/code-workspace.css?v=1"><% } %>
+<% if (algoOn) { %><link rel="stylesheet" href="/css/algo-mode.css?v=1"><% } %>
 <% if (togetherAvailable) { %><link rel="stylesheet" href="/css/practice-ensemble.css?v=5"><% } %>
     <%- include('../../partials/head', { title: 'Code Pratique', css: 'dashboard' }) %>
     <!-- CodeMirror for syntax highlighting -->
@@ -13,6 +16,7 @@ const challengesOn = typeof codeChallenges !== 'undefined' && codeChallenges && 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.17/theme/dracula.min.css" data-turbo-track="reload">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.17/codemirror.min.js" data-turbo-track="reload"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.17/mode/python/python.min.js" data-turbo-track="reload"></script>
+<% if (cOn) { %><script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.17/mode/clike/clike.min.js" data-turbo-track="reload"></script><% } %>
     <%# HTML, CSS and JavaScript editor modes stay in this file and load again when Web mode is resumed. %>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.17/addon/edit/matchbrackets.min.js" data-turbo-track="reload"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.17/addon/edit/closebrackets.min.js" data-turbo-track="reload"></script>
@@ -1237,6 +1241,11 @@ const challengesOn = typeof codeChallenges !== 'undefined' && codeChallenges && 
                     <span id="cp-status-text" class="cp-status-announcement" aria-live="polite">Éditeur prêt</span>
                     <p id="cp-subtitle" style="margin: 0; font-size: 13px; color: #64748b; font-weight: 500;">Éditeur interactif</p>
                 </div>
+                <% if (algoOn) { %><div class="cp-lang" id="cp-lang" role="group" aria-label="Langage">
+                    <button type="button" data-lang="python" aria-pressed="true">Python</button>
+                    <button type="button" data-lang="algo" aria-pressed="false" title="Algorithme et Python côte à côte">Algo</button>
+                    <% if (cOn) { %><button type="button" data-lang="c" aria-pressed="false" aria-label="Langage C">C</button><% } %>
+                </div><% } %>
             </div>
 
             <div class="cp-mode-tabs" role="tablist" aria-label="Environnement de programmation">
@@ -1882,7 +1891,7 @@ function loadExample() {
 // TOOLBAR ACTIONS
 // ----------------------------------------------------------------
 function practiceCode() {
-    return document.getElementById('cp-room-editor') ? window.practiceEnsemble?.getCode() ?? '' : pyEditor?.getValue() ?? '';
+    return document.getElementById('cp-room-editor') ? window.practiceEnsemble?.getCode() ?? '' : window.syntaC?.code() ?? pyEditor?.getValue() ?? '';
 }
 
 function clearEditor() {
@@ -1890,13 +1899,14 @@ function clearEditor() {
         if (confirm('Vider le document partagé pour tous les participants ?')) window.practiceEnsemble?.replace('');
         return;
     }
+    if (window.syntaC?.on()) { window.syntaC.reset(); return; } // back to int main()
     if (currentMode === 'python') { pyEditor.setValue(''); }
     else { webHtmlEditor.setValue(''); webCssEditor.setValue(''); webJsEditor.setValue(''); }
 }
 
 function copyCode() {
     let code = '';
-    if (currentMode === 'python') code = practiceCode();
+    if (currentMode === 'python') code = window.syntaAlgo?.copyText() ?? practiceCode();
     else if (currentWebTab === 'html') code = webHtmlEditor.getValue();
     else if (currentWebTab === 'css')  code = webCssEditor.getValue();
     else code = webJsEditor.getValue();
@@ -1920,7 +1930,7 @@ function copyCode() {
 // ----------------------------------------------------------------
 // INPUT MODAL helpers
 // ----------------------------------------------------------------
-function showInputModal(prompt) {
+function showInputModal(prompt, alreadyPrinted = false) {
     return new Promise((resolve) => {
         const overlay = document.getElementById('input-modal-overlay');
         const promptEl = document.getElementById('input-modal-prompt');
@@ -1934,7 +1944,7 @@ function showInputModal(prompt) {
         setTimeout(() => field.focus(), 80);
 
         // Show prompt in console too
-        appendConsole('<span class="console-input-prompt">' + escapeHtml(prompt) + '</span>');
+        if (!alreadyPrinted) appendConsole('<span class="console-input-prompt">' + escapeHtml(prompt) + '</span>');
 
         function submit() {
             const val = field.value;
@@ -1942,7 +1952,7 @@ function showInputModal(prompt) {
             okBtn.removeEventListener('click', submit);
             field.removeEventListener('keydown', keyHandler);
             // Echo the typed value in console
-            appendConsole('<span class="console-output">' + escapeHtml(val) + '</span>\n');
+            if (!alreadyPrinted) appendConsole('<span class="console-output">' + escapeHtml(val) + '</span>\n');
             resolve(val);
         }
 
@@ -1961,11 +1971,11 @@ function showInputModal(prompt) {
 function exportPythonCode() {
     if (!pyEditor && !window.practiceEnsemble) return;
     const code = practiceCode();
-    const blob = new Blob([code], { type: 'text/x-python;charset=utf-8' });
+    const blob = new Blob([code], { type: window.syntaC?.on() ? 'text/x-c;charset=utf-8' : 'text/x-python;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'mon_code.py';
+    a.download = window.syntaC?.on() ? 'main.c' : 'mon_code.py';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -1990,7 +2000,15 @@ function runPython() {
         window.practiceEnsemble?.run();
         return;
     }
+    if (window.syntaC?.on()) { window.syntaC.run(); return; }
     if (!pyEditor || pythonRunInProgress) return;
+    const algoProblem = window.syntaAlgo?.beforeRun(); // « Algo »: the Python follows the algorithm, or its mistake is shown
+    if (algoProblem) {
+        clearConsole();
+        appendConsole('<span class="console-hint">' + escapeHtml(algoProblem) + '</span>\n');
+        showPythonResultOnMobile();
+        return;
+    }
     const code = pyEditor.getValue();
     const runBtn = document.getElementById('run-btn');
     if (!code.trim()) {
@@ -2559,7 +2577,7 @@ const bugiFileInput = document.getElementById('ai-code-file');
 document.getElementById('ai-attach-file').addEventListener('click', () => bugiFileInput.click());
 document.getElementById('ai-attach-editor').addEventListener('click', () => {
     attachmentRevision++;
-    attachBugiCode(pyEditor?.getValue() ?? '', 'Code de l’éditeur');
+    attachBugiCode(practiceCode(), 'Code de l’éditeur');
 });
 document.getElementById('ai-remove-attachment').addEventListener('click', () => {
     attachmentRevision++;
@@ -2755,13 +2773,15 @@ function renderBugiAnswer(bubble, text) {
             }
         });
         actions.append(copy);
-        if (snippet.trim() && ['', 'python', 'py', 'python3'].includes(language)) {
+        const inC = language === 'c' || (language === '' && Boolean(window.syntaC?.on()));
+        if (snippet.trim() && (inC ? Boolean(window.syntaC) : ['', 'python', 'py', 'python3'].includes(language))) {
             const run = makeBugiCodeAction('fa-play', 'Remplacer le code de l’éditeur et exécuter', () => {
                 if (!pyEditor || pythonRunInProgress) return;
                 if (document.getElementById('cp-room-editor')) {
                     if (!confirm('Remplacer le document partagé par cette suggestion ?')) return;
                     window.practiceEnsemble?.replace(snippet);
-                } else pyEditor.setValue(snippet);
+                } else if (inC) { window.syntaAlgo.setMode('c'); window.syntaC.replace(snippet); }
+                else { if (window.syntaC?.on()) window.syntaAlgo.setMode('python'); pyEditor.setValue(snippet); }
                 toggleAiDrawer(false);
                 if (window.matchMedia('(max-width: 700px)').matches) switchMobilePane('console');
                 runPython();
@@ -3038,6 +3058,7 @@ function loadPracticeStarterFile() {
     if (!starter || typeof starter.code !== 'string') return;
     window.syntaChallenges?.leave(); // a course file replaces an open challenge (its draft is kept)
     switchMode('python');
+    if (window.syntaC?.on()) window.syntaAlgo.setMode('python'); // the lesson file is Python
     pyEditor.setValue(starter.code);
     saveCodeDraft('python', starter.code);
     document.getElementById('practice-file-name').textContent = starter.fileName || 'exercice.py';
@@ -3072,7 +3093,10 @@ document.addEventListener('turbo:load', function() {
 });
 </script>
 <% if (togetherOn) { %><script type="module" src="/api/practice-ensemble/editor-v2.js" data-turbo-track="reload"></script><% } %>
-<% if (!(typeof embed !== 'undefined' && embed)) { %><script src="/js/code-workspace.js?v=1"></script><% } %>
+<% if (!(typeof embed !== 'undefined' && embed)) { %><script src="/js/code-workspace.js?v=2"></script><% } %>
+<% if (algoOn) { %><script src="/js/algo-python.js?v=1"></script>
+<% if (cOn) { %><script src="/js/c-mode.js?v=1"></script><% } %>
+<script src="/js/algo-mode.js?v=1"></script><% } %>
 <% if (challengesOn) { %><script src="/js/code-challenges.js?v=5"></script><% } %>
 </body>
 </html>

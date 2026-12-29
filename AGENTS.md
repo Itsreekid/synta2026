@@ -30,7 +30,7 @@
 - The HTML/CSS/JavaScript Web workspace is deferred, not cancelled. Do not re-enable the Web tab or spend time developing that workspace until the user explicitly says the core site is ready and asks to resume Web mode.
 - Preserve its existing source and drafts while deferred. When the user says to resume Code Pratique Web, restore the mode selector and verify HTML, CSS, JavaScript, and preview interactions before changing or replacing the implementation.
 - Hide/remove the “Aperçu” control together with Web mode while Web is deferred. It is the HTML/CSS/JavaScript iframe preview, not Python output; restore it only when the user explicitly resumes Web mode.
-- Keep the Code Pratique header compact: show the product name and green readiness dot, without visible “Python prêt” copy or mode labels while the Web mode is deferred.
+- Keep the Code Pratique header compact: show the product name and green readiness dot, without visible “Python prêt” copy or Web mode labels while the Web mode is deferred. The language switch beside the title is wanted by the owner (2026-12-29): « Python », « Algo », and « C » for faculty students and the admin only (`js/algo-mode.js`, `js/c-mode.js`; conversion rules in `docs/ALGO_PYTHON.md`).
 
 ## Product Requirement — School-Compatible Python Runtime
 

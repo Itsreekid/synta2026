@@ -64,6 +64,7 @@ function buildProfile(authUser, dbRow) {
     phone: dbRow?.phone || "",
     user_class: dbRow?.class || "",
     user_branch: dbRow?.branch || "",
+    faculty: Boolean(dbRow?.faculty_program_code), // « À la faculté »: a saved licence
     balance: parseFloat(dbRow?.balance ?? 0).toFixed(2),
     // Only a confirmed « false » shows the « Confirme ton e-mail » banner (unknown = no banner).
     emailVerified: dbRow?.email_verified !== false,
@@ -82,7 +83,8 @@ export async function attachUserProfile(req, res, next) {
 
   try {
     const result = await pool.query(
-      `SELECT name, role, phone, class, branch, balance, email_verified, to_jsonb(users)->>'deactivated_at' AS deactivated_at
+      `SELECT name, role, phone, class, branch, balance, email_verified, to_jsonb(users)->>'deactivated_at' AS deactivated_at,
+              to_jsonb(users)->>'faculty_program_code' AS faculty_program_code
        FROM users WHERE id = $1`,
       [req.user.id]
     );

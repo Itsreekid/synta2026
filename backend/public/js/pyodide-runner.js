@@ -2,7 +2,13 @@
     const channel = 'synta-pyodide';
     const pyodideVersion = '0.29.2';
     const pyodideBaseUrl = `https://cdn.jsdelivr.net/pyodide/v${pyodideVersion}/full/`;
-    const promptInput = () => window.prompt('Saisis la valeur demandée par input() :') ?? '';
+    // The dialog covers the console, so it repeats the question printed just before: print("Donner n :") then input().
+    let lastOutput = '';
+    const promptInput = () => {
+        const question = lastOutput.trim().slice(-200);
+        lastOutput = '';
+        return window.prompt(question || 'Saisis la valeur demandée par input() :') ?? '';
+    };
     let pyodidePromise = null;
     let pyodideReady = false;
     let activeRunId = null;
@@ -67,6 +73,7 @@ __import__('json').dumps([
 
     async function runCode({ runId, code }) {
         activeRunId = runId;
+        lastOutput = '';
         let namespace;
         try {
             const pyodide = await getPyodide(runId);
@@ -74,6 +81,7 @@ __import__('json').dumps([
 
             pyodide.setStdout({
                 batched: text => {
+                    lastOutput = text;
                     if (activeRunId === runId) send('output', runId, { text });
                 }
             });
