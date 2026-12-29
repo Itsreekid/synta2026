@@ -35,7 +35,21 @@
 .cp-code-window .c-pane .cm-s-synta :is(.cm-type, .cm-variable-3) { color: var(--cp-cyan); }
 .cp-code-window .c-pane .cm-s-synta .cm-meta { color: var(--cp-muted); }
 
+/* « Algo + Python » in the window bar. */
+.cp-duo { display: inline-flex; align-items: center; gap: 7px; margin-left: auto; min-height: 36px; padding: 0 12px; border: 1px solid var(--cp-edge); border-radius: 8px;
+  background: transparent; color: var(--cp-text); font: 700 13.5px/1 'Tajawal', sans-serif; white-space: nowrap; cursor: pointer; }
+.cp-duo[hidden] { display: none; }
+.cp-panel-header .cp-duo:not([hidden]) + .ws-tools { margin-left: 8px; }
+.cp-duo:hover { background: var(--cp-edge); }
+.cp-duo[aria-pressed="true"] { border-color: var(--cp-cyan); color: var(--cp-cyan); }
+.cp-duo:focus-visible { outline: 2px solid var(--cp-cyan); outline-offset: 2px; }
+/* The algorithm alone: one editor, no Python. */
+.cp-editor-body.algo-solo { grid-template-columns: minmax(0, 1fr); }
+.algo-solo > .algo-tab, .cp-editor-body.algo-solo > .CodeMirror { display: none; }
+
 @media (max-width: 700px) {
+  .cp-duo { min-height: 44px; }
+  .cp-code-window .cp-panel-header:has(.cp-duo:not([hidden])) .cp-panel-badge { display: none; }
   .cp-lang { padding: 1px; }
   .cp-lang button { min-height: 44px; min-width: 36px; padding: 0 11px; }
   .cp-brand:has(.cp-lang:not([hidden])) :is(.cp-brand-icon, .cp-status-dot) { display: none; }

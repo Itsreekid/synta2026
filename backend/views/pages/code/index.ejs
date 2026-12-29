@@ -1243,7 +1243,7 @@ const cOn = algoOn && typeof cLanguage !== 'undefined' && cLanguage; %>
                 </div>
                 <% if (algoOn) { %><div class="cp-lang" id="cp-lang" role="group" aria-label="Langage">
                     <button type="button" data-lang="python" aria-pressed="true">Python</button>
-                    <button type="button" data-lang="algo" aria-pressed="false" title="Algorithme et Python côte à côte">Algo</button>
+                    <button type="button" data-lang="algo" aria-pressed="false" >Algo</button>
                     <% if (cOn) { %><button type="button" data-lang="c" aria-pressed="false" aria-label="Langage C">C</button><% } %>
                 </div><% } %>
             </div>
@@ -1303,6 +1303,7 @@ const cOn = algoOn && typeof cLanguage !== 'undefined' && cLanguage; %>
                             </div>
                             <span class="cp-panel-filename" id="python-filename">main.py</span>
                         </div>
+                        <% if (algoOn) { %><button class="cp-duo" id="cp-duo" type="button" aria-pressed="false" title="Voir l’algorithme et le Python ensemble"><i class="fas fa-table-columns" aria-hidden="true"></i>Algo + Python</button><% } %>
                         <span class="cp-panel-badge">Python 3</span>
                     </div>
                     <div class="cp-editor-body" id="py-editor-body">
@@ -1891,7 +1892,7 @@ function loadExample() {
 // TOOLBAR ACTIONS
 // ----------------------------------------------------------------
 function practiceCode() {
-    return document.getElementById('cp-room-editor') ? window.practiceEnsemble?.getCode() ?? '' : window.syntaC?.code() ?? pyEditor?.getValue() ?? '';
+    return document.getElementById('cp-room-editor') ? window.practiceEnsemble?.getCode() ?? '' : window.syntaC?.code() ?? window.syntaAlgo?.code() ?? pyEditor?.getValue() ?? '';
 }
 
 function clearEditor() {
@@ -1900,6 +1901,7 @@ function clearEditor() {
         return;
     }
     if (window.syntaC?.on()) { window.syntaC.reset(); return; } // back to int main()
+    if (window.syntaAlgo?.code() != null) { window.syntaAlgo.clear(); return; }
     if (currentMode === 'python') { pyEditor.setValue(''); }
     else { webHtmlEditor.setValue(''); webCssEditor.setValue(''); webJsEditor.setValue(''); }
 }
@@ -1971,11 +1973,11 @@ function showInputModal(prompt, alreadyPrinted = false) {
 function exportPythonCode() {
     if (!pyEditor && !window.practiceEnsemble) return;
     const code = practiceCode();
-    const blob = new Blob([code], { type: window.syntaC?.on() ? 'text/x-c;charset=utf-8' : 'text/x-python;charset=utf-8' });
+    const blob = new Blob([code], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = window.syntaC?.on() ? 'main.c' : 'mon_code.py';
+    a.download = window.syntaC?.on() ? 'main.c' : window.syntaAlgo?.code() != null ? 'algorithme.txt' : 'mon_code.py';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -2002,14 +2004,14 @@ function runPython() {
     }
     if (window.syntaC?.on()) { window.syntaC.run(); return; }
     if (!pyEditor || pythonRunInProgress) return;
-    const algoProblem = window.syntaAlgo?.beforeRun(); // « Algo »: the Python follows the algorithm, or its mistake is shown
-    if (algoProblem) {
+    const algo = window.syntaAlgo?.beforeRun(); // « Algo »: runs the translation, or shows the mistake of the algorithm
+    if (algo?.problem) {
         clearConsole();
-        appendConsole('<span class="console-hint">' + escapeHtml(algoProblem) + '</span>\n');
+        appendConsole('<span class="console-hint">' + escapeHtml(algo.problem) + '</span>\n');
         showPythonResultOnMobile();
         return;
     }
-    const code = pyEditor.getValue();
+    const code = algo?.code ?? pyEditor.getValue();
     const runBtn = document.getElementById('run-btn');
     if (!code.trim()) {
         clearConsole();
@@ -2018,7 +2020,7 @@ function runPython() {
         return;
     }
 
-    lastPythonRunCode = code;
+    lastPythonRunCode = practiceCode();
     if (requiresSyllabusPythonRuntime(code)) {
         runPythonWithPyodide(code);
         return;
@@ -2781,7 +2783,7 @@ function renderBugiAnswer(bubble, text) {
                     if (!confirm('Remplacer le document partagé par cette suggestion ?')) return;
                     window.practiceEnsemble?.replace(snippet);
                 } else if (inC) { window.syntaAlgo.setMode('c'); window.syntaC.replace(snippet); }
-                else { if (window.syntaC?.on()) window.syntaAlgo.setMode('python'); pyEditor.setValue(snippet); }
+                else { if (window.syntaC?.on() || window.syntaAlgo?.code() != null) window.syntaAlgo.setMode('python'); pyEditor.setValue(snippet); }
                 toggleAiDrawer(false);
                 if (window.matchMedia('(max-width: 700px)').matches) switchMobilePane('console');
                 runPython();
@@ -2860,6 +2862,7 @@ async function clearBugiHistory() {
 }
 
 function triggerBugiError() {
+    window.syntaAlgo?.afterError();
     // Highlight the AI button to draw attention contextually
     const aiBtn = document.querySelector('.cp-ai-btn');
     if (aiBtn) {
@@ -3058,7 +3061,7 @@ function loadPracticeStarterFile() {
     if (!starter || typeof starter.code !== 'string') return;
     window.syntaChallenges?.leave(); // a course file replaces an open challenge (its draft is kept)
     switchMode('python');
-    if (window.syntaC?.on()) window.syntaAlgo.setMode('python'); // the lesson file is Python
+    if (window.syntaC?.on() || window.syntaAlgo?.code() != null) window.syntaAlgo.setMode('python'); // the lesson file is Python
     pyEditor.setValue(starter.code);
     saveCodeDraft('python', starter.code);
     document.getElementById('practice-file-name').textContent = starter.fileName || 'exercice.py';

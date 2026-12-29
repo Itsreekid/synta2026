@@ -65,13 +65,45 @@ async function withPage(steps) {
 }
 
 test("Algo: both ways, live", { skip: !process.env.TIMED_QA_CHROME, timeout: 240000 }, () => withPage(async ({ evaluate, command, wait, waitFor, shot, visit, state, click, type, consoleHas, answer }) => {
-  // Python alone first, exactly as before; Algo then shows the same program.
+  // Python alone, the algorithm alone, and both linked with « Algo + Python ».
   await visit("/app/code-pratique");
   assert.equal(await evaluate("!document.querySelector('.algo-on') && document.querySelectorAll('#cp-lang button').length"), 2);
   await evaluate(`pyEditor.setValue('ch="synta"\\nph = ch[0 :2]\\nprint(ph)')`);
+  const mine = 'ch="synta"\nph = ch[0 :2]\nprint(ph)';
+  const screen = () => evaluate("({ algo: !!syntaAlgo.editor() && syntaAlgo.editor().getWrapperElement().offsetHeight > 60, python: pyEditor.getWrapperElement().offsetHeight > 60, pressed: [...document.querySelectorAll('#cp-lang [aria-pressed=true]')].map(b => b.textContent).join() })");
+  assert.deepEqual(await screen(), { algo: false, python: true, pressed: "Python" });
   await click("#cp-lang [data-lang=algo]");
+  assert.deepEqual(await screen(), { algo: true, python: false, pressed: "Algo" });
+  assert.equal((await state()).algo, "", "the algorithm alone starts empty, not with the Python");
+  await evaluate("syntaAlgo.editor().setValue('x ← 20\\nÉcrire(x + 1)')");
+  await click("#run-btn");
+  await waitFor(consoleHas("21"), "the algorithm alone runs");
+  assert.equal(await evaluate("pyEditor.getValue()"), mine, "the Python is untouched");
+  assert.deepEqual(await evaluate("[practiceCode() === syntaAlgo.editor().getValue(), document.getElementById('python-filename').textContent]"), [true, "algorithme"]);
+  await shot("0-algo-alone");
+  await evaluate("syntaAlgo.editor().setValue('x ← 1 div 0\\nÉcrire(x)')");
+  await click("#run-btn");
+  await waitFor(consoleHas("celui du Python"), "runtime error of an algorithm alone");
+  await evaluate("syntaAlgo.editor().setValue('x ← 20\\nÉcrire(x + 1)')");
+  // Two different programs: linking asks first, and « no » changes nothing.
+  await evaluate("window.asked = []; window.answerYes = false; window.confirm = text => { asked.push(text); return answerYes; }");
+  await click("#cp-duo");
+  assert.deepEqual([await evaluate("asked.length"), await evaluate("pyEditor.getValue()"), (await state()).mode], [1, mine, "algo"]);
+  await click("#cp-lang [data-lang=python]");
+  await evaluate("answerYes = true");
+  await click("#cp-duo");
+  assert.deepEqual(await screen(), { algo: true, python: true, pressed: "Python,Algo" });
   assert.match((await state()).algo, /ph ← Sous_chaine\(ch, 0, 2\)\n {4}Écrire\(ph\)\nFin/);
-  assert.equal((await state()).python, 'ch="synta"\nph = ch[0 :2]\nprint(ph)', "opening Algo never rewrites the Python");
+  assert.equal((await state()).python, 'ch="synta"\nph = ch[0 :2]\nprint(ph)', "linking from Python never rewrites the Python");
+  // Going to one side alone and back keeps the pair, without another question, even after a change.
+  await click("#cp-lang [data-lang=algo]");
+  await click("#cp-duo");
+  assert.equal((await state()).python, mine);
+  await click("#cp-lang [data-lang=python]");
+  await evaluate("pyEditor.setValue(pyEditor.getValue() + '\\nprint(1)')");
+  await click("#cp-duo");
+  assert.match((await state()).algo, /Écrire\(1\)/);
+  assert.equal(await evaluate("asked.length"), 2);
   await shot("1-desktop");
 
   // Typing the algorithm writes the Python; blocks align by themselves.
@@ -114,9 +146,20 @@ test("Algo: both ways, live", { skip: !process.env.TIMED_QA_CHROME, timeout: 240
   await click("#cp-lang [data-lang=python]");
   assert.equal(await evaluate("!document.querySelector('.algo-on') && !pyEditor.getOption('readOnly') && pyEditor.getValue().startsWith('d = {')"), true);
 
-  // Estnum in the light engine, tableaux in the complete one.
+  await click("#cp-duo");
+  assert.equal((await state()).mode, "python", "nothing to link: explained, nothing replaced");
+  await waitFor(consoleHas("Corrige cette ligne"), "why");
+  // From the algorithm, that Python is replaced only after a yes.
   await click("#cp-lang [data-lang=algo]");
-  await evaluate("syntaAlgo.editor().setValue('Si Estnum(\"12\") et Pos(\"n\", \"synta\") = 2 Alors Écrire(\"bon\") Fin Si')").catch(() => {});
+  await evaluate("asked.length = 0; answerYes = false; syntaAlgo.editor().setValue('x ← 3')");
+  await click("#cp-duo");
+  assert.deepEqual(await evaluate("[asked.length, pyEditor.getValue().startsWith('d = {')]"), [1, true]);
+  await evaluate("answerYes = true");
+  await click("#cp-lang [data-lang=python]");
+
+  // Estnum in the light engine, tableaux in the complete one.
+  await evaluate("pyEditor.setValue('x = 1')");
+  await click("#cp-duo");
   await evaluate("pyEditor.setValue('')");
   await waitFor("syntaAlgo.state().algo === '' && !syntaAlgo.editor().getOption('readOnly')", "empty");
   await evaluate("syntaAlgo.editor().setValue('Si Estnum(\"12\") et Pos(\"n\", \"synta\") = 2 Alors Écrire(\"bon\") Fin Si')");
@@ -131,7 +174,7 @@ test("Algo: both ways, live", { skip: !process.env.TIMED_QA_CHROME, timeout: 240
   await evaluate(`syntaAlgo.editor().setValue(${JSON.stringify(own)})`);
   await waitFor("syntaAlgo.state().python === '# mon essai\\nx = 1\\nprint(x)'", "comment");
   await visit("/app/code-pratique");
-  await waitFor("syntaAlgo.state()?.on", "Algo after reload");
+  await waitFor("syntaAlgo.state()?.mode === 'duo'", "both after reload");
   assert.equal((await state()).algo, own);
 
   // Phones: one side at a time, nothing sticks out, targets of 44px for the symbols.
@@ -140,13 +183,18 @@ test("Algo: both ways, live", { skip: !process.env.TIMED_QA_CHROME, timeout: 240
     await waitFor("syntaAlgo.state()?.on", "Algo on a phone");
     await shot("4-phone-algo-" + w);
     assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true, "no sideways scroll " + w);
-    assert.equal(await evaluate("[...document.querySelectorAll('.ide-ribbon button, .algo-key')].filter(b => b.offsetParent).every(b => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.width > 30 && r.height >= 36; })"), true, "header fits " + w);
+    assert.equal(await evaluate("[...document.querySelectorAll('.ide-ribbon button, .algo-key, #cp-duo')].filter(b => b.offsetParent).every(b => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.width > 30 && r.height >= 36; })"), true, "header fits " + w);
     const shown = "({ algo: document.querySelector('.algo-pane').offsetHeight > 60, python: pyEditor.getWrapperElement().offsetHeight > 60, key: document.querySelector('.algo-key').offsetHeight })";
+    await click(".algo-tab--algo");
     assert.deepEqual(await evaluate(shown), { algo: true, python: false, key: 44 });
+    if (w === 320) assert.equal(await evaluate("[...document.querySelectorAll('[data-mobile-pane=editor] .cp-panel-header button')].filter(b => b.offsetParent).every(b => b.getBoundingClientRect().right <= innerWidth - 8)"), true, "window bar fits");
     await click(".algo-tab--python");
     assert.deepEqual(await evaluate(shown), { algo: false, python: true, key: 0 });
     await shot("5-phone-python-" + w);
   }
+  await click("#cp-lang [data-lang=algo]");
+  assert.equal(await evaluate("[...document.querySelectorAll('.algo-tab')].every(b => !b.offsetParent) && document.querySelector('.algo-pane').offsetHeight > 60 && !pyEditor.getWrapperElement().offsetHeight"), true, "algorithm alone on a phone");
+  await shot("5-phone-algo-alone");
   await click("#run-btn");
   await waitFor("document.querySelector('.cp-workspace').dataset.wsView === 'results'", "results on a phone");
 

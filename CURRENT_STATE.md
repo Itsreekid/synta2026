@@ -1,7 +1,7 @@
 ## 2026-12-29 — Code Pratique: « Algo » ↔ Python live, and C for faculty
 
-- Header switch « Python / Algo » (Solo, not in lessons). « Algo » shows the algorithm and the Python side by side; typing on either side rewrites the other, following the owner's Tunisian table (`docs/ALGO_PYTHON.md`). Phone: one side at a time.
-- While the side being typed has a mistake, the line is named in French and the other side waits, read-only: nothing is lost. Python without an equivalent still runs. Not translated: matrices, enregistrements, fichiers, dictionaries, f-strings.
+- Header switch « Python / Algo » (Solo, not in lessons). « Python » and « Algo » are each alone on screen, each with its own program (an algorithm alone runs through its translation and never changes the Python). « Algo + Python » shows both, linked: typing on either side rewrites the other, following the owner's Tunisian table (`docs/ALGO_PYTHON.md`). Phone: one side at a time.
+- While the side being typed has a mistake, the line is named in French and the other side waits, read-only. Linking two different programs asks before replacing one. Python without an equivalent still runs. Not translated: matrices, enregistrements, fichiers, dictionaries, f-strings.
 - « C » button for faculty students only (saved licence): starts on `int main()`, « Vider » goes back to it. Real Clang in a worker (`js/c-worker.js`, pinned on jsDelivr, about 20 MB on the first run only), scanf questions, common errors in French with the line, endless loops stopped after 10 s. Copy, export (.c), draft and Bugi use the C program. No Algo ↔ C translation, no files.
 - Python `input()` in the full engine now shows the question printed just before it.
 - Tests: `algo-python`, `code-algo-browser` (needs Chrome and network), access checked in `code-workspace-browser`. No migration.

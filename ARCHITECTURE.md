@@ -50,7 +50,7 @@ The shared learnerProfile validator determines readiness from the existing users
 
 ### Code Pratique Algo and C — 2026-12-29
 
-- `js/algo-python.js` is a pure two-way translator (one tree, two parsers, two generators). `js/algo-mode.js` owns the language switch and keeps the algorithm editor and the page's `pyEditor` in step; running, export and drafts still use `pyEditor`.
+- `js/algo-python.js` is a pure two-way translator (one tree, two parsers, two generators). `js/algo-mode.js` owns the language switch and keeps the algorithm editor and the page's `pyEditor` in step; only in « Algo + Python » (`duo`). Alone, the algorithm has its own draft; `beforeRun()` hands its translation to `runPython()` and `practiceCode()` returns the algorithm.
 - `js/c-mode.js` adds C with its own editor; `practiceCode()` returns the C program while it is open. `js/c-worker.js` compiles with a pinned Clang (jsDelivr) and runs the program with a console-only WASI. A read with nothing typed ends the run: the page asks, then replays the program with all answers, hiding what was already printed (clock and random are fixed for the run). Nothing is compiled on the server.
 - `routes/pages.js` passes `cLanguage` for students with `profile.faculty` only. `/js/c-worker.js` is on the CSP eval list.
 

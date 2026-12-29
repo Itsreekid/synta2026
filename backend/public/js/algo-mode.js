@@ -1,8 +1,9 @@
 // =====================================================
-// Code Pratique « Algo »: the algorithm and the Python side by side, one program in two languages.
-// The page's own pyEditor stays the Python side, so Exécuter, copy, export, drafts and Bugi are unchanged. Typing on one
-// side rewrites the other through algo-python.js. While the side being typed has a mistake (or something without an
-// equivalent) the other side is dimmed and read-only: nothing the student wrote is replaced by a wrong translation.
+// Code Pratique « Algo ». The student chooses: Python alone (the page as it always was), the algorithm alone, or both.
+// Alone, each side is its own program: writing an algorithm never changes the Python, and Exécuter runs its translation.
+// « Algo + Python » links them: typing on one side rewrites the other through algo-python.js. While the side being typed has a
+// mistake the other side is dimmed and read-only, so nothing is replaced by a wrong translation. Linking two different
+// programs replaces one of them, so the student is asked first.
 // Solo only (not embed, not Ensemble); hidden while a « Défi de code » is open.
 // The switch also has « C » for faculty students: js/c-mode.js, with its own editor.
 // =====================================================
@@ -130,15 +131,17 @@
   function sync() {
     clearTimeout(st.timer);
     st.timer = null;
+    if (!st.duo) st.source = 'algo';
     var fromAlgo = st.source === 'algo', from = fromAlgo ? st.algo : st.py, to = fromAlgo ? st.py : st.algo;
     var result = fromAlgo ? SyntaAlgo.toPython(from.getValue()) : SyntaAlgo.toAlgo(from.getValue());
     if (st.mark) { st.mark.cm.removeLineClass(st.mark.handle, 'wrap', 'algo-bad-line'); st.mark = null; }
     clearTimeout(st.late);
     st.problem = result.ok ? null : (fromAlgo ? 'Algorithme' : 'Python') + ', ligne ' + result.line + ' : ' + result.message;
     from.setOption('readOnly', false);
-    to.setOption('readOnly', !result.ok);
-    st.host.dataset.algoLocked = result.ok ? '' : fromAlgo ? 'python' : 'algo';
-    if (result.ok) { put(to, result.code); st.status.hidden = true; st.status.textContent = ''; }
+    to.setOption('readOnly', st.duo && !result.ok);
+    st.host.dataset.algoLocked = result.ok || !st.duo ? '' : fromAlgo ? 'python' : 'algo';
+    st.code = fromAlgo && result.ok ? result.code : null;
+    if (result.ok) { if (st.duo) put(to, result.code); st.status.hidden = true; st.status.textContent = ''; }
     else st.late = setTimeout(function () { // a half-typed line is not a mistake yet
       if (!st.on || !st.problem) return;
       st.status.textContent = st.problem;
@@ -146,40 +149,92 @@
       var handle = from.getLineHandle(result.line - 1);
       if (handle) { from.addLineClass(handle, 'wrap', 'algo-bad-line'); st.mark = { cm: from, handle: handle }; }
     }, st.quick ? 0 : 700);
-    saveCodeDraft('algo', JSON.stringify({ algo: st.algo.getValue(), python: st.py.getValue() }));
+    // pair + python: the last linked version of both sides. Alone, only the algorithm itself moves on.
+    var algo = st.algo.getValue();
+    saveCodeDraft('algo', JSON.stringify(st.duo ? { algo: algo, pair: algo, python: st.py.getValue(), source: st.source, broken: !result.ok } : Object.assign(readDraft(), { algo: algo })));
   }
   function flush() { if (st.timer) sync(); }
 
-  function enable() {
+  /** Both sides already show the same program (the last linked pair, unchanged since). */
+  function linked() { var draft = readDraft(); return typeof draft.algo === 'string' && draft.algo === draft.pair && draft.python === st.py.getValue() ? draft : null; }
+
+  /** Which side starts the link, or null when the student keeps the two programs apart. */
+  function startLink() {
+    var draft = readDraft(), algo = (draft.algo || '').trim() ? draft.algo : '', python = st.py.getValue();
+    var fromAlgo = st.on ? Boolean(algo) : !python.trim() && Boolean(algo);
+    var result = fromAlgo ? SyntaAlgo.toPython(algo) : SyntaAlgo.toAlgo(python);
+    if (!result.ok) {
+      clearConsole();
+      appendConsole('<span class="console-hint">' + escapeHtml((fromAlgo ? 'Algorithme' : 'Python') + ', ligne ' + result.line + ' : ' + result.message) + '</span>\n<span class="console-comment">Corrige cette ligne pour voir les deux ensemble.</span>\n');
+      showPythonResultOnMobile();
+      return null;
+    }
+    var other = fromAlgo ? python : algo;
+    var older = !draft.broken && (fromAlgo ? python === draft.python : algo === draft.pair); // the same program, before the last changes
+    if (other.trim() && !older && other !== result.code && !(fromAlgo && other === CP_FIRST_USE_CODE) &&
+      !confirm(fromAlgo ? 'Ton programme Python sera remplacé par la traduction de ton algorithme. Continuer ?' : 'Ton algorithme sera remplacé par la traduction de ton Python. Continuer ?')) return null;
+    return fromAlgo ? 'algo' : 'python';
+  }
+
+  function enable(duo, source) {
     if (!st.algo) build();
+    var draft = readDraft(), pane = duo && !st.on ? 'python' : 'algo';
     st.on = true;
+    st.duo = duo;
     st.host.classList.add('algo-on');
-    var draft = readDraft(), code = st.py.getValue();
+    st.host.classList.toggle('algo-solo', !duo);
+    if (typeof draft.algo === 'string') put(st.algo, draft.algo);
+    st.source = source || 'algo';
     st.quick = true;
-    if (typeof draft.algo === 'string' && draft.algo.trim() && draft.python === code) { put(st.algo, draft.algo); st.source = 'algo'; }
-    else { put(st.algo, ''); st.source = 'python'; }
     sync();
     st.quick = false;
-    show('algo');
+    show(pane);
   }
   function disable() {
     if (!st.on) return;
-    if (st.source === 'algo') flush(); else clearTimeout(st.timer);
-    st.timer = null;
+    flush();
     clearTimeout(st.late);
-    st.on = false;
-    st.host.classList.remove('algo-on');
+    st.on = st.duo = false;
+    st.host.classList.remove('algo-on', 'algo-solo');
     st.py.setOption('readOnly', false);
     if (st.mark) { st.mark.cm.removeLineClass(st.mark.handle, 'wrap', 'algo-bad-line'); st.mark = null; }
     st.py.refresh();
   }
 
+  function label(on) { // the window names what is on screen
+    var name = document.getElementById('python-filename'), badge = document.querySelector('.cp-panel[data-mobile-pane="editor"] .cp-panel-badge');
+    if (on === Boolean(st.before)) return;
+    if (on) st.before = { name: name.textContent, badge: badge.textContent };
+    name.textContent = on ? 'algorithme' : st.before.name;
+    badge.textContent = on ? 'Algo' : st.before.badge;
+    if (!on) st.before = null;
+    var save = document.querySelector('.cp-export-btn[onclick]');
+    save.title = on ? 'Exporter l’algorithme' : 'Exporter en .py';
+    save.setAttribute('aria-label', save.title);
+  }
+
+  // mode: 'python' | 'algo' | 'duo' (both, linked) | 'c'
   function setMode(mode, remember) {
     if (!st) return;
     if (mode === 'c' && !window.syntaC) mode = 'python';
+    if (st.on) flush();
+    var source = null;
+    if (mode === 'duo') {
+      if (st.duo) return;
+      var pair = linked();
+      if (pair && remember && pair.broken && pair.source !== 'algo') pair = null; // Python without an equivalent: say why again
+      source = pair ? pair.source || 'algo' : remember ? startLink() : null;
+      if (!source) { if (remember) return; mode = 'python'; }
+    }
+    label(false);
     if (window.syntaC) { window.syntaC.boot(); window.syntaC.set(mode === 'c'); }
-    if (mode === 'algo' && !st.on) enable(); else if (mode !== 'algo') disable();
-    st.nav.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.lang === mode)); });
+    if (mode === 'duo') enable(true, source);
+    else if (mode === 'algo') { if (st.duo) disable(); if (!st.on) enable(false); }
+    else disable();
+    label(mode === 'algo');
+    st.mode = mode;
+    st.nav.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.lang === mode || (mode === 'duo' && b.dataset.lang !== 'c'))); });
+    if (st.both) { st.both.hidden = mode === 'c' || st.nav.hidden; st.both.setAttribute('aria-pressed', String(mode === 'duo')); }
     if (remember) saveCodeDraft('langage', mode);
   }
 
@@ -188,15 +243,20 @@
     var editor = typeof pyEditor !== 'undefined' ? pyEditor : null;
     if (!nav || !host || !editor || !host.contains(editor.getWrapperElement())) { if (!nav) st = null; return; }
     if (st && st.py === editor) return;
-    st = { nav: nav, host: host, py: editor, algo: null, on: false, source: 'python', pane: 'algo', busy: false, problem: null };
+    st = { nav: nav, both: document.getElementById('cp-duo'), host: host, py: editor, algo: null, on: false, duo: false, mode: 'python', before: null, code: null, source: 'python', pane: 'algo', busy: false, problem: null };
     var mine = st;
-    editor.on('change', function () { if (st === mine && st.on && !st.busy) typed('python'); });
+    editor.on('change', function () { if (st === mine && st.duo && !st.busy) typed('python'); });
     editor.on('focus', function () { if (st === mine) st.pane = 'python'; });
     nav.addEventListener('click', function (event) {
       var b = event.target.closest('button[data-lang]');
       if (!b) return;
       setMode(b.dataset.lang, true);
       (b.dataset.lang === 'c' ? window.syntaC.editor() : st.on ? st.algo : st.py).focus();
+    });
+    if (st.both) st.both.addEventListener('click', function () { // again: back to the side the student was on
+      if (st !== mine) return;
+      setMode(st.duo ? st.pane : 'duo', true);
+      (st.on && st.pane === 'algo' ? st.algo : st.py).focus();
     });
     if (nav.hidden) return;
     var last = readCodeDraft('langage', 'python');
@@ -206,12 +266,18 @@
   window.syntaAlgo = {
     boot: boot,
     setMode: function (mode) { setMode(mode, true); },
-    /** Called by Exécuter: brings the Python up to date; returns the mistake of the algorithm, if there is one. */
+    /** Called by Exécuter: { problem } when the algorithm has a mistake, { code } to run an algorithm written alone, else null. */
     beforeRun: function () {
       if (!st || !st.on) return null;
       flush();
-      return st.source === 'algo' ? st.problem : null;
+      if (st.source === 'algo' && st.problem) return { problem: st.problem };
+      return st.duo ? null : { code: st.code || '' };
     },
+    /** The algorithm when it is alone on screen, else null: export and Bugi use what the student sees. */
+    code: function () { return st && st.on && !st.duo ? st.algo.getValue() : null; },
+    clear: function () { st.algo.setValue(''); st.algo.focus(); },
+    /** A runtime error counts the lines of the Python, which is not on screen. */
+    afterError: function () { if (st && st.on && !st.duo) appendConsole('<span class="console-comment">Le numéro de ligne est celui du Python. Clique sur « Algo + Python » pour le voir.</span>\n'); },
     /** « Copier » takes the side the student is working on. */
     copyText: function () { return st && st.on && st.pane === 'algo' ? st.algo.getValue() : null; },
     /** A « Défi de code » is solved in Python, in its own draft. */
@@ -222,7 +288,7 @@
       if (!st) return;
       setMode(open ? 'python' : readCodeDraft('langage', 'python'));
     },
-    state: function () { return st && { on: st.on, source: st.source, problem: st.problem, algo: st.algo && st.algo.getValue(), python: st.py.getValue() }; },
+    state: function () { return st && { on: st.on, mode: st.mode, source: st.source, problem: st.problem, algo: st.algo && st.algo.getValue(), python: st.py.getValue() }; },
     editor: function () { return st && st.algo; },
   };
   document.addEventListener('turbo:load', boot);
