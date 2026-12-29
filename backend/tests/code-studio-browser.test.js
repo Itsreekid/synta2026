@@ -170,6 +170,21 @@ test("Phone keyboard and spacing after « : »", { skip: !process.env.TIMED_QA_C
   await evaluate("pyEditor.setValue('if True:'); pyEditor.focus(); pyEditor.setCursor(0, 8); pyEditor.replaceSelection('\\n', 'end', '+input')");
   assert.deepEqual([await code(), await evaluate("pyEditor.getCursor().ch")], ["if True:\n    ", 4]);
 
+  // Most Android keyboards erase without a Backspace key for the page: same result, one level at a time, even when typing fast.
+  const erase = (n = 1) => evaluate(`for (let i = 0; i < ${n}; i++) document.execCommand('delete')`);
+  for (const lang of ["python", "algo"]) {
+    await click("#cp-lang [data-lang=" + lang + "]");
+    const put = async (text, line, ch) => { await evaluate(`(() => { const cm = syntaWorkspace.editor(); cm.setValue(${JSON.stringify(text)}); cm.focus(); cm.setCursor(${line}, ${ch}); })()`); await wait(80); };
+    await put("a\n        ", 1, 8);
+    await erase(); assert.equal(await code(), "a\n    ", lang + ": one level");
+    await erase(); await command("Input.insertText", { text: "b" });
+    assert.equal(await code(), "a\nb", lang + ": the start, and the next letter there");
+    await erase(); assert.equal(await code(), "a\n", lang + ": a letter is erased alone");
+    await put("a\n        b", 1, 8); await erase(2); assert.equal(await code(), "a\nb", lang + ": twice, before a word");
+    await put("a\nb  c  ", 1, 6); await erase(); assert.equal(await code(), "a\nb  c ", lang + ": spaces after a word stay normal");
+  }
+  await click("#cp-lang [data-lang=python]");
+
   // The keyboard takes the bottom of what is visible (Android and iPhone: the page itself does not shrink; the iPhone also moves it).
   await evaluate("pyEditor.setValue(Array.from({ length: 60 }, (_, i) => 'ligne' + i + ' = ' + i).join('\\n')); pyEditor.setCursor(40, 5)");
   await evaluate(`(() => { const vv = window.visualViewport; window.__vv = { h: null, t: 0 }; for (const [k, v] of [['height', () => __vv.h ?? innerHeight], ['offsetTop', () => __vv.t], ['scale', () => 1]]) Object.defineProperty(vv, k, { configurable: true, get: v }); })()`);

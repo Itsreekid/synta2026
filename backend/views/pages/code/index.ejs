@@ -2935,12 +2935,28 @@ function indentBackspace(cm) {
 
 function indentTab(cm) { if (cm.somethingSelected()) cm.indentSelection('add'); else cm.execCommand('insertSoftTab'); }
 
-// Some phone keyboards add the new line without an Enter key the editor can see: the spaces are added here.
+// Some phone keyboards add the new line, or erase, without an Enter or Backspace key the editor can see: the spaces of
+// a level are added or removed here.
 function indentPhoneEnter(cm, indentAfter) {
     cm.on('beforeChange', (editor, change) => {
-        if (!change.update || !/^(?:\+input|\*compose)/.test(change.origin || '') || change.text.length !== 2 || change.text[1]) return;
+        if (!change.update || !/^(?:\+input|\*compose)/.test(change.origin || '')) return;
+        const { from, to } = change;
+        if (change.text.join('') === '' && change.text.length === 1 && from.line === to.line && from.ch < to.ch && !editor.somethingSelected()
+            && !/\S/.test(editor.getLine(to.line).slice(0, to.ch))) {
+            const levels = Math.ceil(to.ch / 4) - (to.ch - from.ch); // one level for each space the keyboard erased
+            change.update({ line: from.line, ch: Math.max(0, levels * 4) });
+            return;
+        }
+        if (change.text.length !== 2 || change.text[1]) return;
         const indent = indentAfter(editor.getLine(change.from.line).slice(0, change.from.ch) + change.text[0]);
         if (indent) change.update(null, null, [change.text[0], indent]);
+    });
+    cm.getInputField().addEventListener('input', event => { // read at once, so the next letter is typed at the right place
+        const input = cm.display.input;
+        if (event.inputType !== 'deleteContentBackward' || !input.updateFromDOM || !input.readDOMTimeout || input.composing) return;
+        clearTimeout(input.readDOMTimeout);
+        input.readDOMTimeout = null;
+        input.updateFromDOM();
     });
 }
 

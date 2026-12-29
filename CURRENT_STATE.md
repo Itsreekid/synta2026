@@ -1,3 +1,7 @@
+## 2026-12-29 — Backspace goes back a whole level on Android too
+
+- In the empty start of a line, one Backspace returns the cursor to the previous level (the start of the line after a single « for » or « Si ») instead of erasing the spaces one by one. It already did on a computer; most Android keyboards erase without a Backspace key the page can see, so the editor now recognises the erased space itself (`indentPhoneEnter` in `pages/code/index.ejs`: Python, Algorithme, C, and the editor inside lessons). Test in `code-studio-browser`. No migration.
+
 ## 2026-12-29 — Synta Studio opens in a new tab on a computer
 
 - On a computer, « Code Pratique » in the sidebar (small new-tab icon), « Code » in « Accès rapide » and the two Studio links of the welcome sheet open the Studio in a new tab (`target="_blank"`, `rel="noopener"`, no pop-up window); the page behind stays open. Phones and tablets keep the same tab. Links marked `data-studio`, rule in `partials/sidebar.ejs`. Lesson files, « Entraînement » and invitations are unchanged.
