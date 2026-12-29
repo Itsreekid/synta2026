@@ -52,7 +52,7 @@ The shared learnerProfile validator determines readiness from the existing users
 
 - `js/algo-python.js` is a pure two-way translator (one tree, two parsers, two generators). `js/algo-mode.js` owns the language switch and keeps the algorithm editor and the page's `pyEditor` in step; running, export and drafts still use `pyEditor`.
 - `js/c-mode.js` adds C with its own editor; `practiceCode()` returns the C program while it is open. `js/c-worker.js` compiles with a pinned Clang (jsDelivr) and runs the program with a console-only WASI. A read with nothing typed ends the run: the page asks, then replays the program with all answers, hiding what was already printed (clock and random are fixed for the run). Nothing is compiled on the server.
-- `routes/pages.js` passes `cLanguage` for `profile.faculty` or the admin role. `/js/c-worker.js` is on the CSP eval list.
+- `routes/pages.js` passes `cLanguage` for students with `profile.faculty` only. `/js/c-worker.js` is on the CSP eval list.
 
 ### Code Pratique workspace and Focus Mode — 2026-12-08, local
 - **Layout only** (`public/js/code-workspace.js`, `public/css/code-workspace.css`; loaded on `/app/code-pratique` except `?embed=1`). In **Solo** the script moves the existing panels, without recreating CodeMirror, into this layout:

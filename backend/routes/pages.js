@@ -431,8 +431,8 @@ router.get("/app/code-pratique", ...protect, async (req, res) => {
   }
   // « Défis de code » (Learning engine Phase 3C): Solo only, with the same flag, pilot list and migration as Entraînement.
   const codeChallenges = !embed && !ensemble && practiceEnabledFor(req.user) && await learningReady(pool).catch(() => false);
-  // The C language is for faculty students (and the admin, to see it).
-  const cLanguage = !embed && !ensemble && Boolean(req.userProfile?.faculty || req.userProfile?._raw?.role === "admin");
+  // The C language is for faculty students only (owner, 2026-12-29).
+  const cLanguage = !embed && !ensemble && req.userProfile?._raw?.role === "user" && Boolean(req.userProfile.faculty);
   renderPage(res, "pages/code/index", { user: req.user, profile: req.userProfile, bugiMessages: BUGI_MESSAGES, embed, cLanguage,
     ensembleAvailable, ensemble, codeChallenges });
 });

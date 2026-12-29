@@ -159,11 +159,11 @@ test("Code Pratique workspace in Chrome", { skip: !ready, timeout: 600000 }, asy
     await once(server, "listening");
     const origin = `http://127.0.0.1:${server.address().port}`;
     const token = (id, role = "user") => jwt.sign({ id, role, email: "x@example.invalid" }, process.env.JWT_SECRET, { algorithm: "HS256", expiresIn: "1h" });
-  // « C » is offered to faculty students and to the admin only; never inside a lesson.
+  // « C » is offered to faculty students only (not lycée, not the admin); never inside a lesson.
   const fac = (await db.query(`INSERT INTO users(email,password_hash,name,phone,class,branch,role,email_verified,faculty_program_code)
     VALUES('fac@example.invalid','x','Fac','22000000','other','other','user',true,(SELECT code FROM faculty_programs WHERE active LIMIT 1)) RETURNING id`)).rows[0].id;
   const hasC = async (id, role, query = "") => { const r = await fetch(origin + "/app/code-pratique" + query, { headers: { cookie: "synta_access=" + token(id, role) } }); assert.equal(r.status, 200); return /data-lang="c"/.test(await r.text()); };
-  assert.deepEqual([await hasC(amira, "user"), await hasC(fac, "user"), await hasC(adminId, "admin"), await hasC(fac, "user", "?embed=1")], [false, true, true, false]);
+  assert.deepEqual([await hasC(amira, "user"), await hasC(fac, "user"), await hasC(adminId, "admin"), await hasC(fac, "user", "?embed=1")], [false, true, false, false]);
     const api = async (method, path, body) => {
       const response = await fetch(origin + path, { method, headers: { cookie: "synta_access=" + token(adminId, "admin"), "content-type": "application/json" }, body: JSON.stringify(body) });
       assert.ok(response.ok, path + " " + response.status);
