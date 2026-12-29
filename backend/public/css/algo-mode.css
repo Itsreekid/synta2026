@@ -1,28 +1,24 @@
-/* Code Pratique — Python / Algo switch and the two linked editors (js/algo-mode.js). Same navy window as the workspace. */
-.cp-lang { display: flex; flex: none; gap: 3px; padding: 3px; border: 1px solid #dfe5ef; border-radius: 10px; background: #f3f6fa; }
-.cp-lang[hidden] { display: none; }
-.cp-lang button { min-height: 36px; padding: 0 16px; border: 0; border-radius: 7px; background: transparent; color: #526176;
-  font: 700 14px/1 'Tajawal', sans-serif; cursor: pointer; }
-.cp-lang button:hover { color: #012235; }
-.cp-lang button[aria-pressed="true"] { background: #012235; color: #fff; }
-.cp-lang button:focus-visible { outline: 2px solid #219ebc; outline-offset: 2px; }
-
+/* Code Pratique — the algorithm editor, and « Duo »: algorithm and Python side by side (js/algo-mode.js).
+   The switch itself is in css/code-studio.css. */
 .algo-tab, .algo-keys, .algo-pane, .algo-status { display: none; }
-.cp-editor-body.algo-on { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; }
-.algo-on > .algo-tab { display: block; grid-row: 1; min-height: 34px; padding: 0 14px; border: 0; border-bottom: 1px solid var(--cp-edge); background: var(--cp-window);
+.cp-editor-body.algo-on { display: grid; grid-template-columns: minmax(240px, var(--ws-duo-a, 50fr)) 9px minmax(240px, var(--ws-duo-b, 50fr)); grid-template-rows: auto minmax(0, 1fr) auto; }
+.algo-on > .algo-tab { display: block; grid-row: 1; min-height: 40px; padding: 0 14px; border: 0; border-bottom: 1px solid var(--cp-edge); background: var(--cp-window);
   color: var(--cp-cyan); font: 700 14px/1 'Tajawal', sans-serif; text-align: left; cursor: text; }
 .algo-on > .algo-tab--algo { grid-column: 1; }
-.algo-on > .algo-tab--python { grid-column: 2; border-left: 1px solid var(--cp-edge); }
-.algo-on > .algo-keys { display: flex; grid-row: 2; grid-column: 1; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--cp-edge); background: var(--cp-window); }
-.algo-key { min-width: 38px; min-height: 32px; border: 1px solid var(--cp-edge); border-radius: 7px; background: var(--cp-chrome); color: var(--cp-text);
+.algo-on > .algo-tab--python { grid-column: 3; }
+.algo-on > .algo-gutter { display: block; grid-row: 1 / span 2; grid-column: 2; }
+/* On the same line as « Algorithme ». */
+.algo-on > .algo-keys { display: flex; z-index: 1; grid-row: 1; grid-column: 1; align-items: center; justify-self: end; gap: 4px; padding: 0 8px; }
+.algo-solo > .algo-keys { justify-self: stretch; min-height: 40px; border-bottom: 1px solid var(--cp-edge); }
+.algo-key { min-width: 36px; min-height: 32px; border: 0; border-radius: 6px; background: transparent; color: var(--cp-text);
   font: 600 17px/1 var(--cp-mono); cursor: pointer; }
 .algo-key:hover { background: var(--cp-edge); }
-.algo-on > .algo-pane { display: flex; grid-row: 3; grid-column: 1; min-width: 0; min-height: 0; }
+.algo-on > .algo-pane { display: flex; grid-row: 2; grid-column: 1; min-width: 0; min-height: 0; }
 .algo-on > .algo-pane .CodeMirror { min-width: 0; }
-.algo-on > .CodeMirror { grid-row: 2 / span 2; grid-column: 2; min-width: 0; border-left: 1px solid var(--cp-edge) !important; }
+.algo-on > .CodeMirror { grid-row: 2; grid-column: 3; min-width: 0; }
 .algo-on .CodeMirror { transition: opacity .15s; }
 .algo-on[data-algo-locked="python"] > .CodeMirror, .algo-on[data-algo-locked="algo"] > .algo-pane .CodeMirror { opacity: .45; }
-.algo-on > .algo-status { display: block; grid-row: 4; grid-column: 1 / -1; margin: 0; padding: 9px 14px; border-top: 1px solid var(--cp-edge); background: #2b2a26; color: #ffd2a8;
+.algo-on > .algo-status { display: block; grid-row: 3; grid-column: 1 / -1; margin: 0; padding: 9px 14px; border-top: 1px solid var(--cp-edge); background: #2b2a26; color: #ffd2a8;
   font: 600 14.5px/1.45 'Tajawal', sans-serif; }
 .algo-on > .algo-status[hidden] { display: none; }
 .algo-bad-line { background: rgba(246, 133, 31, .16); }
@@ -35,37 +31,14 @@
 .cp-code-window .c-pane .cm-s-synta :is(.cm-type, .cm-variable-3) { color: var(--cp-cyan); }
 .cp-code-window .c-pane .cm-s-synta .cm-meta { color: var(--cp-muted); }
 
-/* « Algo + Python » in the window bar. */
-.cp-duo { display: inline-flex; align-items: center; gap: 7px; margin-left: auto; min-height: 36px; padding: 0 12px; border: 1px solid var(--cp-edge); border-radius: 8px;
-  background: transparent; color: var(--cp-text); font: 700 13.5px/1 'Tajawal', sans-serif; white-space: nowrap; cursor: pointer; }
-.cp-duo[hidden] { display: none; }
-.cp-panel-header .cp-duo:not([hidden]) + .ws-tools { margin-left: 8px; }
-.cp-duo:hover { background: var(--cp-edge); }
-.cp-duo[aria-pressed="true"] { border-color: var(--cp-cyan); color: var(--cp-cyan); }
-.cp-duo:focus-visible { outline: 2px solid var(--cp-cyan); outline-offset: 2px; }
 /* The algorithm alone: one editor, no Python. */
 .cp-editor-body.algo-solo { grid-template-columns: minmax(0, 1fr); }
-.algo-solo > .algo-tab, .cp-editor-body.algo-solo > .CodeMirror { display: none; }
+.algo-solo > .algo-tab, .algo-solo > .algo-gutter, .cp-editor-body.algo-solo > .CodeMirror { display: none; }
 
-@media (max-width: 700px) {
-  .cp-duo { min-height: 44px; }
-  .cp-code-window .cp-panel-header:has(.cp-duo:not([hidden])) .cp-panel-badge { display: none; }
-  .cp-lang { padding: 1px; }
-  .cp-lang button { min-height: 44px; min-width: 36px; padding: 0 11px; }
-  .cp-brand:has(.cp-lang:not([hidden])) :is(.cp-brand-icon, .cp-status-dot) { display: none; }
-  /* The switch takes the place of the title, which stays for screen readers. */
-  .cp-brand:has(.cp-lang:not([hidden])) .cp-brand-heading h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
-  /* Languages and tools on the first row, Solo / Ensemble and the défis on the next one when they exist. */
-  .cp-page .ide-ribbon:has(.cp-lang:not([hidden])) { display: flex !important; flex-wrap: wrap; align-items: center; gap: 8px 6px; }
-  .cp-page .ide-ribbon:has(.cp-lang:not([hidden])) .cp-toolbar-group { display: contents !important; }
-  .cp-page .ide-ribbon:has(.cp-lang:not([hidden])) .cp-toolbar { order: 1; margin-left: auto; }
-  .cp-page .ide-ribbon:has(.cp-lang:not([hidden])) :is(.cp-ensemble-modes, .cc-entry) { order: 2; }
-  .algo-on > .algo-tab { min-height: 44px; border-left: 0; color: var(--cp-muted); text-align: center; cursor: pointer; }
-  .algo-on > .algo-tab[aria-pressed="true"] { color: var(--cp-text); box-shadow: inset 0 -3px 0 #f6851f; }
-  .algo-on > .algo-keys, .algo-on > .algo-pane, .algo-on > .CodeMirror { grid-column: 1 / -1; border-left: 0 !important; }
-  .algo-key { flex: 1; min-height: 44px; }
-  .algo-on > .CodeMirror { grid-row: 2 / span 2; }
-  .algo-on[data-algo-pane="algo"] > .CodeMirror, .algo-on[data-algo-pane="python"] > .algo-pane, .algo-on[data-algo-pane="python"] > .algo-keys { display: none; }
+@media (max-width: 767px), (max-height: 500px) and (max-width: 1023px) { /* one side at a time, chosen in the header; the symbols are above the keyboard */
+  .cp-editor-body.algo-on { grid-template-columns: minmax(0, 1fr); }
+  .algo-on > .algo-tab, .algo-on > .algo-keys, .algo-on > .algo-gutter { display: none; }
+  .algo-on > .algo-pane, .algo-on > .CodeMirror { grid-column: 1; }
+  .algo-on[data-algo-pane="algo"] > .CodeMirror, .algo-on[data-algo-pane="python"] > .algo-pane { display: none; }
 }
-@media (max-width: 360px) { .cp-lang { gap: 0; } .cp-lang button { padding: 0 7px; font-size: 13px; } }
 @media (prefers-reduced-motion: reduce) { .algo-on .CodeMirror { transition: none; } }

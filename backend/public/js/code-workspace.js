@@ -1,20 +1,19 @@
 // =====================================================
-// Code Pratique — workspace layout (Phase 3C UX polish) and Focus Mode.
+// Code Pratique — « Synta Studio » layout: the split workspace, the visible area above the phone keyboard, full screen.
 // Layout only: it moves the existing Solo panels into a split workspace (challenge brief | editor over a tabbed
-// Console / Tests / Variables dock), adds resizers, editor and console expansion, and a phone view switcher
-// (Énoncé / Code / Résultats). It never recreates CodeMirror, never touches the run engines, drafts or verification.
-// Focus Mode (every non-embed mode, Ensemble included) hides the site navigation and asks for native fullscreen on
-// <html>; without the Fullscreen API (older iOS Safari) the same class gives an immersive viewport.
-// Ensemble keeps its own panel layout: only Focus Mode applies there. Preferences: localStorage synta:cp-workspace.
+// Console / Tests / Variables dock), adds the dividers, and on a phone one view at a time (Énoncé / Code / Résultats)
+// with the views and Exécuter in one bar at the bottom. It never recreates CodeMirror, never touches the run engines,
+// drafts or verification. The site navigation is hidden by css/code-studio.css. js/code-studio.js has the symbols and menu.
+// Ensemble keeps its own panel layout. Preferences: localStorage synta:cp-workspace.
 // =====================================================
 (function () {
   'use strict';
   if (window.syntaWorkspace) { window.syntaWorkspace.boot(); return; }
 
   var KEY = 'synta:cp-workspace';
-  var DEFAULTS = { brief: 32, editor: 68, collapsed: false, editorMax: false, dockMax: false };
-  var BRIEF_MIN = 22, BRIEF_MAX = 55, EDITOR_MIN = 25, EDITOR_MAX = 85;
-  var phone = window.matchMedia('(max-width: 700px)');
+  var DEFAULTS = { brief: 32, editor: 72, duo: 50, collapsed: false, editorMax: false, dockMax: false };
+  var BRIEF_MIN = 22, BRIEF_MAX = 55, EDITOR_MIN = 25, EDITOR_MAX = 85, DUO_MIN = 28, DUO_MAX = 72;
+  var phone = window.matchMedia('(max-width: 767px), (max-height: 500px) and (max-width: 1023px)'); // a phone, upright or on its side
   var ws = null; // the mounted workspace of this page visit
 
   function el(tag, className, text) {
@@ -33,7 +32,11 @@
     return b;
   }
   function clamp(v, min, max) { return Math.min(max, Math.max(min, v)); }
-  function editor() { return typeof pyEditor !== 'undefined' && pyEditor ? pyEditor : null; }
+  function editor() { // the editor on screen
+    if (window.syntaC && window.syntaC.on()) return window.syntaC.editor();
+    var shown = window.syntaAlgo && window.syntaAlgo.active();
+    return shown ? shown.cm : typeof pyEditor !== 'undefined' && pyEditor ? pyEditor : null;
+  }
 
   var refreshQueued = false;
   function refreshEditor() {
@@ -48,6 +51,7 @@
     return {
       brief: clamp(Number(prefs.brief) || DEFAULTS.brief, BRIEF_MIN, BRIEF_MAX),
       editor: clamp(Number(prefs.editor) || DEFAULTS.editor, EDITOR_MIN, EDITOR_MAX),
+      duo: clamp(Number(prefs.duo) || DEFAULTS.duo, DUO_MIN, DUO_MAX),
       collapsed: prefs.collapsed === true, editorMax: prefs.editorMax === true, dockMax: prefs.dockMax === true,
     };
   }
@@ -136,6 +140,9 @@
     var expand = iconButton('ws-icon-btn ws-expand', 'up-right-and-down-left-from-center', 'Agrandir la console');
     expand.addEventListener('click', function () { setDockMax(!ws.prefs.dockMax); });
     actions.appendChild(expand);
+    var maxEditor = iconButton('ws-icon-btn ws-max-editor', 'chevron-down', 'Réduire la console');
+    maxEditor.addEventListener('click', function () { setEditorMax(!ws.prefs.editorMax); });
+    actions.appendChild(maxEditor);
     bar.appendChild(actions);
     dock.appendChild(bar);
     var body = el('div', 'ws-dock-body');
@@ -151,18 +158,16 @@
     });
     dock.appendChild(body);
 
-    // Editor tools: brief toggle (challenge), maximize editor, default layout.
-    var head = editorPanel.querySelector('.cp-panel-header');
-    var tools = el('div', 'ws-tools');
+    // Header: brief toggle (challenge). Menu: default layout.
     var briefToggle = iconButton('ws-icon-btn ws-brief-toggle', 'book-open', 'Masquer l’énoncé');
     briefToggle.addEventListener('click', function () { setCollapsed(!ws.prefs.collapsed); });
-    var maxEditor = iconButton('ws-icon-btn ws-max-editor', 'window-maximize', 'Agrandir l’éditeur');
-    maxEditor.addEventListener('click', function () { setEditorMax(!ws.prefs.editorMax); });
-    var reset = iconButton('ws-icon-btn ws-reset', 'rotate-left', 'Disposition par défaut');
+    var slot = document.getElementById('st-run'), footer = editorPanel.querySelector('.cp-editor-footer');
+    slot.appendChild(briefToggle);
+    var reset = el('button', 'ws-reset st-wide', 'Disposition par défaut');
+    reset.type = 'button';
+    reset.insertBefore(icon('table-cells-large'), reset.firstChild);
     reset.addEventListener('click', resetLayout);
-    tools.appendChild(briefToggle); tools.appendChild(maxEditor); tools.appendChild(reset);
-    var badge = head && head.querySelector('.cp-panel-badge');
-    if (head) head.insertBefore(tools, badge || null);
+    document.querySelector('#st-menu-items [data-act="restart"]').before(reset);
 
     // Phone views. The old pane tabs stay in the DOM (hidden) for the page's own scripts.
     var views = el('nav', 'ws-views');
@@ -174,7 +179,7 @@
       b.dataset.view = spec[0];
       b.appendChild(icon(spec[1]));
       b.appendChild(el('span', '', spec[2]));
-      b.addEventListener('click', function () { setView(spec[0], true); });
+      b.addEventListener('click', function () { setView(spec[0]); });
       views.appendChild(b);
       viewButtons[spec[0]] = b;
     });
@@ -185,17 +190,21 @@
     py.insertBefore(brief, py.firstChild);
     py.insertBefore(gutterV, brief.nextSibling);
     py.insertBefore(main, gutterV.nextSibling);
-    root.insertBefore(views, root.firstChild);
+    var foot = el('div', 'st-foot'), bar2 = el('div', 'st-bar');
+    bar2.appendChild(views);
+    foot.appendChild(bar2);
+    root.appendChild(foot);
     root.classList.add('ws-on');
     page.classList.add('ws-page');
 
     Object.assign(ws, { brief: brief, main: main, dock: dock, gutterV: gutterV, gutterH: gutterH, panels: panels, tabButtons: tabButtons,
-      viewButtons: viewButtons, briefToggle: briefToggle, maxEditor: maxEditor, expand: expand, testsPanel: testsPanel, editorPanel: editorPanel });
+      viewButtons: viewButtons, briefToggle: briefToggle, maxEditor: maxEditor, expand: expand, testsPanel: testsPanel, editorPanel: editorPanel,
+      slot: slot, footer: footer, bar: bar2, foot: foot });
 
-    dragGutter(gutterV, 'x');
-    dragGutter(gutterH, 'y');
+    dragGutter(gutterV, 'x', { key: 'brief', min: BRIEF_MIN, max: BRIEF_MAX, box: function () { return ws.py; } });
+    dragGutter(gutterH, 'y', { key: 'editor', min: EDITOR_MIN, max: EDITOR_MAX, box: function () { return ws.main; } });
     // « Exécuter » (button or Ctrl + Entrée) brings the console forward; Vérifier is handled by code-challenges.js.
-    root.addEventListener('click', function (event) { if (event.target.closest && event.target.closest('#run-btn')) showTab('console'); }, true);
+    page.addEventListener('click', function (event) { if (event.target.closest && event.target.closest('#run-btn')) showTab('console'); }, true);
     root.addEventListener('keydown', function (event) {
       if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && event.target.closest && event.target.closest('.CodeMirror')) showTab('console');
     }, true);
@@ -205,6 +214,11 @@
 
   function applyAll() {
     var p = ws.prefs;
+    // One Exécuter button: in the header, or in the bottom bar of a phone.
+    var place = phone.matches ? ws.bar : ws.slot;
+    if (ws.footer.parentNode !== place) place.appendChild(ws.footer);
+    ws.root.style.setProperty('--ws-duo-a', p.duo + 'fr');
+    ws.root.style.setProperty('--ws-duo-b', (100 - p.duo) + 'fr');
     ws.root.style.setProperty('--ws-brief', p.brief + '%');
     var editorShare = p.dockMax && !p.editorMax ? 24 : p.editor; // « Agrandir la console » keeps a short editor with Exécuter
     ws.root.style.setProperty('--ws-editor-grow', String(editorShare));
@@ -221,9 +235,9 @@
     ws.briefToggle.setAttribute('aria-expanded', String(!p.collapsed));
     setButton(ws.briefToggle, p.collapsed ? 'book' : 'book-open', p.collapsed ? 'Afficher l’énoncé' : 'Masquer l’énoncé');
     ws.maxEditor.setAttribute('aria-pressed', String(p.editorMax));
-    setButton(ws.maxEditor, p.editorMax ? 'window-restore' : 'window-maximize', p.editorMax ? 'Rétablir l’éditeur' : 'Agrandir l’éditeur');
+    setButton(ws.maxEditor, p.editorMax ? 'chevron-up' : 'chevron-down', p.editorMax ? 'Afficher la console' : 'Réduire la console');
     ws.expand.setAttribute('aria-pressed', String(p.dockMax && !p.editorMax));
-    setButton(ws.expand, p.dockMax && !p.editorMax ? 'down-left-and-up-right-to-center' : 'up-right-and-down-left-from-center', p.dockMax && !p.editorMax ? 'Réduire la console' : 'Agrandir la console');
+    setButton(ws.expand, p.dockMax && !p.editorMax ? 'down-left-and-up-right-to-center' : 'up-right-and-down-left-from-center', p.dockMax && !p.editorMax ? 'Taille normale' : 'Agrandir la console');
     ws.tabButtons.tests.hidden = !challenge;
     ws.viewButtons.brief.hidden = !challenge;
     if (!challenge && ws.tab === 'tests') ws.tab = 'console';
@@ -270,14 +284,11 @@
     if (phone.matches && !fromUser) { ws.view = 'results'; renderView(); }
   }
 
-  function setView(name, fromUser) {
+  function setView(name) {
     if (!ws) return;
     ws.view = name === 'brief' && ws.challenge !== 'challenge' ? 'code' : name;
     renderView();
-    if (ws.view === 'code') {
-      refreshEditor();
-      if (fromUser) setTimeout(function () { var cm = editor(); if (cm && phone.matches) cm.refresh(); }, 40);
-    }
+    if (ws.view === 'code') refreshEditor();
   }
 
   function setCollapsed(on) { ws.prefs.collapsed = on; savePrefs(); applyAll(); }
@@ -289,20 +300,24 @@
     applyAll();
   }
 
-  function dragGutter(gutter, axis) {
+  // spec: { key: the preference in percent, min, max, box(): the element it divides, after() }
+  function dragGutter(gutter, axis, spec) {
     var box = null;
     function value(event) {
       if (axis === 'x') return (event.clientX - box.left) / box.width * 100;
       return (event.clientY - box.top) / box.height * 100;
     }
     function set(v) {
-      if (axis === 'x') ws.prefs.brief = clamp(v, BRIEF_MIN, BRIEF_MAX);
-      else { ws.prefs.editor = clamp(v, EDITOR_MIN, EDITOR_MAX); ws.prefs.dockMax = false; ws.prefs.editorMax = false; }
+      if (!ws) return;
+      ws.prefs[spec.key] = clamp(v, spec.min, spec.max);
+      if (spec.key === 'editor') { ws.prefs.dockMax = false; ws.prefs.editorMax = false; }
       applyAll();
+      gutter.setAttribute('aria-valuenow', String(Math.round(ws.prefs[spec.key])));
+      if (spec.after) spec.after();
     }
     gutter.addEventListener('pointerdown', function (event) {
-      if (event.button !== 0) return;
-      box = (axis === 'x' ? ws.py : ws.main).getBoundingClientRect();
+      if (event.button !== 0 || !ws) return;
+      box = spec.box().getBoundingClientRect();
       gutter.setPointerCapture(event.pointerId);
       gutter.classList.add('is-dragging');
       ws.root.classList.add('ws-resizing');
@@ -320,22 +335,31 @@
     }
     gutter.addEventListener('pointerup', end);
     gutter.addEventListener('pointercancel', end);
-    gutter.addEventListener('dblclick', function () {
-      if (axis === 'x') ws.prefs.brief = DEFAULTS.brief; else ws.prefs.editor = DEFAULTS.editor;
-      savePrefs(); applyAll();
-    });
+    gutter.addEventListener('dblclick', function () { set(DEFAULTS[spec.key]); savePrefs(); });
     gutter.addEventListener('keydown', function (event) {
       var step = event.shiftKey ? 10 : 3;
-      var current = axis === 'x' ? ws.prefs.brief : ws.prefs.editor;
+      var current = ws ? ws.prefs[spec.key] : 0;
       var keys = axis === 'x' ? { ArrowLeft: -step, ArrowRight: step } : { ArrowUp: -step, ArrowDown: step };
-      if (event.key === 'Home') current = axis === 'x' ? BRIEF_MIN : EDITOR_MIN;
-      else if (event.key === 'End') current = axis === 'x' ? BRIEF_MAX : EDITOR_MAX;
+      if (event.key === 'Home') current = spec.min;
+      else if (event.key === 'End') current = spec.max;
       else if (keys[event.key] !== undefined) current += keys[event.key];
       else return;
       event.preventDefault();
       set(current);
       savePrefs();
     });
+  }
+
+  /** Between the algorithm and the Python in « Duo ». */
+  function duoDivider(gutter, host, after) {
+    gutter.setAttribute('role', 'separator');
+    gutter.setAttribute('aria-orientation', 'vertical');
+    gutter.setAttribute('aria-label', 'Largeur de l’algorithme');
+    gutter.setAttribute('aria-valuemin', String(DUO_MIN));
+    gutter.setAttribute('aria-valuemax', String(DUO_MAX));
+    gutter.setAttribute('aria-valuenow', String(Math.round(ws ? ws.prefs.duo : DEFAULTS.duo)));
+    gutter.tabIndex = 0;
+    dragGutter(gutter, 'x', { key: 'duo', min: DUO_MIN, max: DUO_MAX, box: function () { return host; }, after: after });
   }
 
   // Challenge state, set by code-challenges.js: 'off' | 'catalogue' | 'loading' | 'challenge'.
@@ -392,7 +416,7 @@
     }
   }
 
-  // ── Focus Mode ──────────────────────────────────────────────────────────────────────────────────────────────
+  // ── Visible area and full screen ──────────────────────────────────────────────────────────────────────────────────────────────
   var focus = { on: false, native: false, button: null };
   function fullscreenElement() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
   function canFullscreen() {
@@ -400,18 +424,48 @@
     return Boolean((root.requestFullscreen || root.webkitRequestFullscreen) && (document.fullscreenEnabled !== false || document.webkitFullscreenEnabled));
   }
 
+  // The page is exactly as high as what the student sees: address bar and phone keyboard included.
+  var area = { width: 0, full: 0, height: 0, top: 0, keyboard: false };
+  var touch = window.matchMedia('(pointer: coarse)');
   function syncViewport() {
-    var vv = window.visualViewport;
-    document.documentElement.style.setProperty('--cp-focus-vh', Math.round(vv ? vv.height : window.innerHeight) + 'px');
+    if (!document.body || !document.body.classList.contains('cp-studio')) return;
+    var vv = window.visualViewport, root = document.documentElement;
+    if (vv && vv.scale > 1.02) return; // zoomed with two fingers: the layout stays as it is
+    var height = Math.round(vv ? vv.height : window.innerHeight), top = Math.round(vv ? vv.offsetTop : 0);
+    if (area.width !== window.innerWidth) { area.width = window.innerWidth; area.full = 0; }
+    area.full = Math.max(area.full, height, window.innerHeight);
+    var field = document.activeElement;
+    var typing = Boolean(field && (field.isContentEditable || /^(?:TEXTAREA|INPUT)$/.test(field.tagName)));
+    var keyboard = typing && (touch.matches || phone.matches) && area.full - height > 120;
+    if (height === area.height && top === area.top && keyboard === area.keyboard) return;
+    area.height = height; area.top = top; area.keyboard = keyboard;
+    root.style.setProperty('--cp-focus-vh', height + 'px');
+    root.style.setProperty('--st-top', top + 'px');
+    root.classList.toggle('st-kb', keyboard);
+    root.classList.toggle('st-short', height < 440);
+    root.classList.toggle('st-tiny', height < 300);
+    refreshEditor();
+    requestAnimationFrame(function () { // the line being typed stays in sight
+      var cm = editor();
+      if (keyboard && cm && cm.hasFocus()) cm.scrollIntoView(null, 30);
+    });
+  }
+  function clearViewport() {
+    area = { width: 0, full: 0, height: 0, top: 0, keyboard: false };
+    var root = document.documentElement;
+    root.classList.remove('st-kb', 'st-short', 'st-tiny');
+    root.style.removeProperty('--cp-focus-vh');
+    root.style.removeProperty('--st-top');
   }
 
   function renderFocus() {
     document.documentElement.classList.toggle('cp-focus', focus.on);
     if (focus.button) {
       focus.button.setAttribute('aria-pressed', String(focus.on));
-      setButton(focus.button, focus.on ? 'compress' : 'expand', focus.on ? 'Quitter le mode focus' : 'Mode focus');
+      setButton(focus.button, focus.on ? 'compress' : 'expand', focus.on ? 'Quitter le plein écran' : 'Plein écran');
+      focus.button.hidden = !focus.on && !canFullscreen(); // iPhone: no full screen for a page
     }
-    if (focus.on) syncViewport();
+    syncViewport();
     refreshEditor();
     setTimeout(refreshEditor, 120); // after the fullscreen resize settles
   }
@@ -426,7 +480,7 @@
       try {
         var request = (root.requestFullscreen || root.webkitRequestFullscreen).call(root, { navigationUI: 'hide' });
         focus.native = true;
-        if (request && request.catch) request.catch(function () { focus.native = false; }); // immersive CSS mode stays
+        if (request && request.catch) request.catch(function () { focus.native = false; }); // refused by the browser: nothing else changes
       } catch (_) { focus.native = false; }
     }
   }
@@ -454,18 +508,20 @@
     if (!toolbar || document.body.classList.contains('cp-embed')) return;
     var existing = toolbar.querySelector('.cp-focus-btn');
     if (existing) { focus.button = existing; renderFocus(); return; }
-    var b = iconButton('cp-btn-toolbar cp-focus-btn', 'expand', 'Mode focus');
+    var b = iconButton('cp-btn-toolbar cp-focus-btn', 'expand', 'Plein écran');
     b.setAttribute('aria-pressed', 'false');
     b.addEventListener('click', function () { if (focus.on) exitFocus(); else enterFocus(); });
-    toolbar.appendChild(b);
+    toolbar.insertBefore(b, document.getElementById('st-menu'));
     focus.button = b;
     renderFocus();
   }
 
   document.addEventListener('fullscreenchange', onFullscreenChange);
   document.addEventListener('webkitfullscreenchange', onFullscreenChange);
-  if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { if (focus.on) syncViewport(); });
-  window.addEventListener('resize', function () { if (focus.on) syncViewport(); });
+  if (window.visualViewport) { window.visualViewport.addEventListener('resize', syncViewport); window.visualViewport.addEventListener('scroll', syncViewport); }
+  window.addEventListener('resize', syncViewport);
+  document.addEventListener('focusin', syncViewport);
+  document.addEventListener('focusout', function () { setTimeout(syncViewport, 0); });
   document.addEventListener('keydown', function (event) {
     if (event.key !== 'Escape' || event.defaultPrevented) return;
     var modal = document.getElementById('input-modal-overlay');
@@ -476,12 +532,13 @@
     }
     if (focus.on && !focus.native) { event.preventDefault(); exitFocus(); }
   });
-  // Leaving the page (Turbo keeps <html>) never carries Focus Mode to another page.
+  // Leaving the page (Turbo keeps <html>) never carries full screen to another page.
   document.addEventListener('turbo:before-visit', function () { exitFocus(); });
   phone.addEventListener ? phone.addEventListener('change', function () { if (ws) applyAll(); }) : phone.addListener(function () { if (ws) applyAll(); });
 
   function boot() {
-    if (!document.querySelector('.cp-page')) { exitFocus(); return; }
+    if (!document.querySelector('.cp-page')) { exitFocus(); clearViewport(); ws = null; return; }
+    syncViewport();
     mountFocus();
     hookPagePanes();
     mount();
@@ -494,6 +551,9 @@
     showTab: showTab,
     setTestsBadge: setTestsBadge,
     testsHost: function () { return mount() ? ws.testsPanel : null; },
+    editor: editor,
+    foot: function () { return mount() ? ws.foot : null; },
+    duoDivider: duoDivider,
     enterFocus: enterFocus,
     exitFocus: exitFocus,
     state: function () { return ws ? { challenge: ws.challenge, tab: ws.tab, view: ws.view, prefs: Object.assign({}, ws.prefs), focus: focus.on, nativeFocus: focus.native } : { focus: focus.on }; },

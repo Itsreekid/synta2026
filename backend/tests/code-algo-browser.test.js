@@ -3,69 +3,10 @@
 // Needs TIMED_QA_CHROME (network for the CodeMirror, Skulpt and Pyodide CDNs). Optional ALGO_SHOTS=<directory>.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdir, readFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
-import { once } from "node:events";
-import express from "express";
-import { BUGI_MESSAGES } from "../services/bugi-character.js";
-
-const helperSource = (await readFile(new URL("./timed-offer-browser.js", import.meta.url), "utf8")).replace(/^\s*"--host-resolver-rules=.*\r?\n/m, "");
-const { withTimedOfferBrowser } = await import("data:text/javascript;base64," + Buffer.from(helperSource).toString("base64"));
-
-async function withPage(steps) {
-  const shots = process.env.ALGO_SHOTS || null;
-  if (shots) await mkdir(shots, { recursive: true });
-  const app = express();
-  app.use(express.static(fileURLToPath(new URL("../public", import.meta.url))));
-  app.set("view engine", "ejs");
-  app.set("views", fileURLToPath(new URL("../views", import.meta.url)));
-  const page = extra => (req, res) => res.render("pages/code/index", { user: { id: "1", role: "user" }, profile: { firstName: "Amira", name: "Amira", class: "bac", branch: "info", balance: 0 },
-    bugiMessages: BUGI_MESSAGES, embed: false, ensembleAvailable: false, ensemble: false, codeChallenges: false, ...extra });
-  app.get("/app/code-pratique", page({}));
-  app.get("/qa/faculte", page({ cLanguage: true }));
-  app.get("/qa/faculte-ensemble", page({ cLanguage: true, ensembleAvailable: true, codeChallenges: true }));
-  app.get("/qa/embed", page({ embed: true }));
-  app.get("/qa/ensemble", page({ ensembleAvailable: true }));
-  app.use((req, res) => res.status(404).json({ error: "Route not found" }));
-  const server = app.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const origin = `http://127.0.0.1:${server.address().port}`;
-  try {
-    await withTimedOfferBrowser(process.env.TIMED_QA_CHROME, origin, async ({ evaluate, screenshot, command, errors }) => {
-      const wait = ms => new Promise(r => setTimeout(r, ms));
-      const waitFor = async (expression, label, ms = 20000) => {
-        for (const end = Date.now() + ms; Date.now() < end; await wait(80)) if (await evaluate(expression)) return;
-        assert.fail("Browser timeout: " + label + " " + JSON.stringify(await evaluate("({ s: window.syntaAlgo && syntaAlgo.state(), c: document.getElementById('py-console')?.textContent })")));
-      };
-      const shot = async name => { if (shots) { await wait(400); await screenshot(shots + "/" + name + ".png"); } };
-      const visit = async (path, w = 1280) => {
-        await command("Emulation.setDeviceMetricsOverride", { width: w, height: w < 500 ? 780 : 860, deviceScaleFactor: 1, mobile: w < 500 });
-        await command("Page.navigate", { url: origin + path });
-        await waitFor("document.readyState === 'complete' && typeof pyEditor !== 'undefined' && !!pyEditor", path);
-      };
-      const state = () => evaluate("syntaAlgo.state()");
-      const click = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
-      const type = async text => { // real key events, so Enter and quotes behave as for a student
-        for (const [i, line] of text.split("\n").entries()) {
-          if (i) { await command("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" }); await command("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 }); }
-          if (line) await command("Input.insertText", { text: line });
-        }
-      };
-      const consoleHas = text => `document.getElementById('py-console').textContent.includes(${JSON.stringify(text)})`;
-      const answer = async text => {
-        await waitFor("document.getElementById('input-modal-overlay').classList.contains('show')", "input");
-        await evaluate(`document.getElementById('input-modal-field').value = ${JSON.stringify(text)}; document.getElementById('input-modal-ok').click()`);
-      };
-
-      await steps({ evaluate, command, wait, waitFor, shot, visit, state, click, type, consoleHas, answer });
-      const real = errors.filter(e => !/404|Failed to load|net::/.test(String(e.text || e.message || JSON.stringify(e))));
-      assert.deepEqual(real, []);
-    });
-  } finally { server.close(); server.closeAllConnections?.(); }
-}
+import { withPage } from "./code-page-browser.js";
 
 test("Algo: both ways, live", { skip: !process.env.TIMED_QA_CHROME, timeout: 240000 }, () => withPage(async ({ evaluate, command, wait, waitFor, shot, visit, state, click, type, consoleHas, answer }) => {
-  // Python alone, the algorithm alone, and both linked with « Algo + Python ».
+  // Python alone, the algorithm alone, and both linked with « Duo ».
   await visit("/app/code-pratique");
   assert.equal(await evaluate("!document.querySelector('.algo-on') && document.querySelectorAll('#cp-lang button').length"), 2);
   await evaluate(`pyEditor.setValue('ch="synta"\\nph = ch[0 :2]\\nprint(ph)')`);
@@ -73,7 +14,7 @@ test("Algo: both ways, live", { skip: !process.env.TIMED_QA_CHROME, timeout: 240
   const screen = () => evaluate("({ algo: !!syntaAlgo.editor() && syntaAlgo.editor().getWrapperElement().offsetHeight > 60, python: pyEditor.getWrapperElement().offsetHeight > 60, pressed: [...document.querySelectorAll('#cp-lang [aria-pressed=true]')].map(b => b.textContent).join() })");
   assert.deepEqual(await screen(), { algo: false, python: true, pressed: "Python" });
   await click("#cp-lang [data-lang=algo]");
-  assert.deepEqual(await screen(), { algo: true, python: false, pressed: "Algo" });
+  assert.deepEqual(await screen(), { algo: true, python: false, pressed: "Algorithme" });
   assert.equal((await state()).algo, "", "the algorithm alone starts empty, not with the Python");
   await evaluate("syntaAlgo.editor().setValue('x ← 20\\nÉcrire(x + 1)')");
   await click("#run-btn");
@@ -92,7 +33,7 @@ test("Algo: both ways, live", { skip: !process.env.TIMED_QA_CHROME, timeout: 240
   await click("#cp-lang [data-lang=python]");
   await evaluate("answerYes = true");
   await click("#cp-duo");
-  assert.deepEqual(await screen(), { algo: true, python: true, pressed: "Python,Algo" });
+  assert.deepEqual(await screen(), { algo: true, python: true, pressed: "" }, "side by side, only « Duo » is on");
   assert.match((await state()).algo, /ph ← Sous_chaine\(ch, 0, 2\)\n {4}Écrire\(ph\)\nFin/);
   assert.equal((await state()).python, 'ch="synta"\nph = ch[0 :2]\nprint(ph)', "linking from Python never rewrites the Python");
   // Going to one side alone and back keeps the pair, without another question, even after a change.
@@ -177,22 +118,22 @@ test("Algo: both ways, live", { skip: !process.env.TIMED_QA_CHROME, timeout: 240
   await waitFor("syntaAlgo.state()?.mode === 'duo'", "both after reload");
   assert.equal((await state()).algo, own);
 
-  // Phones: one side at a time, nothing sticks out, targets of 44px for the symbols.
+  // Phones: one side at a time, nothing sticks out, « Algorithme » and « Python » choose it.
   for (const w of [320, 375]) {
     await visit("/app/code-pratique", w);
     await waitFor("syntaAlgo.state()?.on", "Algo on a phone");
     await shot("4-phone-algo-" + w);
     assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true, "no sideways scroll " + w);
-    assert.equal(await evaluate("[...document.querySelectorAll('.ide-ribbon button, .algo-key, #cp-duo')].filter(b => b.offsetParent).every(b => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.width > 30 && r.height >= 36; })"), true, "header fits " + w);
-    const shown = "({ algo: document.querySelector('.algo-pane').offsetHeight > 60, python: pyEditor.getWrapperElement().offsetHeight > 60, key: document.querySelector('.algo-key').offsetHeight })";
-    await click(".algo-tab--algo");
-    assert.deepEqual(await evaluate(shown), { algo: true, python: false, key: 44 });
-    if (w === 320) assert.equal(await evaluate("[...document.querySelectorAll('[data-mobile-pane=editor] .cp-panel-header button')].filter(b => b.offsetParent).every(b => b.getBoundingClientRect().right <= innerWidth - 8)"), true, "window bar fits");
-    await click(".algo-tab--python");
-    assert.deepEqual(await evaluate(shown), { algo: false, python: true, key: 0 });
+    assert.equal(await evaluate("[...document.querySelectorAll('.ide-ribbon button, #cp-duo')].filter(b => b.offsetParent).every(b => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.width > 30 && r.height >= 36; })"), true, "header fits " + w);
+    const shown = "({ algo: document.querySelector('.algo-pane').offsetHeight > 60, python: pyEditor.getWrapperElement().offsetHeight > 60, keys: document.querySelector('.st-keys').offsetHeight >= 44 && document.querySelector('.st-key').textContent })";
+    await click("#cp-lang [data-lang=algo]");
+    assert.deepEqual(await evaluate(shown), { algo: true, python: false, keys: "←" });
+    await click("#cp-lang [data-lang=python]");
+    assert.deepEqual(await evaluate(shown), { algo: false, python: true, keys: "(" });
     await shot("5-phone-python-" + w);
   }
-  await click("#cp-lang [data-lang=algo]");
+  await click("#cp-duo"); await click("#cp-lang [data-lang=algo]");
+  assert.equal((await state()).mode, "algo");
   assert.equal(await evaluate("[...document.querySelectorAll('.algo-tab')].every(b => !b.offsetParent) && document.querySelector('.algo-pane').offsetHeight > 60 && !pyEditor.getWrapperElement().offsetHeight"), true, "algorithm alone on a phone");
   await shot("5-phone-algo-alone");
   await click("#run-btn");

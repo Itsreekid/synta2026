@@ -1,0 +1,241 @@
+/* « Synta Studio »: the immersive shell of Code Pratique (Solo and Ensemble, never the lesson embed).
+   Everything is under body.cp-studio, so no other page can be touched. Layout of the panels: css/code-workspace.css.
+   --cp-focus-vh and --st-top (js/code-workspace.js) are the height and top of what the student really sees: the address
+   bar and the phone keyboard are already taken off, nothing else may subtract them again. */
+
+body.cp-studio, body.cp-studio .cp-code-window, body.cp-studio .cp-workspace.ws-on {
+  --studio-bg: #031f2d; --studio-surface: #062b3d; --studio-toolbar: #0a3144; --studio-border: #204556;
+  --studio-primary: #ff8a16; --studio-text: #e2f0f5; --studio-muted: #91adbc; --studio-cyan: #79d3ea;
+  --studio-success: #35c995; --studio-error: #ff7777;
+  --cp-window: var(--studio-bg); --cp-chrome: var(--studio-toolbar); --cp-brief: var(--studio-surface); --cp-edge: var(--studio-border);
+  --cp-text: var(--studio-text); --cp-muted: var(--studio-muted); --cp-cyan: var(--studio-cyan); --cp-orange: var(--studio-primary);
+  --cp-mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+
+/* ── Shell ────────────────────────────────────────────────────────────────────────────────────────────────── */
+body.cp-studio { overflow: hidden; background: var(--studio-bg); }
+.cp-studio #app-header-top, .cp-studio #app-sidebar, .cp-studio .sidebar-overlay, .cp-studio .sidebar-rail-toggle { display: none !important; }
+.cp-studio .content-wrapper { position: fixed; z-index: 200; top: var(--st-top, 0); left: 0; right: 0; height: 100vh; height: var(--cp-focus-vh, 100dvh); }
+.cp-studio .content-wrapper > .main-section.code-pratique-main { height: 100%; margin: 0; padding: 0 !important; background: var(--studio-bg); }
+.cp-studio .cp-page { flex: 1 1 auto; width: 100%; height: 100%; min-height: 0; padding: 0; gap: 0 !important; background: var(--studio-bg); color: var(--studio-text); }
+.cp-studio .cp-page [hidden] { display: none !important; }
+.cp-studio .cp-panel, .cp-studio .cp-panel:focus-within { border: 0; border-radius: 0; box-shadow: none; }
+.cp-studio .cp-page :is(a, button):focus-visible { outline: 2px solid var(--studio-cyan); outline-offset: -2px; }
+
+/* ── Header ───────────────────────────────────────────────────────────────────────────────────────────────── */
+.cp-studio .ide-ribbon { position: relative; z-index: 40; display: flex; flex-wrap: nowrap; align-items: center; gap: 16px; min-height: 56px; padding: env(safe-area-inset-top) 12px 0 4px;
+  border: 0; border-bottom: 1px solid var(--studio-border); border-radius: 0; background: var(--studio-toolbar); box-shadow: none; }
+.cp-studio .cp-brand { flex: none; gap: 8px; }
+.st-back { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 8px; color: var(--studio-text); font-size: 16px; text-decoration: none; }
+.st-logo { flex: none; width: 26px; height: 26px; border-radius: 6px; }
+.cp-studio #cp-title { margin: 0; color: var(--studio-text); font: 700 17px/1.2 'Tajawal', sans-serif; white-space: nowrap; }
+.cp-studio .cp-brand-heading .cp-status-dot { width: 7px; height: 7px; background: var(--studio-success); box-shadow: none; animation: none; }
+
+.st-lang { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cp-lang { display: flex; min-width: 0; padding: 2px; border: 1px solid var(--studio-border); border-radius: 9px; background: var(--studio-bg); }
+.cp-lang button, .cp-duo { min-height: 36px; padding: 0 14px; border: 0; border-radius: 7px; background: transparent; color: var(--studio-muted);
+  font: 700 14px/1 'Tajawal', sans-serif; white-space: nowrap; cursor: pointer; }
+.cp-duo { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; border: 1px solid var(--studio-border); border-radius: 9px; }
+.cp-lang button[aria-pressed="true"] { background: #1b546c; color: #fff; }
+.cp-duo[aria-pressed="true"] { border-color: var(--studio-cyan); background: rgba(121, 211, 234, .12); color: var(--studio-cyan); }
+
+.cp-studio .cp-toolbar-group { flex: 1 1 auto; justify-content: flex-end; gap: 10px; }
+.cp-studio .cp-toolbar { gap: 2px; padding: 0 !important; border: 0 !important; }
+.cp-studio .cp-btn-toolbar { width: 40px; min-width: 40px; height: 40px; min-height: 40px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--studio-text); font-size: 15px; }
+.cp-ensemble-modes { display: flex; gap: 2px; }
+.cp-ensemble-modes a { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 11px; border-radius: 8px; color: var(--studio-muted); font: 700 14px/1 'Tajawal', sans-serif; text-decoration: none; }
+.cp-ensemble-modes a[aria-current="page"] { color: var(--studio-cyan); }
+.cp-studio .cc-entry, .cp-studio .cc-entry[aria-current] { min-height: 40px; border-color: var(--studio-border); background: transparent; color: var(--studio-text); font-size: 14px; }
+.cp-studio .cc-entry[aria-current] { border-color: var(--studio-cyan); color: var(--studio-cyan); }
+@media (hover: hover) {
+  .cp-studio :is(.cp-btn-toolbar, .st-back, .cc-entry, .cp-ensemble-modes a):hover { background: var(--studio-border); }
+  .cp-lang button:hover, .cp-duo:hover { color: var(--studio-text); }
+}
+
+/* Exécuter: one button, in this header or in the bottom bar of a phone. */
+.st-run { display: flex; align-items: center; gap: 8px; }
+.st-run:empty { display: none; }
+.cp-studio :is(.st-run, .st-bar) .cp-editor-footer { min-height: 0; padding: 0; border: 0; background: transparent; }
+.cp-studio .cp-export-btn[onclick], .cp-studio .cp-shortcut { display: none; } /* « Télécharger » is in the menu */
+.cp-studio .cp-run-btn { width: auto; min-width: 118px; height: 40px; min-height: 40px; flex: none; gap: 9px; padding: 0 16px; border-radius: 8px;
+  background: var(--studio-primary); color: #1c0f00; box-shadow: none; font: 700 15px/1 'Tajawal', sans-serif; transform: none; }
+.cp-studio .cp-run-btn .cp-action-label { display: inline; font: inherit; }
+.cp-studio .cp-run-btn.cc-verify-btn { min-width: 0; background: var(--studio-success); color: #00251a; }
+.cp-studio .cp-run-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+@media (hover: hover) { .cp-studio .cp-run-btn:hover { background: #ffa347; transform: none; } .cp-studio .cp-run-btn.cc-verify-btn:hover { background: #5ddcb0; } }
+
+/* Menu */
+.st-menu { position: relative; }
+.st-menu-items { position: absolute; z-index: 60; top: calc(100% + 6px); right: 0; width: max-content; min-width: 236px; max-width: calc(100vw - 16px); max-height: calc(var(--cp-focus-vh, 100dvh) - 72px); overflow: auto;
+  padding: 6px; border: 1px solid var(--studio-border); border-radius: 10px; background: var(--studio-surface); box-shadow: 0 10px 26px rgba(0, 12, 20, .5); }
+.st-menu-items :is(a, button) { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 7px; background: none; color: var(--studio-text);
+  font: 500 15px/1.2 'Tajawal', sans-serif; text-align: left; text-decoration: none; cursor: pointer; }
+.st-menu-items i { flex: none; width: 18px; color: var(--studio-muted); font-size: 14px; text-align: center; }
+.st-menu-items .st-danger, .st-menu-items .st-danger i { color: var(--studio-error); }
+.st-menu-items .st-narrow { display: none; }
+@media (hover: hover) { .st-menu-items :is(a, button):hover { background: var(--studio-border); } }
+.st-note { position: absolute; z-index: 50; left: 50%; bottom: 18px; margin: 0; padding: 10px 16px; border-radius: 8px; background: var(--studio-text); color: var(--studio-bg);
+  font: 700 14px/1.3 'Tajawal', sans-serif; transform: translateX(-50%); pointer-events: none; }
+.st-note:empty { display: none; }
+
+.cp-studio .practice-file-notice { justify-content: space-between; padding: 0 4px 0 14px; border: 0; border-bottom: 1px solid var(--studio-border); border-radius: 0; background: var(--studio-surface); color: var(--studio-muted); font: 500 14px/1.3 'Tajawal', sans-serif; }
+.cp-studio .practice-file-notice > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.practice-file-notice strong { color: var(--studio-text); }
+.st-notice-close { flex: none; width: 44px; height: 36px; border: 0; background: none; color: var(--studio-muted); cursor: pointer; }
+
+/* ── Editor ───────────────────────────────────────────────────────────────────────────────────────────────── */
+.cp-studio .ws-on .ws-main > .cp-panel > .cp-panel-header { display: none; }
+.cp-studio .cp-code-window .st-active-line { background: rgba(121, 211, 234, .07); }
+.cp-studio .cp-code-window .cm-s-synta .CodeMirror-selected, .cp-studio .cp-code-window .cm-s-synta .CodeMirror-line::selection, .cp-studio .cp-code-window .cm-s-synta .CodeMirror-line > span::selection { background: #1f5f7c; }
+.cp-studio .cp-code-window .cp-editor-body .CodeMirror-cursor { border-left-color: var(--studio-primary); }
+.cp-studio .CodeMirror pre.CodeMirror-placeholder { color: var(--studio-muted) !important; }
+/* « >= » stays the two signs the student typed, never drawn as « ≥ ». */
+.cp-studio .cp-code-window :is(.CodeMirror pre, .cm-line, .cp-console) { font-variant-ligatures: none; }
+.cp-studio .console-error { color: #ffb3b3; }
+.cp-studio .console-input-prompt { color: var(--studio-cyan); }
+.cp-studio .ws-dock-actions :is(.cp-ai-btn, .cp-clear-btn, .ws-icon-btn) { width: 40px; height: 40px; min-height: 40px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--studio-text); font-size: 14px; }
+.cp-studio .ws-dock-actions { gap: 2px; }
+.cp-studio .st-run .ws-icon-btn { width: 40px; height: 40px; }
+@media (hover: hover) { .cp-studio .ws-dock-actions button:hover { background: var(--studio-border); } }
+
+/* ── Bugi: a button of the header, so it never covers the code ─────────────────────────────────────────────── */
+.cp-studio .cp-toolbar .ai-fab { width: 40px; height: 40px; padding: 4px; border: 0; border-radius: 50%; background: transparent; box-shadow: none; visibility: visible; }
+.cp-studio .cp-toolbar .ai-unread { border-color: var(--studio-toolbar); }
+.cp-studio .ai-drawer { position: fixed; top: calc(var(--st-top, 0px) + 66px); right: 12px; bottom: auto; left: auto; height: min(560px, calc(var(--cp-focus-vh, 100dvh) - 82px)); border-radius: 14px; }
+
+/* ── The answer to input(): always inside the visible area, just above the phone keyboard ───────────────────── */
+.cp-studio .input-modal-overlay { inset: auto 0 auto 0; top: var(--st-top, 0); height: var(--cp-focus-vh, 100dvh); padding: 16px; background: rgba(0, 14, 22, .62); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.cp-studio .input-modal-overlay:not(.show) { visibility: hidden; transition: visibility 0s .25s !important; } /* not reachable with Tab */
+.cp-studio .input-modal { max-height: 100%; margin: 0; padding: 18px; border: 1px solid var(--studio-border); border-radius: 12px; background: var(--studio-surface); box-shadow: 0 14px 34px rgba(0, 12, 20, .5); }
+.cp-studio .input-modal-header { margin-bottom: 12px; }
+.cp-studio .input-modal-icon { width: auto; height: auto; background: none; color: var(--studio-cyan); }
+.cp-studio .input-modal-title { color: var(--studio-text); font-size: 16px; letter-spacing: 0; text-transform: none; }
+.cp-studio .input-modal-prompt { min-height: 0; max-height: 30vh; overflow: auto; margin-bottom: 10px; padding: 10px 12px; border-color: var(--studio-border); background: var(--studio-bg); color: var(--studio-cyan); font: 500 15px/1.45 var(--cp-mono); }
+.cp-studio .input-modal-field { border: 2px solid var(--studio-primary); background: var(--studio-bg); color: var(--studio-text); font: 500 16px/1.3 var(--cp-mono); }
+.cp-studio .input-modal-hint { color: var(--studio-muted); font-size: 13px; }
+.cp-studio .input-modal-actions { margin-top: 12px; }
+.cp-studio .input-modal-ok { min-height: 46px; padding: 0 22px; background: var(--studio-primary); color: #1c0f00; font-size: 15px; }
+
+/* ── Ensemble: its own panels, in the same colours ────────────────────────────────────────────────────────── */
+.cp-ensemble-active .cp-workspace { gap: 0; }
+.cp-ensemble-active #mode-python.mode-panel.active { gap: 1px !important; background: var(--studio-border); }
+.cp-ensemble-active .cp-panel-dots { display: none; }
+.cp-studio .cp-session-bar { padding: 7px 12px; border: 0; border-bottom: 1px solid var(--studio-border); border-radius: 0; background: var(--studio-surface); box-shadow: none; }
+.cp-studio .cp-ensemble-controls { color: var(--studio-text); }
+.cp-studio .cp-session-icon { background: var(--studio-border); color: var(--studio-cyan); }
+.cp-studio .cp-session-bar :is(.cp-action:not(.cp-action-primary), summary, select) { border-color: var(--studio-border); background-color: var(--studio-bg); color: var(--studio-text); color-scheme: dark; }
+.cp-studio .cp-session-selector i { color: var(--studio-muted); }
+.cp-studio .cp-session-bar .cp-save-state { background: transparent; color: var(--studio-muted); }
+.cp-studio .cp-mini-roster .sa-avatar { box-shadow: 0 0 0 2px var(--studio-surface); }
+.cp-studio #cp-session-feedback, .cp-studio #cp-ensemble-recovery { margin: 0; padding: 6px 12px; color: var(--studio-muted); }
+.cp-studio #cp-session-feedback[data-error=true] { color: var(--studio-error); }
+.cp-studio #cp-ensemble-invitation { margin: 0; border: 0; border-radius: 0; color: #14465f; }
+
+.st-foot { display: none; }
+
+@media (max-width: 768px) { body.cp-studio .cp-panel { min-height: 0 !important; } }
+@media (max-width: 1199px) { /* the header keeps what is used all the time; the rest is in the menu */
+  .cp-studio .cp-ensemble-modes, .cp-studio .cc-entry { display: none; }
+  .st-menu-items .st-narrow { display: flex; }
+}
+@media (max-width: 1023px) {
+  .cp-studio .ide-ribbon { gap: 10px; padding-right: 6px; }
+  .st-menu-items .st-wide { display: none; }
+}
+
+/* ── Phone, upright or on its side ────────────────────────────────────────────────────────────────────────── */
+@media (max-width: 767px), (max-height: 500px) and (max-width: 1023px) {
+  .cp-studio .ide-ribbon { flex-wrap: wrap; gap: 0; min-height: 48px; padding: env(safe-area-inset-top) max(4px, env(safe-area-inset-right)) 0 max(2px, env(safe-area-inset-left)); }
+  .cp-studio .cp-brand { gap: 6px; min-height: 48px; }
+  .cp-studio .cp-toolbar-group { flex: 1 1 0; }
+  .st-back, .cp-studio .cp-btn-toolbar, .cp-studio .cp-toolbar .ai-fab { width: 44px; min-width: 0; height: 44px; min-height: 44px; }
+  .cp-studio .cp-toolbar .ai-fab { padding: 7px; }
+  .cp-studio .cp-toolbar { gap: 0; }
+  /* The language row: only its buttons have a height, so it takes no room in a « Défi ». */
+  .st-lang { order: 3; flex: 1 0 100%; gap: 6px; padding: 0 4px 0 6px; }
+  .cp-lang, .cp-duo { height: 42px; margin-bottom: 4px; }
+  .cp-lang { flex: 1 1 auto; }
+  .cp-lang button { flex: 1 1 auto; min-height: 0; padding: 0 10px; font-size: 15px; }
+  .cp-duo { flex: none; padding: 0 12px; font-size: 15px; }
+  .cp-studio .practice-file-notice { padding-left: 12px; font-size: 13px; }
+
+  .cp-studio .cp-code-window .cp-editor-body .CodeMirror { font: 500 16px/1.55 var(--cp-mono); }
+  .cp-studio .cp-code-window .cp-editor-body .CodeMirror-lines { padding: 8px 0; }
+  .cp-studio .cp-code-window .cp-editor-body .CodeMirror-linenumber { min-width: 14px; padding: 0 5px 0 3px; font-size: 12px; }
+  .cp-studio .cp-code-window .CodeMirror pre.CodeMirror-line, .cp-studio .cp-code-window .CodeMirror pre.CodeMirror-line-like { padding-inline: 6px; }
+  .cp-studio .cp-code-window .cp-console { padding: 12px; font-size: 15px; }
+  .cp-studio .ws-dock-actions :is(.cp-ai-btn, .cp-clear-btn) { width: 44px; height: 44px; }
+
+  /* Symbols, then the views and Exécuter */
+  .ws-on > .st-foot { display: flex; flex: none; flex-direction: column; border-top: 1px solid var(--studio-border); background: var(--studio-toolbar); padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  .st-keys { display: flex; min-width: 0; overflow-x: auto; border-bottom: 1px solid var(--studio-border); background: var(--studio-surface); scrollbar-width: none; overscroll-behavior-x: contain; }
+  .st-keys::-webkit-scrollbar { display: none; }
+  .ws-on:not([data-ws-view="code"]) .st-keys { display: none; }
+  .st-key { flex: 1 0 34px; height: 44px; padding: 0; border: 0; background: none; color: var(--studio-text); font: 500 18px/1 var(--cp-mono); cursor: pointer; touch-action: manipulation; }
+  .st-key:active { background: var(--studio-border); }
+  .st-key i { color: var(--studio-cyan); font-size: 14px; }
+  .st-bar { display: flex; align-items: center; gap: 6px; padding: 4px 6px; }
+  .ws-views { display: flex; flex: 1 1 0; min-width: 0; }
+  .ws-view { display: flex; flex: 1 1 0; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-width: 0; height: 48px; padding: 0; border: 0; border-radius: 8px; background: none;
+    color: var(--studio-muted); font: 700 12.5px/1 'Tajawal', sans-serif; cursor: pointer; }
+  .ws-view i { font-size: 15px; }
+  .ws-view.is-active { color: #fff; }
+  .ws-view.is-active i { color: var(--studio-cyan); }
+  .cp-studio .st-bar .cp-editor-footer > div { gap: 6px !important; }
+  .cp-studio .st-bar .cp-run-btn { flex: none; width: auto; min-width: 116px; height: 50px; min-height: 50px; padding: 0 12px; font-size: 16px; }
+  .cp-studio .st-bar .cp-run-btn.cc-verify-btn { min-width: 0; }
+  /* In a « Défi » there are three views and two actions. */
+  .ws-challenge .st-bar .cp-run-btn { min-width: 52px !important; padding: 0 !important; }
+  .ws-challenge .st-bar #run-btn .cp-action-label { display: none; }
+  .ws-challenge .st-bar .cc-verify-btn { flex-direction: column; gap: 5px !important; min-width: 64px !important; font-size: 12.5px !important; }
+  .cp-studio .st-note { bottom: 116px; }
+
+  .cp-studio .ai-drawer { top: calc(var(--st-top, 0px) + 8px); right: 8px; left: 8px; width: auto; height: min(620px, calc(var(--cp-focus-vh, 100dvh) - 16px)); }
+  .cp-studio .input-modal-overlay { align-items: flex-end; padding: 10px; overflow: hidden; }
+  .cp-studio .input-modal { overflow: auto; }
+
+  /* Little height left. With the keyboard open: the language, the code, the symbols and Exécuter; the rest comes back with it closed. */
+  .st-short.st-kb .cp-studio .cp-brand, .st-short.st-kb .cp-studio .cp-toolbar-group, .st-short.st-kb .cp-studio .practice-file-notice { display: none; }
+  .st-short.st-kb .cp-studio .ide-ribbon { min-height: 0; padding-top: 4px; }
+  .st-tiny.st-kb .cp-studio .ide-ribbon { display: none; }
+  .st-tiny.st-kb .st-foot { flex-direction: row; align-items: stretch; }
+  .st-tiny.st-kb .st-keys { flex: 1 1 0; border: 0; }
+  .st-tiny.st-kb .st-key { height: 100%; }
+  .st-tiny.st-kb .ws-views { display: none; }
+  .st-tiny.st-kb .cp-studio .st-bar .cp-run-btn { min-width: 56px; height: 44px; min-height: 44px; }
+  .st-tiny.st-kb .st-bar .cp-action-label { display: none; }
+  .st-short .cp-studio .input-modal { padding: 12px; }
+  .st-short .cp-studio .input-modal-hint, .st-tiny .cp-studio .input-modal-header { display: none; }
+  .st-short .cp-studio .input-modal-prompt { margin-bottom: 8px; padding: 6px 10px; }
+  .st-short .cp-studio .input-modal-actions { margin-top: 8px; }
+}
+@media (max-width: 359px) {
+  .st-back, .cp-studio .cp-btn-toolbar, .cp-studio .cp-toolbar .ai-fab { width: 40px; }
+  .cp-studio .cp-toolbar .ai-fab { padding: 6px 4px; }
+  .cp-lang button { padding: 0 6px; }
+  .cp-duo { padding: 0 9px; }
+}
+/* A phone on its side: header and bottom bar on one row each. */
+@media (max-height: 500px) and (min-width: 540px) and (max-width: 1023px) {
+  .cp-studio .ide-ribbon { flex-wrap: nowrap; }
+  .cp-studio .cp-brand-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .st-lang { order: 0; flex: 0 1 auto; margin-left: 10px; }
+  .cp-lang, .cp-duo { height: 40px; margin: 0; }
+  .cp-studio .ws-on > .st-foot { flex-direction: row; align-items: stretch; }
+  .st-keys { flex: 1 1 0; border: 0; }
+  .ws-on:not([data-ws-view="code"]) .st-bar { flex: 1; }
+  .st-bar { flex: none; }
+  .st-key { height: 100%; }
+  .st-bar .ws-views { flex: 0 1 auto; }
+  .st-bar .ws-view { width: 70px; height: 44px; }
+  .cp-studio .st-bar .cp-run-btn { height: 44px; min-height: 44px; }
+  .ws-on:not([data-ws-view="code"]) .st-bar { justify-content: space-between; }
+}
+/* Ensemble on a phone keeps its tabs above the panels. */
+@media (max-width: 700px) {
+  .cp-ensemble-active .mobile-workspace-tabs { padding: 2px 4px !important; border: 0; border-bottom: 1px solid var(--studio-border); border-radius: 0; background: var(--studio-surface); }
+  .cp-ensemble-active .mobile-tab-btn { border-color: transparent; color: var(--studio-muted); }
+  .cp-ensemble-active .mobile-tab-btn.active { border-color: transparent; background: #1b546c; color: #fff; }
+  .cp-ensemble-client .cm-editor, .cp-ensemble-client .cm-scroller { font-size: 16px; font-weight: 500; }
+}
+@media (prefers-reduced-motion: reduce) { .cp-studio *, .cp-studio *::before, .cp-studio *::after { transition: none !important; } }

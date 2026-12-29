@@ -2,7 +2,7 @@ import { EditorState, Transaction } from '@codemirror/state';
 import { EditorView, keymap, lineNumbers } from '@codemirror/view';
 import { defaultKeymap, indentWithTab } from '@codemirror/commands';
 import { python } from '@codemirror/lang-python';
-import { HighlightStyle, bracketMatching, syntaxHighlighting } from '@codemirror/language';
+import { HighlightStyle, bracketMatching, indentUnit, syntaxHighlighting } from '@codemirror/language';
 import { tags } from '@lezer/highlight';
 import { HocuspocusProvider } from '@hocuspocus/provider';
 import { IndexeddbPersistence } from 'y-indexeddb';
@@ -383,7 +383,7 @@ async function join(id) {
     current.view = new EditorView({
       parent:$('cp-room-editor'),
       state:EditorState.create({doc:current.text.toString(),extensions:[
-        lineNumbers(),EditorView.lineWrapping,python(),bracketMatching(),syntaxHighlighting(style),
+        lineNumbers(),EditorView.lineWrapping,python(),indentUnit.of('    '),bracketMatching(),syntaxHighlighting(style),
         keymap.of([{key:'Ctrl-Enter',run:()=>{window.runPython();return true;}},...yUndoManagerKeymap,indentWithTab,...defaultKeymap]),
         EditorState.changeFilter.of(change=>!change.docChanged || change.annotation(Transaction.remote) ||
           (encode.encode(change.newDoc.toString()).length<=65536 && Y.encodeStateAsUpdate(doc).byteLength<=240*1024)),

@@ -288,16 +288,13 @@ test("Code Pratique workspace in Chrome", { skip: !ready, timeout: 600000 }, asy
       await evaluate("document.getElementById('ws-tab-console').click()");
       await shot("01-normal_1280.png");
 
-      // The sidebar rail toggle resizes the workspace; CodeMirror follows (both directions).
-      const railBefore = (await rect(".CodeMirror")).w;
-      await evaluate("document.getElementById('sidebar-rail-toggle').click()");
-      await evaluate("new Promise(r => setTimeout(r, 500))");
-      const railAfter = (await rect(".CodeMirror")).w;
-      assert.ok(Math.abs(railAfter - railBefore) > 150, `editor follows the sidebar (${railBefore} → ${railAfter})`);
-      assert.equal(await editorFits(), true);
-      await evaluate("document.getElementById('sidebar-rail-toggle').click()");
-      await evaluate("new Promise(r => setTimeout(r, 500))");
-      assert.ok(Math.abs((await rect(".CodeMirror")).w - railBefore) < 3, "editor back to its width");
+      // The window is resized; CodeMirror follows (both directions).
+      for (const w of [1040, 1280]) {
+        await command("Emulation.setDeviceMetricsOverride", { width: w, height: 900, deviceScaleFactor: 1, mobile: false });
+        await evaluate("new Promise(r => setTimeout(r, 400))");
+        assert.ok(Math.abs((await rect(".CodeMirror")).w - w) < 3, "editor follows the window at " + w);
+        assert.equal(await editorFits(), true);
+      }
       // Console actions kept: Bugi explanation and clear output live in the dock bar.
       assert.equal(await evaluate("!!document.querySelector('.ws-dock-actions .cp-ai-btn') && !!document.querySelector('.ws-dock-actions .cp-clear-btn')"), true, "Bugi + clear in the dock");
 
@@ -337,13 +334,13 @@ test("Code Pratique workspace in Chrome", { skip: !ready, timeout: 600000 }, asy
       await run("before focus", "42");
       const markBefore = await editorMark();
       const consoleBefore = await evaluate("document.getElementById('py-console').innerHTML");
-      assert.deepEqual(await showsChrome(), { header: true, sidebar: true });
+      assert.deepEqual(await showsChrome(), { header: false, sidebar: false }, "always immersive");
       await trustedClick(".cp-focus-btn");
       await waitFor("document.documentElement.classList.contains('cp-focus')", "focus on");
       assert.deepEqual(await showsChrome(), { header: false, sidebar: false }, "site navigation hidden in focus");
       const page = await rect(".content-wrapper");
       assert.ok(page.x === 0 && page.y === 0 && page.w >= 1279, "workspace takes the viewport");
-      assert.equal(await evaluate("document.querySelector('.cp-focus-btn').getAttribute('aria-label')"), "Quitter le mode focus");
+      assert.equal(await evaluate("document.querySelector('.cp-focus-btn').getAttribute('aria-label')"), "Quitter le plein écran");
       await evaluate("new Promise(r => setTimeout(r, 250))");
       assert.equal(await editorFits(), true, "editor refreshed on entering focus");
       const markIn = await editorMark();
@@ -355,8 +352,8 @@ test("Code Pratique workspace in Chrome", { skip: !ready, timeout: 600000 }, asy
       // Exiting through the browser (fullscreenchange) or Escape restores the layout.
       if (native) await evaluate("document.exitFullscreen()"); else await key("Escape", "Escape", 27);
       await waitFor("!document.documentElement.classList.contains('cp-focus')", "focus off");
-      assert.deepEqual(await showsChrome(), { header: true, sidebar: true }, "navigation back");
-      assert.equal(await evaluate("document.querySelector('.cp-focus-btn').getAttribute('aria-label')"), "Mode focus");
+      assert.deepEqual(await showsChrome(), { header: false, sidebar: false }, "always immersive");
+      assert.equal(await evaluate("document.querySelector('.cp-focus-btn').getAttribute('aria-label')"), "Plein écran");
       await evaluate("new Promise(r => setTimeout(r, 200))");
       assert.equal(await editorFits(), true, "editor refreshed on leaving focus");
       assert.deepEqual({ ...(await editorMark()), top: 0 }, { ...markBefore, top: 0 }, "editor state after focus");
@@ -390,7 +387,7 @@ test("Code Pratique workspace in Chrome", { skip: !ready, timeout: 600000 }, asy
       await waitFor("document.documentElement.classList.contains('cp-focus') && window.syntaWorkspace.state().nativeFocus && __fs.requests === 1", "native focus");
       await evaluate("__fs.leave()");
       await waitFor("!document.documentElement.classList.contains('cp-focus')", "browser exit restores layout");
-      assert.deepEqual(await showsChrome(), { header: true, sidebar: true });
+      assert.deepEqual(await showsChrome(), { header: false, sidebar: false }, "always immersive");
       await evaluate("document.querySelector('.cp-focus-btn').click()");
       await waitFor("window.syntaWorkspace.state().nativeFocus", "native focus again");
       await evaluate("document.querySelector('.cp-focus-btn').click()");

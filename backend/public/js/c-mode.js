@@ -130,7 +130,7 @@
     busy = true;
     lastPythonRunCode = code;
     var button = document.getElementById('run-btn');
-    var original = { html: button.innerHTML, title: button.title, label: button.getAttribute('aria-label'), background: button.style.background };
+    var original = runButtonAtRest(button);
     button.disabled = true;
     button.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i>';
     var loading = null;
@@ -183,9 +183,11 @@
     st.cm = CodeMirror(pane, {
       value: draft.trim() ? draft : TEMPLATE, mode: 'text/x-csrc', theme: 'synta', lineNumbers: true, matchBrackets: true, autoCloseBrackets: true,
       indentUnit: 4, tabSize: 4, lineWrapping: true,
-      extraKeys: { 'Ctrl-Enter': function () { runPython(); }, Tab: function (cm) { if (cm.somethingSelected()) cm.indentSelection('add'); else cm.replaceSelection('    '); }, 'Shift-Tab': 'indentLess' },
+      extraKeys: { 'Ctrl-Enter': function () { runPython(); }, Backspace: indentBackspace, Tab: indentTab, 'Shift-Tab': 'indentLess' },
     });
     st.cm.getInputField().setAttribute('aria-label', 'Programme en C');
+    indentPhoneEnter(st.cm, function (text) { return /^\s*/.exec(text)[0] + (/\{\s*$/.test(text) ? '    ' : ''); });
+    if (window.syntaStudio) window.syntaStudio.track(st.cm);
     st.cm.on('change', function (cm) { saveCodeDraft('c', cm.getValue()); });
     if (!draft.trim()) st.cm.setCursor(3, 4);
     var cm = st.cm;
@@ -209,7 +211,7 @@
       vars.hidden = on;
     }
     clearConsole();
-    if (on) { appendConsole('<span class="console-ready">Programme en C</span>\n'); note('Écris ton code dans main, puis clique sur « Exécuter le code ».'); st.cm.refresh(); }
+    if (on) { appendConsole('<span class="console-ready">Programme en C</span>\n'); note('Écris ton code dans main, puis clique sur « Exécuter ».'); st.cm.refresh(); }
     else { showConsoleWelcome(); st.py.refresh(); }
   }
 
@@ -235,6 +237,7 @@
     replace: function (code) { if (st && st.on) st.cm.setValue(code); },
     /** « Vider l'éditeur » goes back to int main(). */
     reset: function () { st.cm.setValue(TEMPLATE); st.cm.setCursor(3, 4); st.cm.focus(); },
+    started: function () { return st.cm.getValue() !== TEMPLATE; },
     editor: function () { return st && st.cm; },
   };
   document.addEventListener('turbo:load', boot);

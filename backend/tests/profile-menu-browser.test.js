@@ -36,7 +36,7 @@ function realPng(size, [r, g, b]) {
   return Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), chunk("IHDR", ihdr), chunk("IDAT", deflateSync(Buffer.concat(rows))), chunk("IEND")]).toString("base64");
 }
 
-const STUDENT_PAGES = ["/dashboard", "/app/courses", "/app/calendar", "/app/paiement", "/app/offers", "/app/code-pratique", "/app/profile", "/app/camarades"];
+const STUDENT_PAGES = ["/dashboard", "/app/courses", "/app/calendar", "/app/paiement", "/app/offers", "/app/profile", "/app/camarades"];
 
 test("student profile menu: sections, Camarades entries, deep links, keyboard and mobile (Chrome)", { skip: !ready, timeout: 400000 }, async t => {
   const connection = { host: "127.0.0.1", port: Number(process.env.BUGI_QA_POSTGRES_PORT), user: "bugi_qa", password: "bugi-synthetic-local-only", ssl: false };

@@ -1,3 +1,12 @@
+## 2026-12-29 — Code Pratique becomes « Synta Studio »: full-screen workspace, phone first
+
+- `/app/code-pratique` (Solo, « Défis », Ensemble; not the editor inside a lesson) has no site header or sidebar any more: back arrow, « Algorithme / Python / C » and « Duo » (both linked), Exécuter, Bugi, full screen, and a « ⋯ » menu (copy, paste, download, new tab, course file, clear with a question). The sidebar label stays « Code Pratique ».
+- Phones: the code takes the screen (first line at about 95 px), symbols for the language above the keyboard, « Code / Résultats » and a large Exécuter at the bottom. With the keyboard open everything stays in the visible part, and the question of an `input()` too. Computers: console under the code, dividers to resize it and the two sides of Duo.
+- Enter after « : » (or after Faire, Alors, Début) goes one level in, « else » / « Fin Pour » go back, Backspace leaves one level, Tab writes spaces; same in Ensemble (4 spaces).
+- Fixed: a word being typed on Android was lost when tapping a button; after answering `input()` the cursor stayed in the hidden box (Ctrl + Entrée did nothing); two quick runs left « ✓ » on the button; `>=` was drawn as « ≥ ».
+- Several tabs: a tab takes the newer saved program instead of writing its old one over it.
+- Files: `css/code-studio.css`, `js/code-studio.js` (new), `code-workspace`, `algo-mode`, `c-mode`. Tests: `code-studio-browser` (new), updated `code-algo-browser`, `code-workspace-browser`, `phase4c`. Simulated phones only, not a real one. No migration, no new package or setting.
+
 ## 2026-12-29 — Code Pratique: « Algo » ↔ Python live, and C for faculty
 
 - Header switch « Python / Algo » (Solo, not in lessons). « Python » and « Algo » are each alone on screen, each with its own program (an algorithm alone runs through its translation and never changes the Python). « Algo + Python » shows both, linked: typing on either side rewrites the other, following the owner's Tunisian table (`docs/ALGO_PYTHON.md`). Phone: one side at a time.

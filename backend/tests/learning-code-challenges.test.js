@@ -448,7 +448,7 @@ test("Défis de code (Phase 3C v1) through the real routes", { skip: !process.en
           await visit(`/app/code-pratique?defi=${ids["pilote-3sc-defi-004"]}&programme=${p1}`, yasmine, 375);
           await waitFor("document.querySelector('.cc-panel--challenge .cc-title')?.textContent === 'Table de multiplication'", "mobile challenge");
           assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth"), "no horizontal overflow at 375");
-          assert.ok(await evaluate("['cc-verify-btn','cc-entry'].every(id => { const r = document.getElementById(id).getBoundingClientRect(); return r.height >= 44 && r.width >= 44; })"), "44px targets");
+          assert.ok(await evaluate("['cc-verify-btn','st-more'].every(id => { const r = document.getElementById(id).getBoundingClientRect(); return r.height >= 44 && r.width >= 44; })"), "44px targets");
           await shot("06-challenge_375.png");
           await setCode("n = int(input())\nfor i in range(1, 10):\n    print(n, 'x', i, '=', n * i)");
           await verify("mobile failing");

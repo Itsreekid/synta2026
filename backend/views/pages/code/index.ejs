@@ -7,9 +7,9 @@ const challengesOn = typeof codeChallenges !== 'undefined' && codeChallenges && 
 const algoOn = !togetherOn && !(typeof embed !== 'undefined' && embed);
 const cOn = algoOn && typeof cLanguage !== 'undefined' && cLanguage; %>
 <% if (challengesOn) { %><link rel="stylesheet" href="/css/code-challenges.css?v=1"><% } %>
-<% if (!(typeof embed !== 'undefined' && embed)) { %><link rel="stylesheet" href="/css/code-workspace.css?v=1"><% } %>
-<% if (algoOn) { %><link rel="stylesheet" href="/css/algo-mode.css?v=1"><% } %>
-<% if (togetherAvailable) { %><link rel="stylesheet" href="/css/practice-ensemble.css?v=5"><% } %>
+<% if (!(typeof embed !== 'undefined' && embed)) { %><link rel="stylesheet" href="/css/code-workspace.css?v=2"><% } %>
+<% if (algoOn) { %><link rel="stylesheet" href="/css/algo-mode.css?v=2"><% } %>
+<% if (togetherAvailable) { %><link rel="stylesheet" href="/css/practice-ensemble.css?v=6"><% } %>
     <%- include('../../partials/head', { title: 'Code Pratique', css: 'dashboard' }) %>
     <!-- CodeMirror for syntax highlighting -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.17/codemirror.min.css" data-turbo-track="reload">
@@ -1199,25 +1199,27 @@ const cOn = algoOn && typeof cLanguage !== 'undefined' && cLanguage; %>
         body.cp-embed #mode-python > [data-mobile-pane="editor"] { flex: 1.7 1 0 !important; min-height: 0 !important; height: auto !important; max-height: none !important; }
         body.cp-embed #mode-python > [data-mobile-pane="console"] { flex: 1 1 0 !important; min-height: 0 !important; height: auto !important; max-height: none !important; }
     </style>
+<%# « Synta Studio »: the immersive shell. After the page styles above, so it has the last word. Never in a lesson (embed). %>
+<% if (!(typeof embed !== 'undefined' && embed)) { %><link rel="stylesheet" href="/css/code-studio.css?v=1"><% } %>
 </head>
-<body<% if (typeof embed !== 'undefined' && embed) { %> class="cp-embed"<% } else if (togetherAvailable) { %> class="cp-ensemble-available<% if (togetherOn) { %> cp-ensemble-active<% } %>"<% } %>>
+<body<% if (typeof embed !== 'undefined' && embed) { %> class="cp-embed"<% } else { %> class="cp-studio<% if (togetherAvailable) { %> cp-ensemble-available<% if (togetherOn) { %> cp-ensemble-active<% } } %>"<% } %>>
 <div id="global-hydration-overlay"><div class="spinner"></div></div>
 <%- include('../../partials/header') %>
 
 <!-- ===== INPUT() MODAL ===== -->
 <div class="input-modal-overlay" id="input-modal-overlay">
-    <div class="input-modal">
+    <div class="input-modal" role="dialog" aria-modal="true" aria-labelledby="input-modal-prompt">
         <div class="input-modal-header">
-            <div class="input-modal-icon">⌨️</div>
-            <span class="input-modal-title">Entrée utilisateur — input()</span>
+            <div class="input-modal-icon" aria-hidden="true"><i class="fas fa-keyboard"></i></div>
+            <span class="input-modal-title">Ton programme attend une réponse</span>
         </div>
         <div class="input-modal-prompt" id="input-modal-prompt"></div>
         <input type="text" class="input-modal-field" id="input-modal-field"
-               placeholder="Tapez votre réponse..."
+               placeholder="Écris ta réponse…" aria-labelledby="input-modal-prompt" enterkeyhint="send"
                autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
-        <div class="input-modal-hint">Appuyez sur <strong>Entrée</strong> ou cliquez <strong>Valider</strong> pour continuer.</div>
+        <div class="input-modal-hint">Appuie sur <strong>Entrée</strong> ou sur <strong>Valider</strong> pour continuer.</div>
         <div class="input-modal-actions">
-            <button class="input-modal-ok" id="input-modal-ok">✔ Valider</button>
+            <button class="input-modal-ok" id="input-modal-ok" type="button">Valider</button>
         </div>
     </div>
 </div>
@@ -1228,25 +1230,28 @@ const cOn = algoOn && typeof cLanguage !== 'undefined' && cLanguage; %>
     <section id="main-section" class="main-section code-pratique-main">
     <div class="cp-page">
 
-        <!-- IDE RIBBON HEADER -->
-        <div class="ide-ribbon">
-            
+        <!-- STUDIO HEADER: back, languages, run, full screen, options -->
+        <header class="ide-ribbon">
             <div class="cp-brand">
-                <div class="cp-brand-icon">&lt;/&gt;</div>
+                <a class="st-back" href="/dashboard" aria-label="Retour au tableau de bord" title="Retour au tableau de bord"><i class="fas fa-arrow-left" aria-hidden="true"></i></a>
+                <img class="st-logo" src="/source/favicon-64.png" alt="" width="26" height="26">
                 <div class="cp-brand-text">
                     <div class="cp-brand-heading">
-                        <h2 id="cp-title" style="margin: 0; color: #0f172a;">Code Pratique</h2>
+                        <h1 id="cp-title">Synta Studio</h1>
                         <span class="cp-status-dot" aria-hidden="true" title="Éditeur prêt"></span>
                     </div>
                     <span id="cp-status-text" class="cp-status-announcement" aria-live="polite">Éditeur prêt</span>
-                    <p id="cp-subtitle" style="margin: 0; font-size: 13px; color: #64748b; font-weight: 500;">Éditeur interactif</p>
+                    <p id="cp-subtitle" hidden>Éditeur interactif</p>
                 </div>
-                <% if (algoOn) { %><div class="cp-lang" id="cp-lang" role="group" aria-label="Langage">
-                    <button type="button" data-lang="python" aria-pressed="true">Python</button>
-                    <button type="button" data-lang="algo" aria-pressed="false" >Algo</button>
-                    <% if (cOn) { %><button type="button" data-lang="c" aria-pressed="false" aria-label="Langage C">C</button><% } %>
-                </div><% } %>
             </div>
+            <% if (algoOn) { %><div class="st-lang">
+                <div class="cp-lang" id="cp-lang" role="group" aria-label="Langage">
+                    <button type="button" data-lang="algo" aria-pressed="false">Algorithme</button>
+                    <button type="button" data-lang="python" aria-pressed="true">Python</button>
+                    <% if (cOn) { %><button type="button" data-lang="c" aria-pressed="false" aria-label="Langage C">C</button><% } %>
+                </div>
+                <button class="cp-duo" id="cp-duo" type="button" aria-pressed="false" aria-label="Algo et Python ensemble" title="Voir l’algorithme et le Python ensemble"><i class="fas fa-table-columns" aria-hidden="true"></i>Duo</button>
+            </div><% } %>
 
             <div class="cp-mode-tabs" role="tablist" aria-label="Environnement de programmation">
                 <button class="cp-tab active" id="tab-python" onclick="switchMode('python')">
@@ -1265,15 +1270,28 @@ const cOn = algoOn && typeof cLanguage !== 'undefined' && cLanguage; %>
                 </nav>
                 <% } %>
                 <% if (challengesOn) { %><a class="cc-entry" id="cc-entry" href="/app/code-pratique?defis=1" data-turbo="false"><i class="fas fa-flag-checkered" aria-hidden="true"></i><span>Défis de code</span></a><% } %>
+                <div class="st-run" id="st-run"></div>
                 <div class="cp-toolbar">
-                    <button class="cp-btn-toolbar" onclick="clearEditor()" title="Vider l'éditeur" aria-label="Vider l'éditeur"><i class="fas fa-eraser" aria-hidden="true"></i></button>
-                    <button class="cp-btn-toolbar" onclick="copyCode()" title="Copier le code dans le presse-papiers" aria-label="Copier le code dans le presse-papiers"><i class="fas fa-clipboard" aria-hidden="true"></i></button>
+                    <div class="st-menu" id="st-menu">
+                        <button class="cp-btn-toolbar st-more" id="st-more" type="button" aria-expanded="false" aria-controls="st-menu-items" aria-label="Plus d’options" title="Plus d’options"><i class="fas fa-ellipsis-vertical" aria-hidden="true"></i></button>
+                        <div class="st-menu-items" id="st-menu-items" hidden>
+                            <% if (challengesOn) { %><a class="st-narrow" href="/app/code-pratique?defis=1" data-turbo="false" data-act="defis"><i class="fas fa-flag-checkered" aria-hidden="true"></i>Défis de code</a><% } %>
+                            <% if (togetherAvailable) { %><a class="st-narrow" href="/app/code-pratique<%= togetherOn ? '' : '?ensemble=1' %>" data-turbo="false"><i class="fas fa-<%= togetherOn ? 'user' : 'users' %>" aria-hidden="true"></i><%= togetherOn ? 'Revenir en Solo' : 'Coder ensemble' %></a><% } %>
+                            <button type="button" data-act="copy"><i class="fas fa-copy" aria-hidden="true"></i>Copier le code</button>
+                            <% if (!togetherOn) { %><button type="button" data-act="paste" hidden><i class="fas fa-paste" aria-hidden="true"></i>Coller</button><% } %>
+                            <button type="button" data-act="download"><i class="fas fa-download" aria-hidden="true"></i>Télécharger</button>
+                            <a href="/app/code-pratique" target="_blank" rel="noopener" data-act="tab"><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i>Ouvrir dans un nouvel onglet</a>
+                            <button type="button" data-act="restart" hidden><i class="fas fa-rotate-left" aria-hidden="true"></i>Revenir au fichier du cours</button>
+                            <button type="button" class="st-danger" data-act="clear"><i class="fas fa-eraser" aria-hidden="true"></i>Effacer le code</button>
+                        </div>
+                    </div>
                 </div>
             </div>
-        </div>
+        </header>
 
         <div id="practice-file-notice" class="practice-file-notice" hidden>
-            Exercice chargé depuis le cours : <strong id="practice-file-name"></strong>. Modifiez-le puis cliquez sur « Exécuter le code ».
+            <span>Fichier du cours : <strong id="practice-file-name"></strong></span>
+            <button type="button" class="st-notice-close" aria-label="Masquer ce message" title="Masquer" onclick="this.parentNode.hidden = true"><i class="fas fa-times" aria-hidden="true"></i></button>
         </div>
 
         <% if (challengesOn) { %><section id="cc-panel" class="cc-panel" aria-label="Défis de code" hidden></section><% } %>
@@ -1303,7 +1321,6 @@ const cOn = algoOn && typeof cLanguage !== 'undefined' && cLanguage; %>
                             </div>
                             <span class="cp-panel-filename" id="python-filename">main.py</span>
                         </div>
-                        <% if (algoOn) { %><button class="cp-duo" id="cp-duo" type="button" aria-pressed="false" title="Voir l’algorithme et le Python ensemble"><i class="fas fa-table-columns" aria-hidden="true"></i>Algo + Python</button><% } %>
                         <span class="cp-panel-badge">Python 3</span>
                     </div>
                     <div class="cp-editor-body" id="py-editor-body">
@@ -1316,9 +1333,9 @@ const cOn = algoOn && typeof cLanguage !== 'undefined' && cLanguage; %>
                     <div class="cp-editor-footer">
                         <div style="display:flex; gap:10px;">
                             <button class="cp-run-btn" id="run-btn" onclick="runPython()" title="Exécuter le code (Ctrl + Entrée)" aria-label="Exécuter le code">
-                                <i class="fas fa-play" aria-hidden="true"></i><span class="cp-action-label">Exécuter le code</span>
+                                <i class="fas fa-play" aria-hidden="true"></i><span class="cp-action-label">Exécuter</span>
                             </button>
-                            <% if (challengesOn) { %><button class="cp-run-btn cc-verify-btn" id="cc-verify-btn" type="button" hidden><i class="fas fa-list-check" aria-hidden="true"></i><span class="cp-action-label">Vérifier ma solution</span></button><% } %>
+                            <% if (challengesOn) { %><button class="cp-run-btn cc-verify-btn" id="cc-verify-btn" type="button" hidden><i class="fas fa-list-check" aria-hidden="true"></i><span class="cp-action-label">Vérifier</span></button><% } %>
                             <% if (togetherOn) { %><button class="cp-export-btn" id="cp-stop-room-run" type="button" hidden>Arrêter</button><% } %>
                             <button class="cp-export-btn" onclick="exportPythonCode()" title="Exporter en .py" aria-label="Exporter en .py">
                                 <i class="fas fa-download" aria-hidden="true"></i><span class="cp-action-label">Exporter</span>
@@ -1513,8 +1530,10 @@ function readCodeDraft(name, fallback) {
     catch (_) { return fallback; }
 }
 
+const codeDraftSeen = {}; // the last value this tab wrote or took: another value in the storage comes from another tab (code-studio.js)
+
 function saveCodeDraft(name, value) {
-    try { localStorage.setItem(CP_DRAFT_PREFIX + name, value); }
+    try { localStorage.setItem(CP_DRAFT_PREFIX + name, value); codeDraftSeen[name] = value; }
     catch (error) { console.warn('Could not save the local code draft:', error.message); }
 }
 
@@ -1912,18 +1931,7 @@ function copyCode() {
     else if (currentWebTab === 'html') code = webHtmlEditor.getValue();
     else if (currentWebTab === 'css')  code = webCssEditor.getValue();
     else code = webJsEditor.getValue();
-    navigator.clipboard.writeText(code).then(() => {
-        // Icon-only feedback so the compact header button keeps its size; the state is in its label.
-        const btn = document.querySelector('.cp-btn-toolbar:last-child');
-        btn.innerHTML = '<i class="fas fa-check" aria-hidden="true"></i>';
-        btn.title = 'Code copié';
-        btn.setAttribute('aria-label', 'Code copié');
-        setTimeout(() => {
-            btn.innerHTML = '<i class="fas fa-copy" aria-hidden="true"></i>';
-            btn.title = 'Copier le code';
-            btn.setAttribute('aria-label', 'Copier le code');
-        }, 1500);
-    });
+    navigator.clipboard.writeText(code).then(() => window.syntaStudio?.note('Code copié'), () => window.syntaStudio?.note('Copie impossible. Sélectionne le code puis copie-le.'));
 }
 
 // ----------------------------------------------------------------
@@ -1932,6 +1940,7 @@ function copyCode() {
 // ----------------------------------------------------------------
 // INPUT MODAL helpers
 // ----------------------------------------------------------------
+let inputReturnFocus = null; // where the cursor was before the questions of the program
 function showInputModal(prompt, alreadyPrinted = false) {
     return new Promise((resolve) => {
         const overlay = document.getElementById('input-modal-overlay');
@@ -1943,7 +1952,8 @@ function showInputModal(prompt, alreadyPrinted = false) {
         promptEl.textContent = prompt || 'Entrez une valeur :';
         field.value = '';
         overlay.classList.add('show');
-        setTimeout(() => field.focus(), 80);
+        if (document.activeElement !== field) inputReturnFocus = document.activeElement;
+        const focusTimer = setTimeout(() => field.focus(), 80);
 
         // Show prompt in console too
         if (!alreadyPrinted) appendConsole('<span class="console-input-prompt">' + escapeHtml(prompt) + '</span>');
@@ -1951,6 +1961,13 @@ function showInputModal(prompt, alreadyPrinted = false) {
         function submit() {
             const val = field.value;
             overlay.classList.remove('show');
+            clearTimeout(focusTimer);
+            // A little later: between two questions the phone keyboard stays open, after the last one it closes.
+            setTimeout(() => {
+                if (overlay.classList.contains('show') || (document.activeElement !== field && document.activeElement !== document.body)) return;
+                field.blur();
+                if (matchMedia('(pointer: fine)').matches && inputReturnFocus?.isConnected) inputReturnFocus.focus({ preventScroll: true });
+            }, 160);
             okBtn.removeEventListener('click', submit);
             field.removeEventListener('keydown', keyHandler);
             // Echo the typed value in console
@@ -2033,10 +2050,7 @@ function runPython() {
     }
     pythonRunInProgress = true;
     if (runBtn) runBtn.disabled = true;
-    const originalBtnHTML = runBtn?.innerHTML || '';
-    const originalBtnBg = runBtn?.style.background || '';
-    const originalBtnTitle = runBtn?.title || 'Exécuter le code';
-    const originalBtnLabel = runBtn?.getAttribute('aria-label') || 'Exécuter le code';
+    const atRest = runButtonAtRest(runBtn);
     
     if (runBtn) {
         runBtn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i>';
@@ -2051,10 +2065,7 @@ function runPython() {
     function outf(text) { appendConsole('<span class="console-output">' + escapeHtml(text) + '</span>'); }
     function errf(err)  {
         const msg = err.toString();
-        // Add structured error output to console with a manual Bugi action button
-        const bugiBtnHTML = `<button onclick="askAiDebugger()" style="margin-top:12px; padding:6px 12px; border:none; border-radius:6px; background:#a855f7; color:white; font-family:'Tajawal',sans-serif; cursor:pointer; font-size:13px; font-weight:600;"><i class="fas fa-magic"></i> 🐞 Voir l'explication de Bugi</button>`;
-        
-        appendConsole('\n<span class="console-error" style="display:block; padding:8px; border-left:3px solid #ef4444; background:rgba(239,68,68,0.1); border-radius:0 4px 4px 0; margin-top:8px;">❌ <strong>Erreur :</strong><br>' + escapeHtml(msg) + '<br>' + bugiBtnHTML + '</span>\n');
+        appendConsole(consoleErrorHTML(msg)); // with a button to ask Bugi
         
         if (runBtn) {
             runBtn.innerHTML = '<i class="fas fa-exclamation-triangle" aria-hidden="true"></i>';
@@ -2067,14 +2078,7 @@ function runPython() {
         // Highlight Bugi button but do not interrupt the student automatically
         triggerBugiError();
         
-        setTimeout(() => {
-            if (runBtn) {
-                runBtn.innerHTML = originalBtnHTML;
-                runBtn.title = originalBtnTitle;
-                runBtn.setAttribute('aria-label', originalBtnLabel);
-                runBtn.style.background = originalBtnBg;
-            }
-        }, 2500);
+        if (runBtn) runBtn.restTimer = setTimeout(() => resetPythonRunButton(runBtn, atRest), 2500);
     }
 
     Sk.configure({
@@ -2109,14 +2113,7 @@ function runPython() {
                 runBtn.style.opacity = '1';
             }
             
-            setTimeout(() => {
-                if (runBtn) {
-                    runBtn.innerHTML = originalBtnHTML;
-                    runBtn.title = originalBtnTitle;
-                    runBtn.setAttribute('aria-label', originalBtnLabel);
-                    runBtn.style.background = originalBtnBg;
-                }
-            }, 2000);
+            if (runBtn) runBtn.restTimer = setTimeout(() => resetPythonRunButton(runBtn, atRest), 2000);
             
             if(module && module.$d) {
                 renderStateVisualizer(module.$d);
@@ -2176,13 +2173,13 @@ function appendPythonRuntimeOutput(text, className = 'console-output cp-console-
     consoleElement.scrollTop = consoleElement.scrollHeight;
 }
 
+function consoleErrorHTML(message) {
+    return '\n<span class="console-error" style="display:block; margin-top:8px; padding:10px 12px; border-left:3px solid #ff7777; background:rgba(255,119,119,.1);"><strong>Erreur :</strong><br>' + escapeHtml(message) +
+        '<br><button type="button" onclick="askAiDebugger()" style="min-height:40px; margin-top:10px; padding:0 14px; border:1px solid #79d3ea; border-radius:8px; background:transparent; color:#79d3ea; font:700 14px/1.2 \'Tajawal\',sans-serif; cursor:pointer;">Voir l’explication de Bugi</button></span>\n';
+}
+
 function appendPyodideError(message) {
-    const bugiBtnHTML = `<button onclick="askAiDebugger()" style="margin-top:12px; padding:6px 12px; border:none; border-radius:6px; background:#a855f7; color:white; font-family:'Tajawal',sans-serif; cursor:pointer; font-size:13px; font-weight:600;"><i class="fas fa-magic"></i> 🐞 Voir l'explication de Bugi</button>`;
-    appendConsole(
-        '\n<span class="console-error" style="display:block; padding:8px; border-left:3px solid #ef4444; background:rgba(239,68,68,0.1); border-radius:0 4px 4px 0; margin-top:8px;">❌ <strong>Erreur :</strong><br>' +
-        escapeHtml(message || 'Erreur Python') +
-        '<br>' + bugiBtnHTML + '</span>\n'
-    );
+    appendConsole(consoleErrorHTML(message || 'Erreur Python'));
     triggerBugiError();
 }
 
@@ -2226,6 +2223,13 @@ function renderPyodideVariables(variables) {
     });
 }
 
+/** The run button as it looks at rest, read once: a second run during « ✓ » must not take « ✓ » for its normal look. */
+function runButtonAtRest(runButton) {
+    if (!runButton) return null;
+    clearTimeout(runButton.restTimer);
+    return runButton.atRest ||= { html: runButton.innerHTML, title: runButton.title, label: runButton.getAttribute('aria-label'), background: runButton.style.background };
+}
+
 function resetPythonRunButton(runButton, original) {
     if (!runButton || !original) return;
     runButton.disabled = false;
@@ -2240,12 +2244,7 @@ async function runPythonWithPyodide(code) {
     const runButton = document.getElementById('run-btn');
     const statusText = document.getElementById('cp-status-text');
     const runId = ++pyodideRunSequence;
-    const originalBtn = {
-        html: runButton?.innerHTML || '',
-        title: runButton?.title || 'Exécuter le code',
-        label: runButton?.getAttribute('aria-label') || 'Exécuter le code',
-        background: runButton?.style.background || ''
-    };
+    const originalBtn = runButtonAtRest(runButton);
 
     clearConsole();
     pythonRunInProgress = true;
@@ -2295,7 +2294,7 @@ async function runPythonWithPyodide(code) {
                 runButton.setAttribute('aria-label', 'Exécution réussie');
                 runButton.style.background = '#10b981';
                 runButton.style.opacity = '1';
-                setTimeout(() => resetPythonRunButton(runButton, originalBtn), 2000);
+                runButton.restTimer = setTimeout(() => resetPythonRunButton(runButton, originalBtn), 2000);
             }
         } else {
             appendPyodideError(result.error || 'Erreur Python');
@@ -2306,7 +2305,7 @@ async function runPythonWithPyodide(code) {
                 runButton.setAttribute('aria-label', 'Erreur d’exécution');
                 runButton.style.background = '#ef4444';
                 runButton.style.opacity = '1';
-                setTimeout(() => resetPythonRunButton(runButton, originalBtn), 2500);
+                runButton.restTimer = setTimeout(() => resetPythonRunButton(runButton, originalBtn), 2500);
             }
         }
     } catch (error) {
@@ -2318,7 +2317,7 @@ async function runPythonWithPyodide(code) {
             runButton.setAttribute('aria-label', 'Erreur d’exécution');
             runButton.style.background = '#ef4444';
             runButton.style.opacity = '1';
-            setTimeout(() => resetPythonRunButton(runButton, originalBtn), 2500);
+            runButton.restTimer = setTimeout(() => resetPythonRunButton(runButton, originalBtn), 2500);
         }
     } finally {
         showPythonResultOnMobile();
@@ -2423,8 +2422,8 @@ function clearConsole() {
 }
 
 function showConsoleWelcome() {
-    appendConsole('<span class="console-ready">Bienvenue dans Code Pratique</span>\n');
-    appendConsole('<span class="console-comment">Modifie ton programme, puis clique sur « Exécuter le code ».</span>\n');
+    appendConsole('<span class="console-ready">Bienvenue dans Synta Studio</span>\n');
+    appendConsole('<span class="console-comment">Modifie ton programme, puis clique sur « Exécuter ».</span>\n');
     appendConsole('<span class="console-comment">Le résultat et les réponses à input() apparaissent ici. Raccourci : Ctrl + Entrée.</span>\n');
 }
 
@@ -2902,6 +2901,49 @@ async function askAiDebugger() {
 // ----------------------------------------------------------------
 // INIT — mount CodeMirror editors
 // ----------------------------------------------------------------
+// Enter inside a structure: after « for … : » the next line is already moved in, and « else: » goes back under its « if ».
+function pythonIndentAfter(text) { // text: the line, up to the cursor
+    return /^\s*/.exec(text)[0] + (/:\s*(?:#[^"']*)?$/.test(text) && !/^\s*#/.test(text) ? '    ' : '');
+}
+
+function pythonEnter(cm) {
+    const at = cm.getCursor();
+    let before = cm.getLine(at.line).slice(0, at.ch);
+    if (cm.somethingSelected() || pythonIndentAfter(before) === /^\s*/.exec(before)[0]) { cm.execCommand('newlineAndIndent'); return; }
+    cm.operation(() => {
+        const width = /^\s*/.exec(before)[0].length;
+        if (/^\s*(?:else|elif|except|finally)\b/.test(before)) {
+            for (let line = at.line - 1, limit = Infinity; line >= 0 && limit > 0; line--) {
+                const above = cm.getLine(line), indent = /^\s*/.exec(above)[0].length;
+                if (!above.trim() || indent >= limit) continue;
+                limit = indent;
+                if (indent > width || !/^\s*(?:if|elif|for|while|try|except)\b/.test(above)) continue;
+                if (indent < width) { cm.replaceRange(' '.repeat(indent), { line: at.line, ch: 0 }, { line: at.line, ch: width }); before = ' '.repeat(indent) + before.slice(width); }
+                break;
+            }
+        }
+        cm.replaceSelection('\n' + pythonIndentAfter(before));
+    });
+}
+
+// Backspace in the empty start of a line goes back one whole level.
+function indentBackspace(cm) {
+    const at = cm.getCursor();
+    if (cm.somethingSelected() || !at.ch || /\S/.test(cm.getLine(at.line).slice(0, at.ch))) return CodeMirror.Pass;
+    cm.replaceRange('', { line: at.line, ch: at.ch - ((at.ch - 1) % 4 + 1) }, at, '+delete');
+}
+
+function indentTab(cm) { if (cm.somethingSelected()) cm.indentSelection('add'); else cm.execCommand('insertSoftTab'); }
+
+// Some phone keyboards add the new line without an Enter key the editor can see: the spaces are added here.
+function indentPhoneEnter(cm, indentAfter) {
+    cm.on('beforeChange', (editor, change) => {
+        if (!change.update || !/^(?:\+input|\*compose)/.test(change.origin || '') || change.text.length !== 2 || change.text[1]) return;
+        const indent = indentAfter(editor.getLine(change.from.line).slice(0, change.from.ch) + change.text[0]);
+        if (indent) change.update(null, null, [change.text[0], indent]);
+    });
+}
+
 function initEditors() {
     // Clear any previous CodeMirror instances from DOM
     ['py-editor-body','web-pane-html','web-pane-css','web-pane-js'].forEach(id => {
@@ -2927,19 +2969,14 @@ function initEditors() {
         lineWrapping: true,
         extraKeys: {
             'Ctrl-Enter': runPython,
-            'Enter': function(cm) {
-                const cursor  = cm.getCursor();
-                const line    = cm.getLine(cursor.line);
-                const trimmed = line.trimEnd();
-                if (trimmed.endsWith(':')) {
-                    const indent = line.match(/^\s*/)[0];
-                    cm.replaceSelection('\n' + indent + '    ');
-                } else {
-                    cm.execCommand('newlineAndIndent');
-                }
-            }
+            'Enter': pythonEnter,
+            'Backspace': indentBackspace,
+            'Tab': indentTab,
+            'Shift-Tab': 'indentLess'
         }
     });
+    indentPhoneEnter(pyEditor, pythonIndentAfter);
+    pyEditor.getInputField().setAttribute('aria-label', 'Programme Python');
 
     // ---- WEB editors — initialize ALL even if hidden so CodeMirror has correct size ----
     // We force them visible temporarily, init, then hide again
@@ -3066,6 +3103,7 @@ function loadPracticeStarterFile() {
     saveCodeDraft('python', starter.code);
     document.getElementById('practice-file-name').textContent = starter.fileName || 'exercice.py';
     document.getElementById('practice-file-notice').hidden = false;
+    pyEditor.syntaCourseFile = starter.code;
     document.getElementById('python-filename').textContent = starter.fileName || 'exercice.py';
 }
 
@@ -3096,10 +3134,11 @@ document.addEventListener('turbo:load', function() {
 });
 </script>
 <% if (togetherOn) { %><script type="module" src="/api/practice-ensemble/editor-v2.js" data-turbo-track="reload"></script><% } %>
-<% if (!(typeof embed !== 'undefined' && embed)) { %><script src="/js/code-workspace.js?v=2"></script><% } %>
+<% if (!(typeof embed !== 'undefined' && embed)) { %><script src="/js/code-workspace.js?v=3"></script><% } %>
 <% if (algoOn) { %><script src="/js/algo-python.js?v=1"></script>
-<% if (cOn) { %><script src="/js/c-mode.js?v=1"></script><% } %>
-<script src="/js/algo-mode.js?v=1"></script><% } %>
+<% if (cOn) { %><script src="/js/c-mode.js?v=2"></script><% } %>
+<script src="/js/algo-mode.js?v=2"></script><% } %>
+<% if (!(typeof embed !== 'undefined' && embed)) { %><script src="/js/code-studio.js?v=1"></script><% } %>
 <% if (challengesOn) { %><script src="/js/code-challenges.js?v=5"></script><% } %>
 </body>
 </html>

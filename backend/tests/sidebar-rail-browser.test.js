@@ -17,7 +17,7 @@ const helperSource = (await readFile(new URL("./timed-offer-browser.js", import.
 const { withTimedOfferBrowser } = await import("data:text/javascript;base64," + Buffer.from(helperSource).toString("base64"));
 
 const ready = process.env.BUGI_QA_POSTGRES_PORT && process.env.TIMED_QA_CHROME;
-const PAGES = ["/dashboard", "/app/courses", "/app/calendar", "/app/paiement", "/app/offers", "/app/code-pratique", "/app/profile"];
+const PAGES = ["/dashboard", "/app/courses", "/app/calendar", "/app/paiement", "/app/offers", "/app/profile"];
 
 test("global collapsible sidebar on desktop student pages (Chrome)", { skip: !ready, timeout: 300000 }, async t => {
   const connection = { host: "127.0.0.1", port: Number(process.env.BUGI_QA_POSTGRES_PORT), user: "bugi_qa", password: "bugi-synthetic-local-only", ssl: false };
@@ -112,25 +112,16 @@ test("global collapsible sidebar on desktop student pages (Chrome)", { skip: !re
         assert.equal((await layout()).rail, false, "expanded preference survives refresh");
       });
 
-      await t.test("Code Pratique Solo: CodeMirror 5 resizes without losing code; run still works", async () => {
+      await t.test("Code Pratique (« Synta Studio »): no sidebar, the editor has the whole width; run still works", async () => {
         await open("/app/code-pratique", token, 1280);
         await until(() => evaluate("typeof pyEditor !== 'undefined' && !!pyEditor && !!document.querySelector('.CodeMirror')"), "Solo editor");
         await evaluate("pyEditor.setValue('rail_value = 7\\nprint(rail_value * 6)')");
-        const width = () => evaluate("Math.round(document.querySelector('.CodeMirror').getBoundingClientRect().width)");
-        const before = await width();
-        await evaluate("document.getElementById('sidebar-rail-toggle').click()");
-        await settle();
-        const after = await width();
-        assert.ok(after > before + 150, `editor grew with the content area (${before} → ${after})`);
-        // CodeMirror re-measured after the resize event: its own coordinates fall inside the resized wrapper.
+        assert.deepEqual(await evaluate("[Math.round(document.querySelector('.CodeMirror').getBoundingClientRect().width), !!document.getElementById('app-sidebar')?.offsetParent]"), [1280, false]);
         assert.equal(await evaluate("(() => { const w = document.querySelector('.CodeMirror').getBoundingClientRect(), c = pyEditor.charCoords({ line: 1, ch: 12 }, 'window'); return c.left > w.left && c.right < w.right && c.top >= w.top; })()"), true, "CodeMirror coordinates follow the new width");
         assert.equal(await evaluate("pyEditor.getValue()"), "rail_value = 7\nprint(rail_value * 6)");
         await evaluate("document.getElementById('run-btn').click()");
-        await until(() => evaluate("document.getElementById('py-console').textContent.includes('42')"), "Solo execution after resize");
+        await until(() => evaluate("document.getElementById('py-console').textContent.includes('42')"), "Solo execution");
         await shot("sidebar-collapsed-code-1280");
-        await evaluate("document.getElementById('sidebar-rail-toggle').click()");
-        await settle();
-        assert.equal(await evaluate("pyEditor.getValue()"), "rail_value = 7\nprint(rail_value * 6)", "code kept after expanding");
       });
 
       await t.test("cinema mode collapses temporarily and restores the saved preference", async () => {

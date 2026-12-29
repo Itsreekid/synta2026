@@ -1,11 +1,7 @@
 
 #cp-ensemble [hidden],#cp-participants[hidden],#py-visualizer[hidden],#cp-stop-room-run[hidden],#cp-stop-console-run[hidden]{display:none!important}
-.cp-ensemble-modes{display:inline-flex;gap:3px;padding:3px;border:1px solid #dbe5ec;border-radius:12px;background:#edf3f7;white-space:nowrap}
-.cp-ensemble-modes a{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 .7rem;border-radius:8px;color:#416176;text-decoration:none;font-size:.83rem;font-weight:700}
-.cp-ensemble-modes a:hover{background:#e0edf5;color:#11394f}
-.cp-ensemble-modes a[aria-current=page]{background:#fff;color:#103e58;box-shadow:0 1px 4px #0b354827}
-.cp-ensemble-modes a[aria-current=page] i{color:#087d9f}
 .cp-ensemble-controls,.cp-ensemble-controls *{box-sizing:border-box}
+.cp-ensemble-controls :is(button,summary,select):focus-visible,#cp-ensemble-dialog :is(button,input):focus-visible,#cp-participants :is(button,summary):focus-visible,.cp-ensemble-tabs button:focus-visible{outline:2px solid #219ebc;outline-offset:2px}
 .cp-ensemble-controls{position:relative;flex:none;min-width:0;color:#15394f;font-size:.83rem}
 .cp-session-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 11px;background:#fff;border:1px solid #dce7ef;border-radius:13px;box-shadow:0 3px 10px #07334b08}
 .cp-session-identity,.cp-session-actions,.cp-mini-roster,.cp-dialog-roster,.cp-session-context{display:flex;align-items:center;gap:8px;min-width:0}
@@ -42,7 +38,6 @@
 .cp-menu-items button{color:#163c50;background:transparent;border:0;border-radius:6px;min-height:36px;text-align:left;padding:0 9px;white-space:nowrap;font:inherit;cursor:pointer}
 .cp-menu-items button:hover{background:#eff5f9}
 .cp-menu-items .cp-danger{color:#a52c2c}
-.cp-ensemble-modes a:focus-visible,.cp-ensemble-controls :is(button,summary,select):focus-visible,#cp-ensemble-dialog :is(button,input):focus-visible,#cp-participants :is(button,summary):focus-visible,.cp-ensemble-tabs button:focus-visible{outline:2px solid #219ebc;outline-offset:2px}
 #cp-session-feedback{margin:.35rem .4rem 0;color:#2b654a}
 #cp-session-feedback[data-error=true]{color:#a02c2c}
 #cp-ensemble-recovery{display:inline-flex;align-items:center;gap:5px;margin:.35rem .3rem 0;font-size:.76rem;color:#49667a}
@@ -103,8 +98,6 @@
 #cp-ensemble-runner{display:none}
 @media(max-width:1024px){.cp-action-copies span{display:none}}
 @media(max-width:700px){
- .cp-ensemble-modes a{min-height:38px;padding:0 .48rem}
- .cp-ensemble-modes a i{display:none}
  .cp-session-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:7px}
  .cp-session-identity,.cp-session-actions{grid-column:1/-1}
  .cp-session-actions{width:100%;margin:0}
@@ -122,9 +115,6 @@
 @media(max-width:420px){
  .cp-session-selector select{max-width:112px}
  .cp-session-actions .cp-action{padding-inline:.48rem}
- .cp-ensemble-available .ide-ribbon .cp-toolbar-group{display:contents}
- .cp-ensemble-available .ide-ribbon .cp-toolbar{grid-row:1;grid-column:2}
- .cp-ensemble-available .ide-ribbon .cp-ensemble-modes{grid-row:2;grid-column:1/-1;justify-self:end}
 }
 
 .cp-action-menu:not([open])>.cp-menu-items{display:none}
@@ -146,15 +136,6 @@ html.cp-dialog-open,html.cp-dialog-open body{overflow:hidden}
 #cp-ensemble-dialog-body>button{display:flex;width:100%;min-height:42px;margin:0 0 6px;padding:0 12px;align-items:center;border:1px solid #d4e2ea;border-radius:10px;background:#fff;color:#163c50;font:inherit;text-align:left;cursor:pointer}
 .cp-menu-items .cp-menu-mobile{display:none}
 @media(max-width:700px){
- /* One compact header row: brand icon (name kept for assistive tech), Solo/Ensemble, editor tools. */
- .cp-ensemble-available .ide-ribbon{display:flex!important;align-items:center;gap:8px;padding:8px 10px!important;min-height:0}
- .cp-ensemble-available .ide-ribbon .cp-brand{flex:none;gap:6px}
- .cp-ensemble-available .ide-ribbon .cp-brand-icon{width:34px;height:34px;font-size:.8rem}
- .cp-ensemble-available .ide-ribbon .cp-brand-text p,.cp-ensemble-available .ide-ribbon .cp-mode-tabs{display:none!important}
- .cp-ensemble-available .ide-ribbon .cp-toolbar-group{display:flex!important;align-items:center;gap:6px;margin-left:auto;min-width:0}
- .cp-ensemble-available .ide-ribbon .cp-ensemble-modes{grid-row:auto;grid-column:auto;justify-self:auto}
- .cp-ensemble-available .ide-ribbon .cp-toolbar{grid-row:auto;grid-column:auto;display:flex;gap:4px}
- .cp-ensemble-available .ide-ribbon .cp-btn-toolbar{width:36px;height:36px;min-height:36px}
  /* Session bar in a room: one row — team, save icon, invite, ⋯ (switching and copies move into ⋯). */
  #cp-ensemble.cp-in-room .cp-session-bar{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;padding:6px 8px}
  #cp-ensemble.cp-in-room .cp-session-identity,#cp-ensemble.cp-in-room .cp-session-selector,#cp-ensemble.cp-in-room #cp-open-copies{display:none!important}
@@ -174,21 +155,13 @@ html.cp-dialog-open,html.cp-dialog-open body{overflow:hidden}
  #cp-ensemble:not(.cp-in-room) .cp-session-selector select{max-width:none;width:100%}
  .cp-ensemble-available .mobile-workspace-tabs{padding:3px!important;gap:3px!important}
  .cp-ensemble-available .mobile-workspace-tabs .mobile-tab-btn{min-height:40px}
- /* Bugi stays small and over the empty right side of the editor footer (Run/Download are on the left). */
- #ai-wrapper-global{right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom))}
- #ai-wrapper-global .ai-fab{width:46px;height:46px}
 }
 @media(max-width:420px){
- .cp-ensemble-available .ide-ribbon .cp-brand-text{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
- .cp-ensemble-available .ide-ribbon .cp-ensemble-modes a{padding:0 .5rem}
 }
 @keyframes cp-pulse{50%{opacity:.35}}
 @media(prefers-reduced-motion:reduce){#cp-ensemble.cp-in-room .cp-save-state[data-state=loading]::before{animation:none}}
 @media(max-width:700px){
  .cp-ensemble-available .cp-page{gap:6px!important}
- .cp-ensemble-available .ide-ribbon{padding:5px 8px!important;border-radius:12px}
- .cp-ensemble-available .ide-ribbon .cp-ensemble-modes a{min-height:34px}
- .cp-ensemble-available .ide-ribbon .cp-btn-toolbar{width:34px;height:34px;min-height:34px}
  #cp-ensemble.cp-in-room .cp-session-bar{padding:4px 6px;min-height:0}
  #cp-ensemble.cp-in-room .cp-action,#cp-ensemble.cp-in-room .cp-action-menu summary{min-height:36px}
  .cp-ensemble-available .mobile-workspace-tabs .mobile-tab-btn{min-height:36px}

@@ -1,7 +1,7 @@
 // =====================================================
 // Code Pratique « Algo ». The student chooses: Python alone (the page as it always was), the algorithm alone, or both.
 // Alone, each side is its own program: writing an algorithm never changes the Python, and Exécuter runs its translation.
-// « Algo + Python » links them: typing on one side rewrites the other through algo-python.js. While the side being typed has a
+// « Duo » links them: typing on one side rewrites the other through algo-python.js. While the side being typed has a
 // mistake the other side is dimmed and read-only, so nothing is replaced by a wrong translation. Linking two different
 // programs replaces one of them, so the student is asked first.
 // Solo only (not embed, not Ensemble); hidden while a « Défi de code » is open.
@@ -41,6 +41,11 @@
   var OPEN = /^(?:si|pour|tant\s*que|r[ée]p[ée]ter|selon|d[ée]but)(?![\p{L}\p{N}_])/iu;
   var CLOSE = /^(?:fin(?:\s|_)?(?:si|pour|tant\s*que|selon)?|jusqu\s*['’]?\s*[àa].*)\s*$/i;
   var MIDDLE = /^sinon(?![\p{L}\p{N}_])/iu;
+  var phone = window.matchMedia('(max-width: 767px), (max-height: 500px) and (max-width: 1023px)'); // same as code-workspace.js
+  function deeper(text) { // the next line goes one level in
+    var word = text.replace(/(?:#|\/\/)[^"']*$/, '').trim();
+    return /(?:alors|faire|:)$/i.test(word) || /^(?:sinon|r[ée]p[ée]ter|d[ée]but|selon\b.*)$/i.test(word);
+  }
   function enter(cm) {
     var at = cm.getCursor(), text = cm.getLine(at.line), word = text.trim(), indent = /^\s*/.exec(text)[0].length;
     if (cm.somethingSelected() || at.ch < text.trimEnd().length) { cm.replaceSelection('\n' + ' '.repeat(Math.min(indent, at.ch))); return; }
@@ -55,8 +60,7 @@
         }
       }
     }
-    var deeper = /(?:alors|faire|:)\s*$/i.test(word) || /^(?:sinon|r[ée]p[ée]ter|d[ée]but|selon\b.*)$/i.test(word);
-    cm.replaceSelection('\n' + ' '.repeat(indent + (deeper ? 4 : 0)));
+    cm.replaceSelection('\n' + ' '.repeat(indent + (deeper(word) ? 4 : 0)));
   }
 
   function build() {
@@ -66,7 +70,7 @@
     [['algo', 'Algorithme'], ['python', 'Python']].forEach(function (pair) {
       var b = el('button', 'algo-tab algo-tab--' + pair[0], pair[1]);
       b.type = 'button';
-      b.addEventListener('click', function () { show(pair[0]); (pair[0] === 'algo' ? st.algo : st.py).focus(); });
+      b.addEventListener('click', function () { show(pair[0]); active().focus(); });
       host.appendChild(b);
       st.tabs[pair[0]] = b;
     });
@@ -85,6 +89,9 @@
     host.appendChild(keys);
     var pane = el('div', 'algo-pane');
     host.appendChild(pane);
+    var gutter = el('div', 'ws-gutter ws-gutter--v algo-gutter');
+    host.appendChild(gutter);
+    if (window.syntaWorkspace) window.syntaWorkspace.duoDivider(gutter, host, refresh);
     st.status = el('p', 'algo-status');
     st.status.setAttribute('role', 'status');
     st.status.hidden = true;
@@ -92,11 +99,13 @@
     st.algo = CodeMirror(pane, {
       value: '', mode: 'synta-algo', theme: 'synta', lineNumbers: true, matchBrackets: true, autoCloseBrackets: '()[]""',
       placeholder: 'Écris ton algorithme ici…', indentUnit: 4, tabSize: 4, lineWrapping: true, inputStyle: st.py.getOption('inputStyle'),
-      extraKeys: { 'Ctrl-Enter': function () { runPython(); }, Enter: enter, Tab: function (cm) { if (cm.somethingSelected()) cm.indentSelection('add'); else cm.replaceSelection('    '); }, 'Shift-Tab': 'indentLess' },
+      extraKeys: { 'Ctrl-Enter': function () { runPython(); }, Enter: enter, Backspace: indentBackspace, Tab: indentTab, 'Shift-Tab': 'indentLess' },
     });
     st.algo.getInputField().setAttribute('aria-label', 'Algorithme');
     st.algo.on('change', function () { if (!st.busy) typed('algo'); });
+    indentPhoneEnter(st.algo, function (text) { return /^\s*/.exec(text)[0] + (deeper(text) ? '    ' : ''); });
     st.algo.on('focus', function () { st.pane = 'algo'; });
+    if (window.syntaStudio) window.syntaStudio.track(st.algo);
     if (window.ResizeObserver) new ResizeObserver(refresh).observe(host);
   }
 
@@ -111,8 +120,21 @@
     st.pane = pane;
     st.host.dataset.algoPane = pane;
     Object.keys(st.tabs).forEach(function (key) { st.tabs[key].setAttribute('aria-pressed', String(key === pane)); });
+    marks();
     refresh();
   }
+
+  function active() { return st.on && (!st.duo || st.pane === 'algo') ? st.algo : st.py; }
+
+  // One switch: with « Duo » on a phone, « Algorithme » and « Python » choose the side to show.
+  function marks() {
+    st.nav.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(st.duo ? phone.matches && b.dataset.lang === st.pane : b.dataset.lang === st.mode)); });
+    if (st.both) { st.both.hidden = st.nav.hidden; st.both.setAttribute('aria-pressed', String(st.duo)); }
+    if (window.syntaStudio) window.syntaStudio.sync();
+  }
+
+  // Changing language never opens the phone keyboard by itself; it stays open when the student was typing.
+  function focusCode(typing) { if (typing || !phone.matches) (window.syntaC && window.syntaC.on() ? window.syntaC.editor() : active()).focus(); }
 
   function typed(source) {
     st.source = source;
@@ -233,8 +255,7 @@
     else disable();
     label(mode === 'algo');
     st.mode = mode;
-    st.nav.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.lang === mode || (mode === 'duo' && b.dataset.lang !== 'c'))); });
-    if (st.both) { st.both.hidden = mode === 'c' || st.nav.hidden; st.both.setAttribute('aria-pressed', String(mode === 'duo')); }
+    marks();
     if (remember) saveCodeDraft('langage', mode);
   }
 
@@ -247,16 +268,18 @@
     var mine = st;
     editor.on('change', function () { if (st === mine && st.duo && !st.busy) typed('python'); });
     editor.on('focus', function () { if (st === mine) st.pane = 'python'; });
+    [nav, st.both].forEach(function (node) { if (node) node.addEventListener('mousedown', function (event) { event.preventDefault(); }); });
     nav.addEventListener('click', function (event) {
-      var b = event.target.closest('button[data-lang]');
-      if (!b) return;
-      setMode(b.dataset.lang, true);
-      (b.dataset.lang === 'c' ? window.syntaC.editor() : st.on ? st.algo : st.py).focus();
+      var b = event.target.closest('button[data-lang]'), typing = host.contains(document.activeElement);
+      if (!b || st !== mine) return;
+      if (st.duo && phone.matches && b.dataset.lang !== 'c') show(b.dataset.lang); else setMode(b.dataset.lang, true);
+      focusCode(typing);
     });
     if (st.both) st.both.addEventListener('click', function () { // again: back to the side the student was on
       if (st !== mine) return;
+      var typing = host.contains(document.activeElement);
       setMode(st.duo ? st.pane : 'duo', true);
-      (st.on && st.pane === 'algo' ? st.algo : st.py).focus();
+      focusCode(typing);
     });
     if (nav.hidden) return;
     var last = readCodeDraft('langage', 'python');
@@ -277,7 +300,7 @@
     code: function () { return st && st.on && !st.duo ? st.algo.getValue() : null; },
     clear: function () { st.algo.setValue(''); st.algo.focus(); },
     /** A runtime error counts the lines of the Python, which is not on screen. */
-    afterError: function () { if (st && st.on && !st.duo) appendConsole('<span class="console-comment">Le numéro de ligne est celui du Python. Clique sur « Algo + Python » pour le voir.</span>\n'); },
+    afterError: function () { if (st && st.on && !st.duo) appendConsole('<span class="console-comment">Le numéro de ligne est celui du Python. Clique sur « Duo » pour le voir.</span>\n'); },
     /** « Copier » takes the side the student is working on. */
     copyText: function () { return st && st.on && st.pane === 'algo' ? st.algo.getValue() : null; },
     /** A « Défi de code » is solved in Python, in its own draft. */
@@ -290,7 +313,21 @@
     },
     state: function () { return st && { on: st.on, mode: st.mode, source: st.source, problem: st.problem, algo: st.algo && st.algo.getValue(), python: st.py.getValue() }; },
     editor: function () { return st && st.algo; },
+    /** The editor the student works in: { cm, algo }. */
+    active: function () { return st && { cm: active(), algo: active() === st.algo }; },
+    /** The drafts changed in another tab: show them, or leave « Duo » when the two sides are no longer the same program. */
+    adopt: function () {
+      if (!st || !st.on) return;
+      clearTimeout(st.timer);
+      st.timer = null;
+      var draft = readDraft(), python = readCodeDraft('python', st.py.getValue());
+      if (st.duo && (draft.algo !== draft.pair || draft.python !== python)) { put(st.py, python); setMode(st.pane); return; }
+      if (typeof draft.algo === 'string') put(st.algo, draft.algo);
+      if (st.duo) { put(st.py, python); st.source = draft.source || 'algo'; }
+      sync();
+    },
   };
+  phone.addEventListener('change', function () { if (st) marks(); });
   document.addEventListener('turbo:load', boot);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

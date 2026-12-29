@@ -225,7 +225,7 @@ async function browserChecks(room,invitation,token,origin) {
       await b.command('Emulation.setDeviceMetricsOverride',{width,height:width<500?800:1024,deviceScaleFactor:1,mobile:width<500});
       await delay(150);
       const m=await b.evaluate(`(()=>{const r=s=>document.querySelector(s)?.getBoundingClientRect();
-        const ribbon=r('.ide-ribbon'),bar=r('#cp-ensemble .cp-session-bar'),editor=r('#cp-room-editor'),run=r('#run-btn'),fab=r('#ai-wrapper-global .ai-fab'),invite=r('#cp-invite-session');
+        const ribbon=r('.ide-ribbon'),bar=r('#cp-ensemble .cp-session-bar'),editor=r('#cp-room-editor'),run=r('#run-btn'),fab=r('#ai-launcher'),invite=r('#cp-invite-session');
         const hit=(a,b)=>a&&b&&a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom;
         return {ribbon:ribbon.height,bar:bar.height,editor:editor.height,vh:innerHeight,tabs:document.querySelectorAll('.mobile-workspace-tabs .mobile-tab-btn').length,
           runVisible:run.width>0&&run.bottom<=innerHeight,fabOnRun:hit(fab,run),fabOnBar:hit(fab,bar),inviteVisible:!!invite&&invite.width>0,
@@ -293,17 +293,25 @@ async function browserChecks(room,invitation,token,origin) {
     await b.evaluate("document.querySelector('#cp-ensemble-dialog input[value=draft]').click(); document.querySelector('.cp-dialog-actions .cp-action-primary').click()");
     await b.until(()=>b.evaluate("practiceEnsemble.getCode() === 'creation_draft = 81' && document.getElementById('cp-ensemble-status').dataset.state === 'saved'"),'draft explicitly imported and saved');
     assert.equal(await b.evaluate("localStorage.getItem('synta:code-pratique:draft:python')"),'creation_draft = 81');
-    // Global sidebar rail: CodeMirror 6 follows the width change; code, save state and the socket are untouched.
+    // « Synta Studio » has no sidebar: CodeMirror 6 follows the window; code, save state and the socket are untouched.
     {
-      const before=await b.evaluate("({w:document.querySelector('#cp-room-editor .cm-editor').getBoundingClientRect().width,code:practiceEnsemble.getCode()})");
-      await b.evaluate("SyntaRail.set(true)");
+      const look=()=>b.evaluate("({w:document.querySelector('#cp-room-editor .cm-editor').getBoundingClientRect().width,code:practiceEnsemble.getCode(),state:document.getElementById('cp-ensemble-status').dataset.state})");
+      const before=await look();
+      await b.command('Emulation.setDeviceMetricsOverride',{width:1600,height:900,deviceScaleFactor:1,mobile:false});
       await delay(400);
-      const after=await b.evaluate("({w:document.querySelector('#cp-room-editor .cm-editor').getBoundingClientRect().width,code:practiceEnsemble.getCode(),state:document.getElementById('cp-ensemble-status').dataset.state})");
+      const after=await look();
       assert.ok(after.w>before.w+150 && after.code===before.code && after.state==='saved','collaborative editor resized in place '+JSON.stringify({before,after}));
-      await shot('owner-desktop-rail-1280');
-      await b.evaluate("SyntaRail.set(false)");
-      await delay(400);
-      assert.equal(await b.evaluate("document.getElementById('cp-ensemble-status').dataset.state"),'saved','no reconnection after expanding');
+      await b.command('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
+      // Enter after « : » goes four spaces in, as in Solo.
+      await b.evaluate("practiceEnsemble.replace('')");
+      await b.evaluate("document.querySelector('#cp-room-editor .cm-content').focus()");
+      await b.command('Input.insertText',{text:'for i in range(3):'});
+      await b.command('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,text:'\r'});
+      await b.command('Input.insertText',{text:'print(i)'});
+      await delay(150);
+      assert.equal(await b.evaluate("practiceEnsemble.getCode()"),'for i in range(3):\n    print(i)');
+      await b.evaluate("practiceEnsemble.replace('creation_draft = 81')");
+      await b.until(()=>b.evaluate("document.getElementById('cp-ensemble-status').dataset.state === 'saved'"),'saved after typing');
     }
     await shot('owner-desktop-1280');
     await compact(390);
