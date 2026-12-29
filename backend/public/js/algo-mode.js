@@ -298,6 +298,8 @@
     },
     /** The algorithm when it is alone on screen, else null: export and Bugi use what the student sees. */
     code: function () { return st && st.on && !st.duo ? st.algo.getValue() : null; },
+    /** Leaving the page: do not wait for the end of the pause before saving. */
+    flush: function () { if (st && st.on) flush(); },
     clear: function () { st.algo.setValue(''); st.algo.focus(); },
     /** A runtime error counts the lines of the Python, which is not on screen. */
     afterError: function () { if (st && st.on && !st.duo) appendConsole('<span class="console-comment">Le numéro de ligne est celui du Python. Clique sur « Duo » pour le voir.</span>\n'); },

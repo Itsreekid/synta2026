@@ -372,6 +372,10 @@ test("Défis de code (Phase 3C v1) through the real routes", { skip: !process.en
           assert.equal(await evaluate("document.getElementById('python-filename').textContent"), "main.py");
           await openChallenge("pilote-3sc-defi-003");
           assert.equal(await evaluate("pyEditor.getValue()"), reference, "challenge draft kept");
+      // The same challenge continued in another tab: this one takes the newer program, never writes its old one over it.
+      assert.deepEqual(await evaluate(`(() => { const key = Object.keys(localStorage).find(k => k.startsWith('synta:code-pratique:challenge:') && localStorage.getItem(k) === pyEditor.getValue());
+        const mine = pyEditor.getValue(); localStorage.setItem(key, mine + '\\n# autre onglet'); window.dispatchEvent(new Event('storage'));
+        const taken = pyEditor.getValue() === mine + '\\n# autre onglet'; pyEditor.setValue(mine); return [taken, localStorage.getItem(key) === mine]; })()`), [true, true]);
           await evaluate("[...document.querySelectorAll('.cc-link')].find(b => b.textContent.startsWith('Recommencer')).click()");
           assert.match(await evaluate("window.lastConfirmation"), /Remplacer ton code/);
           assert.equal(await evaluate("pyEditor.getValue()"), "n = int(input())");

@@ -156,7 +156,7 @@
                             <a href="/app/courses" class="quick-btn" data-turbo="true">
                                 <span class="quick-icon ci-orange" aria-hidden="true"><i class="fas fa-book-open"></i></span><span class="quick-label">Cours</span>
                             </a>
-                            <a href="/app/code-pratique" class="quick-btn" data-turbo="true">
+                            <a href="/app/code-pratique" class="quick-btn" data-turbo="true" rel="noopener" data-studio>
                                 <span class="quick-icon ci-navy" aria-hidden="true"><i class="fas fa-code"></i></span><span class="quick-label">Code</span>
                             </a>
                             <a href="/app/calendar" class="quick-btn" data-turbo="true">
@@ -223,8 +223,8 @@
             <% } %>
             <nav class="welcome-sheet__more" aria-label="Autres façons de commencer">
                 <% if (welcome.coding) { %>
-                <a href="/app/code-pratique" data-welcome-go data-welcome-bugi><i class="fas fa-comment-dots" aria-hidden="true"></i> Poser une question à Bugi</a>
-                <a href="/app/code-pratique" data-welcome-go><i class="fas fa-code" aria-hidden="true"></i> Essayer Code Pratique</a>
+                <a href="/app/code-pratique" rel="noopener" data-studio data-welcome-go data-welcome-bugi><i class="fas fa-comment-dots" aria-hidden="true"></i> Poser une question à Bugi</a>
+                <a href="/app/code-pratique" rel="noopener" data-studio data-welcome-go><i class="fas fa-code" aria-hidden="true"></i> Essayer Code Pratique</a>
                 <% } %>
                 <% if (welcome.hasLives) { %>
                 <a href="/app/calendar" data-welcome-go><i class="fas fa-calendar-days" aria-hidden="true"></i> Voir les prochains lives</a>
@@ -233,7 +233,7 @@
             </nav>
         </div>
     </dialog>
-    <script src="/js/welcome-sheet.js?v=3" defer></script>
+    <script src="/js/welcome-sheet.js?v=4" defer></script>
     <% } %>
 
     <% if (locals.newYearGift) { %>

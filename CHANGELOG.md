@@ -1,3 +1,10 @@
+## 2026-12-29 — Synta Studio opens in a new tab on a computer
+
+- On a computer, « Code Pratique » in the sidebar (small new-tab icon), « Code » in « Accès rapide » and the two Studio links of the welcome sheet open the Studio in a new tab (`target="_blank"`, `rel="noopener"`, no pop-up window); the page behind stays open. Phones and tablets keep the same tab. Links marked `data-studio`, rule in `partials/sidebar.ejs`. Lesson files, « Entraînement » and invitations are unchanged.
+- The Studio's back arrow, « Retour à la plateforme », goes to the last page seen in that tab, else the dashboard.
+- Nothing lost when leaving: the last characters (algorithm, phone keyboard) are saved at once, and if the browser refuses to save, the student is asked before leaving. A « Défi » open in two tabs takes the newer program, as the normal one already did.
+- Tests: new one in `code-studio-browser`, one more check in `learning-code-challenges`. The look of the Studio is unchanged. No migration, no new package or setting.
+
 ## 2026-12-29 — Code Pratique becomes « Synta Studio »: full-screen workspace, phone first
 
 - `/app/code-pratique` (Solo, « Défis », Ensemble; not the editor inside a lesson) has no site header or sidebar any more: back arrow, « Algorithme / Python / C » and « Duo » (both linked), Exécuter, Bugi, full screen, and a « ⋯ » menu (copy, paste, download, new tab, course file, clear with a question). The sidebar label stays « Code Pratique ».

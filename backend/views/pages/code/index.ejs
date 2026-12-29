@@ -1233,7 +1233,7 @@ const cOn = algoOn && typeof cLanguage !== 'undefined' && cLanguage; %>
         <!-- STUDIO HEADER: back, languages, run, full screen, options -->
         <header class="ide-ribbon">
             <div class="cp-brand">
-                <a class="st-back" href="/dashboard" aria-label="Retour au tableau de bord" title="Retour au tableau de bord"><i class="fas fa-arrow-left" aria-hidden="true"></i></a>
+                <a class="st-back" href="/dashboard" aria-label="Retour à la plateforme" title="Retour à la plateforme"><i class="fas fa-arrow-left" aria-hidden="true"></i></a>
                 <img class="st-logo" src="/source/favicon-64.png" alt="" width="26" height="26">
                 <div class="cp-brand-text">
                     <div class="cp-brand-heading">
@@ -1533,8 +1533,8 @@ function readCodeDraft(name, fallback) {
 const codeDraftSeen = {}; // the last value this tab wrote or took: another value in the storage comes from another tab (code-studio.js)
 
 function saveCodeDraft(name, value) {
-    try { localStorage.setItem(CP_DRAFT_PREFIX + name, value); codeDraftSeen[name] = value; }
-    catch (error) { console.warn('Could not save the local code draft:', error.message); }
+    try { localStorage.setItem(CP_DRAFT_PREFIX + name, value); codeDraftSeen[name] = value; window.syntaDraftLost = false; }
+    catch (error) { window.syntaDraftLost = true; console.warn('Could not save the local code draft:', error.message); }
 }
 
 // ----------------------------------------------------------------
@@ -3078,7 +3078,7 @@ function boot() {
 // « Poser une question à Bugi » on the dashboard welcome sheet (welcome-sheet.js) queues one opening of the chat.
 function openQueuedBugi() {
     let queued = false;
-    try { queued = sessionStorage.getItem('synta:open-bugi') === '1'; sessionStorage.removeItem('synta:open-bugi'); } catch {}
+    try { queued = localStorage.getItem('synta:open-bugi') === '1'; localStorage.removeItem('synta:open-bugi'); } catch {}
     if (queued) toggleAiDrawer(true);
 }
 
@@ -3137,8 +3137,8 @@ document.addEventListener('turbo:load', function() {
 <% if (!(typeof embed !== 'undefined' && embed)) { %><script src="/js/code-workspace.js?v=3"></script><% } %>
 <% if (algoOn) { %><script src="/js/algo-python.js?v=1"></script>
 <% if (cOn) { %><script src="/js/c-mode.js?v=2"></script><% } %>
-<script src="/js/algo-mode.js?v=2"></script><% } %>
-<% if (!(typeof embed !== 'undefined' && embed)) { %><script src="/js/code-studio.js?v=1"></script><% } %>
-<% if (challengesOn) { %><script src="/js/code-challenges.js?v=5"></script><% } %>
+<script src="/js/algo-mode.js?v=3"></script><% } %>
+<% if (!(typeof embed !== 'undefined' && embed)) { %><script src="/js/code-studio.js?v=2"></script><% } %>
+<% if (challengesOn) { %><script src="/js/code-challenges.js?v=6"></script><% } %>
 </body>
 </html>

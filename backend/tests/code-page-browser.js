@@ -21,6 +21,8 @@ export async function withPage(steps) {
   app.get("/app/code-pratique", page({}));
   app.get("/qa/faculte", page({ cLanguage: true }));
   app.get("/qa/faculte-ensemble", page({ cLanguage: true, ensembleAvailable: true, codeChallenges: true }));
+  app.get("/dashboard", (req, res) => res.render("pages/dashboard/index", { user: { id: "1", role: "user" }, activeTheme: "default", newYearGift: null,
+    profile: { id: "1", firstName: "Amira", name: "Amira", class: "bac", branch: "info", balance: 0 }, welcome: req.query.welcome ? { coding: true, level: "", firstName: "Amira" } : null }));
   app.get("/qa/embed", page({ embed: true }));
   app.get("/qa/ensemble", page({ ensembleAvailable: true }));
   app.use((req, res) => res.status(404).json({ error: "Route not found" }));
@@ -39,7 +41,7 @@ export async function withPage(steps) {
       const visit = async (path, w = 1280, h = w < 500 ? 780 : 860) => {
         await command("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: w < 500 || h < 500 });
         await command("Page.navigate", { url: origin + path });
-        await waitFor("document.readyState === 'complete' && typeof pyEditor !== 'undefined' && !!pyEditor", path);
+        await waitFor("document.readyState === 'complete' && typeof pyEditor !== 'undefined' && !!pyEditor", path); await evaluate("new Promise(r => setTimeout(r, 60))"); // the page puts the cursor at the start 50 ms after loading
       };
       const state = () => evaluate("syntaAlgo.state()");
       const click = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);

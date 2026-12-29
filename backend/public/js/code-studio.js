@@ -176,12 +176,25 @@
       var stored = readCodeDraft(name, null);
       if (stored !== null && stored !== codeDraftSeen[name]) { fresh[name] = stored; codeDraftSeen[name] = stored; }
     });
-    if (inChallenge()) return; // the normal program is read again when the challenge closes
+    if (inChallenge()) { // the normal program is read again when the challenge closes
+      var newer = window.syntaChallenges && window.syntaChallenges.newerDraft();
+      if (newer != null) take(cm, newer);
+      return;
+    }
     var algo = window.syntaAlgo && window.syntaAlgo.state();
     if ('python' in fresh && !(algo && algo.mode === 'duo')) take(cm, fresh.python);
     if (algo && algo.on && ('algo' in fresh || (algo.mode === 'duo' && 'python' in fresh))) window.syntaAlgo.adopt();
     if ('c' in fresh && window.syntaC) take(window.syntaC.editor(), fresh.c);
   }
+
+  /** Leaving: save what the phone keyboard or the pause of the algorithm still holds. */
+  function saveNow() {
+    var cm = page && page.isConnected && !byId('cp-room-editor') && editor();
+    if (!cm) return;
+    settle(cm, true);
+    if (window.syntaAlgo && window.syntaAlgo.flush) window.syntaAlgo.flush();
+  }
+  function lost() { saveNow(); return Boolean(page && page.isConnected && !byId('cp-room-editor') && window.syntaDraftLost); }
 
   // ── Page ────────────────────────────────────────────────────────────────────────────────────────────────────
   function boot() {
@@ -190,6 +203,10 @@
     if (next !== page) {
       page = next;
       keys = null;
+      try { // the page the student came from in this tab (partials/sidebar.ejs), else the dashboard
+        var from = sessionStorage.getItem('synta:studio-back') || '';
+        if (/^\/(dashboard|app\/)/.test(from)) page.querySelector('.st-back').setAttribute('href', from);
+      } catch (_) { /* storage optional */ }
       var box = document.createElement('p');
       box.id = 'st-note';
       box.className = 'st-note';
@@ -227,7 +244,12 @@
   window.addEventListener('storage', adopt);
   window.addEventListener('focus', adopt);
   window.addEventListener('pageshow', adopt);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) adopt(); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) saveNow(); else adopt(); });
+  window.addEventListener('pagehide', saveNow);
+  window.addEventListener('beforeunload', function (event) { if (lost()) event.preventDefault(); }); // only when the browser refused to save
+  document.addEventListener('turbo:before-visit', function (event) {
+    if (lost() && !confirm('Ton code n’a pas pu être enregistré sur cet appareil. Quitter quand même ?')) event.preventDefault();
+  });
 
   window.syntaStudio = { boot: boot, sync: sync, track: track, note: note, press: press };
   document.addEventListener('turbo:load', boot);

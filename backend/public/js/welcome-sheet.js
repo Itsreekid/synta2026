@@ -46,11 +46,12 @@
     sheet.querySelectorAll('[data-welcome-go]').forEach(link => link.addEventListener('click', event => {
         remember();
         if (link.hasAttribute('data-welcome-bugi')) {
-            // Code Pratique opens Bugi's conversation once on arrival (same handoff style as course .py files).
-            try { sessionStorage.setItem('synta:open-bugi', '1'); } catch {}
+            // Code Pratique opens Bugi's conversation once on arrival (localStorage: it may be a new tab).
+            try { localStorage.setItem('synta:open-bugi', '1'); } catch {}
         }
         // New tab / window: leave the sheet and history alone.
         if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        if (link.target === '_blank') { close(); return; } // Synta Studio on a computer: the dashboard stays open here
         if (!pushed || !history.state?.syntaWelcome) return; // plain navigation
         event.preventDefault();
         pendingHref = link.href;

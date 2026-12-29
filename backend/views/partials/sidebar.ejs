@@ -38,9 +38,9 @@
             </a>
         </li>
         <li>
-            <a href="/app/code-pratique">
+            <a href="/app/code-pratique" rel="noopener" data-studio>
                 <div class="nav-icon"><i class="fas fa-code"></i></div>
-                <span class="nav-text">Code Pratique</span>
+                <span class="nav-text">Code Pratique<span class="nav-new-tab"><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i><span class="course-rail-toggle-label"> (nouvel onglet)</span></span></span>
             </a>
         </li>
         <%# Learning engine Phase 1 (LEARNING_PRACTICE_ENABLED + migration applied): hidden otherwise. %>
@@ -105,6 +105,27 @@
     // A temporary (cinema) collapse never leaks to the next page.
     document.addEventListener('turbo:visit', function () { if (temporary) window.SyntaRail.cinema(false); });
     apply(saved());
+})();
+</script>
+
+<script nonce="<%= locals.cspNonce %>">
+// Synta Studio links ([data-studio]): a new tab on a computer, the same tab on phones and tablets (same rule as
+// .nav-new-tab in css/user.css). The last page seen in this tab is kept for the back arrow of the Studio.
+(function () {
+    if (window.syntaStudioLinks) return;
+    window.syntaStudioLinks = true;
+    var computer = window.matchMedia('(min-width: 1025px) and (hover: hover) and (pointer: fine)');
+    document.addEventListener('click', function (event) { // before Turbo, which leaves target="_blank" to the browser
+        var link = event.target.closest && event.target.closest('a[data-studio]');
+        if (link) link.target = computer.matches ? '_blank' : '';
+    }, true);
+    function remember() {
+        if (location.pathname === '/app/code-pratique') return;
+        try { sessionStorage.setItem('synta:studio-back', location.pathname + location.search); } catch (e) { /* storage optional */ }
+    }
+    remember();
+    ['turbo:load', 'turbo:before-visit'].forEach(function (name) { document.addEventListener(name, remember); });
+    window.addEventListener('pagehide', remember);
 })();
 </script>
 

@@ -44,7 +44,7 @@ test("global collapsible sidebar on desktop student pages (Chrome)", { skip: !re
     const cookieParser = (await import("cookie-parser")).default;
     const jwt = (await import("jsonwebtoken")).default;
     const { configureAccountChecks } = await import("../middleware/requireAuth.js");
-    const student = (await db.query("INSERT INTO users(email,password_hash,name,class,branch,email_verified) VALUES('rail@example.invalid','x','Rania Ben Ali','bac','informatique',true) RETURNING id")).rows[0].id;
+    const student = (await db.query("INSERT INTO users(email,password_hash,name,phone,class,branch,email_verified) VALUES('rail@example.invalid','x','Rania Ben Ali','22000000','bac','informatique',true) RETURNING id")).rows[0].id;
     const app = express();
     app.use(cookieParser(), express.json());
     configureAccountChecks(db);
@@ -81,6 +81,7 @@ test("global collapsible sidebar on desktop student pages (Chrome)", { skip: !re
         await open("/dashboard", token, 1280);
         await evaluate("localStorage.removeItem('synta:sidebar-collapsed'); location.reload()");
         await until(() => evaluate("document.readyState === 'complete' && !!document.getElementById('sidebar-rail-toggle')"), "reload");
+        await evaluate("document.querySelector('#welcome-sheet[open] [data-welcome-close]')?.click()"); // « Bienvenue » covers the menu for a new student
         let state = await layout();
         assert.deepEqual([state.sidebar, state.margin, state.rail, state.expanded, state.label, state.button], [280, 280, false, "true", "Réduire le menu", true]);
         await shot("sidebar-expanded-1280");

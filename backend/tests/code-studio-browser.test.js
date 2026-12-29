@@ -260,3 +260,66 @@ test("Synta Studio on tablet and desktop, and in several tabs", { skip: !process
   await visit("/qa/embed");
   assert.equal(await evaluate("!document.body.classList.contains('cp-studio') && !window.syntaStudio && !document.querySelector('link[href*=code-studio]')"), true);
 }));
+
+test("Studio links: a new tab on a computer, the same tab on a phone, and nothing is lost on the way", { skip: !process.env.TIMED_QA_CHROME, timeout: 240000 }, () => withPage(async ({ evaluate, command, wait, waitFor, visit, state, click, shot }) => {
+  const studios = async () => (await command("Target.getTargets")).targetInfos.filter(t => t.type === "page" && t.url.includes("/app/code-pratique"));
+  const home = async (path, w, h) => {
+    await command("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: w < 500 });
+    await command("Emulation.setTouchEmulationEnabled", { enabled: w < 500 });
+    await command("Page.navigate", { url: await evaluate("location.origin === 'null' ? '' : location.origin") + path });
+    await waitFor("location.pathname === '/dashboard' && document.readyState === 'complete'", path);
+  };
+  const press = async selector => { // a real click: the browser itself decides about the new tab
+    const at = await evaluate(`(() => { const n = document.querySelector(${JSON.stringify(selector)}); n.scrollIntoView({ block: "center" }); const r = n.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+    for (const type of ["mousePressed", "mouseReleased"]) await command("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1 });
+  };
+  const opened = async (selector, label) => {
+    await press(selector);
+    let found = []; for (let i = 0; i < 60 && !found.length; i++) { await wait(100); found = await studios(); }
+    assert.equal(found.length, 1, label + ": one new tab");
+    assert.equal(found[0].canAccessOpener, false, label + ": noopener");
+    assert.equal(await evaluate("location.pathname"), "/dashboard", label + ": the dashboard stays");
+    await wait(1500);
+    await command("Target.closeTarget", { targetId: found[0].targetId });
+    for (let i = 0; i < 40 && (await studios()).length; i++) await wait(50);
+  };
+  await visit("/app/code-pratique"); await evaluate("localStorage.clear(); sessionStorage.clear()");
+
+  await home("/dashboard", 1366, 768);
+  const icon = "getComputedStyle(document.querySelector('#app-sidebar .nav-new-tab')).display";
+  assert.equal(await evaluate(icon), "inline");
+  await shot("nav-desktop");
+  await opened("#app-sidebar a[data-studio]", "sidebar");
+  await opened(".quick-btn[data-studio]", "quick access");
+  await home("/dashboard?welcome=1", 1366, 768);
+  await waitFor("!!document.querySelector('#welcome-sheet[open]')", "welcome");
+  await opened("[data-welcome-bugi]", "welcome sheet");
+  assert.deepEqual(await evaluate("[localStorage.getItem('synta:open-bugi'), !!document.querySelector('#welcome-sheet[open]')]"), [null, false], "the new tab took the question for Bugi");
+
+  // Phone: same tab, back to the page the student came from.
+  await home("/dashboard?de=cours", 390, 844);
+  assert.equal(await evaluate(icon), "none");
+  await press(".quick-btn[data-studio]");
+  await waitFor("location.pathname === '/app/code-pratique' && !!window.syntaStudio && !!document.querySelector('.st-key')", "same tab");
+  assert.equal((await studios()).length, 1);
+  assert.deepEqual(await evaluate("(() => { const b = document.querySelector('.st-back'); return [b.getAttribute('href'), b.title, b.getAttribute('aria-label')]; })()"), ["/dashboard?de=cours", "Retour à la plateforme", "Retour à la plateforme"]);
+
+  // Leaving at once keeps the algorithm being typed, which is saved after a pause.
+  await click("#cp-lang [data-lang=algo]");
+  await evaluate("syntaAlgo.editor().setValue('Écrire(77)'); document.querySelector('.st-back').click()");
+  await waitFor("location.pathname === '/dashboard'", "back");
+  assert.match(await evaluate("localStorage.getItem('synta:code-pratique:draft:algo')"), /Écrire\(77\)/);
+  await evaluate("sessionStorage.setItem('synta:studio-back', 'https://ailleurs.test/')"); await evaluate("window.addEventListener('pagehide', () => sessionStorage.setItem('synta:studio-back', '//ailleurs.test/'))");
+  await visit("/app/code-pratique", 390, 844);
+  assert.equal(await evaluate("document.querySelector('.st-back').getAttribute('href')"), "/dashboard", "never another site");
+  assert.equal((await state()).algo, "Écrire(77)");
+
+  // The browser refuses to save: leaving asks first.
+  const leaves = () => evaluate("!document.dispatchEvent(new CustomEvent('turbo:before-visit', { cancelable: true, detail: { url: '/dashboard' } }))");
+  await evaluate("window.confirm = () => false");
+  assert.equal(await leaves(), false);
+  await evaluate("window.realSet = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new Error('plein'); }; syntaAlgo.editor().setValue('Écrire(8)')");
+  assert.equal(await leaves(), true);
+  await evaluate("Storage.prototype.setItem = realSet; syntaAlgo.editor().setValue('Écrire(9)')");
+  assert.equal(await leaves(), false);
+}));

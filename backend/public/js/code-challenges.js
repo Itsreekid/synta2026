@@ -52,7 +52,16 @@
 
   // ── Drafts ──────────────────────────────────────────────────────────────────────────────────────────────────
   function readDraft(id) { try { return localStorage.getItem(DRAFT_PREFIX + id); } catch (_) { return null; } }
-  function saveDraft(id, value) { try { localStorage.setItem(DRAFT_PREFIX + id, value); } catch (_) {} }
+  function saveDraft(id, value) {
+    state.draftSeen = value; // the last value this tab wrote or took
+    try { localStorage.setItem(DRAFT_PREFIX + id, value); window.syntaDraftLost = false; } catch (_) { window.syntaDraftLost = true; }
+  }
+
+  /** The open challenge was continued in another tab: its newer program, else null (code-studio.js shows it). */
+  function newerDraft() {
+    var stored = state.mode === 'challenge' && state.challenge ? readDraft(state.challenge.id) : null;
+    return stored !== null && stored !== state.draftSeen ? stored : null;
+  }
 
   /** Called by the editor's change handler: true means « this edit belongs to the challenge, not the normal draft ». */
   function onEditorChange(value) {
@@ -618,6 +627,6 @@
 
   window.addEventListener('popstate', function () { if (panel()) route(); });
   document.addEventListener('turbo:load', boot);
-  window.syntaChallenges = { boot: boot, onEditorChange: onEditorChange, leave: function () { if (state.mode === 'challenge') { leaveEditor(); go({}, true); } } };
+  window.syntaChallenges = { boot: boot, onEditorChange: onEditorChange, newerDraft: newerDraft, leave: function () { if (state.mode === 'challenge') { leaveEditor(); go({}, true); } } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
