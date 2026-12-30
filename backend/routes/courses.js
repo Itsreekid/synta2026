@@ -3,7 +3,7 @@ import { enrollmentAccess } from "../utils/offerAccess.js";
 // COURSES API ROUTES
 // =====================================================
 import express from "express";
-import { liveSessionAccess, sessionCourseMatch, hasExtendedLiveAccess, hasMultiLiveAccess, hasReplayCourseSharing, replayShareAccess } from "../utils/offerAccess.js";
+import { liveSessionAccess, sessionCourseMatch, hasFreeSessionAccess, hasReplayCourseSharing, replayShareAccess } from "../utils/offerAccess.js";
 import pool from "../config/db.js";
 import { authMiddleware, checkCourseEnrollment } from "../middleware/auth.js";
 import { authApiMiddleware } from "../middleware/requireAuth.js";
@@ -13,18 +13,19 @@ import { catalogColumns, catalogVisibility, courseCatalogReady } from "../servic
 const router = express.Router();
 
 /**
- * A course's published replays, as any catalogue viewer may discover them: completed, past, with a replay, and not
- * individually restricted (no Zoom meeting, offer, audience or extended grants). Used by the course page's replay
- * previews and by the catalogue's empty-course rule (`ls` = live_sessions). A replay shared with several courses
- * (multi-course policy, `live_session_courses`) counts for each of them, unless an offer is also linked to it.
+ * A course's published replays, as any catalogue viewer may discover them (title and date, locked): past, not
+ * cancelled, with a replay, from Zoom or not, sold through an offer or not. Left out: a session reserved for chosen
+ * students and free-session campaigns. This never gives access: playback stays behind liveSessionAccess.
+ * Used by the course page's replay previews and by the catalogue's empty-course rule (`ls` = live_sessions).
+ * A replay linked or shared with several courses counts for each of them.
+ * The status is not required to be « completed »: publishing a Zoom recording does not set it.
  */
 function publishedReplayCondition(course) {
-  return `${sessionCourseMatch(course)} AND ls.zoom_meeting_id IS NULL
-        ${hasMultiLiveAccess() ? "AND (ls.access_policy='legacy' OR NOT EXISTS (SELECT 1 FROM live_session_offers so WHERE so.session_id=ls.id))" : ''}
-        AND ls.offer_id IS NULL AND ls.audience_student_ids IS NULL
-        ${hasExtendedLiveAccess() ? "AND cardinality(COALESCE(ls.granted_student_ids,'{}'::uuid[]))=0 AND cardinality(COALESCE(ls.additional_offer_ids,'{}'::uuid[]))=0" : ''}
-        AND ls.status='completed' AND ls.replay_url IS NOT NULL AND btrim(ls.replay_url)<>''
-        AND ls.scheduled_at<NOW()`;
+  return `(${sessionCourseMatch(course)}
+        ${hasReplayCourseSharing() ? `OR EXISTS (SELECT 1 FROM live_replay_course_shares rs
+          WHERE rs.session_id=ls.id AND rs.course_id=${course} AND rs.replay_key=ls.replay_url)` : ''})
+        AND ls.audience_student_ids IS NULL ${hasFreeSessionAccess() ? "AND ls.free_session_id IS NULL" : ''}
+        AND ls.status<>'cancelled' AND btrim(COALESCE(ls.replay_url,''))<>'' AND ls.scheduled_at<NOW()`;
 }
 
 router.get("/:courseId/resource-types", authApiMiddleware, async (req, res) => {
@@ -104,11 +105,11 @@ router.get("/", authMiddleware, async (req, res) => {
         -- Empty-course rule (BR-06a): chapters placed in the course, and its published replays (same rule as the
         -- course page's replay previews). Only booleans/counts: nothing about a restricted session is revealed.
         (SELECT COUNT(*) FROM course_modules cm WHERE cm.course_id = c.id)::int AS chapters_count,
-        EXISTS (SELECT 1 FROM live_sessions ls WHERE (${publishedReplayCondition('c.id')})
+        (SELECT COUNT(*) FROM live_sessions ls WHERE (${publishedReplayCondition('c.id')})
           ${hasReplayCourseSharing() ? `OR ${replayShareAccess("c.id", "$1")}` : ""}
           -- A replay this student can already watch (Zoom recording, offer session…) counts too.
           OR (${sessionCourseMatch('c.id')} AND ${liveSessionAccess("$1")}
-            AND ls.status='completed' AND btrim(COALESCE(ls.replay_url,''))<>'')) AS has_published_replays,
+            AND ls.scheduled_at<NOW() AND btrim(COALESCE(ls.replay_url,''))<>''))::int AS replays_count,
         ${catalogColumns(ready, "c")}
       FROM courses c
       LEFT JOIN users viewer ON viewer.id = $1
@@ -129,7 +130,7 @@ router.get("/", authMiddleware, async (req, res) => {
     sql += ` ORDER BY c.created_at DESC`;
 
     const result = await pool.query(sql, params);
-    res.json(result.rows);
+    res.json(result.rows.map(row => ({ ...row, has_published_replays: row.replays_count > 0 })));
   } catch (error) {
     console.error("Error fetching courses:", error);
     res.status(500).json({ error: "Internal server error" });
@@ -226,8 +227,8 @@ router.get("/:courseId", authMiddleware, async (req, res) => {
 
     const course = courseResult.rows[0];
 
-    // Course-wide historical replay discovery only. Never return media/file URLs,
-    // or reveal individually restricted sessions to catalogue viewers.
+    // Replay discovery only. Never return media/file URLs, or reveal sessions
+    // reserved for chosen students to catalogue viewers.
     const previews = await pool.query(`SELECT ls.id,ls.title,ls.scheduled_at,ls.duration_minutes
       FROM live_sessions ls WHERE ${publishedReplayCondition("$1")} ORDER BY ls.scheduled_at DESC`,[courseId]);
     course.replay_previews = previews.rows;

@@ -257,7 +257,7 @@ PATCH /api/live/:sessionId/reschedule uses requireAdmin, row locking, expectedSt
 PATCH /api/live/:sessionId/details (requireAdmin) transactionally corrects title, description, Tunis date/time, duration and course of completed imported replays without Zoom. It preserves replay/resource references and rejects scheduling edits to Zoom-backed or offer-specific sessions.
 
 
-The course details API includes replay_previews (id/title/scheduled_at/duration_minutes only) for unrestricted, course-wide historical replays. Existing course visibility checks run first; all playable URLs and resources still come from the authorized live-session API.
+The course details API includes replay_previews (id/title/scheduled_at/duration_minutes only) for the course's published replays, Zoom ones and offer ones included, except sessions reserved for chosen students and free-session campaigns. Existing course visibility checks run first; all playable URLs and resources still come from the authorized live-session API.
 
 Historical replay entry uses POST /api/live/replays (requireAdmin) to create a completed course-scoped live_sessions row without Zoom. Date, title, course and duration use existing columns. Video and resource uploads reuse current endpoints; the browser retries creation with a stable UUID. No new schema or import pipeline.
 

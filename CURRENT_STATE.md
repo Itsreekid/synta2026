@@ -1,3 +1,8 @@
+## 2026-12-30 — A course with replays opens for new students
+
+- Owner report: « Les leçons arrivent bientôt » on a closed card although the course had replays. The empty-course rule ignored replays coming from Zoom, linked to an offer, or whose séance was never marked finished, so only students who already had access saw the course open.
+- Now any published replay of the course opens the card, which says « 3 replays » instead of « 0 leçon », and the course page lists the replays locked (title and date) with « Voir les offres pour accéder ». Who can watch is unchanged; séances reserved for chosen students stay hidden. `routes/courses.js` `publishedReplayCondition`, BR-06a. Test in `course-catalog`. No migration.
+
 ## 2026-12-30 — « Duo » is Algorithme and C for faculty students
 
 - Owner's request: students who have « C » in Code Pratique now get Algorithme and C side by side in « Duo », both ways and live; Exécuter compiles and runs that C. Lycée students keep Algorithme and Python and load nothing more. « Python » stays available alone for faculty.

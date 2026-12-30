@@ -371,10 +371,45 @@ test("course catalogue: migration safety, audience matching, admin « Public cib
       // Once its Zoom replay is published, the message goes away for the students who can watch it.
       await db.query("UPDATE live_sessions SET status='completed', scheduled_at=NOW()-interval '1 day', replay_url='live-replays/x.mp4' WHERE id=$1", [live]);
       assert.equal((await shape())[1], true);
-      await check({ note: null, opens: true, stats: "0 leçon 1 séance live" });
+      await check({ note: null, opens: true, stats: "1 replay 1 séance live" });
       await db.query("DELETE FROM live_sessions WHERE id=$1", [live]);
       await db.query("DELETE FROM enrollments WHERE course_id=$1", [liveOnly]);
       await db.query("DELETE FROM courses WHERE id=$1", [liveOnly]);
+    });
+
+    await t.test("replays only, from Zoom: a new student sees the course open and its replays locked (2026-12-30)", async () => {
+      const zoomOnly = await course("Cours avec replays Zoom");
+      const add = async (title, fields = {}) => (await db.query(`INSERT INTO live_sessions(course_id,title,scheduled_at,status,zoom_meeting_id,replay_url,offer_id,audience_student_ids)
+        VALUES($1,$2,NOW()+$3::interval,$4,'990022',$5,$6,$7) RETURNING id`,
+        [zoomOnly, title, fields.when ?? "-3 days", fields.status ?? "completed", fields.url === undefined ? "live-replays/secret.mp4" : fields.url, fields.offer ?? null, fields.audience ?? null])).rows[0].id;
+      const seen = async () => { const row = (await visible(independent))[zoomOnly]; return [row.chapters_count, row.has_published_replays, row.lives_count]; };
+      const previews = async () => (await api(independent, "GET", "/api/courses/" + zoomOnly)).body.replay_previews;
+      // Nothing published for everyone: the course stays « bientôt ».
+      await add("Pas encore publié", { url: null });
+      await add("Annulée", { status: "cancelled" });
+      await add("À venir", { when: "2 days", status: "scheduled" });
+      await add("Cours particulier", { audience: [bacInfo] });
+      assert.deepEqual([await seen(), await previews()], [[0, false, 0], []]);
+      await add("Replay Zoom", { status: "scheduled" }); // publishing does not set « completed »
+      await add("Replay de l’offre", { offer: bacOffer, when: "-2 days" });
+      assert.deepEqual(await seen(), [0, true, 0], "still no access to the séances");
+      const list = await previews();
+      assert.deepEqual(list.map(row => row.title), ["Replay de l’offre", "Replay Zoom"]);
+      assert.deepEqual(Object.keys(list[0]).sort(), ["duration_minutes", "id", "scheduled_at", "title"], "no link, no file");
+      if (process.env.TIMED_QA_CHROME) await withTimedOfferBrowser(process.env.TIMED_QA_CHROME, origin, async ({ open, evaluate, until, screenshot }) => {
+        await open("/app/courses", token(independent), 390);
+        await until(() => evaluate("document.querySelectorAll('[data-catalog-section] .course-card-title').length > 0"), "catalogue");
+        assert.deepEqual(await evaluate(`(() => { const card = [...document.querySelectorAll('.course-card')].find(node => node.querySelector('.course-card-title')?.textContent.trim() === 'Cours avec replays Zoom');
+          const seen = [Boolean(card.querySelector('.course-card-soon')), card.querySelector('.course-card-stats').textContent.trim()]; window.zoomCard = card; return seen; })()`), [false, "2 replays"]);
+        if (process.env.CATALOG_QA_SCREENSHOTS) { await evaluate("zoomCard.scrollIntoView({ block: 'center' })"); await screenshot(process.env.CATALOG_QA_SCREENSHOTS + "zoom-card_390.png"); }
+        await evaluate("zoomCard.click()");
+        await until(() => evaluate("location.pathname === '/app/course-details' && document.querySelectorAll('.course-live-session').length === 2"), "locked replays");
+        assert.deepEqual(await evaluate("[[...document.querySelectorAll('.course-live-session-action')].map(node => node.textContent.trim()), document.getElementById('course-live-list').offsetHeight > 0, Boolean(document.getElementById('modules-container').offsetHeight)]"),
+          [["Voir les offres pour accéder", "Voir les offres pour accéder"], true, false]);
+        if (process.env.CATALOG_QA_SCREENSHOTS) await screenshot(process.env.CATALOG_QA_SCREENSHOTS + "zoom-replays_390.png");
+      });
+      await db.query("DELETE FROM live_sessions WHERE course_id=$1", [zoomOnly]);
+      await db.query("DELETE FROM courses WHERE id=$1", [zoomOnly]);
     });
 
     await t.test("profile change: owned courses stay, new level's courses appear", async () => {

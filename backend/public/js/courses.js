@@ -217,6 +217,7 @@ function courseCard(course, index) {
     const progress = Math.round(Math.max(0, Math.min(100, Number(enrollment?.progress) || 0)));
     const lessonsCount = Number(course.lessons_count) || 0;
     const quizzesCount = Number(course.quizzes_count) || 0;
+    const replaysCount = Number(course.replays_count) || 0;
     const livesCount = Number(course.lives_count) || 0;
 
     const isDone = isEnrolled && progress >= 100;
@@ -228,7 +229,9 @@ function courseCard(course, index) {
     const plural = (count, word) => `${count} ${word}${count > 1 ? 's' : ''}`;
     const label = courseLabel(course);
     const stats = [
-        hasNoContent(course) ? '' : `<li><i class="fas fa-play" aria-hidden="true"></i> ${plural(lessonsCount, 'leçon')}</li>`,
+        // A course made of replays says « 3 replays », never « 0 leçon ».
+        hasNoContent(course) || (!lessonsCount && replaysCount) ? '' : `<li><i class="fas fa-play" aria-hidden="true"></i> ${plural(lessonsCount, 'leçon')}</li>`,
+        replaysCount ? `<li><i class="fas fa-play-circle" aria-hidden="true"></i> ${plural(replaysCount, 'replay')}</li>` : '',
         quizzesCount ? `<li><i class="fas fa-bolt" aria-hidden="true"></i> ${quizzesCount} quiz</li>` : '',
         livesCount ? `<li><i class="fas fa-video" aria-hidden="true"></i> ${livesCount} <span class="course-stat-word">séance${livesCount > 1 ? 's' : ''} </span>live</li>` : '',
     ].join('');
