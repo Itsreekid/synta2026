@@ -1,3 +1,7 @@
+## 2026-12-30 — A course with only planned lives opens for everyone
+
+- Owner request: before its first replay, a new course was closed for students who had not paid. It now opens: the card says « 2 séances live à venir », the page gives the date of the next one and the offers button. The live link and title stay reserved to students with access. `routes/courses.js` `upcomingLiveCondition`, BR-06a. Test in `course-catalog`. No migration.
+
 ## 2026-12-30 — A course with replays opens for new students
 
 - Owner report: « Les leçons arrivent bientôt » on a closed card although the course had replays. The empty-course rule ignored replays coming from Zoom, linked to an offer, or whose séance was never marked finished, so only students who already had access saw the course open.

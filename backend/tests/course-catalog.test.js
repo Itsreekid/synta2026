@@ -350,7 +350,7 @@ test("course catalogue: migration safety, audience matching, admin « Public cib
       assert.equal(JSON.stringify(replayOnly.body.replay_previews).includes("replay-ancien"), false, "no media URL in previews");
     });
 
-    await t.test("planned live only: « Les leçons arrivent bientôt » and the card still opens (2026-12-26)", async () => {
+    await t.test("planned live only: the card says so and opens, for everyone (2026-12-30)", async () => {
       const liveOnly = await course("Cours avec live seulement");
       await db.query("INSERT INTO enrollments(user_id,course_id,amount_paid) VALUES($1,$2,30)", [independent, liveOnly]);
       const live = (await db.query("INSERT INTO live_sessions(course_id,title,scheduled_at,status,zoom_meeting_id) VALUES($1,'Premier live',NOW()+interval '3 days','scheduled','990011') RETURNING id", [liveOnly])).rows[0].id;
@@ -358,16 +358,38 @@ test("course catalogue: migration safety, audience matching, admin « Public cib
       assert.deepEqual(await shape(), [0, false, 1]);
       const card = `(() => { const card = [...document.querySelectorAll('.course-card')].find(node => node.querySelector('.course-card-title')?.textContent.trim() === 'Cours avec live seulement');
         return { note: card.querySelector('.course-card-soon')?.textContent.trim() || null, opens: Boolean(card.getAttribute('href')), stats: card.querySelector('.course-card-stats')?.textContent.replace(/\\s+/g, ' ').trim() }; })()`;
-      const check = async (expected, shot) => {
+      const check = async (expected, shot, who = independent) => {
         if (!process.env.TIMED_QA_CHROME) return;
         await withTimedOfferBrowser(process.env.TIMED_QA_CHROME, origin, async ({ open, evaluate, until, screenshot }) => {
-          await open("/app/courses", token(independent), 390);
+          await open("/app/courses", token(who), 390);
           await until(() => evaluate("document.querySelectorAll('[data-catalog-section] .course-card-title').length > 0"), "catalogue");
           assert.deepEqual(await evaluate(card), expected);
           if (process.env.CATALOG_QA_SCREENSHOTS && shot) await screenshot(process.env.CATALOG_QA_SCREENSHOTS + shot);
+          if (who === independent) return;
+          await evaluate("[...document.querySelectorAll('.course-card')].find(node => node.querySelector('.course-card-title')?.textContent.trim() === 'Cours avec live seulement').click()");
+          await until(() => evaluate("location.pathname === '/app/course-details' && Boolean(document.querySelector('.modules-empty'))"), "course page");
+          assert.match(await evaluate("document.querySelector('.modules-empty').textContent"), /^1 séance live à venirSéance : /);
+          assert.deepEqual(await evaluate("[document.querySelector('.modules-empty').offsetHeight > 0, document.getElementById('buy-button').offsetHeight > 0]"), [true, true], "message and offers button");
+          if (process.env.CATALOG_QA_SCREENSHOTS) await screenshot(process.env.CATALOG_QA_SCREENSHOTS + "live-only-page_390.png");
         });
       };
-      await check({ note: "Les leçons arrivent bientôt", opens: true, stats: "1 séance live" }, "live-only_390.png");
+      await check({ note: "1 séance live à venir", opens: true, stats: "" }, "live-only_390.png");
+      // A student who has not paid: same card, the date, the offers, and never the link.
+      await db.query("UPDATE live_sessions SET zoom_join_url='https://zoom.example.invalid/j/secret' WHERE id=$1", [live]);
+      const other = (await visible(bacSci))[liveOnly];
+      assert.deepEqual([other.lives_count, other.upcoming_lives_count], [0, 1]);
+      const page = (await api(bacSci, "GET", "/api/courses/" + liveOnly)).body;
+      assert.deepEqual([Object.keys(page.upcoming_lives).sort(), page.upcoming_lives.count], [["count", "next_at"], 1]);
+      assert.doesNotMatch(JSON.stringify([other, page]), /secret|Premier live/);
+      await check({ note: "1 séance live à venir", opens: true, stats: "" }, null, bacSci);
+      // Finished, cancelled, or reserved for chosen students: not announced.
+      const count = async () => (await visible(bacSci))[liveOnly].upcoming_lives_count;
+      for (const [change, back] of [["status='cancelled'", "status='scheduled'"], ["scheduled_at=NOW()-interval '1 day'", "scheduled_at=NOW()+interval '3 days'"], [`audience_student_ids=ARRAY['${independent}']::uuid[]`, "audience_student_ids=NULL"]]) {
+        await db.query("UPDATE live_sessions SET " + change + " WHERE id=$1", [live]);
+        assert.equal(await count(), 0, change);
+        await db.query("UPDATE live_sessions SET " + back + " WHERE id=$1", [live]);
+      }
+      assert.equal(await count(), 1);
       // Once its Zoom replay is published, the message goes away for the students who can watch it.
       await db.query("UPDATE live_sessions SET status='completed', scheduled_at=NOW()-interval '1 day', replay_url='live-replays/x.mp4' WHERE id=$1", [live]);
       assert.equal((await shape())[1], true);

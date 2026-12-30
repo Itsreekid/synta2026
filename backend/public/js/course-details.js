@@ -914,6 +914,13 @@ function renderModulesAndLessons(modules, hasAccess, courseProgress) {
     const completedIds = courseProgress ? courseProgress.completedIds : [];
     const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 
+    const upcoming = currentCourse?.upcoming_lives;
+    if ((!modules || modules.length === 0) && upcoming?.count > 0) {
+        const next = new Date(upcoming.next_at).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+        const many = upcoming.count > 1;
+        container.innerHTML = `<div class="modules-empty is-soon"><i class="fas fa-video" aria-hidden="true"></i><strong>${upcoming.count} séance${many ? 's' : ''} live à venir</strong><span>${many ? 'Prochaine séance' : 'Séance'} : ${escapeHtml(next)}</span></div>`;
+        return;
+    }
     if (!modules || modules.length === 0) {
         // Same wording as the catalogue's « Bientôt disponible » card (a direct link can still reach an empty course).
         container.innerHTML = '<div class="modules-empty is-soon"><i class="far fa-clock" aria-hidden="true"></i><strong>Bientôt disponible</strong><span>Les leçons de ce cours arrivent bientôt.</span></div>';

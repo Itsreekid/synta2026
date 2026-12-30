@@ -178,18 +178,23 @@ function renderCatalogue() {
 }
 
 /**
- * A published course with nothing inside yet (no chapter, replay or live session) is a teaser: it is shown for
+ * A published course with nothing inside yet (no chapter, replay or planned live) is a teaser: it is shown for
  * marketing (« Bientôt disponible ») but cannot be opened. It opens by itself once the first chapter is added.
  */
 // Empty course (BR-06a): no chapter and no published replay → « Les leçons arrivent bientôt ».
 function hasNoContent(course) {
     return !(Number(course.chapters_count) > 0) && course.has_published_replays !== true;
 }
-// With a live session the student can join, the empty course says the same but still opens.
+// With a planned live, or a session the student has access to, the empty course still opens.
 function isComingSoon(course) {
-    return hasNoContent(course) && !(Number(course.lives_count) > 0);
+    return hasNoContent(course) && !(Number(course.lives_count) > 0) && !(Number(course.upcoming_lives_count) > 0);
 }
 const SOON_NOTE = '<p class="course-card-soon"><i class="far fa-clock" aria-hidden="true"></i> Les leçons arrivent bientôt</p>';
+
+function emptyCourseNote(course) {
+    const lives = Number(course.upcoming_lives_count) || 0;
+    return lives ? `<p class="course-card-soon"><i class="fas fa-video" aria-hidden="true"></i> ${lives} séance${lives > 1 ? 's' : ''} live à venir</p>` : SOON_NOTE;
+}
 
 function comingSoonCard(course, index) {
     const label = courseLabel(course);
@@ -233,7 +238,7 @@ function courseCard(course, index) {
         hasNoContent(course) || (!lessonsCount && replaysCount) ? '' : `<li><i class="fas fa-play" aria-hidden="true"></i> ${plural(lessonsCount, 'leçon')}</li>`,
         replaysCount ? `<li><i class="fas fa-play-circle" aria-hidden="true"></i> ${plural(replaysCount, 'replay')}</li>` : '',
         quizzesCount ? `<li><i class="fas fa-bolt" aria-hidden="true"></i> ${quizzesCount} quiz</li>` : '',
-        livesCount ? `<li><i class="fas fa-video" aria-hidden="true"></i> ${livesCount} <span class="course-stat-word">séance${livesCount > 1 ? 's' : ''} </span>live</li>` : '',
+        livesCount && !(hasNoContent(course) && Number(course.upcoming_lives_count) > 0) ? `<li><i class="fas fa-video" aria-hidden="true"></i> ${livesCount} <span class="course-stat-word">séance${livesCount > 1 ? 's' : ''} </span>live</li>` : '',
     ].join('');
 
     return `
@@ -252,7 +257,7 @@ function courseCard(course, index) {
                     <div class="course-card-progress-track"><span style="width: ${progress}%"></span></div>
                     <span class="course-card-progress-value">${progress} %</span>
                 </div>` : ''}
-                ${hasNoContent(course) ? SOON_NOTE : ''}
+                ${hasNoContent(course) ? emptyCourseNote(course) : ''}
                 <ul class="course-card-stats">${stats}</ul>
                 <span class="course-card-action${isEnrolled ? ' is-enrolled' : ''}">${ctaText}</span>
             </div>

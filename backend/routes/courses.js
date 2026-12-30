@@ -28,6 +28,14 @@ function publishedReplayCondition(course) {
         AND ls.status<>'cancelled' AND btrim(COALESCE(ls.replay_url,''))<>'' AND ls.scheduled_at<NOW()`;
 }
 
+/** A course's planned lives anyone may know about (how many, when): same sessions left out as above, never a link. */
+function upcomingLiveCondition(course) {
+  return `${sessionCourseMatch(course)}
+        AND ls.audience_student_ids IS NULL ${hasFreeSessionAccess() ? "AND ls.free_session_id IS NULL" : ''}
+        AND ls.status NOT IN ('cancelled','completed')
+        AND ls.scheduled_at + ls.duration_minutes * INTERVAL '1 minute' > NOW()`;
+}
+
 router.get("/:courseId/resource-types", authApiMiddleware, async (req, res) => {
   try {
     const { courseId } = req.params;
@@ -110,6 +118,7 @@ router.get("/", authMiddleware, async (req, res) => {
           -- A replay this student can already watch (Zoom recording, offer session…) counts too.
           OR (${sessionCourseMatch('c.id')} AND ${liveSessionAccess("$1")}
             AND ls.scheduled_at<NOW() AND btrim(COALESCE(ls.replay_url,''))<>''))::int AS replays_count,
+        (SELECT COUNT(*) FROM live_sessions ls WHERE ${upcomingLiveCondition('c.id')})::int AS upcoming_lives_count,
         ${catalogColumns(ready, "c")}
       FROM courses c
       LEFT JOIN users viewer ON viewer.id = $1
@@ -232,6 +241,9 @@ router.get("/:courseId", authMiddleware, async (req, res) => {
     const previews = await pool.query(`SELECT ls.id,ls.title,ls.scheduled_at,ls.duration_minutes
       FROM live_sessions ls WHERE ${publishedReplayCondition("$1")} ORDER BY ls.scheduled_at DESC`,[courseId]);
     course.replay_previews = previews.rows;
+    const { rows: [upcoming] } = await pool.query(`SELECT COUNT(*)::int AS count, MIN(ls.scheduled_at) AS next_at
+      FROM live_sessions ls WHERE ${upcomingLiveCondition("$1")}`, [courseId]);
+    course.upcoming_lives = upcoming;
 
     const modulesResult = await pool.query(
       `SELECT m.id, m.title, m.description, cm.order_index FROM course_modules cm
