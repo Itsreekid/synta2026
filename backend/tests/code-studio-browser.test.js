@@ -276,7 +276,7 @@ test("Synta Studio on tablet and desktop, and in several tabs", { skip: !process
   assert.equal(await evaluate("!document.body.classList.contains('cp-studio') && !window.syntaStudio && !document.querySelector('link[href*=code-studio]')"), true);
 }));
 
-test("Studio links: a new tab on a computer, the same tab on a phone, and nothing is lost on the way", { skip: !process.env.TIMED_QA_CHROME, timeout: 240000 }, () => withPage(async ({ evaluate, command, wait, waitFor, visit, state, click, shot }) => {
+test("Studio links: the same tab, a new one with the arrow on a computer, and nothing is lost on the way", { skip: !process.env.TIMED_QA_CHROME, timeout: 240000 }, () => withPage(async ({ evaluate, command, wait, waitFor, visit, state, click, shot }) => {
   const studios = async () => (await command("Target.getTargets")).targetInfos.filter(t => t.type === "page" && t.url.includes("/app/code-pratique"));
   const home = async (path, w, h) => {
     await command("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: w < 500 });
@@ -302,19 +302,28 @@ test("Studio links: a new tab on a computer, the same tab on a phone, and nothin
 
   await home("/dashboard", 1366, 768);
   const icon = "getComputedStyle(document.querySelector('#app-sidebar .nav-new-tab')).display";
-  assert.equal(await evaluate(icon), "inline");
+  assert.equal(await evaluate(icon), "flex");
   await shot("nav-desktop");
-  await opened("#app-sidebar a[data-studio]", "sidebar");
-  await opened(".quick-btn[data-studio]", "quick access");
+  await opened("#app-sidebar .nav-new-tab", "arrow");
+  const here = async (selector, label) => { // the Studio takes the place of the dashboard, in the only tab
+    await press(selector);
+    await waitFor("location.pathname === '/app/code-pratique' && !!window.syntaStudio && !!document.querySelector('.cp-toolbar #ai-launcher')", label);
+    assert.equal((await command("Target.getTargets")).targetInfos.filter(t => t.type === "page").length, 1, label + ": no new tab");
+    assert.match(await evaluate("document.querySelector('.st-back').getAttribute('href')"), /^\/dashboard/, label);
+  };
+  await here("#app-sidebar .nav-studio > a:first-child", "sidebar");
+  await home("/dashboard", 1366, 768); await here(".quick-btn[href='/app/code-pratique']", "quick access");
   await home("/dashboard?welcome=1", 1366, 768);
   await waitFor("!!document.querySelector('#welcome-sheet[open]')", "welcome");
-  await opened("[data-welcome-bugi]", "welcome sheet");
-  assert.deepEqual(await evaluate("[localStorage.getItem('synta:open-bugi'), !!document.querySelector('#welcome-sheet[open]')]"), [null, false], "the new tab took the question for Bugi");
+  await here("[data-welcome-bugi]", "welcome sheet");
+  assert.equal(await evaluate("localStorage.getItem('synta:open-bugi')"), null, "Bugi is asked once");
+  await home("/dashboard", 1366, 768); await evaluate("SyntaRail.set(true)"); await wait(300);
+  assert.equal(await evaluate(icon), "none", "no arrow on the icon rail"); await evaluate("SyntaRail.set(false)");
 
   // Phone: same tab, back to the page the student came from.
   await home("/dashboard?de=cours", 390, 844);
   assert.equal(await evaluate(icon), "none");
-  await press(".quick-btn[data-studio]");
+  await press(".quick-btn[href='/app/code-pratique']");
   await waitFor("location.pathname === '/app/code-pratique' && !!window.syntaStudio && !!document.querySelector('.st-key')", "same tab");
   assert.equal((await studios()).length, 1);
   assert.deepEqual(await evaluate("(() => { const b = document.querySelector('.st-back'); return [b.getAttribute('href'), b.title, b.getAttribute('aria-label')]; })()"), ["/dashboard?de=cours", "Retour à la plateforme", "Retour à la plateforme"]);
@@ -324,7 +333,8 @@ test("Studio links: a new tab on a computer, the same tab on a phone, and nothin
   await evaluate("syntaAlgo.editor().setValue('Écrire(77)'); document.querySelector('.st-back').click()");
   await waitFor("location.pathname === '/dashboard'", "back");
   assert.match(await evaluate("localStorage.getItem('synta:code-pratique:draft:algo')"), /Écrire\(77\)/);
-  await evaluate("sessionStorage.setItem('synta:studio-back', 'https://ailleurs.test/')"); await evaluate("window.addEventListener('pagehide', () => sessionStorage.setItem('synta:studio-back', '//ailleurs.test/'))");
+  await visit("/app/code-pratique", 390, 844);
+  await evaluate("sessionStorage.setItem('synta:studio-back', '//ailleurs.test/')");
   await visit("/app/code-pratique", 390, 844);
   assert.equal(await evaluate("document.querySelector('.st-back').getAttribute('href')"), "/dashboard", "never another site");
   assert.equal((await state()).algo, "Écrire(77)");

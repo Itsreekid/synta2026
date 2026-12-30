@@ -1,3 +1,7 @@
+## 2026-12-30 — Code Pratique opens in the same tab; the arrow beside it opens a new one
+
+- Owner's choice after trying it live: « Code Pratique » (sidebar, « Accès rapide », welcome sheet) opens Synta Studio in place of the page on computers too, like the rest of the menu. The small arrow beside it in the sidebar is now its own button and opens a new tab (computers with the full menu only). Back arrow and draft protection unchanged. Test updated in `code-studio-browser`. No migration.
+
 ## 2026-12-29 — Backspace goes back a whole level on Android too
 
 - In the empty start of a line, one Backspace returns the cursor to the previous level (the start of the line after a single « for » or « Si ») instead of erasing the spaces one by one. It already did on a computer; most Android keyboards erase without a Backspace key the page can see, so the editor now recognises the erased space itself (`indentPhoneEnter` in `pages/code/index.ejs`: Python, Algorithme, C, and the editor inside lessons). Test in `code-studio-browser`. No migration.

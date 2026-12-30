@@ -913,11 +913,15 @@ iframe.loading {
    (the <html> element persists). Logic: SyntaRail in partials/sidebar.ejs. Mobile drawer untouched.
    ===================================================== */
 .sidebar-rail-toggle { display: none; }
-/* Synta Studio opens in a new tab on a computer (partials/sidebar.ejs). */
-.nav-new-tab { display: none; }
+/* The arrow beside « Code Pratique » opens Synta Studio in a new tab: computers only, not on the icon rail. */
+.nav-studio { position: relative; }
+#app-sidebar .nav-links a.nav-new-tab { display: none; }
 @media (min-width: 1025px) and (hover: hover) and (pointer: fine) {
-    .nav-new-tab { display: inline; }
-    .nav-new-tab i { margin-left: .5rem; font-size: .7em; opacity: .7; }
+    html:not(.sa-rail) #app-sidebar .nav-links a.nav-new-tab {
+        display: flex; align-items: center; justify-content: center; position: absolute; right: 4px; top: 50%;
+        width: 44px; height: 44px; margin-top: -22px; padding: 0; border-radius: 10px; font-size: .8rem; opacity: .7; transform: none;
+    }
+    html:not(.sa-rail) #app-sidebar .nav-links a.nav-new-tab:is(:hover, :focus-visible) { opacity: 1; background: rgba(255, 123, 26, .18); }
 }
 .course-rail-toggle-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @media (min-width: 1025px) {

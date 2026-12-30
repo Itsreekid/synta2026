@@ -37,11 +37,13 @@
                 <span class="nav-text">Offres</span>
             </a>
         </li>
-        <li>
-            <a href="/app/code-pratique" rel="noopener" data-studio>
+        <li class="nav-studio">
+            <a href="/app/code-pratique">
                 <div class="nav-icon"><i class="fas fa-code"></i></div>
-                <span class="nav-text">Code Pratique<span class="nav-new-tab"><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i><span class="course-rail-toggle-label"> (nouvel onglet)</span></span></span>
+                <span class="nav-text">Code Pratique</span>
             </a>
+            <%# Computers only (css/user.css): the link opens the Studio here, this arrow opens it in a new tab. %>
+            <a class="nav-new-tab" href="/app/code-pratique" target="_blank" rel="noopener" aria-label="Ouvrir Code Pratique dans un nouvel onglet" title="Ouvrir dans un nouvel onglet"><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
         </li>
         <%# Learning engine Phase 1 (LEARNING_PRACTICE_ENABLED + migration applied): hidden otherwise. %>
         <% if (locals.profile && locals.profile.learning) { %>
@@ -109,16 +111,10 @@
 </script>
 
 <script nonce="<%= locals.cspNonce %>">
-// Synta Studio links ([data-studio]): a new tab on a computer, the same tab on phones and tablets (same rule as
-// .nav-new-tab in css/user.css). The last page seen in this tab is kept for the back arrow of the Studio.
+// The last page seen in this tab is kept for the back arrow of Synta Studio (js/code-studio.js).
 (function () {
-    if (window.syntaStudioLinks) return;
-    window.syntaStudioLinks = true;
-    var computer = window.matchMedia('(min-width: 1025px) and (hover: hover) and (pointer: fine)');
-    document.addEventListener('click', function (event) { // before Turbo, which leaves target="_blank" to the browser
-        var link = event.target.closest && event.target.closest('a[data-studio]');
-        if (link) link.target = computer.matches ? '_blank' : '';
-    }, true);
+    if (window.syntaStudioBack) return;
+    window.syntaStudioBack = true;
     function remember() {
         if (location.pathname === '/app/code-pratique') return;
         try { sessionStorage.setItem('synta:studio-back', location.pathname + location.search); } catch (e) { /* storage optional */ }
