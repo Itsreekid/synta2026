@@ -1,3 +1,8 @@
+## 2026-12-30 — « Mes cours » loads again for logged-in students
+
+- After `25f553b` / `f102707`, `GET /api/courses` failed for every logged-in student (« Impossible de charger les cours »). Most likely cause: the séance access check ran for every course × every séance, which put the query's estimated cost at about 1 000 000, where PostgreSQL's JIT compilation takes seconds and the page gives up after 12 s. Not reproduced locally (the test PostgreSQL has no JIT); confirm on the live site after the deploy.
+- The access check now runs once per séance (`viewer_sessions`, `viewer_shares` in `routes/courses.js`): estimated cost about 25 000, same counts, same access rules, no database change. Guard: `tests/course-catalog-cost.test.js` (every live feature on, cost under 100 000, counts compared with the access rules).
+
 ## 2026-12-30 — A course with only planned lives opens for everyone
 
 - Owner request: before its first replay, a new course was closed for students who had not paid. It now opens: the card says « 2 séances live à venir », the page gives the date of the next one and the offers button. The live link and title stay reserved to students with access. `routes/courses.js` `upcomingLiveCondition`, BR-06a. Test in `course-catalog`. No migration.

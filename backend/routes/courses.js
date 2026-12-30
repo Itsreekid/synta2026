@@ -3,7 +3,7 @@ import { enrollmentAccess } from "../utils/offerAccess.js";
 // COURSES API ROUTES
 // =====================================================
 import express from "express";
-import { liveSessionAccess, sessionCourseMatch, hasFreeSessionAccess, hasReplayCourseSharing, replayShareAccess } from "../utils/offerAccess.js";
+import { liveSessionAccess, sessionCourseMatch, hasFreeSessionAccess, hasReplayCourseSharing, privateFinishedReplay, replayShareViewer } from "../utils/offerAccess.js";
 import pool from "../config/db.js";
 import { authMiddleware, checkCourseEnrollment } from "../middleware/auth.js";
 import { authApiMiddleware } from "../middleware/requireAuth.js";
@@ -104,21 +104,28 @@ router.get("/", authMiddleware, async (req, res) => {
     const ready = await courseCatalogReady(pool);
 
     // Visibility and catalogue section (school / training / other) are decided here; the page only groups.
+    // The student's access to each séance is worked out once per séance (viewer_sessions), not once per course and
+    // séance: that access check is long, and repeating it made the whole catalogue time out (2026-12-30).
     let sql = `
+      WITH viewer_sessions AS MATERIALIZED (
+        SELECT ls.*, (${liveSessionAccess("$1")}) AS viewer_access FROM live_sessions ls
+      )${hasReplayCourseSharing() ? `, viewer_shares AS MATERIALIZED (
+        SELECT rs.session_id, rs.course_id FROM live_replay_course_shares rs JOIN live_sessions ls ON ls.id = rs.session_id
+        WHERE rs.replay_key = ls.replay_url AND ${privateFinishedReplay()} AND ${replayShareViewer("rs.course_id", "$1")}
+      )` : ""}
       SELECT c.*,
         (SELECT COUNT(l.id) FROM lessons l JOIN course_modules cm ON cm.module_id = l.module_id WHERE cm.course_id = c.id AND l.type IS DISTINCT FROM 'quiz')::int AS lessons_count,
         (SELECT COUNT(l.id) FROM lessons l JOIN course_modules cm ON cm.module_id = l.module_id WHERE cm.course_id = c.id AND l.type = 'quiz')::int AS quizzes_count,
-        (SELECT COUNT(ls.id) FROM live_sessions ls WHERE ${sessionCourseMatch('c.id')}
-          AND ${liveSessionAccess("$1")})::int AS lives_count,
+        (SELECT COUNT(ls.id) FROM viewer_sessions ls WHERE ls.viewer_access AND ${sessionCourseMatch('c.id')})::int AS lives_count,
         -- Empty-course rule (BR-06a): chapters placed in the course, and its published replays (same rule as the
         -- course page's replay previews). Only booleans/counts: nothing about a restricted session is revealed.
         (SELECT COUNT(*) FROM course_modules cm WHERE cm.course_id = c.id)::int AS chapters_count,
-        (SELECT COUNT(*) FROM live_sessions ls WHERE (${publishedReplayCondition('c.id')})
-          ${hasReplayCourseSharing() ? `OR ${replayShareAccess("c.id", "$1")}` : ""}
+        (SELECT COUNT(*) FROM viewer_sessions ls WHERE (${publishedReplayCondition('c.id')})
+          ${hasReplayCourseSharing() ? "OR EXISTS (SELECT 1 FROM viewer_shares vs WHERE vs.session_id = ls.id AND vs.course_id = c.id)" : ""}
           -- A replay this student can already watch (Zoom recording, offer session…) counts too.
-          OR (${sessionCourseMatch('c.id')} AND ${liveSessionAccess("$1")}
+          OR (ls.viewer_access AND ${sessionCourseMatch('c.id')}
             AND ls.scheduled_at<NOW() AND btrim(COALESCE(ls.replay_url,''))<>''))::int AS replays_count,
-        (SELECT COUNT(*) FROM live_sessions ls WHERE ${upcomingLiveCondition('c.id')})::int AS upcoming_lives_count,
+        (SELECT COUNT(*) FROM viewer_sessions ls WHERE ${upcomingLiveCondition('c.id')})::int AS upcoming_lives_count,
         ${catalogColumns(ready, "c")}
       FROM courses c
       LEFT JOIN users viewer ON viewer.id = $1
