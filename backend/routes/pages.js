@@ -434,7 +434,9 @@ router.get("/app/code-pratique", ...protect, async (req, res) => {
   // The C language is for faculty students only (owner, 2026-12-29).
   const cLanguage = !embed && !ensemble && req.userProfile?._raw?.role === "user" && Boolean(req.userProfile.faculty);
   renderPage(res, "pages/code/index", { user: req.user, profile: req.userProfile, bugiMessages: BUGI_MESSAGES, embed, cLanguage,
-    ensembleAvailable, ensemble, codeChallenges });
+    ensembleAvailable, ensemble, codeChallenges,
+    // Inside the site (menu and top bar) by default; the arrow of the menu opens the whole screen in a new tab. Ensemble keeps the whole screen.
+    inSite: !ensemble && req.query.plein !== "1" });
 });
 
 export default router;

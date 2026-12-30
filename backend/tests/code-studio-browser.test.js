@@ -1,4 +1,4 @@
-// « Synta Studio » (the immersive Code Pratique) in real headless Chrome: phones from 320 px, the simulated phone keyboard, symbols,
+// « Synta Studio » (Code Pratique: inside the site, or the whole screen with ?plein=1) in real headless Chrome: phones from 320 px, the simulated phone keyboard, symbols,
 // automatic spacing after « : », menu, results and input(), Duo and console dividers, several tabs, full screen, tablet and desktop.
 // These are simulated screens, not real phones. Needs TIMED_QA_CHROME (network for the CDNs). Optional ALGO_SHOTS=<directory>.
 import assert from "node:assert/strict";
@@ -19,10 +19,10 @@ test("Synta Studio on phones", { skip: !process.env.TIMED_QA_CHROME, timeout: 24
   const rect = selector => evaluate(box(selector));
   const cursor = () => evaluate("(() => { const cm = syntaWorkspace.editor(), c = cm.getCursor(); return [c.line, c.ch]; })()");
   const code = () => evaluate("syntaWorkspace.editor().getValue()");
-  await visit("/app/code-pratique", 360, 800);
+  await visit("/app/code-pratique?plein=1", 360, 800);
   await evaluate("localStorage.clear()");
   for (const [w, h] of PHONES) {
-    await visit("/app/code-pratique", w, h);
+    await visit("/app/code-pratique?plein=1", w, h);
     await wait(150);
     const at = w + "×" + h;
     assert.deepEqual(await evaluate(CONTROLS), [], "controls fit " + at);
@@ -42,7 +42,7 @@ test("Synta Studio on phones", { skip: !process.env.TIMED_QA_CHROME, timeout: 24
   for (const w of [320, 390]) { await visit("/qa/faculte-ensemble", w, 700); await wait(100); assert.deepEqual(await evaluate(CONTROLS), [], "faculty header " + w); }
 
   // Symbols: at the cursor, around a selection, over a sign already there; undo and focus kept.
-  await visit("/app/code-pratique", 360, 800);
+  await visit("/app/code-pratique?plein=1", 360, 800);
   await evaluate("pyEditor.setValue('print'); pyEditor.focus(); pyEditor.setCursor(0, 5)");
   const key = sign => evaluate(`[...document.querySelectorAll('.st-key')].find(b => b.dataset.sign === ${JSON.stringify(sign)}).click()`);
   await key("("); await key('"'); await type("a"); await key('"'); await key(")"); await key(":");
@@ -134,8 +134,8 @@ test("Phone keyboard and spacing after « : »", { skip: !process.env.TIMED_QA_C
   const press = async (key, vk) => { await command("Input.dispatchKeyEvent", { type: "rawKeyDown", key, code: key, windowsVirtualKeyCode: vk }); await command("Input.dispatchKeyEvent", { type: "keyUp", key, code: key, windowsVirtualKeyCode: vk }); };
   for (const agent of ["", ANDROID]) { // a computer, then the editor as phones get it
     await command("Emulation.setUserAgentOverride", { userAgent: agent || await evaluate("navigator.userAgent") });
-    await visit("/app/code-pratique", agent ? 390 : 1280);
-    await evaluate("localStorage.clear()"); await visit("/app/code-pratique", agent ? 390 : 1280);
+    await visit("/app/code-pratique?plein=1", agent ? 390 : 1280);
+    await evaluate("localStorage.clear()"); await visit("/app/code-pratique?plein=1", agent ? 390 : 1280);
     assert.equal(await evaluate("pyEditor.getOption('inputStyle')"), agent ? "contenteditable" : "textarea");
     await evaluate("pyEditor.setValue(''); pyEditor.focus()"); await wait(80);
     await type("for i in range(3):  # trois fois\nif i > 1:\nprint(i)");
@@ -225,7 +225,7 @@ test("Synta Studio on tablet and desktop, and in several tabs", { skip: !process
     if (w === 1366 || w === 768) await shot("studio-duo-" + w);
   }
   // Dividers: both programs stay, both sides keep a usable width.
-  await visit("/app/code-pratique", ...WIDE.at(-1)); await evaluate("syntaAlgo.setMode('duo')"); await wait(200);
+  await visit("/app/code-pratique?plein=1", ...WIDE.at(-1)); await evaluate("syntaAlgo.setMode('duo')"); await wait(200);
   const programs = await state();
   await drag(".algo-gutter", 200, 0);
   assert.ok((await rect(".algo-pane .CodeMirror")).w > 1100, "wider algorithm");
@@ -296,6 +296,7 @@ test("Studio links: the same tab, a new one with the arrow on a computer, and no
     let found = []; for (let i = 0; i < 60 && !found.length; i++) { await wait(100); found = await studios(); }
     assert.equal(found.length, 1, label + ": one new tab");
     assert.equal(found[0].canAccessOpener, false, label + ": noopener");
+    assert.match(found[0].url, /\?plein=1$/, label + ": the whole screen");
     assert.equal(await evaluate("location.pathname"), "/dashboard", label + ": the dashboard stays");
     await wait(1500);
     await command("Target.closeTarget", { targetId: found[0].targetId });
@@ -312,6 +313,7 @@ test("Studio links: the same tab, a new one with the arrow on a computer, and no
     await press(selector);
     await waitFor("location.pathname === '/app/code-pratique' && !!window.syntaStudio && !!document.querySelector('.cp-toolbar #ai-launcher')", label);
     assert.equal((await command("Target.getTargets")).targetInfos.filter(t => t.type === "page").length, 1, label + ": no new tab");
+    assert.deepEqual(await evaluate("[!!document.getElementById('app-sidebar').offsetWidth, !!document.getElementById('app-header-top').offsetHeight]"), [true, true], label + ": menu and top bar");
     assert.match(await evaluate("document.querySelector('.st-back').getAttribute('href')"), /^\/dashboard/, label);
   };
   await here("#app-sidebar .nav-studio > a:first-child", "sidebar");
@@ -350,4 +352,79 @@ test("Studio links: the same tab, a new one with the arrow on a computer, and no
   assert.equal(await leaves(), true);
   await evaluate("Storage.prototype.setItem = realSet; syntaAlgo.editor().setValue('Écrire(9)')");
   assert.equal(await leaves(), false);
+}));
+
+test("Code Pratique inside the site: the menu stays, and the code is always found again", { skip: !process.env.TIMED_QA_CHROME, timeout: 240000 }, () => withPage(async ({ evaluate, command, wait, waitFor, shot, visit, state, click, type, consoleHas }) => {
+  const rect = selector => evaluate(box(selector));
+  const shown = "[...document.querySelectorAll('#app-sidebar, #app-header-top')].map(e => getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0)";
+  await visit("/app/code-pratique", 1366, 768); await evaluate("localStorage.clear(); sessionStorage.clear()");
+  for (const [w, h] of [...WIDE, ...PHONES]) {
+    await visit("/app/code-pratique", w, h); await wait(150);
+    const at = w + "×" + h, [editor, header, bar, run] = [await rect("#py-editor-body .CodeMirror"), await rect("#app-header-top"), await rect(".ide-ribbon"), await rect("#run-btn")];
+    assert.deepEqual([await evaluate(shown), await evaluate(CONTROLS)], [[true, true], []], "menu, top bar and controls " + at);
+    const left = w > 1024 ? 280 : w > 768 ? 80 : 0;
+    assert.ok(Math.abs(editor.x - left) < 1 && Math.abs(editor.r - w) < 1 && Math.abs(bar.y - header.b) < 1, "the Studio fills the rest " + at);
+    assert.ok(run.b <= h && editor.h >= (w < 500 ? h * 0.45 : h * 0.4), `room for the code: ${editor.h} ${at}`);
+    assert.equal(await evaluate("!!document.querySelector('.st-back').offsetWidth"), false, "one way to go elsewhere: the menu " + at);
+    if ([1366, 1024, 390].includes(w)) await shot("in-site-" + w);
+  }
+  for (const w of [1100, 1280]) { await visit("/app/code-pratique", w, 768); await evaluate("syntaAlgo.setMode('duo')"); await wait(200); assert.deepEqual(await evaluate(CONTROLS), [], "Duo " + w); if (w === 1280) await shot("in-site-duo-1280"); await evaluate("syntaAlgo.setMode('python')"); }
+
+  // The phone menu opens over the Studio; the keyboard gives its place to the code, then the top bar comes back.
+  await visit("/app/code-pratique", 390, 844);
+  await click(".mobile-menu-toggle"); await wait(400);
+  assert.equal(await evaluate("(() => { const r = document.querySelector('#app-sidebar a[href=\"/app/calendar\"]').getBoundingClientRect(); return document.elementFromPoint(r.x + 60, r.y + 10).closest('a')?.getAttribute('href'); })()"), "/app/calendar", "the menu can be used");
+  await shot("in-site-phone-menu");
+  await click(".mobile-menu-toggle"); await wait(400);
+  await click("#ai-launcher"); await wait(200);
+  const bugi = await rect("#ai-drawer");
+  assert.ok(bugi.y >= 60 && bugi.b <= 844, "Bugi under the top bar"); await click("#ai-launcher");
+  await evaluate("pyEditor.focus(); Object.defineProperty(visualViewport, 'height', { configurable: true, get: () => window.kb ?? innerHeight }); window.kb = 500; visualViewport.dispatchEvent(new Event('resize'))"); await wait(200);
+  assert.deepEqual([(await rect(".ide-ribbon")).y, await rect("#app-header-top")], [0, null], "keyboard open: only the Studio");
+  await evaluate("document.activeElement.blur(); window.kb = null; visualViewport.dispatchEvent(new Event('resize'))"); await wait(200);
+  assert.deepEqual([await evaluate(shown), (await rect(".ide-ribbon")).y], [[true, true], 60], "keyboard closed");
+
+  // Code, another page through the menu, and back, twice: the code, and it still runs.
+  for (const [w, h] of [[1366, 768], [390, 844]]) {
+    await visit("/app/code-pratique", w, h);
+    await evaluate("syntaAlgo.setMode('python'); pyEditor.setValue(''); pyEditor.focus()"); await wait(80);
+    await type("total = 40"); await wait(120);
+    for (const n of [1, 2]) {
+      await click("#app-sidebar a[href='/dashboard']");
+      await waitFor("location.pathname === '/dashboard' && document.readyState === 'complete' && !document.querySelector('.cp-page')", "dashboard");
+      assert.deepEqual(await evaluate("[document.documentElement.className.includes('st-'), document.body.classList.contains('cp-studio')]"), [false, false]);
+      await click("#app-sidebar .nav-studio > a:first-child");
+      await waitFor("location.pathname === '/app/code-pratique' && document.readyState === 'complete' && !!document.querySelector('.st-key') && typeof pyEditor !== 'undefined' && !!pyEditor && document.getElementById('py-editor-body').contains(pyEditor.getWrapperElement())", "back in the Studio");
+      await wait(150);
+      assert.equal(await evaluate("pyEditor.getValue()"), "total = 40" + "\nprint(total + 1)".repeat(n - 1), "same code, visit " + n);
+      await evaluate("pyEditor.focus(); pyEditor.execCommand('goDocEnd')"); await type("\nprint(total + 1)"); await wait(120);
+      assert.equal(await evaluate("readCodeDraft('python')"), "total = 40" + "\nprint(total + 1)".repeat(n), "saved, visit " + n);
+      await click("#run-btn"); await waitFor(consoleHas("41"), "runs, visit " + n);
+    }
+  }
+  // Closed and opened another day: the last code, in the last language.
+  await click("#cp-lang [data-lang=algo]"); await evaluate("syntaAlgo.editor().setValue('Écrire(5)')"); await wait(400);
+  await command("Page.navigate", { url: "about:blank" }); await wait(200);
+  await visit("/app/code-pratique", 1366, 768);
+  assert.deepEqual([(await state()).mode, (await state()).algo, (await state()).python.startsWith("total = 40")], ["algo", "Écrire(5)", true]);
+
+  // A course file takes the editor; the student's own program is one button away, and never replaced by an untouched file.
+  const open = async code => { await evaluate(`sessionStorage.setItem('synta:practice-starter', JSON.stringify({ fileName: 'tri.py', code: ${JSON.stringify(code)} }))`); await visit("/app/code-pratique?source=lesson-file", 390, 844); };
+  await evaluate("syntaAlgo.setMode('python'); pyEditor.setValue('moi = 1')");
+  await open("print('A')"); await open("print('B')");
+  assert.deepEqual([await evaluate("pyEditor.getValue()"), !!await rect("#practice-file-mine")], ["print('B')", true]);
+  assert.deepEqual(await evaluate(CONTROLS), []); await shot("in-site-course-file");
+  await click("#practice-file-mine");
+  assert.deepEqual([await evaluate("pyEditor.getValue()"), await rect("#practice-file-notice"), await evaluate("readCodeDraft('avant')")], ["moi = 1", null, ""]);
+  // Later, from the menu; a file the student changed takes the place of the program that comes back.
+  await open("print('C')"); await evaluate("pyEditor.setValue('print(3)')");
+  await visit("/app/code-pratique", 390, 844);
+  await click("#st-more"); await click("[data-act=mine]");
+  assert.deepEqual(await evaluate("[pyEditor.getValue(), readCodeDraft('avant')]"), ["moi = 1", "print(3)"]);
+
+  // Full screen hides the menu and gives it back.
+  await visit("/app/code-pratique", 1366, 768); await evaluate("syntaWorkspace.enterFocus()"); await wait(200);
+  assert.deepEqual([(await rect("#py-editor-body .CodeMirror")).w, await rect("#app-sidebar")], [1366, null]);
+  await evaluate("syntaWorkspace.exitFocus()"); await wait(200);
+  assert.deepEqual(await evaluate(shown), [true, true]);
 }));

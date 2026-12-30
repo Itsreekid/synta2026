@@ -292,7 +292,7 @@ test("Code Pratique workspace in Chrome", { skip: !ready, timeout: 600000 }, asy
       for (const w of [1040, 1280]) {
         await command("Emulation.setDeviceMetricsOverride", { width: w, height: 900, deviceScaleFactor: 1, mobile: false });
         await evaluate("new Promise(r => setTimeout(r, 400))");
-        assert.ok(Math.abs((await rect(".CodeMirror")).w - w) < 3, "editor follows the window at " + w);
+        assert.ok(Math.abs((await rect(".CodeMirror")).w - (w - 280)) < 3, "editor follows the window, beside the 280 px menu, at " + w);
         assert.equal(await editorFits(), true);
       }
       // Console actions kept: Bugi explanation and clear output live in the dock bar.
@@ -334,7 +334,7 @@ test("Code Pratique workspace in Chrome", { skip: !ready, timeout: 600000 }, asy
       await run("before focus", "42");
       const markBefore = await editorMark();
       const consoleBefore = await evaluate("document.getElementById('py-console').innerHTML");
-      assert.deepEqual(await showsChrome(), { header: false, sidebar: false }, "always immersive");
+      assert.deepEqual(await showsChrome(), { header: true, sidebar: true }, "the site's menu stays outside full screen");
       await trustedClick(".cp-focus-btn");
       await waitFor("document.documentElement.classList.contains('cp-focus')", "focus on");
       assert.deepEqual(await showsChrome(), { header: false, sidebar: false }, "site navigation hidden in focus");
@@ -352,7 +352,7 @@ test("Code Pratique workspace in Chrome", { skip: !ready, timeout: 600000 }, asy
       // Exiting through the browser (fullscreenchange) or Escape restores the layout.
       if (native) await evaluate("document.exitFullscreen()"); else await key("Escape", "Escape", 27);
       await waitFor("!document.documentElement.classList.contains('cp-focus')", "focus off");
-      assert.deepEqual(await showsChrome(), { header: false, sidebar: false }, "always immersive");
+      assert.deepEqual(await showsChrome(), { header: true, sidebar: true }, "the site's menu stays outside full screen");
       assert.equal(await evaluate("document.querySelector('.cp-focus-btn').getAttribute('aria-label')"), "Plein écran");
       await evaluate("new Promise(r => setTimeout(r, 200))");
       assert.equal(await editorFits(), true, "editor refreshed on leaving focus");
@@ -387,7 +387,7 @@ test("Code Pratique workspace in Chrome", { skip: !ready, timeout: 600000 }, asy
       await waitFor("document.documentElement.classList.contains('cp-focus') && window.syntaWorkspace.state().nativeFocus && __fs.requests === 1", "native focus");
       await evaluate("__fs.leave()");
       await waitFor("!document.documentElement.classList.contains('cp-focus')", "browser exit restores layout");
-      assert.deepEqual(await showsChrome(), { header: false, sidebar: false }, "always immersive");
+      assert.deepEqual(await showsChrome(), { header: true, sidebar: true }, "the site's menu stays outside full screen");
       await evaluate("document.querySelector('.cp-focus-btn').click()");
       await waitFor("window.syntaWorkspace.state().nativeFocus", "native focus again");
       await evaluate("document.querySelector('.cp-focus-btn').click()");

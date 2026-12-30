@@ -1,3 +1,11 @@
+## 2026-12-30 — Code Pratique opens inside the site, with the menu
+
+- Owner request: Code Pratique hid the whole site, so students could not go easily from a course to their code and back. It now opens like the dashboard or the calendar: menu and top bar stay, the Studio (same look, same buttons) fills the rest. On phones the menu button stays at the top; while the keyboard is open the top bar gives its place to the code.
+- The arrow beside « Code Pratique » and « Ouvrir dans un nouvel onglet » open the full-screen Studio in a new tab (`?plein=1`). « Ensemble » and the full-screen button still take the whole screen.
+- The code (Python, Algorithme, C, and the language shown) was already kept on the device; tested now through the menu, there and back twice, and after closing. One case lost it: opening a course file replaced the student's program. It is now put aside (`synta:code-pratique:draft:avant`): « Reprendre mon code » beside the file name, and in the « ⋯ » menu later.
+- Limit: the code is kept per browser and device, not per account; a student does not find on a computer what they wrote on a phone.
+- `css/code-studio.css` (`cp-in-site`), `js/code-studio.js`, `js/code-challenges.js`, `views/pages/code/index.ejs`, `routes/pages.js`, `partials/sidebar.ejs`. Tests in `code-studio-browser`. No migration. Simulated phones only, not a real one.
+
 ## 2026-12-30 — « Mes cours » loads again for logged-in students
 
 - After `25f553b` / `f102707`, `GET /api/courses` failed for every logged-in student (« Impossible de charger les cours »). Most likely cause: the séance access check ran for every course × every séance, which put the query's estimated cost at about 1 000 000, where PostgreSQL's JIT compilation takes seconds and the page gives up after 12 s. Not reproduced locally (the test PostgreSQL has no JIT); confirm on the live site after the deploy.

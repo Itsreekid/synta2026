@@ -126,8 +126,12 @@
       var room = byId('cp-room-editor'), paste = items.querySelector('[data-act="paste"]');
       if (paste) paste.hidden = !(navigator.clipboard && navigator.clipboard.readText);
       var file = python() && python().syntaCourseFile;
-      items.querySelector('[data-act="restart"]').hidden = Boolean(room || !file || inChallenge() || (window.syntaC && window.syntaC.on()) || (window.syntaAlgo && window.syntaAlgo.code() != null));
-      items.querySelector('[data-act="tab"]').href = location.pathname + location.search;
+      var notPython = Boolean(room || inChallenge() || (window.syntaC && window.syntaC.on()) || (window.syntaAlgo && window.syntaAlgo.code() != null));
+      items.querySelector('[data-act="restart"]').hidden = notPython || !file;
+      items.querySelector('[data-act="mine"]').hidden = notPython || !readCodeDraft('avant', '').trim();
+      var here = new URLSearchParams(location.search);
+      here.set('plein', '1');
+      items.querySelector('[data-act="tab"]').href = location.pathname + '?' + here;
     }
     items.hidden = !open;
     button.setAttribute('aria-expanded', String(open));
@@ -142,7 +146,19 @@
     if (confirm(pair ? 'Effacer l’algorithme et le ' + (pair === 'c' ? 'C' : 'Python') + ' ?' : inC ? 'Effacer ton programme et revenir à int main() ?' : 'Effacer tout ton code ?')) clearEditor();
   }
 
+  /** The program that a course file replaced comes back; the file takes its place when the student changed it. */
+  function mine() {
+    var before = readCodeDraft('avant', ''), now = python().getValue();
+    if (!before.trim()) return;
+    if (window.syntaAlgo && ((window.syntaC && window.syntaC.on()) || window.syntaAlgo.code() != null)) window.syntaAlgo.setMode('python');
+    saveCodeDraft('avant', now.trim() && now !== readCodeDraft('fichier', '') ? now : '');
+    python().setValue(before);
+    byId('practice-file-notice').hidden = true;
+    note('Ton code est revenu.');
+  }
+
   var ACTIONS = {
+    mine: mine,
     defis: function (event) { event.preventDefault(); byId('cc-entry').click(); }, // opens here, without loading the page again
     copy: function () { copyCode(); },
     download: function () { exportPythonCode(); },
@@ -251,7 +267,7 @@
     if (lost() && !confirm('Ton code n’a pas pu être enregistré sur cet appareil. Quitter quand même ?')) event.preventDefault();
   });
 
-  window.syntaStudio = { boot: boot, sync: sync, track: track, note: note, press: press };
+  window.syntaStudio = { boot: boot, sync: sync, track: track, note: note, press: press, mine: mine };
   document.addEventListener('turbo:load', boot);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

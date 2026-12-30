@@ -113,11 +113,15 @@ test("global collapsible sidebar on desktop student pages (Chrome)", { skip: !re
         assert.equal((await layout()).rail, false, "expanded preference survives refresh");
       });
 
-      await t.test("Code Pratique (« Synta Studio »): no sidebar, the editor has the whole width; run still works", async () => {
+      await t.test("Code Pratique (« Synta Studio »): the menu stays; collapsing it gives its width to the editor; run still works", async () => {
         await open("/app/code-pratique", token, 1280);
         await until(() => evaluate("typeof pyEditor !== 'undefined' && !!pyEditor && !!document.querySelector('.CodeMirror')"), "Solo editor");
         await evaluate("pyEditor.setValue('rail_value = 7\\nprint(rail_value * 6)')");
-        assert.deepEqual(await evaluate("[Math.round(document.querySelector('.CodeMirror').getBoundingClientRect().width), !!document.getElementById('app-sidebar')?.offsetParent]"), [1280, false]);
+        const editorWidth = () => evaluate("Math.round(document.querySelector('.CodeMirror').getBoundingClientRect().width)");
+        assert.equal(await editorWidth(), 1000);
+        await evaluate("document.getElementById('sidebar-rail-toggle').click()");
+        await settle();
+        assert.equal(await editorWidth(), 1216);
         assert.equal(await evaluate("(() => { const w = document.querySelector('.CodeMirror').getBoundingClientRect(), c = pyEditor.charCoords({ line: 1, ch: 12 }, 'window'); return c.left > w.left && c.right < w.right && c.top >= w.top; })()"), true, "CodeMirror coordinates follow the new width");
         assert.equal(await evaluate("pyEditor.getValue()"), "rail_value = 7\nprint(rail_value * 6)");
         await evaluate("document.getElementById('run-btn').click()");

@@ -1200,9 +1200,9 @@ const cOn = algoOn && typeof cLanguage !== 'undefined' && cLanguage; %>
         body.cp-embed #mode-python > [data-mobile-pane="console"] { flex: 1 1 0 !important; min-height: 0 !important; height: auto !important; max-height: none !important; }
     </style>
 <%# « Synta Studio »: the immersive shell. After the page styles above, so it has the last word. Never in a lesson (embed). %>
-<% if (!(typeof embed !== 'undefined' && embed)) { %><link rel="stylesheet" href="/css/code-studio.css?v=1"><% } %>
+<% if (!(typeof embed !== 'undefined' && embed)) { %><link rel="stylesheet" href="/css/code-studio.css?v=2"><% } %>
 </head>
-<body<% if (typeof embed !== 'undefined' && embed) { %> class="cp-embed"<% } else { %> class="cp-studio<% if (togetherAvailable) { %> cp-ensemble-available<% if (togetherOn) { %> cp-ensemble-active<% } } %>"<% } %>>
+<body<% if (typeof embed !== 'undefined' && embed) { %> class="cp-embed"<% } else { %> class="cp-studio<% if (typeof inSite !== 'undefined' && inSite) { %> cp-in-site<% } %><% if (togetherAvailable) { %> cp-ensemble-available<% if (togetherOn) { %> cp-ensemble-active<% } } %>"<% } %>>
 <div id="global-hydration-overlay"><div class="spinner"></div></div>
 <%- include('../../partials/header') %>
 
@@ -1280,7 +1280,8 @@ const cOn = algoOn && typeof cLanguage !== 'undefined' && cLanguage; %>
                             <button type="button" data-act="copy"><i class="fas fa-copy" aria-hidden="true"></i>Copier le code</button>
                             <% if (!togetherOn) { %><button type="button" data-act="paste" hidden><i class="fas fa-paste" aria-hidden="true"></i>Coller</button><% } %>
                             <button type="button" data-act="download"><i class="fas fa-download" aria-hidden="true"></i>Télécharger</button>
-                            <a href="/app/code-pratique" target="_blank" rel="noopener" data-act="tab"><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i>Ouvrir dans un nouvel onglet</a>
+                            <a href="/app/code-pratique?plein=1" target="_blank" rel="noopener" data-act="tab"><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i>Ouvrir dans un nouvel onglet</a>
+                            <button type="button" data-act="mine" hidden><i class="fas fa-clock-rotate-left" aria-hidden="true"></i>Reprendre mon code d’avant</button>
                             <button type="button" data-act="restart" hidden><i class="fas fa-rotate-left" aria-hidden="true"></i>Revenir au fichier du cours</button>
                             <button type="button" class="st-danger" data-act="clear"><i class="fas fa-eraser" aria-hidden="true"></i>Effacer le code</button>
                         </div>
@@ -1291,6 +1292,7 @@ const cOn = algoOn && typeof cLanguage !== 'undefined' && cLanguage; %>
 
         <div id="practice-file-notice" class="practice-file-notice" hidden>
             <span>Fichier du cours : <strong id="practice-file-name"></strong></span>
+            <button type="button" class="st-notice-mine" id="practice-file-mine" onclick="syntaStudio.mine()" hidden>Reprendre mon code</button>
             <button type="button" class="st-notice-close" aria-label="Masquer ce message" title="Masquer" onclick="this.parentNode.hidden = true"><i class="fas fa-times" aria-hidden="true"></i></button>
         </div>
 
@@ -3116,8 +3118,13 @@ function loadPracticeStarterFile() {
     window.syntaChallenges?.leave(); // a course file replaces an open challenge (its draft is kept)
     switchMode('python');
     if (window.syntaC?.on() || window.syntaAlgo?.code() != null) window.syntaAlgo.setMode('python'); // the lesson file is Python
+    // The student's own program is put aside, never lost (« Reprendre mon code »). A course file left as it was is not their program.
+    const mine = readCodeDraft('python', '');
+    if (mine.trim() && ![starter.code, CP_FIRST_USE_CODE, readCodeDraft('fichier', '')].includes(mine)) saveCodeDraft('avant', mine);
     pyEditor.setValue(starter.code);
     saveCodeDraft('python', starter.code);
+    saveCodeDraft('fichier', pyEditor.getValue());
+    document.getElementById('practice-file-mine').hidden = !readCodeDraft('avant', '').trim();
     document.getElementById('practice-file-name').textContent = starter.fileName || 'exercice.py';
     document.getElementById('practice-file-notice').hidden = false;
     pyEditor.syntaCourseFile = starter.code;
@@ -3155,7 +3162,7 @@ document.addEventListener('turbo:load', function() {
 <% if (algoOn) { %><script src="/js/algo-python.js?v=2"></script>
 <% if (cOn) { %><script src="/js/algo-c.js?v=1"></script><script src="/js/c-mode.js?v=3"></script><% } %>
 <script src="/js/algo-mode.js?v=4"></script><% } %>
-<% if (!(typeof embed !== 'undefined' && embed)) { %><script src="/js/code-studio.js?v=3"></script><% } %>
-<% if (challengesOn) { %><script src="/js/code-challenges.js?v=6"></script><% } %>
+<% if (!(typeof embed !== 'undefined' && embed)) { %><script src="/js/code-studio.js?v=4"></script><% } %>
+<% if (challengesOn) { %><script src="/js/code-challenges.js?v=7"></script><% } %>
 </body>
 </html>

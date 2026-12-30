@@ -42,8 +42,8 @@
                 <div class="nav-icon"><i class="fas fa-code"></i></div>
                 <span class="nav-text">Code Pratique</span>
             </a>
-            <%# Computers only (css/user.css): the link opens the Studio here, this arrow opens it in a new tab. %>
-            <a class="nav-new-tab" href="/app/code-pratique" target="_blank" rel="noopener" aria-label="Ouvrir Code Pratique dans un nouvel onglet" title="Ouvrir dans un nouvel onglet"><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+            <%# Computers only (css/user.css): the link opens the Studio inside the site, this arrow opens it full screen in a new tab. %>
+            <a class="nav-new-tab" href="/app/code-pratique?plein=1" target="_blank" rel="noopener" aria-label="Ouvrir Code Pratique dans un nouvel onglet" title="Ouvrir dans un nouvel onglet"><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
         </li>
         <%# Learning engine Phase 1 (LEARNING_PRACTICE_ENABLED + migration applied): hidden otherwise. %>
         <% if (locals.profile && locals.profile.learning) { %>

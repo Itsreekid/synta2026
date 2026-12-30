@@ -18,7 +18,7 @@ export async function withPage(steps) {
   app.set("views", fileURLToPath(new URL("../views", import.meta.url)));
   const page = extra => (req, res) => res.render("pages/code/index", { user: { id: "1", role: "user" }, profile: { firstName: "Amira", name: "Amira", class: "bac", branch: "info", balance: 0 },
     bugiMessages: BUGI_MESSAGES, embed: false, ensembleAvailable: false, ensemble: false, codeChallenges: false, ...extra });
-  app.get("/app/code-pratique", page({}));
+  app.get("/app/code-pratique", (req, res) => page({ inSite: req.query.plein !== "1" })(req, res));
   app.get("/qa/faculte", page({ cLanguage: true }));
   app.get("/qa/faculte-ensemble", page({ cLanguage: true, ensembleAvailable: true, codeChallenges: true }));
   app.get("/dashboard", (req, res) => res.render("pages/dashboard/index", { user: { id: "1", role: "user" }, activeTheme: "default", newYearGift: null,

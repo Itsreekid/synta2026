@@ -113,6 +113,7 @@
   }
   function go(params, replace) {
     var query = new URLSearchParams();
+    if (new URLSearchParams(location.search).get('plein') === '1') query.set('plein', '1'); // the whole-screen tab stays so
     Object.keys(params).forEach(function (key) { if (params[key]) query.set(key, params[key]); });
     var url = location.pathname + (query.toString() ? '?' + query.toString() : '');
     history[replace ? 'replaceState' : 'pushState']({ syntaChallenges: true }, '', url);
