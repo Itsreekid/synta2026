@@ -1,11 +1,11 @@
-/* Code Pratique — the algorithm editor, and « Duo »: algorithm and Python side by side (js/algo-mode.js).
+/* Code Pratique — the algorithm editor, and « Duo »: algorithm and Python, or C for faculty, side by side (js/algo-mode.js).
    The switch itself is in css/code-studio.css. */
 .algo-tab, .algo-keys, .algo-pane, .algo-status { display: none; }
 .cp-editor-body.algo-on { display: grid; grid-template-columns: minmax(240px, var(--ws-duo-a, 50fr)) 9px minmax(240px, var(--ws-duo-b, 50fr)); grid-template-rows: auto minmax(0, 1fr) auto; }
 .algo-on > .algo-tab { display: block; grid-row: 1; min-height: 40px; padding: 0 14px; border: 0; border-bottom: 1px solid var(--cp-edge); background: var(--cp-window);
   color: var(--cp-cyan); font: 700 14px/1 'Tajawal', sans-serif; text-align: left; cursor: text; }
 .algo-on > .algo-tab--algo { grid-column: 1; }
-.algo-on > .algo-tab--python { grid-column: 3; }
+.algo-on > :is(.algo-tab--python, .algo-tab--c) { grid-column: 3; }
 .algo-on > .algo-gutter { display: block; grid-row: 1 / span 2; grid-column: 2; }
 /* On the same line as « Algorithme ». */
 .algo-on > .algo-keys { display: flex; z-index: 1; grid-row: 1; grid-column: 1; align-items: center; justify-self: end; gap: 4px; padding: 0 8px; }
@@ -17,7 +17,7 @@
 .algo-on > .algo-pane .CodeMirror { min-width: 0; }
 .algo-on > .CodeMirror { grid-row: 2; grid-column: 3; min-width: 0; }
 .algo-on .CodeMirror { transition: opacity .15s; }
-.algo-on[data-algo-locked="python"] > .CodeMirror, .algo-on[data-algo-locked="algo"] > .algo-pane .CodeMirror { opacity: .45; }
+.algo-on[data-algo-locked="python"] > .CodeMirror, .algo-on[data-algo-locked="c"] > .c-pane .CodeMirror, .algo-on[data-algo-locked="algo"] > .algo-pane .CodeMirror { opacity: .45; }
 .algo-on > .algo-status { display: block; grid-row: 3; grid-column: 1 / -1; margin: 0; padding: 9px 14px; border-top: 1px solid var(--cp-edge); background: #2b2a26; color: #ffd2a8;
   font: 600 14.5px/1.45 'Tajawal', sans-serif; }
 .algo-on > .algo-status[hidden] { display: none; }
@@ -27,6 +27,7 @@
 .c-pane { display: none; }
 .cp-editor-body.c-on > .CodeMirror { display: none; }
 .cp-editor-body.c-on > .c-pane { display: flex; flex: 1; min-width: 0; min-height: 0; height: 100%; }
+.cp-editor-body.algo-on > .c-pane { grid-row: 2; grid-column: 3; height: auto; }
 .c-pane .CodeMirror { flex: 1; min-width: 0; }
 .cp-code-window .c-pane .cm-s-synta :is(.cm-type, .cm-variable-3) { color: var(--cp-cyan); }
 .cp-code-window .c-pane .cm-s-synta .cm-meta { color: var(--cp-muted); }
@@ -39,6 +40,8 @@
   .cp-editor-body.algo-on { grid-template-columns: minmax(0, 1fr); }
   .algo-on > .algo-tab, .algo-on > .algo-keys, .algo-on > .algo-gutter { display: none; }
   .algo-on > .algo-pane, .algo-on > .CodeMirror { grid-column: 1; }
-  .algo-on[data-algo-pane="algo"] > .CodeMirror, .algo-on[data-algo-pane="python"] > .algo-pane { display: none; }
+  .algo-on[data-algo-pane="algo"] > .CodeMirror, .algo-on:is([data-algo-pane="python"], [data-algo-pane="c"]) > .algo-pane { display: none; }
+  .cp-editor-body.algo-on > .c-pane { grid-column: 1; }
+  .cp-editor-body.algo-on[data-algo-pane="algo"] > .c-pane { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .algo-on .CodeMirror { transition: none; } }

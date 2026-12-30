@@ -1,7 +1,7 @@
 // =====================================================
 // Code Pratique « C », for faculty students: a third language in the same window, console and buttons.
 // The compiler and the program run in js/c-worker.js. An endless loop is stopped here and never freezes the page.
-// algo-mode.js owns the Python / Algo / C switch and calls syntaC.set(). Loaded only when the page has the C button.
+// algo-mode.js owns the Python / Algo / C switch and calls syntaC.set(); in « Duo » this editor is beside the algorithm. Loaded only when the page has the C button.
 // =====================================================
 (function () {
   'use strict';
@@ -181,7 +181,7 @@
     st.host.appendChild(pane);
     var draft = readCodeDraft('c', '');
     st.cm = CodeMirror(pane, {
-      value: draft.trim() ? draft : TEMPLATE, mode: 'text/x-csrc', theme: 'synta', lineNumbers: true, matchBrackets: true, autoCloseBrackets: true,
+      value: text(), mode: 'text/x-csrc', theme: 'synta', lineNumbers: true, matchBrackets: true, autoCloseBrackets: true,
       indentUnit: 4, tabSize: 4, lineWrapping: true,
       extraKeys: { 'Ctrl-Enter': function () { runPython(); }, Backspace: indentBackspace, Tab: indentTab, 'Shift-Tab': 'indentLess' },
     });
@@ -192,6 +192,12 @@
     if (!draft.trim()) st.cm.setCursor(3, 4);
     var cm = st.cm;
     if (window.ResizeObserver) new ResizeObserver(function () { requestAnimationFrame(function () { if (st && st.cm === cm && st.on) cm.refresh(); }); }).observe(st.host);
+  }
+
+  function text() { // before the editor exists: the program it will show
+    if (st && st.cm) return st.cm.getValue();
+    var draft = readCodeDraft('c', '');
+    return draft.trim() ? draft : TEMPLATE;
   }
 
   function set(on) {
@@ -230,6 +236,7 @@
   window.syntaC = {
     boot: boot,
     set: set,
+    text: text,
     run: run,
     on: function () { return Boolean(st && st.on); },
     /** The C program while C is open, else null: copy, export and Bugi use it. */

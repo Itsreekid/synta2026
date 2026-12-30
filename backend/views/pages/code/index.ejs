@@ -8,7 +8,7 @@ const algoOn = !togetherOn && !(typeof embed !== 'undefined' && embed);
 const cOn = algoOn && typeof cLanguage !== 'undefined' && cLanguage; %>
 <% if (challengesOn) { %><link rel="stylesheet" href="/css/code-challenges.css?v=1"><% } %>
 <% if (!(typeof embed !== 'undefined' && embed)) { %><link rel="stylesheet" href="/css/code-workspace.css?v=2"><% } %>
-<% if (algoOn) { %><link rel="stylesheet" href="/css/algo-mode.css?v=2"><% } %>
+<% if (algoOn) { %><link rel="stylesheet" href="/css/algo-mode.css?v=3"><% } %>
 <% if (togetherAvailable) { %><link rel="stylesheet" href="/css/practice-ensemble.css?v=6"><% } %>
     <%- include('../../partials/head', { title: 'Code Pratique', css: 'dashboard' }) %>
     <!-- CodeMirror for syntax highlighting -->
@@ -1250,7 +1250,7 @@ const cOn = algoOn && typeof cLanguage !== 'undefined' && cLanguage; %>
                     <button type="button" data-lang="python" aria-pressed="true">Python</button>
                     <% if (cOn) { %><button type="button" data-lang="c" aria-pressed="false" aria-label="Langage C">C</button><% } %>
                 </div>
-                <button class="cp-duo" id="cp-duo" type="button" aria-pressed="false" aria-label="Algo et Python ensemble" title="Voir l’algorithme et le Python ensemble"><i class="fas fa-table-columns" aria-hidden="true"></i>Duo</button>
+                <button class="cp-duo" id="cp-duo" type="button" aria-pressed="false" aria-label="Algo et <%= cOn ? 'C' : 'Python' %> ensemble" title="Voir l’algorithme et le <%= cOn ? 'C' : 'Python' %> ensemble"><i class="fas fa-table-columns" aria-hidden="true"></i>Duo</button>
             </div><% } %>
 
             <div class="cp-mode-tabs" role="tablist" aria-label="Environnement de programmation">
@@ -1919,8 +1919,8 @@ function clearEditor() {
         if (confirm('Vider le document partagé pour tous les participants ?')) window.practiceEnsemble?.replace('');
         return;
     }
-    if (window.syntaC?.on()) { window.syntaC.reset(); return; } // back to int main()
-    if (window.syntaAlgo?.code() != null) { window.syntaAlgo.clear(); return; }
+    if (window.syntaC?.on() && !window.syntaAlgo?.pair()) { window.syntaC.reset(); return; } // back to int main()
+    if (window.syntaAlgo?.code() != null || window.syntaAlgo?.pair() === 'c') { window.syntaAlgo.clear(); return; }
     if (currentMode === 'python') { pyEditor.setValue(''); }
     else { webHtmlEditor.setValue(''); webCssEditor.setValue(''); webJsEditor.setValue(''); }
 }
@@ -2019,8 +2019,8 @@ function runPython() {
         window.practiceEnsemble?.run();
         return;
     }
-    if (window.syntaC?.on()) { window.syntaC.run(); return; }
-    if (!pyEditor || pythonRunInProgress) return;
+    const inC = Boolean(window.syntaC?.on());
+    if (!inC && (!pyEditor || pythonRunInProgress)) return;
     const algo = window.syntaAlgo?.beforeRun(); // « Algo »: runs the translation, or shows the mistake of the algorithm
     if (algo?.problem) {
         clearConsole();
@@ -2028,6 +2028,7 @@ function runPython() {
         showPythonResultOnMobile();
         return;
     }
+    if (inC) { window.syntaC.run(); return; }
     const code = algo?.code ?? pyEditor.getValue();
     const runBtn = document.getElementById('run-btn');
     if (!code.trim()) {
@@ -2781,7 +2782,7 @@ function renderBugiAnswer(bubble, text) {
                 if (document.getElementById('cp-room-editor')) {
                     if (!confirm('Remplacer le document partagé par cette suggestion ?')) return;
                     window.practiceEnsemble?.replace(snippet);
-                } else if (inC) { window.syntaAlgo.setMode('c'); window.syntaC.replace(snippet); }
+                } else if (inC) { if (!window.syntaC.on()) window.syntaAlgo.setMode('c'); window.syntaC.replace(snippet); }
                 else { if (window.syntaC?.on() || window.syntaAlgo?.code() != null) window.syntaAlgo.setMode('python'); pyEditor.setValue(snippet); }
                 toggleAiDrawer(false);
                 if (window.matchMedia('(max-width: 700px)').matches) switchMobilePane('console');
@@ -3150,11 +3151,11 @@ document.addEventListener('turbo:load', function() {
 });
 </script>
 <% if (togetherOn) { %><script type="module" src="/api/practice-ensemble/editor-v2.js" data-turbo-track="reload"></script><% } %>
-<% if (!(typeof embed !== 'undefined' && embed)) { %><script src="/js/code-workspace.js?v=3"></script><% } %>
-<% if (algoOn) { %><script src="/js/algo-python.js?v=1"></script>
-<% if (cOn) { %><script src="/js/c-mode.js?v=2"></script><% } %>
-<script src="/js/algo-mode.js?v=3"></script><% } %>
-<% if (!(typeof embed !== 'undefined' && embed)) { %><script src="/js/code-studio.js?v=2"></script><% } %>
+<% if (!(typeof embed !== 'undefined' && embed)) { %><script src="/js/code-workspace.js?v=4"></script><% } %>
+<% if (algoOn) { %><script src="/js/algo-python.js?v=2"></script>
+<% if (cOn) { %><script src="/js/algo-c.js?v=1"></script><script src="/js/c-mode.js?v=3"></script><% } %>
+<script src="/js/algo-mode.js?v=4"></script><% } %>
+<% if (!(typeof embed !== 'undefined' && embed)) { %><script src="/js/code-studio.js?v=3"></script><% } %>
 <% if (challengesOn) { %><script src="/js/code-challenges.js?v=6"></script><% } %>
 </body>
 </html>

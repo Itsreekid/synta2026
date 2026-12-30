@@ -66,7 +66,7 @@
     var l, r;
     switch (e.k) {
       case 'num': return /[.e]/i.test(e.v) ? T.reel : T.entier;
-      case 'str': return T.chaine;
+      case 'str': return e.chr ? T.car : T.chaine; // chr: 'a' of C
       case 'bool': case 'cmp': case 'and': case 'or': case 'not': case 'in': return T.bool;
       case 'id': return lookup(env, e.n);
       case 'neg': return typeOf(e.e, env, modules);
@@ -1223,12 +1223,13 @@
     function objects(s) {
       var groups = [];
       Object.keys(s.vars).forEach(function (n) {
-        if (s.params.some(function (x) { return x.n === n; })) return;
+        if (s.params.concat(s.consts).some(function (x) { return x.n === n; })) return;
         var text = typeText(s.vars[n]), g = groups.filter(function (x) { return x.text === text; })[0];
         if (g) g.names.push(algoName(n)); else groups.push({ text: text, names: [algoName(n)] });
       });
-      if (!groups.length) return;
+      if (!groups.length && !s.consts.length) return;
       out.push('TDO');
+      s.consts.forEach(function (c) { put(1, 'Constante ' + algoName(c.n) + ' = ' + w(c.e)); });
       groups.forEach(function (g) { put(1, g.names.join(', ') + ' : ' + g.text); });
     }
     program.modules.forEach(function (m) {
@@ -1253,5 +1254,10 @@
       }
     };
   }
-  root.SyntaAlgo = { toPython: guarded(parseAlgo, toPythonCode), toAlgo: guarded(parsePython, toAlgoCode) };
+  root.SyntaAlgo = {
+    toPython: guarded(parseAlgo, toPythonCode), toAlgo: guarded(parsePython, toAlgoCode),
+    // Shared with algo-c.js (Algorithme ⇄ C, faculty students).
+    core: { fail: fail, own: own, T: T, num: num, id: id, fn: fn, bin: bin, FN: FN, same: same, each: each, shift: shift, intValue: intValue, lookup: lookup, typeOf: typeOf,
+      isText: isText, plain: plain, parseAlgo: parseAlgo, toAlgoCode: toAlgoCode, guarded: guarded },
+  };
 })(typeof window === 'undefined' ? globalThis : window);

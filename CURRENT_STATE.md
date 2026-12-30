@@ -1,3 +1,10 @@
+## 2026-12-30 — « Duo » is Algorithme and C for faculty students
+
+- Owner's request: students who have « C » in Code Pratique now get Algorithme and C side by side in « Duo », both ways and live; Exécuter compiles and runs that C. Lycée students keep Algorithme and Python and load nothing more. « Python » stays available alone for faculty.
+- Translator `js/algo-c.js` (same tree as the Python one); rules and limits in `docs/ALGO_PYTHON.md`. What has no equivalent (struct, malloc, matrices…) is named with its line and nothing is replaced. The student's own `%.2f`, `double` and text sizes stay when the algorithm changes.
+- Linking two different programs asks first; a former faculty Duo with Python opens as Python alone, with both programs kept. An algorithm alone still runs through Python.
+- Tests: `algo-c` (new), `code-algo-browser` (new test: programs really compiled), `code-studio-browser` adapted. No migration, no new package or setting.
+
 ## 2026-12-30 — Code Pratique opens in the same tab; the arrow beside it opens a new one
 
 - Owner's choice after trying it live: « Code Pratique » (sidebar, « Accès rapide », welcome sheet) opens Synta Studio in place of the page on computers too, like the rest of the menu. The small arrow beside it in the sidebar is now its own button and opens a new tab (computers with the full menu only). Back arrow and draft protection unchanged. Test updated in `code-studio-browser`. No migration.

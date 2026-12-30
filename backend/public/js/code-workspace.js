@@ -33,8 +33,8 @@
   }
   function clamp(v, min, max) { return Math.min(max, Math.max(min, v)); }
   function editor() { // the editor on screen
-    if (window.syntaC && window.syntaC.on()) return window.syntaC.editor();
     var shown = window.syntaAlgo && window.syntaAlgo.active();
+    if (window.syntaC && window.syntaC.on() && !(shown && shown.algo)) return window.syntaC.editor();
     return shown ? shown.cm : typeof pyEditor !== 'undefined' && pyEditor ? pyEditor : null;
   }
 

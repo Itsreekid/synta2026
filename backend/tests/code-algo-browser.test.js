@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { withPage } from "./code-page-browser.js";
+import { ALGO_PROGRAMS, C_PROGRAMS } from "./algo-c-programs.js";
 
 test("Algo: both ways, live", { skip: !process.env.TIMED_QA_CHROME, timeout: 240000 }, () => withPage(async ({ evaluate, command, wait, waitFor, shot, visit, state, click, type, consoleHas, answer }) => {
   // Python alone, the algorithm alone, and both linked with « Duo ».
@@ -201,4 +202,99 @@ test("C for faculty students", { skip: !process.env.TIMED_QA_CHROME, timeout: 24
   assert.match(await evaluate("syntaC.code()"), /int main\(\) \{\n {4}\n {4}return 0;/);
   assert.equal(await evaluate("document.querySelector('.c-pane .CodeMirror').offsetHeight > 200 && document.documentElement.scrollWidth <= innerWidth"), true);
   await shot("10-c-phone");
+}));
+
+test("Duo for faculty students: Algorithme and C", { skip: !process.env.TIMED_QA_CHROME, timeout: 240000 }, () => withPage(async ({ evaluate, wait, waitFor, shot, visit, state, click, type, consoleHas, answer }) => {
+  await visit("/app/code-pratique");
+  assert.equal(await evaluate("!window.SyntaAlgo.toC && document.getElementById('cp-duo').title"), "Voir l’algorithme et le Python ensemble", "lycée students keep Python and load nothing more");
+  await visit("/qa/faculte");
+  await evaluate("localStorage.clear()"); await visit("/qa/faculte");
+  await evaluate("window.asked = []; window.answerYes = false; window.confirm = text => { asked.push(text); return answerYes; }");
+  const python = await evaluate("pyEditor.getValue()");
+  const c = async () => (await state()).c;
+  const screen = "[!!document.querySelector('.algo-pane').offsetHeight, !!document.querySelector('.c-pane').offsetHeight, !!pyEditor.getWrapperElement().offsetHeight, [...document.querySelectorAll('.algo-tab')].filter(b => b.offsetHeight).map(b => b.textContent).join()]";
+
+  // An empty start: int main() beside an empty algorithm, nothing asked.
+  await click("#cp-duo");
+  assert.deepEqual(await evaluate(screen), [true, true, false, "Algorithme,C"]);
+  assert.deepEqual([(await state()).algo, await c(), await evaluate("asked.length")], ["", "#include <stdio.h>\n\nint main() {\n    \n    return 0;\n}\n", 0]);
+
+  // Typing the algorithm writes the C, and Exécuter runs that C.
+  await evaluate("syntaAlgo.editor().focus()");
+  await type("n, s, i : entier\nDébut\nÉcrire(\"n : \")\nLire(n)\ns <- 0\nPour i de 1 à n Faire\ns ← s + i\nFin Pour\nÉcrire(\"somme = \", s, \" moyenne = \", s / n)\nFin");
+  await waitFor("syntaAlgo.state().c.includes('moyenne')", "typed algorithm");
+  assert.equal(await c(), '#include <stdio.h>\n\nint main() {\n    int n, s, i;\n\n    printf("n : ");\n    scanf("%d", &n);\n    s = 0;\n    for (i = 1; i <= n; i++) {\n        s = s + i;\n    }\n    printf("somme = %d moyenne = %f\\n", s, (float) s / n);\n    return 0;\n}\n');
+  await click("#run-btn");
+  await waitFor("document.getElementById('input-modal-overlay').classList.contains('show')", "scanf", 120000);
+  assert.equal(await evaluate("document.getElementById('input-modal-prompt').textContent"), "n :");
+  await answer("4");
+  await waitFor(consoleHas("somme = 10 moyenne = 2.500000"), "the C runs");
+  await shot("11-duo-c");
+
+  // Typing C writes the algorithm; what the student chose in C stays when the algorithm changes.
+  await evaluate("syntaC.editor().setValue('#include <stdio.h>\\nint main() {\\n    float x = 1;\\n    \\n    return 0;\\n}\\n'); syntaC.editor().focus(); syntaC.editor().setCursor(3, 4)");
+  await type('while (x < 5) x = x * 2;\nprintf("x = %.1f\\n", x);');
+  await waitFor("syntaAlgo.state().algo.includes('Écrire(\"x = \", x)')", "typed C");
+  assert.match((await state()).algo, /x ← 1\n {4}Tant que x < 5 Faire\n {8}x ← x \* 2\n {4}Fin Tant que/);
+  await evaluate("syntaAlgo.editor().setValue(syntaAlgo.editor().getValue().replace('* 2', '* 3'))");
+  await waitFor("/x \\* 3/.test(syntaAlgo.state().c)", "algorithm changed");
+  assert.match(await c(), /printf\("x = %\.1f\\n", x\);/);
+
+  // Mistakes: the other side waits; an algorithm with a mistake is explained, C without an equivalent still runs.
+  await evaluate("syntaAlgo.editor().setValue('x ← 5\\ny = 3')");
+  await waitFor("!document.querySelector('.algo-status').hidden && syntaC.editor().getOption('readOnly')", "mistake");
+  await click("#run-btn");
+  await waitFor(consoleHas("Algorithme, ligne 2"), "run with a mistake");
+  await shot("12-duo-c-mistake");
+  await evaluate("syntaC.editor().setValue('#include <stdio.h>\\nint main() {\\n  int a = 3, *p = &a;\\n  printf(\"%d\", *p + 39);\\n}')");
+  await waitFor("/^C, ligne 3 : Les pointeurs/.test(document.querySelector('.algo-status').textContent) && syntaAlgo.editor().getOption('readOnly') && !syntaC.editor().getOption('readOnly')", "pointer");
+  await click("#run-btn");
+  await waitFor(consoleHas("42"), "C without an equivalent runs", 40000);
+
+  // Alone again, both programs are free, the Python was never touched; linking two different programs asks first.
+  await click("#cp-lang [data-lang=algo]");
+  await evaluate("syntaAlgo.editor().setValue('x ← 3\\nÉcrire(x)')");
+  await click("#cp-duo");
+  assert.deepEqual([await evaluate("asked[0]"), (await state()).mode, /\*p/.test(await c())], ["Ton programme C sera remplacé par la traduction de ton algorithme. Continuer ?", "algo", true]);
+  await evaluate("answerYes = true"); await click("#cp-duo");
+  assert.match(await c(), /x = 3;/);
+  await click("#cp-lang [data-lang=c]");
+  assert.deepEqual([(await state()).mode, await evaluate("syntaC.editor().getOption('readOnly')")], ["c", false]);
+  await evaluate("syntaC.editor().setValue(syntaC.code().replace('x = 3', 'x = 4'))");
+  await click("#cp-duo");
+  assert.match((await state()).algo, /x ← 4/, "from C, the C leads");
+  await click("#cp-lang [data-lang=python]");
+  assert.deepEqual(await evaluate("[pyEditor.getValue(), document.getElementById('python-filename').textContent, practiceCode() === pyEditor.getValue()]"), [python, "main.py", true]);
+  await click("#cp-duo");
+
+  // Whole programs, compiled for real.
+  const runs = [...ALGO_PROGRAMS.map(p => ["algo", ...p]), ...C_PROGRAMS.map(p => ["c", ...p])];
+  for (const [side, text, values, end] of runs) for (const through of side === "c" ? ["c", "algo"] : ["algo"]) {
+    await evaluate(`(${side === "c" ? "syntaC" : "syntaAlgo"}).editor().setValue(${JSON.stringify(text)})`); await wait(400);
+    assert.equal((await state()).problem, null);
+    if (through !== side) { await evaluate("syntaAlgo.editor().replaceRange('# suite\\n', { line: 0, ch: 0 })"); await wait(400); assert.notEqual(await c(), text); } // the C written again from the algorithm
+    await click("#run-btn");
+    for (const value of values) { await waitFor("document.getElementById('input-modal-overlay').classList.contains('show')", "question " + value, 60000); await answer(value); await wait(350); }
+    await waitFor(consoleHas("Exécution réussie"), "ran " + text.slice(0, 30), 60000);
+    const shown = await evaluate("document.getElementById('py-console').textContent");
+    assert.ok(shown.split("✓")[0].trimEnd().endsWith(end), shown + "\n---\n" + await c());
+    assert.doesNotMatch(shown, /⚠/, "no warning from the compiler");
+    await waitFor("!document.getElementById('run-btn').disabled", "button back");
+  }
+
+  // After a reload, on a phone: one side at a time, « Algorithme » and « C » choose it; « Effacer » empties both.
+  const kept = await state();
+  await visit("/qa/faculte", 375);
+  await waitFor("syntaAlgo.state()?.mode === 'duo'", "Duo after reload");
+  assert.deepEqual([(await state()).algo, await c()], [kept.algo, kept.c]);
+  const one = "[!!document.querySelector('.algo-pane').offsetHeight, !!document.querySelector('.c-pane').offsetHeight, !!pyEditor.getWrapperElement().offsetHeight, document.querySelector('.st-key').textContent, [...document.querySelectorAll('#cp-lang [aria-pressed=true]')].map(b => b.dataset.lang).join(), document.documentElement.scrollWidth <= innerWidth]";
+  await click("#cp-lang [data-lang=algo]");
+  assert.deepEqual(await evaluate(one), [true, false, false, "←", "algo", true]);
+  await click("#cp-lang [data-lang=c]");
+  assert.deepEqual(await evaluate(one), [false, true, false, "{", "c", true]);
+  await shot("13-duo-c-phone");
+  await evaluate("clearEditor()"); await wait(400);
+  assert.deepEqual([(await state()).algo, await evaluate("syntaC.started()"), (await state()).mode], ["", false, "duo"]);
+  await click("#cp-lang [data-lang=python]");
+  assert.equal((await state()).mode, "python", "Python leaves Duo");
 }));

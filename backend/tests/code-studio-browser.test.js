@@ -218,13 +218,14 @@ test("Synta Studio on tablet and desktop, and in several tabs", { skip: !process
     await visit("/qa/faculte-ensemble", w, h); await evaluate("syntaAlgo.setMode('duo')"); await wait(200);
     const at = w + "×" + h;
     assert.deepEqual(await evaluate(CONTROLS), [], "controls fit " + at);
-    const [header, algo, python, dock] = [await rect(".ide-ribbon"), await rect(".algo-pane .CodeMirror"), await rect("#py-editor-body > .CodeMirror"), await rect(".ws-dock")];
+    const [header, algo, beside, dock] = [await rect(".ide-ribbon"), await rect(".algo-pane .CodeMirror"), await rect(".c-pane .CodeMirror"), await rect(".ws-dock")];
     assert.ok(header.h >= 52 && header.h <= 60, "header " + at);
-    assert.ok(Math.abs(algo.w - python.w) < 4 && Math.abs(python.r - w) < 1 && algo.x === 0, "half and half " + at);
+    assert.ok(Math.abs(algo.w - beside.w) < 4 && Math.abs(beside.r - w) < 1 && algo.x === 0, "half and half " + at);
     assert.ok(Math.abs(dock.b - h) < 1 && dock.h / (h - header.h) >= 0.24 && dock.h / (h - header.h) <= 0.31, `console ${dock.h} ${at}`);
     if (w === 1366 || w === 768) await shot("studio-duo-" + w);
   }
   // Dividers: both programs stay, both sides keep a usable width.
+  await visit("/app/code-pratique", ...WIDE.at(-1)); await evaluate("syntaAlgo.setMode('duo')"); await wait(200);
   const programs = await state();
   await drag(".algo-gutter", 200, 0);
   assert.ok((await rect(".algo-pane .CodeMirror")).w > 1100, "wider algorithm");
@@ -264,12 +265,14 @@ test("Synta Studio on tablet and desktop, and in several tabs", { skip: !process
   await click("#cp-lang [data-lang=algo]");
   await other("algo", JSON.stringify({ algo: "Écrire(3)" }));
   assert.equal((await state()).algo, "Écrire(3)");
+  await visit("/qa/faculte-ensemble", 1366, 768);
   await click("#cp-lang [data-lang=c]");
   await other("c", "int main() { return 3; }");
   assert.equal(await evaluate("syntaC.code()"), "int main() { return 3; }");
   await evaluate("syntaAlgo.setMode('python'); window.confirm = () => true"); await click("#cp-duo"); await wait(300);
-  await other("python", "print('seul')"); await wait(50);
-  assert.deepEqual(await evaluate("[syntaAlgo.state().mode, pyEditor.getValue()]"), ["python", "print('seul')"], "two different programs are never linked by accident");
+  assert.equal((await state()).mode, "duo");
+  await other("c", "int main() { return 4; }"); await wait(50);
+  assert.deepEqual(await evaluate("[syntaAlgo.state().mode, syntaC.code()]"), ["c", "int main() { return 4; }"], "two different programs are never linked by accident");
 
   // The lesson page keeps its own small editor.
   await visit("/qa/embed");

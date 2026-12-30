@@ -71,7 +71,7 @@
     var foot = page && window.syntaWorkspace && window.syntaWorkspace.foot();
     if (!foot) return;
     var active = window.syntaAlgo && window.syntaAlgo.active();
-    var language = window.syntaC && window.syntaC.on() ? 'c' : active && active.algo ? 'algo' : 'python';
+    var language = active && active.algo ? 'algo' : window.syntaC && window.syntaC.on() ? 'c' : 'python';
     if (!keys || keys.parentNode !== foot) {
       keys = document.createElement('div');
       keys.className = 'st-keys';
@@ -137,9 +137,9 @@
 
   function clear() {
     if (byId('cp-room-editor')) { clearEditor(); return; } // it asks by itself: the document is shared
-    var inC = window.syntaC && window.syntaC.on();
-    if (inC ? !window.syntaC.started() : !practiceCode().trim()) return;
-    if (confirm(inC ? 'Effacer ton programme et revenir à int main() ?' : window.syntaAlgo && window.syntaAlgo.state().mode === 'duo' ? 'Effacer l’algorithme et le Python ?' : 'Effacer tout ton code ?')) clearEditor();
+    var inC = window.syntaC && window.syntaC.on(), pair = window.syntaAlgo && window.syntaAlgo.pair();
+    if ((inC ? !window.syntaC.started() : !practiceCode().trim()) && !(pair && window.syntaAlgo.state().algo.trim())) return;
+    if (confirm(pair ? 'Effacer l’algorithme et le ' + (pair === 'c' ? 'C' : 'Python') + ' ?' : inC ? 'Effacer ton programme et revenir à int main() ?' : 'Effacer tout ton code ?')) clearEditor();
   }
 
   var ACTIONS = {
@@ -181,10 +181,10 @@
       if (newer != null) take(cm, newer);
       return;
     }
-    var algo = window.syntaAlgo && window.syntaAlgo.state();
-    if ('python' in fresh && !(algo && algo.mode === 'duo')) take(cm, fresh.python);
-    if (algo && algo.on && ('algo' in fresh || (algo.mode === 'duo' && 'python' in fresh))) window.syntaAlgo.adopt();
-    if ('c' in fresh && window.syntaC) take(window.syntaC.editor(), fresh.c);
+    var algo = window.syntaAlgo && window.syntaAlgo.state(), pair = window.syntaAlgo && window.syntaAlgo.pair();
+    if ('python' in fresh && pair !== 'python') take(cm, fresh.python);
+    if (algo && algo.on && ('algo' in fresh || (pair && pair in fresh))) window.syntaAlgo.adopt();
+    if ('c' in fresh && window.syntaC && pair !== 'c') take(window.syntaC.editor(), fresh.c);
   }
 
   /** Leaving: save what the phone keyboard or the pause of the algorithm still holds. */
